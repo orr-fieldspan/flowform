@@ -1,0 +1,15 @@
+{
+  "name": "flowform",
+  "version": "0.0.1",
+  "description": "Open specification, schema and renderer for agentic business processes: people, AI agents, models, software and data working together.",
+  "license": "Apache-2.0",
+  "bin": { "flowform": "tools/cli.js" },
+  "scripts": {
+    "validate": "node tools/validate.js examples/*.yaml",
+    "render": "node tools/cli.js render examples/dubbing/head.flow out/dubbing.svg",
+    "diff": "node tools/cli.js diff examples/dubbing/base.flow examples/dubbing/head.flow out/diff",
+    "test": "npm run validate && mkdir -p out && npm run render && npm run diff"
+  },
+  "devDependencies": { "ajv": "8.17.1", "ajv-formats": "3.0.1", "js-yaml": "4.1.0" },
+  "files": ["SPEC.md", "schema/", "tools/", "templates/", "docs/"]
+}

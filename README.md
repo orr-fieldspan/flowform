@@ -1,0 +1,54 @@
+# Flowform
+
+**An open, vendor-neutral way to describe how people, AI agents, models, software and data work together, and to draw it.**
+
+OpenAPI describes what an API is. Flowform describes what an agentic business process is: who does the work, how it flows, what each agent may do on its own, how we know it works, and what it costs. It sits above MCP, A2A and OpenTelemetry and points at them; it never redefines them.
+
+The same file is a shared language between everyone with a stake in a process: the vendor who builds the agent, the operator who runs it, the consultant who improves it, the staff who work beside it, the auditor who checks it, and the customer it serves. Every change reaches all of them as a before/after process picture, reviewed like a pull request.
+
+![A pull request's process diff: green added, red removed, amber changed](docs/img/diff.png)
+
+> Status: **v0.0.1**, the first public draft. Everything is at stability level *development*. Expect breaking changes before 0.1.0.
+
+## What is in this repository
+
+| Path | What it is |
+|---|---|
+| [`SPEC.md`](SPEC.md) | The specification: model, profiles, conformance levels, extensions, versioning, mappings, governance |
+| [`schema/flowform.schema.json`](schema/flowform.schema.json) | JSON Schema 2020-12 for Flowform documents (YAML or JSON) |
+| [`tools/`](tools) | Zero-dependency renderer and diff for the `.flow` text form, plus a validator |
+| [`templates/pr-diff/`](templates/pr-diff) | Drop-in GitHub Action that comments a before/after process picture on every pull request |
+| [`examples/`](examples) | A customer-service returns agent, a bakery's catering orders (today and improved), and an AI dubbing pipeline |
+| [`docs/`](docs) | The visual notation, a one-page overview of the spec, and the research behind it |
+
+## Try it
+
+```bash
+npm install                 # only needed for the validator
+npm run validate            # checks examples/*.yaml against the schema
+node tools/cli.js render examples/dubbing/head.flow out.svg
+node tools/cli.js diff examples/dubbing/base.flow examples/dubbing/head.flow out/
+```
+The renderer needs only Node 18+. `tools/shot.sh` turns the diff into PNGs with headless Chrome.
+
+## Add the process diff to your own repository
+1. Copy `tools/` to `.flowform/` and `templates/pr-diff/.github/workflows/flowform.yml` into your repository.
+2. Write `process.flow` at the root (see [`examples/dubbing/head.flow`](examples/dubbing/head.flow)).
+3. Paste `templates/pr-diff/AGENTS-flowform.md` into your `AGENTS.md` or `CLAUDE.md` so coding agents keep the map up to date.
+
+Every pull request then gets one comment with the picture of what changed in the process.
+
+## The model in one picture
+```
+ Extensions   ai.vendor/*  com.vendor/*            vendor-owned namespaces
+ Bindings     MCP · A2A · OpenAPI/Arazzo · OTel GenAI · Open Agent Spec · tau-bench
+ Profiles     CX Agent · Voice · Locale · Assurance (regulated) · Improvement (as-is/to-be)
+ Core         participants · work · procedures, steps, gates, reviews · control · evidence · releases
+```
+Conformance levels: **L1 Map** (structure and flow), **L2 Contract** (bindings, typed policies, handoffs, releases), **L3 Evidence** (evals, outcomes, traces checked against the design).
+
+## Contributing
+Workflows, examples, extensions and spec changes all arrive as pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md) and [GOVERNANCE.md](GOVERNANCE.md).
+
+## License
+Code and schema: [Apache-2.0](LICENSE). Specification text and notation: [CC BY 4.0](LICENSE-SPEC.md).

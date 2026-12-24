@@ -1,0 +1,57 @@
+# Draws the process map before and after every pull request and posts it as one comment that updates on each push.
+name: Process map
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: write        # stores the pictures on the flowform-previews branch
+  pull-requests: write   # posts the comment
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Draw before and after
+        run: |
+          git show "origin/${{ github.base_ref }}:process.flow" > /tmp/base.flow 2>/dev/null || : > /tmp/base.flow
+          node .flowform/cli.js diff /tmp/base.flow process.flow /tmp/ff
+          bash .flowform/shot.sh /tmp/ff
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" > /tmp/changed.txt
+      - name: Store pictures
+        id: store
+        run: |
+          dir="pr-${{ github.event.number }}/${GITHUB_SHA::7}"
+          git config user.name "flowform-bot"; git config user.email "flowform-bot@users.noreply.github.com"
+          git fetch origin flowform-previews 2>/dev/null && git worktree add /tmp/pv flowform-previews || { git worktree add --detach /tmp/pv; cd /tmp/pv; git checkout --orphan flowform-previews; git rm -rfq .; cd -; }
+          mkdir -p "/tmp/pv/$dir"; cp /tmp/ff/*.png /tmp/ff/diff.html "/tmp/pv/$dir/"
+          cd /tmp/pv && git add -A && git commit -qm "process map for PR ${{ github.event.number }} at ${GITHUB_SHA::7}" && git push -q origin flowform-previews
+          echo "url=${{ github.server_url }}/${{ github.repository }}/blob/flowform-previews/$dir" >> "$GITHUB_OUTPUT"
+      - name: Comment
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          u="${{ steps.store.outputs.url }}"
+          warn=""
+          if grep -qE '^(src|agents)/' /tmp/changed.txt && ! grep -qx 'process.flow' /tmp/changed.txt; then
+            warn=$'> [!WARNING]\n> This PR changes agent code but not `process.flow`. If the pipeline changed, update the map.\n\n'
+          fi
+          body="<!-- flowform -->
+          ### Process map: what this PR changes
+          ${warn}$(cat /tmp/ff/summary.md)
+
+          ![process diff](${u}/diff.png?raw=true)
+
+          <details><summary>Before and after</summary>
+
+          **Before**
+          ![before](${u}/before.png?raw=true)
+
+          **After**
+          ![after](${u}/after.png?raw=true)
+          </details>
+
+          <sub>green + added · red − removed · amber ~ changed · [full page](${u}/diff.html)</sub>"
+          body="$(printf '%s' "$body" | sed 's/^          //')"
+          id=$(gh api "repos/${{ github.repository }}/issues/${{ github.event.number }}/comments" --jq '[.[]|select(.body|startswith("<!-- flowform -->"))][0].id // empty')
+          if [ -n "$id" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" >/dev/null
+          else gh api "repos/${{ github.repository }}/issues/${{ github.event.number }}/comments" -f body="$body" >/dev/null; fi

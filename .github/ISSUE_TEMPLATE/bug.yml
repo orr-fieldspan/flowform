@@ -1,0 +1,14 @@
+name: Bug
+description: A tool crashes, draws something wrong, or the spec contradicts itself.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "What you ran, what you expected, what you got." }
+    validations: { required: true }
+  - type: textarea
+    id: map
+    attributes: { label: The smallest map that shows it, description: "Paste a .flow or YAML snippet. Remove client names and personal data.", render: text }
+  - type: input
+    id: version
+    attributes: { label: Version, placeholder: "flowform: 0.0.2, Node 20" }

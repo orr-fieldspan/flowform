@@ -1,0 +1,30 @@
+title: Dub an episode
+zone mac   "Laptop"   kind: local
+zone cloud "Cloud APIs"  kind: cloud
+
+trigger nightly  "New episode"         role: every night
+agent  claude    "Claude Code"         icon: spark tint: #f4efe6 fg: #d97757  on: mac  as: owner  step: check  role: runs the line
+model  separator "Voice separator"     icon: wave tint: #0f766e  on: mac
+model  asr       "Hebrew transcriber"  icon: chat tint: #0f766e  on: mac
+agent  gemini    "Gemini"              icon: star4 tint: #1a73e8  on: cloud  as: svc-dub  role: translates
+store  profile   "Show profile"        icon: doc tint: #1f1f1f  on: mac
+model  higgs     "Higgs TTS"           icon: wave tint: #0f766e  on: mac  role: 6 takes per line
+store  voices    "Voice library"       icon: wave tint: #92400e  on: mac
+system scripts   "Scoring + mix"       icon: flow tint: #57534e  on: mac  step: check
+model  eleven    "ElevenLabs"          initials: XI tint: #111  on: cloud  role: premium lines
+person owner       "Owner"                 initials: O tint: #9a3412  step: judge  role: approves
+
+nightly starts claude
+claude -> separator   "video"
+separator -> asr      "voice stem"
+asr -> gemini         "Hebrew lines"
+gemini reads profile  "names, style"
+gemini -> claude      "English script"
+claude -> higgs       "checked script"
+higgs reads voices
+higgs -> scripts      "takes"
+scripts back higgs    "flagged lines"  rework: 10%
+scripts -> eleven     "weakest 210 s"
+eleven -> claude      "premium takes"
+claude -> owner         "episode on phone"  wait: ~10h
+owner back claude       "feedback"  rework: 30%

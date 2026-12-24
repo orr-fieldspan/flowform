@@ -1,0 +1,34 @@
+# Invented example: a three-person bakery taking catering orders, today and with two improvements.
+# Shows the Improvement profile: approximate and sourced values, an absent step, defect severity, money edges.
+flowform: 0.0.1
+id: example.bakery.catering
+title: Take a catering order
+profiles: [improvement]
+states: { as_is: "Today", to_be: "With the order assistant" }
+work_items:
+  order: { name: "Catering order", unit: order, bom: { trays: "2..20", allergy_notes: "0..3" } }
+participants:
+  owner:     { kind: person, name: "Owner (baker)", cost: { value: "unknown", source: "owner estimate" } }
+  front:     { kind: role, name: "Front of house", holders: [{ who: part_timer_a, to: "2027-02-01" }, { who: part_timer_b, from: "2027-02-01" }] }
+  assistant: { kind: agent, name: "Order assistant" }
+  shop:      { kind: system, name: "Online shop", interface: api }
+  ovens:     { kind: system, name: "Oven schedule sheet", interface: ui-only }
+  orders:    { kind: store, name: "Order inbox", refresh: live }
+  caterer:   { kind: external, name: "Event caterers", sla: "reply within a day" }
+procedures:
+  take_order:
+    goal: "Confirm a catering order the kitchen can bake on time"
+    steps:
+      - { id: ask,     type: wait, mode: human, by: front, title: "Customer confirms headcount", timeout: P2D, retries: 0, status: partial }
+      - { id: read,    type: do,   mode: deterministic, by: shop, title: "Pull the order", writes: [orders] }
+      - { id: quote,   type: do,   mode: reasoning, by: { any: [assistant, owner] }, title: "Draft quote and tray list", reads: [orders] }
+      - { id: approve, type: gate, kind: approval, mode: human, approver: owner, title: "Owner approves quote" }
+      - { id: plan,    type: do,   mode: human, by: front, title: "Book oven time", ct: { value: "~20m", source: "owner estimate" },
+          defects: [{ name: "double-booked oven", severity: technical, rate: "monthly" }, { name: "allergy note missed", severity: fatal, rate: "rare" }] }
+      - { id: check,   type: review, reviewer: human, title: "Check allergy notes before baking", status: absent }
+      - { id: send,    type: move, by: front, title: "Send confirmation" }
+edges:
+  - { from: caterer, to: owner, type: money, label: "order payment", amount: "~300 EUR" }
+kaizen:
+  - { steps: [check], change: "Assistant checks every tray list against the allergy notes before baking", yield: "no missed allergies" }
+  - { steps: [ask], change: "Automatic reminder; a person calls after 2 tries", ct: "-P1D" }

@@ -1,0 +1,16 @@
+name: Register an extension
+description: Reserve a reverse-DNS namespace for your product's extension fields.
+labels: [extension]
+body:
+  - type: input
+    id: ns
+    attributes: { label: Namespace, placeholder: "ai.example" }
+    validations: { required: true }
+  - type: textarea
+    id: fields
+    attributes: { label: Fields, description: "What the extension adds and why the core can't say it yet." }
+    validations: { required: true }
+  - type: input
+    id: owner
+    attributes: { label: Owner, description: "GitHub user or organization that controls the namespace." }
+    validations: { required: true }

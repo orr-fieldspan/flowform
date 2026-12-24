@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flowform Open Process Spec</title>
+<meta name="claude:search" content="A draft open standard for describing agentic business processes, where people, AI agents, models, software and data share work. The page shows the layered architecture, the core model, conformance levels and profiles, how each stakeholder reads and communicates through the same file, sealed internals, mappings to BPMN, MCP, A2A and OpenTelemetry, a worked example, governance and roadmap. Like OpenAPI or BPMN, but for AI agent processes.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f3,#121211);--card:light-dark(#fff,#1b1b19);--ink:light-dark(#151514,#eeede9);--mute:light-dark(#5f5d57,#a8a59e);--line:light-dark(#e3e2dd,#2e2d2a);--floor:light-dark(#efeee9,#1c1c1a);--coral:#e8603c;--mag:#c0267a;--vio:#6d4bd8;--teal:#0f766e;--amb:#d99a00;--slate:#475569}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}html{scroll-padding-top:72px}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(4vw,16px)}.alt{background:var(--floor)}
+.in{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(36px,5vw,52px);line-height:1.03;margin:0 0 14px;font-weight:800;letter-spacing:-.025em}
+h2{font-size:clamp(26px,3vw,34px);line-height:1.08;margin:0 0 8px;font-weight:800;letter-spacing:-.015em}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 10px}.mute{color:var(--mute)}.lede{font-size:18px;color:var(--mute);max-width:60ch}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;background:light-dark(#fde7df,#3a1d14);color:light-dark(#9a3412,#f7a98f);margin-bottom:14px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:36px;align-items:center}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px}
+svg{display:block;width:100%;height:auto}svg text{font-family:"Hanken Grotesk",system-ui,sans-serif}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(4vw,16px);border-block:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:5}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:99px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--floor)}
+@media(max-width:900px){nav.scroll{position:static}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card ul{margin:6px 0 0;padding-left:18px}.card li{margin:3px 0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.bars{display:grid;gap:14px;margin-top:22px}
+.bar{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:14px;align-items:center}
+.track{position:relative;height:34px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.track i{position:absolute;inset:0 auto 0 0;display:block}
+.track .a{background:light-dark(#d9d7d0,#3a3935)}.track .b{background:var(--coral);opacity:.9;height:50%;top:50%}
+.track span{position:absolute;right:10px;top:7px;font-size:14px;font-weight:700}
+.bar small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:12px}
+.sw{display:inline-block;width:22px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);border-radius:14px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;background:var(--floor)}
+pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;overflow-x:auto}
+.code{position:relative}.copy{position:absolute;top:8px;right:8px;font:600 13px "Hanken Grotesk",sans-serif;min-height:36px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--floor);color:var(--ink);cursor:pointer}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:18px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;margin-top:22px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}
+.steps div{padding:16px;border-right:1px solid var(--line)}.steps b{display:block;color:var(--coral);font-size:14px}
+.big{font-size:clamp(28px,3.4vw,40px);font-weight:800;line-height:1}
+.k{color:light-dark(#3341d6,#9aa4ff)}.s{color:light-dark(#b4501b,#f0a070)}.c{color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,1fr)}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header class="band"><div class="in hero">
+<div>
+<span class="tag">v0.0.1 · 17 Dec 2026 · first public draft</span>
+<h1>Flowform: one open file for how humans and AI agents work together</h1>
+<p class="lede">OpenAPI says what an API is. Flowform says what an agentic process is: who does the work, how it flows, what each agent may do alone, how we know it works, and what it costs. It sits above MCP, A2A and OpenTelemetry and points at them, never redefines them.</p>
+<p><b>Committee verdict:</b> it is a shared language between the stakeholders of a process: vendors, operators, consultants, staff, auditors and customers each read it at their own depth. Vendors keep internals sealed; every change reaches the others as a visual process diff, and every reviewer's adoption score rose.</p>
+</div>
+<div class="stage"><svg viewBox="0 0 560 440" role="img" aria-label="Four stacked layers: core, profiles, bindings, extensions, with adopters around">
+<defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#e8603c"/><stop offset="1" stop-color="#f08a63"/></linearGradient></defs>
+<g id="stack"></g>
+<g font-size="13" fill="var(--mute)">
+<text x="20" y="40">Agent platforms</text><text x="20" y="58">Agent builders</text><text x="20" y="76">Tool vendors</text>
+<text x="452" y="40">Banks</text><text x="452" y="58">Health funds</text><text x="452" y="76">Regulators</text>
+<text x="20" y="398">AI consultants · SMBs</text><text x="400" y="398">Any conforming tool</text>
+</g>
+<g stroke="var(--coral)" stroke-width="3" fill="none" stroke-linecap="round"><path d="M110 60 C160 60 170 95 200 112"/><path d="M445 60 C400 60 385 95 360 112"/><path d="M110 380 C160 380 170 350 205 330"/><path d="M445 380 C400 380 380 350 355 330"/></g>
+</svg></div>
+</div></header>
+
+<nav class="scroll"><a href="#review">Review</a><a href="#model">Model</a><a href="#deal">Stakeholders</a><a href="#levels">Levels</a><a href="#map">Standards</a><a href="#example">Example</a><a href="#gov">Governance</a><a href="#next">Next</a></nav>
+
+<section class="band alt" id="review"><div class="in">
+<h2>Two review rounds doubled willingness to adopt</h2>
+<p class="mute">Four reviewers role-played adopters and scored each draft 0 to 10 for "would adopt". Round 2 left five issues; 0.3 fixes all five but has not been re-scored yet.</p>
+<div class="bars" id="bars"></div>
+<div class="legend"><span><i class="sw" style="background:light-dark(#d9d7d0,#3a3935)"></i>Draft 0.1</span><span><i class="sw" style="background:var(--coral)"></i>Draft 0.2</span></div>
+<p class="mute" style="margin-top:12px;font-size:14px">Role-played reviews by AI reviewers, not statements by any company.</p>
+</div></section>
+
+<section class="band" id="model"><div class="in">
+<h2>A small core every process shares, from a 3-person bakery to a bank</h2>
+<p class="mute">Profiles add required fields for a context. Bindings point at runtime twins. Vendor extensions keep what is proprietary.</p>
+<div class="grid" id="layers"></div>
+</div></section>
+
+<section class="band alt" id="deal"><div class="in">
+<h2>It is a shared language between everyone with a stake in the process</h2>
+<p class="mute">The same file is read by people who build, run, improve, check, work beside and are served by the agents. Each sees the depth they need, and talks to the others through the file, not around it.</p>
+<div class="wrap" style="margin-top:18px"><table class="stack"><thead><tr><th>Stakeholder</th><th>Needs to know</th><th>Sees</th><th>Sends to others</th></tr></thead><tbody id="sk"></tbody></table></div>
+<div class="two">
+<div class="card"><h3><span class="dot" style="background:var(--slate)"></span>Day to day: share behaviour, keep the recipe</h3><p>Every section is public, partner or sealed. A vendor may seal journey logic, supervisors and costs (a reference plus a hash). Everyone else still gets the map, signed releases, test results and traces checked against the design.</p></div>
+<div class="card"><h3><span class="dot" style="background:var(--coral)"></span>Changes travel as diffs</h3><p>A vendor release, a consultant's to-be, an operator's new limit and an auditor's required fix all arrive the same way: a change to the file that every stakeholder sees as a before/after process picture, reviewed and approved like a pull request.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="levels"><div class="in">
+<h2>Three technical levels, five profiles, one claim string</h2>
+<p class="mute">Example claim: <b>"Flowform 1.x L3 + Assurance + CX, certified"</b>. Levels measure how much is bound and proven; profiles say which context's fields are complete.</p>
+<div class="steps" id="lv"></div>
+<div class="wrap" style="margin-top:18px"><table class="stack"><thead><tr><th>Profile</th><th>For</th><th>Adds required</th></tr></thead><tbody id="pf"></tbody></table></div>
+</div></section>
+
+<section class="band alt" id="map"><div class="in">
+<h2>Binds to the standards that exist, fills the gap none covers</h2>
+<p class="mute">Nobody models the organisation and its agents together, with autonomy, oversight, evidence and a notation. That is the white space.</p>
+<div class="wrap" style="margin-top:18px"><table class="stack"><thead><tr><th>Standard</th><th>What it covers</th><th>Flowform relation</th></tr></thead><tbody id="mp"></tbody></table></div>
+</div></section>
+
+<section class="band" id="example"><div class="in">
+<h2>One returns agent, written once, read by any tool</h2>
+<p class="mute">Canonical JSON or YAML (JSON Schema 2020-12) and the .flow text syntax, lossless for the core. Sample company and URLs.</p>
+<div class="two">
+<div class="code"><button class="copy" data-t="y">Copy</button><pre id="y"><span class="k">flowform:</span> 0.0.1
+<span class="k">id:</span> acme.returns
+<span class="k">version:</span> 14
+<span class="k">profiles:</span> [cx, assurance]
+<span class="k">assurance:</span> { owner: role:cx_head, risk_class: limited,
+  ai_act_role: deployer, dora_critical: false }
+<span class="k">participants:</span>
+  helper: { kind: agent, card: https://agents.acme.example/helper.json, route: r1 }
+  r1:     { kind: route, rules: [{ when: <span class="s">"locale=he"</span>, model: m_he }], fallback: [m_main] }
+  guard:  { kind: supervisor, scope: [refund], verdicts: [block, escalate] }
+  oms:    { kind: system, interface: mcp, binding: { mcp: { server: oms, tool: refund } } }
+  tier2:  { kind: role, authority: [stop] }
+<span class="k">procedures:</span>
+  returns:
+    goal: <span class="s">"Resolve a return within policy"</span>
+    instructions: { sealed: sha256:9f2c… }
+    action_limits: [{ action: oms.refund, max: <span class="s">"200 EUR"</span>, per: case,
+                      else: tier2, report: log }]
+    steps:
+      - { id: find,  type: do,   mode: reasoning, by: helper, ct: PT40S }
+      - { id: check, type: gate, mode: deterministic, rule: window_30d,
+          branches: { ok: pay, late: h_late } }
+      - { id: pay,   type: do,   mode: reasoning, by: helper, verify: rule }
+<span class="k">handoffs:</span>  { h_late: { to: tier2, triggers: [rule:window_30d, customer_asks], warm: true } }
+<span class="k">disclosure:</span> { first_contact: { en: <span class="s">"I'm an AI assistant"</span> } }
+<span class="k">outcomes:</span> { resolved: { predicate: <span class="s">"oms.case.status == 'closed' and no handoff"</span>,
+             window: P7D, unit: case } }
+<span class="k">evals:</span>    [evals/late-return.tau.json]
+<span class="k">release:</span>  { id: r-2026-12-17, hash: sha256:51ab…,
+            evals_passed: [late-return@pass^4=0.92], approver: role:cx_head }</pre></div>
+<div>
+<div class="code"><button class="copy" data-t="t">Copy</button><pre id="t"><span class="k">agent</span> helper <span class="s">"Returns helper"</span> route: r1
+<span class="k">supervisor</span> guard <span class="s">"Refund guard"</span> scope: refund
+<span class="k">system</span> oms <span class="s">"Order system"</span> interface: mcp
+<span class="k">role</span> tier2 <span class="s">"Tier 2"</span> authority: stop
+helper reads oms <span class="s">"order"</span>
+helper -> oms <span class="s">"refund ≤ 200 EUR"</span> report: log
+guard checks helper
+helper escalate tier2 <span class="s">"late return"</span> warm</pre></div>
+<div class="card" style="margin-top:14px"><h3>What a validator rejects here</h3><ul><li>A customer-facing action with <code>report: none</code></li><li>No AI disclosure at first contact</li><li>An oversight role without stop authority</li><li>An unpinned model or a route without fallback</li><li>A number without a source, under the Improvement profile</li></ul></div>
+</div></div>
+</div></section>
+
+<section class="band alt" id="gov"><div class="in">
+<h2>Neutral from day one, or vendors won't sit at the table</h2>
+<div class="grid" id="gv"></div>
+</div></section>
+
+<section class="band" id="next"><div class="in">
+<h2>Road to 1.0 in four quarters</h2>
+<div class="steps" id="rm"></div>
+<p class="mute" style="margin-top:16px">Open questions for the committee: whether the eval format adopts tau-bench as is; how OTel GenAI's still-experimental names are pinned. Full text: SPEC.md and docs/research.md in this repository.</p>
+</div></section>
+
+<script>{
+const $=i=>document.getElementById(i);
+const st=[["Extensions","ai.vendor/* · com.vendor/*","#475569"],["Bindings","MCP · A2A · OpenAPI · OTel · Agent Spec · tau-bench","#0f766e"],["Profiles","CX · Voice · Locale · Assurance · Improvement","#6d4bd8"],["Core","participants · work · procedures · control · evidence · releases","url(#g1)"]];
+$('stack').innerHTML=st.map((s,i)=>{const y=110+i*58,x=150,w=260,d=40;return `<g><path d="M${x} ${y+d/2} L${x+w/2} ${y} L${x+w} ${y+d/2} L${x+w/2} ${y+d} Z" fill="${s[2]}" opacity="${i==3?1:.9}"/><path d="M${x} ${y+d/2} L${x+w/2} ${y+d} L${x+w/2} ${y+d+14} L${x} ${y+d/2+14} Z" fill="${s[2]}" opacity=".55"/><path d="M${x+w} ${y+d/2} L${x+w/2} ${y+d} L${x+w/2} ${y+d+14} L${x+w} ${y+d/2+14} Z" fill="${s[2]}" opacity=".75"/><text x="${x+w/2}" y="${y+d/2+5}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">${s[0]}</text></g>`}).join('')+`<text x="280" y="430" text-anchor="middle" font-size="12.5" fill="var(--mute)">${st[3][1]}</text>`;
+const rv=[["Incumbent CX agent platform",2,5,"Will export and take a steering seat. Left: how much of its internals partners may see."],["Challenger CX agent platform",4,7,"Will co-sponsor and ship the first import/export. Left: Locale and Voice need schemas, not just names."],["AI consultant",2,6,"Usable in workshops. Left: per-step time and cost (restored in 0.3)."],["EU bank buyer",2,5,"Will pilot Assurance. Left: certification must be real."]];
+$('bars').innerHTML=rv.map(r=>`<div class="bar"><div><b>${r[0]}</b><small>${r[1]} → ${r[2]} of 10</small></div><div><div class="track"><i class="a" style="width:${r[1]*10}%;height:50%"></i><i class="b" style="width:${r[2]*10}%"></i><span>${r[2]}</span></div><small style="margin-top:4px">${r[3]}</small></div></div>`).join('');
+const ly=[["#e8603c","Participants","person, role with dated holders and stop authority, agent, model, route (multi-model with fallback), supervisor, system with interface type, store, knowledge, external, resource, zone (control vs data plane, key holder)."],["#d99a00","Work","work item and unit, bill of materials with ranges, triggers (event, schedule, pool), money edges for revenue and commission."],["#0f766e","Procedures, steps, gates and reviews","journey or SOP as goal + instructions + conditions + tools; steps only where order matters: do, move, wait, store. <b>Gates</b> stop the flow: decision (branch on a rule or model), approval (a named role signs before an action), release (tests must pass before a change goes live). <b>Reviews</b> check work: automated check (rule), model judge (rubric, threshold), human review (sign-off, four-eyes, sampling rate). Each step has mode, verify, status (incl. absent), timeout and defect severity."],["#6d4bd8","Control","policies in three tiers (instruction, coded rule, supervisor), per-action limits with report duty, typed handoffs, AI disclosure per locale, oversight with kill switch."],["#c0267a","Evidence","tau-bench-style evals with k trials, contract-grade outcomes, telemetry contract carrying release hash and rule ids, design-vs-observed check."],["#475569","Releases and states","immutable signed releases (model swap = new release), as-is and to-be states with kaizen, values that can be ~approximate, ranges or unknown, with sources."]];
+$('layers').innerHTML=ly.map(l=>`<div class="card"><h3><span class="dot" style="background:${l[0]}"></span>${l[1]}</h3><p class="mute" style="margin:0">${l[2]}</p></div>`).join('');
+const sk=[["Vendor","what the agent must do","its own internals, everyone's map","releases, test results, change diffs"],["Operator (buyer)","what runs and whether it works","map, behaviour evidence, outcomes","policies, limits, approvals"],["Consultant","where time and money go","as-is and to-be, numbers with sources","improvement proposals as diffs"],["Frontline staff","when work comes to them and why","their steps, handoffs with context","feedback, escalations, overrides"],["Auditor or regulator","who decided, who could stop it","oversight points, logs, Assurance fields","findings, required changes"],["End customer","that an AI is involved and how to reach a person","disclosure, handoff path","requests, complaints"]];
+$('sk').innerHTML=sk.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+const lv=[["L1 Map","Structure and flow, schema-valid. Tools render map, value-stream and diff views."],["L2 Contract","Bindings, typed policies, handoffs, releases. Sealed internals allowed. Export without loss of core."],["L3 Evidence","Evals, outcomes, telemetry contract. Tools run evals and check traces against design."]];
+$('lv').innerHTML=lv.map(l=>`<div><b>${l[0]}</b>${l[1]}</div>`).join('');
+const pf=[["CX Agent","contact-centre agents","procedures, handoffs, disclosure, evals, outcomes"],["Voice","phone agents","latency budget, barge-in, DTMF, recording consent, warm transfer, audio fixtures"],["Locale","multilingual agents","BCP 47 tags, dialect, code-switching, right-to-left text, per-locale evals"],["Assurance","regulated buyers","owner, risk class, AI Act role, DORA criticality, subprocessor chain, data lineage, signed releases, incident hooks, validator rules"],["Improvement","consultants and SMBs","as-is and to-be, kaizen, units, sourced values, value-stream and bottleneck views"]];
+$('pf').innerHTML=pf.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+const mp=[["BPMN 2.0","flow, gateways, lanes; no agents","import and export profile"],["CMMN","cases without fixed order","model for procedures without steps"],["ArchiMate","enterprise structure","structure layer exports to it"],["MCP","agent to tool","tool binding; system interface: mcp"],["A2A v1.0","agent to agent","agent card reference; handoffs map to A2A tasks"],["OpenTelemetry GenAI","runtime traces","telemetry contract binds step ids to spans"],["Open Agent Spec","runtime agent config","agent internals embed or export"],["OpenAPI and Arazzo","APIs and call sequences","system operations and deterministic sub-flows"],["tau-bench","agent evals","the eval format's base"],["EU AI Act, DORA, ISO 42001, NIST AI RMF","obligations","Assurance profile fields and validator rules"],["Vendor formats","Agent Script, Decagon AOPs, Fin Procedures, ElevenLabs workflows, CX Agent Studio","import profiles with declared loss, round-trip tested"]];
+$('mp').innerHTML=mp.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+const gv=[["Licence","Spec CC-BY 4.0, schemas and tools Apache-2.0, patent non-assert (OWFa 1.0)."],["Seats","Vendors, buyers, consultants, independents. One seat per company; vendors together at most 40%."],["Extensions","Vendors own their namespaces forever. Core gains an equivalent field only after two independent implementations."],["Change","Proposals as pull requests with a sponsor. SemVer, per-element stability, 12-month deprecation."],["Proof","Open conformance suite now; third-party certification from 1.0."],["Home","Submit to the Linux Foundation's Agentic AI Foundation, beside MCP and A2A, once two implementations pass."]];
+$('gv').innerHTML=gv.map(g=>`<div class="card"><h3>${g[0]}</h3><p class="mute" style="margin:0">${g[1]}</p></div>`).join('');
+const rm=[["Q1 2027","0.4 schema, validator, renderer; import Agent Script and tau-bench"],["Q2 2027","CX, Voice and Locale profiles; first vendor exporter"],["Q3 2027","Assurance profile with a bank pilot; conformance suite"],["Q4 2027","1.0 and foundation submission"]];
+$('rm').innerHTML=rm.map(r=>`<div><b>${r[0]}</b>${r[1]}</div>`).join('');
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($(b.dataset.t).textContent);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}}));
+}</script>
+</body></html>

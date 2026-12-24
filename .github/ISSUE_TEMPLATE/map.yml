@@ -1,0 +1,21 @@
+name: Share a process map
+description: Add a real or realistic workflow, human or AI, to the examples.
+labels: [example]
+body:
+  - type: textarea
+    id: process
+    attributes: { label: The process, description: "What it does, who works on it (people, agents, software), and what you want the map to show." }
+    validations: { required: true }
+  - type: textarea
+    id: map
+    attributes: { label: Draft map, description: "Optional. Paste .flow or YAML. Use made-up names.", render: text }
+  - type: textarea
+    id: gaps
+    attributes: { label: What Flowform could not say, description: "Anything you had to bend or leave out. These become proposals." }
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This contains no client names, personal data or secrets.
+          required: true

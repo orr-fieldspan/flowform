@@ -1,0 +1,26 @@
+flowform: 0.0.1
+id: acme.returns
+version: 14
+profiles: [cx, assurance]
+assurance: { owner: role:cx_head, risk_class: limited, ai_act_role: deployer, dora_critical: false }
+zones: { eu: { kind: vendor, region: eu-west, data_plane: customer, keys: customer } }
+participants:
+  helper:  { kind: agent, card: https://agents.acme.example/helper.json, route: r1 }
+  r1:      { kind: route, rules: [{ when: "locale=he", model: m_he }], fallback: [m_main] }
+  guard:   { kind: supervisor, scope: [refund], verdicts: [block, escalate] }
+  oms:     { kind: system, interface: mcp, binding: { mcp: { server: oms, tool: refund } } }
+  tier2:   { kind: role, authority: [stop], holders: [{ who: dana, from: "2026-01-01" }] }
+procedures:
+  returns:
+    goal: "Resolve a return within policy"
+    instructions: { sealed: sha256:9f2c... }
+    action_limits: [{ action: oms.refund, max: "200 EUR", per: case, else: tier2, report: log }]
+    steps:
+      - { id: find,  type: do,   mode: reasoning, by: helper, ct: PT40S }
+      - { id: check, type: gate, kind: decision, mode: deterministic, rule: window_30d, branches: { ok: pay, late: h_late } }
+      - { id: pay,   type: do,   mode: reasoning, by: helper, verify: rule }
+handoffs:  { h_late: { to: tier2, triggers: [rule:window_30d, customer_asks], warm: true } }
+disclosure: { first_contact: { en: "I'm an AI assistant", he: "אני עוזר דיגיטלי" } }
+outcomes:  { resolved: { predicate: "oms.case.status == 'closed' and no handoff", window: P7D, unit: case } }
+evals:     [evals/late-return.tau.json]
+release:   { id: r-2026-12-17, hash: sha256:51ab..., evals_passed: [late-return@pass^4=0.92], approver: role:cx_head }
