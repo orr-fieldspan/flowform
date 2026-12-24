@@ -43,7 +43,7 @@ draft reads register  "totals"
 draft -> write        "draft"
 write -> sign         "report"
 sign -> send          "signed"
-send -> reply
+send -> reply         "sent report"
 reply -> done         "no"    p: 75%?  # target: the rest
 reply -> answer       "yes"   p: 25%?  # target: one in four, as numbers come from one register
 answer -> done

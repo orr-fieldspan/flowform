@@ -1,6 +1,8 @@
 Hi Ayesha,
 
-Thank you both for the call, banner noises and all. I've attached how I understood a file's journey to the press, plus a gentle suggestion: warn customers at upload, write your print rules down, and send proofs with a tick list and one reminder.
+Thank you both for the call, banner noises and all. Here is how I understood it, with a picture attached. A file arrives and you check it. In four out of ten something is wrong: you fix the small things and ask the customer for a better picture when you can't. You email a proof, wait about a day and a half, and a third of them want a change and get a new proof. Then it goes to the press.
+
+A gentle suggestion to go with it: warn customers at upload, write your print rules down, and send proofs with a tick list and one reminder.
 
 I've left the two or three yearly reprints as a small note on the map.
 

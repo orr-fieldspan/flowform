@@ -36,7 +36,7 @@ store     sheet   "Excel sheet"              at: 2,1  role: a line when remember
 report starts ask
 ask -> photo     "questions"
 ask writes chat
-photo -> cost
+photo -> cost    "photo, details"
 cost -> write    "yes"  p: 33%   # "One in three, about"
 cost -> book     "no"   p: 67%   # the rest
 write -> approve "photo, likely cost"
@@ -45,7 +45,7 @@ book reads memory
 book writes sheet
 book -> visit    "booking"
 visit back book  "nobody home"  p: 20%   # "One time in five nobody's home. Then I'm booking it again."
-visit -> again
+visit -> again   "repair done"
 again -> fixed   "no"   p: unknown
 again -> repeat  "yes"  p: unknown   # "No idea." / "We've never counted it."
 

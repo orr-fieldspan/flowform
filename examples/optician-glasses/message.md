@@ -1,6 +1,8 @@
 Hi Hannelie,
 
-Thank you both for the chat by the kettle. I've drawn how a pair of glasses gets from frame to face, plus a few ideas: type each order once, warn on odd numbers, and text people when they're ready. Could you check these for me?
+Thank you both for the chat by the kettle. Here is how I understood it, with a picture attached. Someone picks a frame, Kofi measures and takes the money, and the order is typed twice, for the lab and for your system. About eight days later the lenses are back and get checked, Kofi rings the customer, and about four days after that the glasses are fitted. Some are never collected.
+
+A few ideas to go with it: type each order once, warn on odd numbers, and text people when they're ready. Could you check these for me?
 
 1. Roughly how many new pairs end up in the drawer each month?
 2. Can the lab's website or your system pass an order across, or warn on odd numbers?

@@ -1,6 +1,8 @@
 Hi Sunniva,
 
-Thank you for talking me through it, door and all. I've drawn a repair as I understood it, plus one idea: a photo of the worn part and an Approve button, with a call still there for anyone who wants one.
+Thank you for talking me through it, door and all. Here is how I understood it, with a picture attached. You take in the car, about three hours later a mechanic looks at it, and you write the estimate. Then it takes about five hours to get a yes on the phone. You order the parts, the repair is done the next morning, and you hand the car back. One time in six they find something else halfway, and you ring all over again.
+
+One idea to go with it: a photo of the worn part and an Approve button, with a call still there for anyone who wants one.
 
 Could you check a few things for me?
 

@@ -17,12 +17,12 @@ trigger   ask     "Member asks to cancel"  at: 0,0  role: by email, or at the de
 step      take    "Take the request"       at: 1,0  by: desk  role: "the form now offers a freeze and asks why"
 gate      mind    "Changes their mind?"    at: 2,0
 end       stays   "Member stays"           at: 3,0  status: aside
-end       frozen  "Membership frozen"      at: 3,1  status: done   role: the desk sets it up
 
 step      proc    "Process the cancellation" at: 0,2  by: lead  wait: until mon  ct: 8m?  role: "also sets the date the payment stops"   # 7m today; about a minute more for the date
 step      stop    "Stop the payment"       at: 1,2  by: timer  wait: ~26.5d?  role: on the date set, after 30 days' notice
 gate      charged "Charged once more?"     at: 2,2
 end       gone    "Membership ends"        at: 3,2  status: done
+end       frozen  "Membership frozen"      at: 3,1  status: done   role: the desk sets it up
 step      refund  "Call and refund"        at: 3,3  by: lead  ct: 15m  role: "when the member rings, upset"  # "the call and the refund together, fifteen minutes"
 end       refunded "Refunded, member gone" at: 4,3  status: done
 
@@ -36,7 +36,7 @@ system    pay     "Payment system"         at: 2,3  icon: cloud  role: not linke
 ask starts take
 take writes tray    "form, or email"
 take calls reply    "emails"
-take -> mind
+take -> mind        "form"
 mind -> proc        "no"          p: ~85%?
 mind -> stays       "yes"         p: ~10%?   # as today
 mind -> frozen      "freezes"     p: ~5%?    # target: 3 of the 60; nobody has counted
@@ -44,7 +44,7 @@ proc reads tray
 proc calls booking  "arrears?"
 proc calls pay      "stop date"
 proc -> stop        "confirmed"
-stop -> charged
+stop -> charged     "stopped payment"
 charged -> gone     "no"          p: ~98%?
 charged -> refund   "yes"         p: ~2%?    # target, from about 9%: a date can still be typed wrong
 refund -> refunded

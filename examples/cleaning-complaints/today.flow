@@ -32,12 +32,12 @@ find reads rota       "who was on"
 find -> visit         "cleaner's name"
 visit -> talk         "what was seen"
 talk -> redo          "do it again"
-redo -> money
+redo -> money         "clean again"
 money -> told         "no"    p: ~90%
 money -> credit       "yes"   p: ~10%     # "Two or three a month want something off the invoice", of about 25
 credit reads memory
 credit reads opmem
-credit -> told
+credit -> told        "amount off"
 told -> closed        "yes"   p: 52%?     # the rest of the 25, about 13
 told -> unsaid        "no"    p: 48%?     # "maybe twelve never hear from us again about it", of about 25
 

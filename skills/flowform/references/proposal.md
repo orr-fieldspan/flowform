@@ -1,6 +1,6 @@
 # The proposal
 
-The proposal is today's map with a few things changed. The owner should see their own business, better, not somebody else's software.
+The proposal is today's map with a few things changed. The owner should see their own business, better, not somebody else's software. Follow the same piece of work along the same path: they should be able to say where it moves faster now, and who has it at each point.
 
 ## Where to look, in this order
 1. **What is dropped.** Runs that just stop are money already paid for and lost. Following up is cheap and rarely argued with.

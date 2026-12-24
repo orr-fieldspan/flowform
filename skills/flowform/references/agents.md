@@ -1,6 +1,11 @@
 # AI agents: one job each
 
-- [A job, not a product](#a-job-not-a-product) · [Finding the jobs](#finding-the-jobs) · [Where the facts are](#where-the-facts-are) · [Shapes that work](#shapes-that-work) · [What it costs](#what-it-costs) · [When not to split](#when-not-to-split) · [Reading your own job off a map](#reading-your-own-job-off-a-map)
+- [Start from the work](#start-from-the-work) · [A job, not a product](#a-job-not-a-product) · [Finding the jobs](#finding-the-jobs) · [Where the facts are](#where-the-facts-are) · [Shapes that work](#shapes-that-work) · [What it costs](#what-it-costs) · [When not to split](#when-not-to-split) · [Reading your own job off a map](#reading-your-own-job-off-a-map)
+
+## Start from the work
+A team of agents is mostly described as a list: this one does this, that one does that, and here is what they are connected to. Do not draw the list. It shows a dozen boxes with lines between them, and nobody can tell from it what happens to a bug between the report and the fix.
+
+Take **one thing that goes through**, such as one bug, one mail or one clip, and follow it: what is it when it comes in, who has it first, what do they turn it into, who gets that, where does it wait for a person, where is it sent back, how does it end? "Report, then cause, then change, then remarks, then merged change" is the spine of the map, written on the arrows from step to step. The agents come second, as the ones who do the steps, and their tools and models last.
 
 ## A job, not a product
 Three things get mixed up when people talk about AI:
@@ -75,13 +80,15 @@ review -> merge      "change, remarks"
 ```
 **Sort first, cheaply.** One agent only sorts, on a small model. What it is unsure of goes to a person, and the way there is on the map with its share.
 
-**Someone conducts.** When one agent decides who works next, that is a job too: "Shift planner". It `runs` the steps of the others and stays in charge, so every result comes back to it; `->` hands the work over for good. An agent that runs several steps stands in the middle of the picture, with the others around it. That suits a map of the team itself. On a map of the business, let it do one step and hand on.
+**Someone conducts.** When one agent decides who works next, that is a job too: "Shift planner". Give it the step where it decides, and let the work move on from there:
 ```
-planner runs find   "report"
-find -> planner     "cause"
-planner runs fix    "cause"
-fix -> planner      "change"
+step  plan  "Pick the next bug"  by: planner
+plan -> find   "one bug"
+find -> fix    "cause"
+fix -> review  "change"
 ```
+`planner runs find` says that the planner starts that step and stays in charge. The picture then puts the planner in the middle and the others around it, which shows who commands whom and not how a bug moves. Keep it for the rare map where that is the question.
+
 **Many at a time.** Five copies that each read one contract are one job: one agent, one step, with `times: 5  parallel: 5`.
 
 **A rule stays a rule.** "Send after three days", "refuse above 200 euros", "format as JSON" need no judgement. That is a `system`, also when a language model happens to run it.

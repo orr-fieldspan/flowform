@@ -33,7 +33,7 @@ sick starts call
 call reads book        "which visits"
 call -> ring           "visits to fill"
 ring reads memory      "who to ask"
-ring -> found
+ring -> found          "carers' answers"
 found -> swap          "yes"                 p: ~90%      # the other thirty-six of the forty
 found -> safe          "no"                  p: ~10%      # "In time? Maybe four out of the forty"
 swap -> covered

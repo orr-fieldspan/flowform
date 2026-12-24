@@ -1,6 +1,8 @@
 Hi Aoife,
 
-Thanks for giving up your soup break. I've drawn how a cancelled slot gets filled, using your October tally (13 filled, 22 empty), plus one idea: one text to everyone who fits, first yes gets it.
+Thanks for giving up your soup break. Here is how I understood it, with a picture attached. A patient cancels, you ring down the waiting list between everything else at the desk, and when somebody takes the slot you rebook them and cross them off. Going by your October tally, 13 slots were filled and 22 stayed empty.
+
+One idea to go with it: one text to everyone who fits, first yes gets it.
 
 Could you tell me:
 

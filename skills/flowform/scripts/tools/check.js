@@ -40,7 +40,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     }
     if (k === 'status') oneOf(k, v, VALUES.status[x.kind], x); else if (k === 'step') { oneOf(k, v, VALUES.step, x); if (VALUES.step.includes(v)) { const to = `review: ${v === 'check' ? 'rule' : 'human'}`; warn(`"step: ${v}" is an older spelling; write ${to}`, x, value(x, 'step', v, to)); } } else if (VALUES[k]) oneOf(k, v, VALUES[k], x);
     if (k === 'on' && !g.zones.some(z => z.id === v)) { const n = W.near(v, g.zones.map(z => z.id)); err(`on: ${v} names no zone; ${n ? `did you mean ${n}?` : 'add a line for it'}`, x, n ? value(x, 'on', v, `on: ${n}`) : rows.length && /^\w+$/.test(v) ? { after: 0, new: `zone ${v} "${v}" kind: cloud` } : undefined); }
-    if (k === 'icon' && icons && !icons.includes(v)) { const n = W.near(v, icons); err(`there is no icon called ${v}; ${n ? `did you mean ${n}?` : `use ${list(icons)}, or initials: AB`}`, x, n && value(x, 'icon', v, `icon: ${n}`)); }
+    if (k === 'icon' && icons && !icons.includes(v)) { const n = W.near(v, icons); err(`there is no icon called ${v}; ${n ? `did you mean ${n}?` : `use ${list(icons.slice(0, 30))}${icons.length > 30 ? ', a product such as gmail' : ''}, or initials: AB`}`, x, n && value(x, 'icon', v, `icon: ${n}`)); }
     if (k === 'image' && !/^(https:\/\/|data:image\/)/i.test(v)) err('image: takes an address that starts with https://, or a data:image', x);
   }
   g.zones.forEach((z, i) => { if (g.zones.findIndex(q => q.id === z.id) < i) err(`zone ${z.id} is declared twice`, z); });

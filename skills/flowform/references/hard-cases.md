@@ -1,6 +1,6 @@
 # Awkward cases, and how to map them
 
-Look for the heading that matches; there is no need to read it all.
+Look for the heading that matches; there is no need to read it all. When nothing fits, go back to the one piece of work: where is it now, and what has it become?
 
 - [Several processes in one call](#several-processes-in-one-call) · [Batches](#batches) · [A pile](#a-pile) · [Things done side by side](#things-done-side-by-side) · [Done again and again](#done-again-and-again) · [The second round is shorter](#the-second-round-is-shorter) · [Several ways in](#several-ways-in) · [It depends](#it-depends) · [Two people, two stories](#two-people-two-stories) · [The rule and what really happens](#the-rule-and-what-really-happens) · [Busy season](#busy-season) · [Time that is not clear](#time-that-is-not-clear) · [The steps and the total do not match](#the-steps-and-the-total-do-not-match) · [Shares that are not clear](#shares-that-are-not-clear) · [Shares count from the gate](#shares-count-from-the-gate) · [Nobody checks how it ended](#nobody-checks-how-it-ended) · [Called off at any time](#called-off-at-any-time) · [Waiting for the outside world](#waiting-for-the-outside-world) · ["Where is it?"](#where-is-it) · [Phone calls and interruptions](#phone-calls-and-interruptions) · [Rules in someone's head](#rules-in-someones-head) · [Old tools and paper](#old-tools-and-paper) · [Fixed rules or AI](#fixed-rules-or-ai) · [One very big process](#one-very-big-process)
 

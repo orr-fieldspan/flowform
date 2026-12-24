@@ -16,7 +16,6 @@ step      estimate "Write the estimate"     at: 3,0  by: advisor  ct: ~20m      
 step      call     "Phone for the yes"      at: 4,0  by: advisor  wait: ~5h   ct: 10m     role: the car can block a lift    channel: phone   # "two goes, three goes"; "ten minutes"; "about five hours before I've got an answer"
 gate      reply    "Says yes?"              at: 5,0
 step      refit    "Bolt it back up"        at: 6,0  by: mech
-end       declined "Leaves unrepaired"      at: 6,1  status: done
 
 step      order    "Order the parts"        at: 0,2  by: advisor                          # "I order"
 step      repair   "Do the repair"          at: 1,2  by: mech     wait: ~16h  ct: 2h 30m  # "parts come next morning"; "two and a half"
@@ -24,6 +23,7 @@ gate      more     "Finds something else?"  at: 2,2
 step      again    "Ring them again"        at: 2,3  by: advisor  wait: ~5h?  ct: 10m?    channel: phone   # "Same game of hide and seek"; no times were given
 step      collect  "Hand the car back"      at: 3,2  by: advisor  ct: 10m                 role: ring or text, bill, key     # "Ten minutes"
 end       done     "Repaired and collected" at: 4,2  status: done
+end       declined "Leaves unrepaired"      at: 6,1  status: done
 
 # what they use, under the step that uses it
 store     book     "The book"               at: 1,1  role: cars for whoever is free  icon: doc
@@ -40,12 +40,12 @@ inspect -> estimate   "note or shout"
 estimate writes booking
 estimate -> call      "price"
 call writes sheet
-call -> reply
+call -> reply         "their answer"
 reply -> order        "yes"        p: ~87.5%   # the other 7 in 8
 reply -> refit        "no"         p: ~12.5%   # "One in eight, I'd say"
 refit -> declined     "as it was"
 order -> repair       "parts"
-repair -> more
+repair -> more        "opened-up car"
 more -> again         "yes"        p: ~17%     # "maybe one time in six"
 more -> collect       "no"         p: ~83%     # the other 5 in 6
 again -> collect      "finished car"

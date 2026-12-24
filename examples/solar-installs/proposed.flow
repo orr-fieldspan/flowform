@@ -53,7 +53,7 @@ proof reads rules      "what they want"
 proof -> order         "papers go off"
 order writes sheet     "stage in words, date"         # and at every later move, or the page goes stale
 order -> permit        "meanwhile"
-permit -> ok
+permit -> ok           "operator's answer"
 ok -> book             "no, permit's in"   p: 85%?
 ok -> fix              "yes"               p: 15%?    # target: fewer than today's one in four
 fix -> again           "what was missing"

@@ -11,7 +11,8 @@
   examples [words]                     finished maps of small businesses, by industry or kind of work; examples <name> prints one
 
   Add --json to look, story, read, confirm, numbers or examples for the same answer as data.
-  check, render and diff               the plain tools: check map.flow [--fix] (or - for a map from standard input) | render map.flow map.svg | diff old.flow new.flow folder */
+  language                             the whole language on one page: every kind, verb and key, with an example
+  check, render, diff, model           the plain tools: check map.flow [--fix] (or - for a map from standard input) | render map.flow map.svg | diff old.flow new.flow folder | model map.flow */
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const { TOOLS, library, tool } = require('./kit/where.js');
 const argv = process.argv.slice(2), cmd = argv.shift(), json = argv.includes('--json'), files = argv.filter(x => !x.startsWith('--'));
@@ -42,7 +43,7 @@ function look(file) {
   f.all.forEach(x => say(`  ${MARK[x.level]} ${x.line ? `line ${x.line}: ` : ''}${x.text}`));
   if (f.broken) { say(`\n  No picture yet: repair these lines first.${f.all.some(x => x.fix) ? ` "look ${file} --fix" makes the repairs that leave no doubt.` : ''}`); if (json) data({ map: file, title: g.title, ok: false, findings: f.all }); return fix; }
   const told = require('./kit/story.js'), tale = f.m.g.nodes.some(n => n.kind === 'step') ? told.story(f.m) : null, a = average(f.m.R);
-  if (tale) say(`\n${told.text({ ...tale, most_common: null, gaps: [] }).replace(/^(?=.)/gm, '  ')}`);
+  if (tale) say(`\n${told.text({ ...tale, takes: null, gaps: [] }).replace(/^(?=.)/gm, '  ')}`);
   if (a.ways.length) {
     const top = a.ways.slice().sort((x, y) => (y.share ?? 0) - (x.share ?? 0)).slice(0, 8), list = a.ways.length > 9 ? a.ways.filter(x => top.includes(x)) : a.ways, w = Math.max(...list.map(x => x.name.length), 18) + 3;
     say(`\n  ${pad(`Ways one ${g.unit || 'run'} can go`, w + 2)}${pad('share', 9)}${pad('start to end', 17)}people's work`);
@@ -98,6 +99,6 @@ try {
     if (r.status) { console.error(r.stderr.trim()); process.exit(r.status); }
     const page = files.find(f => /\.html?$/.test(f)) || files[1];
     console.log(`Page: ${path.resolve(page)}`); lookPage(page);
-  } else if (['read', 'check', 'render', 'diff'].includes(cmd)) process.exitCode = spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), cmd, ...argv], { stdio: 'inherit' }).status;
+  } else if (['read', 'check', 'render', 'diff', 'language', 'model'].includes(cmd)) process.exitCode = spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), cmd, ...argv], { stdio: 'inherit' }).status;
   else usage(cmd && !['help', '--help', '-h'].includes(cmd) ? 2 : 0);
 } catch (e) { console.error(e.message.replace(/^flowform: /, '')); process.exit(1); }

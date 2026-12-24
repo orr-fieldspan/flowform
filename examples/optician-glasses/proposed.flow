@@ -37,7 +37,7 @@ measure -> order "both eyes' numbers"
 order writes ours    "once"
 order calls labsite  "sent over"
 order reads eye
-order -> warn
+order -> warn    "typed order"
 warn -> look   "yes"  p: 10%?
 warn -> make   "no"   p: 90%?
 look -> make     "checked order"
@@ -45,7 +45,7 @@ make -> check        "lenses"
 check back make      "wrong"   p: 5%?
 check -> call    "right lenses"
 call -> chase    "not in yet"
-chase -> reach
+chase -> reach   "call or message"
 reach -> fit     "yes"  p: unknown
 reach -> drawer  "no"   p: unknown
 fit -> done

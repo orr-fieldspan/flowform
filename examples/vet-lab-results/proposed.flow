@@ -19,10 +19,10 @@ step      there   "Remind until it's read"   at: 2,0  by: results  mode: determi
 step      read    "Read the result"          at: 3,0  by: vet      wait: ~1d    ct: 5m   review: human  role: marks it fine or not; no text goes out before that
 gate      fine    "All fine?"                at: 4,0
 step      explain "Ring and explain"         at: 5,0  by: vet      wait: ~4h?   ct: 15m  role: at the end of the day
-end       known   "Result explained"         at: 5,1  status: done
 step      send    "Send the good news"       at: 0,2  by: results  channel: text message  mode: deterministic  role: one fixed text; the vet picks the next visit
 gate      got     "Did it arrive?"           at: 1,2
 end       told    "Good news told"           at: 2,2  status: done
+end       known   "Result explained"         at: 5,1  status: done
 step      ring    "Ring with the good news"  at: 1,3  by: nurse    wait: ~0.5d  ct: 6m   role: only if the text does not arrive
 
 # what they use
@@ -34,10 +34,10 @@ print writes results
 print -> there      "on the list"
 there -> read       "unread result"
 read reads rule
-read -> fine
+read -> fine        "vet's note"
 fine -> send        "fine"  p: ~70%
 fine -> explain     "no"    p: ~30%
-send -> got
+send -> got         "text message"
 got -> told         "yes"   p: 90%?
 got -> ring         "no"    p: 10%?
 ring -> told

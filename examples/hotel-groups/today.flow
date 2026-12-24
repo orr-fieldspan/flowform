@@ -33,7 +33,7 @@ price reads head       "good price or not"
 price -> offer         "price"
 offer writes booking   "rooms blocked"
 offer -> think         "offer, with a date"
-think -> reply
+think -> reply         "their answer"
 reply -> won           "yes"       p: 29%   # "Eight sign", 8 of 28
 reply -> lost          "no"        p: 21%   # "Six write and say no, thank you", 6 of 28
 reply -> silent        "nothing"   p: 50%   # "Nothing. Silence.": the other 14 of 28

@@ -32,7 +32,7 @@ file starts upload
 upload -> check "file"
 upload reads eye
 check reads eye
-check -> wrong
+check -> wrong "checked file"
 wrong -> proof "no"           p: 65%?      # target: the rest
 wrong -> kind  "yes"          p: 35%?      # target: a few are put right at upload; today "four in ten"
 kind -> askpic "bad picture"  p: unknown

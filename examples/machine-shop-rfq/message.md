@@ -1,6 +1,8 @@
 Hi Henrik,
 
-Thank you both for squeezing me in between the lathe and the broken collet. I've drawn how a drawing becomes an offer today (map.html), and a gentle change: Marisol looks first, turns down hopeless jobs from your list and asks for special steel that day, and quiet customers get two reminders. You still set every price. It may mean slightly more work overall, mostly Marisol's.
+Thank you both for squeezing me in between the lathe and the broken collet. Here is how I understood it, with a picture attached. A drawing comes in, Marisol saves it, and it lies about four days until you get to it. One in four needs a steel price from the supplier first. You work out the price, Marisol types up the offer, and about twelve of sixty become orders.
+
+A gentle change to go with it: Marisol looks first, turns down hopeless jobs from your list and asks for special steel that day, and quiet customers get two reminders. You still set every price. It may mean slightly more work overall, mostly Marisol's.
 
 Could you check:
 

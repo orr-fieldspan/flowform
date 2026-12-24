@@ -33,14 +33,14 @@ store     emails   "Old emails"            at: 5,1  role: searched by customer f
 # the way through
 ask starts save
 save -> look          "drawing"
-look -> special
+look -> special       "what it needs"
 special -> price      "normal steel"          p: ~75%   # the other 3 in 4
 special -> steel      "special steel"         p: ~25%   # "One in four, maybe."
 steel -> price        "steel price"
 price reads memory    "run time"
 price reads emails    "last price"
 price -> offer        "number on the printout"          # "I scribble it on the drawing printout and leave it on her keyboard."
-offer -> reply
+offer -> reply        "offer"
 reply -> won          "order"                 p: ~20%   # "about twelve become orders", of 60
 reply -> lost         "no, usually too slow"  p: ~25%   # "About fifteen write back and say no"; "too slow, already ordered"
 reply -> silent       "nothing"               p: ~55%   # the other 33 of 60: "Nothing. Never answer."

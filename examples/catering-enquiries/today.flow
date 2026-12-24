@@ -32,7 +32,7 @@ store     word     "Old Word quotes"       at: 1,3   icon: doc
 # the way through
 enq starts ask
 ask -> answer        "questions"
-answer -> got
+answer -> got        "their answer"
 got -> price         "yes, forwarded"  p: 75%?   # our guess: half of the quiet ones, about 14 of 55, stop here
 got -> quiet1        "no"              p: 25%?   # "a good half of all the enquiries just go quiet"; where: "All over"
 price reads costs
@@ -41,7 +41,7 @@ price -> reply       "quote"
 reply -> taste       "serious"         p: 34%?   # "About fourteen a month", of about 41 quoted
 reply -> quiet2      "nothing"         p: 34%?   # our guess: the other half of the quiet ones
 reply -> no          "no"              p: 32%?   # the rest
-taste -> happy
+taste -> happy       "tasted menu"
 happy -> deposit     "yes"             p: ~64%   # "Nine a month" pay, of "About fourteen" tastings
 happy -> after       "no"              p: ~36%   # the other 5 of the 14
 deposit -> booked    "paid"

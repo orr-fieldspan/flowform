@@ -43,6 +43,6 @@ money -> credit       "yes"   p: ~10%
 credit reads memory
 credit reads opmem
 credit -> sorted      "amount off"
-sorted -> told
+sorted -> told        "client knows"
 told -> closed        "yes"   p: 80%?     # target: it still needs the cleaner to send the photo
 told -> unsaid        "no"    p: 20%?     # target

@@ -27,7 +27,7 @@ cancel starts ring
 ring reads pad
 ring reads memory
 ring calls sms
-ring -> taken
+ring -> taken     "their answers"
 taken -> rebook   "yes"  p: 43%?  # target: 15 of 35 against 13 today
 taken -> empty    "no"   p: 57%?
 rebook writes booking

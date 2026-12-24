@@ -1,6 +1,8 @@
 Hi Winsome,
 
-Thanks for talking me through those early calls. I've drawn how cover works today, and one idea: one message to everyone who suits, so you only ring for what's left. You'd still ring for medicine visits straight away. Harpreet would hear the same morning when nobody's found.
+Thanks for talking me through those early calls. Here is how I understood it, with a picture attached. A carer rings in sick, you look up which visits they had, and you ring round until somebody says yes, about nine calls. Then you change the rota and ring the client. About four times a month nobody is found in time: you drive out yourself, or a visit that can wait is missed.
+
+One idea: one message to everyone who suits, so you only ring for what's left. You'd still ring for medicine visits straight away. Harpreet would hear the same morning when nobody's found.
 
 Could you tell me:
 

@@ -20,8 +20,8 @@ gate      changes "Changes needed?"        at: 0,2
 step      fix     "Make the changes"       at: 0,3  by: am      ct: 10m?    role: a wrong number takes longer   # "It doesn't take long, usually. Unless a number's wrong"
 step      send    "Email the PDF"          at: 1,2  by: am      ct: 5m?     channel: email  role: goes out around the 9th   # "That bit's quick" / "They go out around the ninth"
 gate      reply   "Client comes back?"     at: 2,2
-end       asked   "Client asks questions"  at: 3,2  status: done
 end       silent  "Sent, no word back"     at: 2,3  status: done  role: nobody knows if it was read
+end       asked   "Client asks questions"  at: 3,2  status: done
 
 # what they use
 system    tools   "Five reporting tools"    at: 0,1    icon: table  role: ads, web, email, social and more
@@ -35,7 +35,7 @@ pull writes deck
 pull -> write        "slides"
 write reads head
 write -> check       "report"
-check -> changes
+check -> changes     "read report"
 changes -> fix       "yes"  p: ~20%    # "One in five, I'd say"
 changes -> send      "no"   p: ~80%    # the other four in five
 fix -> send          "final report"

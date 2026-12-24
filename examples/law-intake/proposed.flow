@@ -39,7 +39,7 @@ ask starts take
 take reads ear
 take -> check    "both sides' names"
 check reads list
-check -> ours
+check -> ours    "checked names"
 ours -> refer    "no"   p: 40%   # "Twenty out of the fifty, roughly": wrong kind of case, or a conflict
 refer -> passed
 ours -> book     "yes"  p: 60%   # "the other thirty"
@@ -47,9 +47,9 @@ book -> talk     "date"
 talk -> dictate  "what they need"
 dictate -> type  "typed draft"
 type -> think    "engagement letter"
-think -> signed
+think -> signed  "their answer"
 signed -> won    "yes"  p: 40%   # "Twelve. Out of the thirty who had the talk"
 signed -> chase  "no"   p: 60%   # the other 18 of 30, as today
-chase -> again
+chase -> again   "their answer"
 again -> won     "yes"  p: 5%?   # target: nobody follows up today
 again -> silent  "no"   p: 95%?

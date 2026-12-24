@@ -1,6 +1,8 @@
 Hi Rosalind,
 
-Thank you both, that was a lovely, honest call. I've drawn how extras work today, and an idea: the customer sees a price and says yes before anyone picks up a tool. Common ones come from a short list on the site manager's phone; odd ones come to you. It won't catch everything.
+Thank you both, that was a lovely, honest call. Here is how I understood it, with a picture attached. A customer wants something more, Emil says yes on the spot, and it gets done. About ten in thirty never make it onto a slip, so they are never billed. The others reach you on Friday, you price them, and they go on the final bill, where one in four ends in an argument.
+
+My idea: the customer sees a price and says yes before anyone picks up a tool. Common ones come from a short list on the site manager's phone; odd ones come to you. It won't catch everything.
 
 A few things to check, one line each is plenty:
 

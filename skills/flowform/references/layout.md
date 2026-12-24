@@ -2,7 +2,7 @@
 
 `at: column,row`. Columns go right, rows go down. The main way is row 0. Half a column is fine to stand between two things; use whole rows, because smaller steps down get evened out.
 
-**The habit that works every time:** write the main way first and number its columns 0, 1, 2, 3 as you go. Then hang everything else below the thing it belongs to.
+**The habit that works every time:** write the path of the work first, one step to a column, and number the columns 0, 1, 2, 3 as you go. A reader should be able to run a finger along it from the start to the end and never have to jump. Then hang everything else below the step it belongs to.
 
 ## One gate, several ways out
 The best outcome carries straight on. The next one drops to row 1, one column to the right. The one that goes nowhere drops straight down.
@@ -51,7 +51,7 @@ end   closed  "Closed, no answer"  at: 6,1   status: aside
 reply -> book   "yes"            p: 30%
 reply -> lost   "no"             p: 25%
 reply -> chase  "no answer"      p: 45%
-chase -> now
+chase -> now    "their answer"
 now -> book     "yes"            p: 5%?
 now -> closed   "still nothing"  p: 95%?
 ```

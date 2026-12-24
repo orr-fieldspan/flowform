@@ -31,7 +31,7 @@ mail starts label
 label -> box         "label"
 box -> check         "box"
 check writes clip
-check -> worn
+check -> worn        "checked shoes"
 worn -> refund       "no"    p: ~85%   # the rest of "fifteen in a hundred"
 worn -> argue        "yes"   p: ~15%   # "about fifteen in a hundred"
 refund -> paid

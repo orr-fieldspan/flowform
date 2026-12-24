@@ -1,6 +1,8 @@
 Hi Tunde,
 
-Thank you both for walking me through the funder reports. I've drawn how it works today, and one possible easier version. A few things I'd love to check:
+Thank you both for walking me through the funder reports. Here is how I understood it, with a picture attached. A report date comes up and you ask the project leads. About twelve days later their numbers and stories are in, you chase what is missing and write the report, it waits about four days for Bernadette's signature, and then it goes out. One in three comes back with questions.
+
+I've also drawn one possible easier version. A few things I'd love to check:
 
 1. How long before a report date do you write to the leads?
 2. Where do the leads keep their numbers until you ask, if anywhere?

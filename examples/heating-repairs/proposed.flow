@@ -41,7 +41,7 @@ book reads head        "who to send"
 book reads parts       "likely part"
 book writes board      "job"
 book -> visit          "job, likely part"
-visit -> fixed
+visit -> fixed         "first try"
 fixed -> sheet         "yes"   p: 80%?
 fixed -> order         "no"    p: 20%?
 order calls texts
@@ -51,7 +51,7 @@ again -> sheet         "heating works"
 sheet -> invoice       "on screen"
 invoice writes cabinet
 invoice -> pay         "invoice"
-pay -> late
+pay -> late            "payment"
 late -> paid           "no"    p: 90%   # the other nine in ten
 late -> chase          "yes"   p: 10%   # "One in ten needs chasing."
 chase -> paid

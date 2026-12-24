@@ -38,7 +38,7 @@ order -> make        "lens order"
 make -> check        "lenses"
 check back make      "wrong"   p: 7%    # "Seven in a hundred aren't... it's another eight days"
 check -> call        "right lenses"
-call -> reach
+call -> reach        "call or message"
 reach -> fit     "yes"  p: unknown
 reach -> drawer  "no"   p: unknown   # a pile, not a share
 fit -> done

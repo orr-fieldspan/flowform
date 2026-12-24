@@ -46,7 +46,7 @@ store     sent     "Sent folder"            at: 1,3  role: the only list of open
 
 # the way through
 ask starts read
-read -> full
+read -> full          "read request"
 full -> rates         "yes"           p: 60%     # the other six in every ten
 full -> details       "no"            p: 40%     # "four in every ten"
 details -> rates      "complete request"

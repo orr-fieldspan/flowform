@@ -26,7 +26,7 @@ knowledge eye     "Prepress operator's eye"  at: 1,1  role: what will print badl
 # the way through
 file starts check
 check reads eye
-check -> wrong
+check -> wrong "checked file"
 wrong -> proof "no"           p: 60%       # the other six in ten
 wrong -> kind  "yes"          p: 40%       # "four in ten have something"
 kind -> askpic "bad picture"  p: unknown

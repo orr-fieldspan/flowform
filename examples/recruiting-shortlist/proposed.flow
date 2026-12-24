@@ -45,7 +45,7 @@ ad -> apply           "ad"
 apply calls jobsite
 apply -> read         "about 30?"
 read reads cvs
-read -> wanted
+read -> wanted        "twelve to ring"
 wanted -> book        "yes"   p: 83%
 wanted -> cancel      "no"    p: 17%
 book -> ring          "they pick"

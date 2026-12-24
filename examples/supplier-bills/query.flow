@@ -13,6 +13,6 @@ end agreed    "Right amount agreed"      status: done
 
 diff starts look
 look reads slips
-look -> ask
+look -> ask         "delivery slip"
 ask asks supplier
 supplier -> agreed  "corrected bill"  wait: 2d?

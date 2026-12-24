@@ -1,6 +1,6 @@
 Hi Yetunde,
 
-Thank you for talking from the car park! I've drawn how a complaint goes today, as I understood it. Could you check a few things?
+Thank you for talking from the car park! Here is how I understood it, with a picture attached. A complaint comes in and you work out from the rota who was there. About two days later you drive over to look, then you talk to the cleaner, and the next evening it is cleaned again. Two or three a month also want money off. About half never hear from you that it's sorted. Could you check a few things?
 
 1. When a client tells a cleaner, how long before it usually reaches you?
 2. Is it anyone's job to tell the client it's sorted?

@@ -1,6 +1,8 @@
 Hi Ines,
 
-Thank you for the chat between breakfast and check-ins. I've drawn how group requests go today, and an idea for letting unsigned holds end by themselves, as you wished. A few things I couldn't tell:
+Thank you for the chat between breakfast and check-ins. Here is how I understood it, with a picture attached. A group asks, you check the rooms, and it waits about a day and a half for Matteo's price. You write the offer, with the rooms held until a date, and about ten days later eight of 28 have signed, six have said no, and the other half never answer.
+
+I've also drawn an idea for letting unsigned holds end by themselves, as you wished. A few things I couldn't tell:
 
 1. How many days do you hold the rooms?
 2. Which booking system is it, and can a block end by itself?

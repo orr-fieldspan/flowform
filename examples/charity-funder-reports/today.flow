@@ -40,7 +40,7 @@ gather -> chase       "meanwhile"
 chase -> write        "all in"
 write -> sign         "report"
 sign -> send          "signed"
-send -> reply
+send -> reply         "sent report"
 reply -> done         "no"    p: 67%   # "most of the time that's it, they accept it": the other two in three
 reply -> answer       "yes"   p: 33%   # "one in three comes back with questions"
 answer -> done

@@ -29,7 +29,7 @@ visit -> price        "sizes, photos"
 price reads memory    "a job like it"
 price -> send         "voice note"
 send writes sheet     "amount, date"
-send -> reply
+send -> reply         "quote"
 reply -> book         "yes"         p: 30%   # "Maybe twelve" of the forty
 reply -> lost         "no"          p: 25%   # "Ten say no, too expensive usually"
 reply -> silent       "no answer"   p: 45%   # the other eighteen: "Never hear a thing"

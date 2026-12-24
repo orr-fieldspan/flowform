@@ -1,6 +1,8 @@
 Hi Gethin, hi Priyanka,
 
-Thanks for the call, tractor and all. Attached is how a request becomes a booked job today, and one idea for how it could work. What struck me most: of 40 requests a month, about 18 never answer, and nobody asks them again.
+Thanks for the call, tractor and all. Here is how I understood it, with a picture attached. A request comes in, and about five days later Gethin visits the garden and comes back with sizes and photos. On Sunday Gethin prices the job and sends a voice note, and Priyanka makes the quote and sends it. Of 40 requests a month, 12 are booked and 10 say no. About 18 never answer, and nobody asks them again.
+
+There is one idea for how it could work, too.
 
 Four things I could not tell. Rough answers are fine.
 

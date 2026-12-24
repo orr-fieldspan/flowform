@@ -42,17 +42,17 @@ draft reads guide
 draft -> ask         "draft"
 ask -> answer        "range"
 answer -> chase1     "answer, or silence"
-chase1 -> got
+chase1 -> got        "their answer"
 got -> price         "yes, forwarded"  p: 76%?   # target: about 1 in 20 of the quiet ones answers after a reminder
 got -> quiet1        "no"              p: 24%?   # the rest
 price reads costs
 price reads word
 price -> chase2      "quote"
-chase2 -> reply
+chase2 -> reply      "their answer"
 reply -> taste       "serious"         p: 35%?   # target: a few of the reminded ones go on to a tasting
 reply -> quiet2      "nothing"         p: 32%?   # target: about 1 in 20 fewer than today
 reply -> no          "no"              p: 33%?   # the rest
-taste -> happy
+taste -> happy       "tasted menu"
 happy -> deposit     "yes"             p: ~64%   # "Nine a month" pay, of "About fourteen" tastings
 happy -> after       "no"              p: ~36%   # the other 5 of the 14
 deposit -> booked    "paid"

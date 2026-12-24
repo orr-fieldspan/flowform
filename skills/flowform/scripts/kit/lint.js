@@ -34,12 +34,16 @@ function lint(file) {
           : "If they only send the request or get the result, delete the line and name them in the trigger's or the end's role:. If the work waits for them, give them a step"}`);
     else if (performs.has(n.id) && touched.has(n.id) && isPlace(n) && g.links.some(l => (l.from === n.id || l.to === n.id) && !['reads', 'writes', 'calls', 'runs'].includes(l.type) && !(isPlace(byId[l.from]) && isPlace(byId[l.to])))) say('note', n.id, `"${n.name}" performs steps and also stands on the map by itself. If that is not on purpose, link the step instead`);
   }
-  for (const l of g.links) if (byId[l.from].kind === 'gate' && isPlace(byId[l.to]) && byId[l.to].kind !== 'external') say('look', keyOf(l), `this way leads to "${nm(l.to)}" and not to something they do. Add a step with by: ${l.to}`);
 
   // ---- does it show how the work moves, or only who is connected with whom? ----
   if (!steps.length && g.links.length) say('fix', 'title:', `there is no step on this map, so it shows who is connected with whom, and not how one ${g.unit || 'run'} moves. Follow one ${g.unit || 'of them'} from start to end, and write what happens to it: step check "Check the order" by: office`);
+  // the work goes to somebody and comes out again, and the map does not say what they did to it
+  else for (const n of g.nodes.filter(isPlace)) {
+    const into = g.links.find(l => l.to === n.id && ['hand', 'event'].includes(l.type)), next = into && g.links.find(l => l.from === n.id && l.type === 'hand');
+    if (next) say('look', keyOf(into), `the work goes to "${n.name}" here, and the map does not say what they do with it. Write that as a step: step ${n.id}_does "Check the order" by: ${n.id}`);
+  }
   const { gaps } = steps.length ? story(m) : { gaps: [] };
-  if (gaps.length) say('look', gaps[0].link, `nobody can see here what the work has become when it moves on: ${gaps.map(x => `"${x.from}" to "${x.to}"`).join('; ')}. Say on the arrow what the next one gets in hand, such as "signed form"`);
+  if (gaps.length) say('look', gaps[0].link, `the map does not say what the work has become when it leaves ${gaps.map(x => `"${x.from}"`).join(', ')}. Write on the arrow what the next one gets in hand: -> "signed form"`);
 
   // ---- names and size ----
   const drawn = g.nodes.filter(n => !((performs.has(n.id) || told.has(n.id)) && !touched.has(n.id)));

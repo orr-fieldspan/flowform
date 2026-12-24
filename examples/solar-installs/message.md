@@ -1,6 +1,8 @@
 Hi Roisin,
 
-Thanks for walking me through it. I've drawn the road from signature to switch-on, plus two ideas: a list of what each grid operator wants, and a page where customers can check their own job. Does it look like your week? A few things I didn't catch:
+Thanks for walking me through it. Here is how I understood it, with a picture attached. A customer signs, and about ten days later the roof is surveyed. You do the grid papers and order the panels, and the grid operator takes about five weeks. One in four comes back because something is missing. Then the install is booked, two days on site, and about two weeks later the operator inspects it and switches it on.
+
+Two ideas to go with it: a list of what each grid operator wants, and a page where customers can check their own job. Does it look like your week? A few things I didn't catch:
 
 1. When papers come back, how long do they take you to fix, and does the second try always go through?
 2. How long does a surveyed job wait before you get to the papers?

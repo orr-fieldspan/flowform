@@ -31,7 +31,7 @@ system    pay     "Payment system"         at: 2,3  icon: cloud  role: not linke
 # the way through
 ask starts take
 take writes tray    "form, or email"
-take -> mind
+take -> mind        "form"
 mind -> proc        "no"          p: ~90%   # the rest of the sixty
 mind -> stays       "yes"         p: ~10%   # "perhaps six of the sixty"
 proc reads tray
@@ -40,7 +40,7 @@ proc writes list    "date"
 proc -> stop        "confirmed"              # "send them the email that says we've got it"
 stop reads list
 stop calls pay      "one by one"             # "stop each one by hand"
-stop -> charged
+stop -> charged     "stopped payment"
 charged -> gone     "no"          p: ~91%
 charged -> refund   "yes"         p: ~9%    # "about five of the sixty", of the 54 who leave; day off, or "mad at the desk"
 refund -> refunded

@@ -27,7 +27,7 @@ function read(m) {
   const used = [...S.runtime, ...S.model].map(t => t.id);
   const steps = g.nodes.filter(n => ['trigger', 'step', 'gate'].includes(n.kind)).map((n, i) => [first(n.id), i, n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , n]) => {
     const inner = m.children[F[n.id].drill];
-    return pick({ id: n.id, kind: n.kind, name: n.name, by: n.a.by, role: n.a.role, ...some(n.a, NUMBERS), limits: n.a.limits, status: n.a.status, inside: F[n.id].drill, insideTakes: inner && n.kind === 'step' ? spent({ ...inner.expected, total: inner.expected.clock + inner.expected.wait }) : null, next: g.links.filter(l => l.from === n.id).map(l => arrow(l)) });
+    return pick({ id: n.id, kind: n.kind, name: n.name, by: n.a.by, role: n.a.role, ...some(n.a, NUMBERS), mode: n.a.mode, limits: n.a.limits, status: n.a.status, inside: F[n.id].drill, insideTakes: inner && n.kind === 'step' ? spent({ ...inner.expected, total: inner.expected.clock + inner.expected.wait }) : null, next: g.links.filter(l => l.from === n.id).map(l => arrow(l)) });
   });
   const ends = g.nodes.filter(n => n.kind === 'end').map(n => { const ps = R.paths.filter(p => p.end && p.end.id === n.id), most = ps.length && ps.reduce((a, b) => (b.mass > a.mass ? b : a)); return pick({ id: n.id, name: n.name, status: n.a.status || 'done', share: ps.length && ps.every(p => p.share != null) ? +ps.reduce((s, p) => s + p.share, 0).toFixed(4) : null, ...(most ? spent(most) : { never: true }) }); });
   return pick({
@@ -42,7 +42,7 @@ function read(m) {
 // ---- in words ----
 const minutes = t => `${fmt(t.total)}${t.work && t.wait ? `, of which ${labour(t.work)} is work and ${fmt(t.wait)} is waiting` : t.wait ? ' of waiting' : ' of work'}${t.cost ? `, and it costs ${money(t.cost)}` : ''}`;
 const every = o => Object.fromEntries([...(o.agents || []), ...(o.people || []), ...(o.others || []), ...(o.steps || []), ...(o.ends || [])].map(x => [x.id, x]));
-const spell = a => [a.ct && `${a.ct} of work`, a.times && `${a.times} times`, a.parallel && `${a.parallel} at once`, a.people && `${a.people} people together`, a.batch && `for ${a.batch} in one go`, a.wait && `after a wait of ${a.wait}`, a.cost, a.channel && `by ${a.channel}`, a.review && `checked by a ${a.review}`].filter(Boolean).join(', ');
+const spell = a => [a.mode === 'deterministic' && 'by a fixed rule', a.ct && `${a.ct} of work`, a.times && `${a.times} times`, a.parallel && `${a.parallel} at once`, a.people && `${a.people} people together`, a.batch && `for ${a.batch} in one go`, a.wait && `after a wait of ${a.wait}`, a.cost, a.channel && `by ${a.channel}`, a.review && `checked by a ${a.review}`].filter(Boolean).join(', ');
 const goes = (x, all) => { const n = all[x.to] || {}, extra = [x.share && (x.share === 'unknown' ? 'nobody knows how often' : `${x.share} of the time`), x.max && `${x.max} rounds at most`, spell(x)].filter(Boolean).join(', '); return `${x.how} ${x.to}${n.name ? ` "${n.name}"` : ''}${n.status && n.kind === undefined ? ` (end: ${n.status})` : ''}${x.words ? `: ${x.words}` : ''}${extra ? ` (${extra})` : ''}`; };
 const setup = a => [a.runtime && `runs on ${a.runtime}`, a.model && `uses ${a.model}`, a.on && `in ${a.on}`, a.as && `with the login of ${a.as}`].filter(Boolean).join(', ');
 

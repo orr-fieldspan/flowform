@@ -40,7 +40,7 @@ report starts ask
 ask -> photo     "questions"
 ask writes chat
 ask writes sheet
-photo -> cost
+photo -> cost    "photo, details"
 cost -> write    "yes"  p: 33%
 cost -> book     "no"   p: 67%
 write -> approve "photo, likely cost"
@@ -50,6 +50,6 @@ book writes sheet
 book -> visit    "booking"
 visit back book  "nobody home"  p: 20%
 visit -> check   "repair done"
-check -> again
+check -> again   "tenant's answer"
 again -> fixed   "no"   p: unknown
 again -> repeat  "yes"  p: unknown

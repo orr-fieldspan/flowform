@@ -28,13 +28,13 @@ end asked      "Paid after a check"           status: done
 
 bill starts enter
 enter writes ledger
-enter -> compare
-compare -> match
+enter -> compare   "bill as data"
+compare -> match   "compared bill"
 match -> pay       "yes"            p: 80%
 match -> ask       "no"             p: 20%?
-ask -> sort
+ask -> sort        "question"
 pay writes portal
 pay -> paid
-sort -> late_pay
+sort -> late_pay   "right amount"
 late_pay writes portal
 late_pay -> asked

@@ -1,6 +1,8 @@
 Hi Bev,
 
-Thanks for the call. I've drawn how an order becomes five names today: about 10 days, mostly waiting. My idea: the job site asks about licences, people pick a time for their call, and write-ups are drafted for checking. I'm aiming for about 7 days.
+Thanks for the call. Here is how I understood it, with a picture attached. A client asks for people, you ring them to find out what they really need, and Tomek writes the ad. About five days later there are some sixty CVs to read. Tomek rings twelve people over about four days, writes up five, reads it all again the next day and sends it. That comes to about 10 days, mostly waiting.
+
+My idea: the job site asks about licences, people pick a time for their call, and write-ups are drafted for checking. I'm aiming for about 7 days.
 
 Could you check a few things with the team?
 

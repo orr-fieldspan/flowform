@@ -47,7 +47,7 @@ store     sent     "Open quotes list"       at: 1,3  role: every quote, until it
 
 # the way through
 ask starts read
-read -> full
+read -> full          "read request"
 full -> rates         "yes"           p: 60%
 full -> details       "no"            p: 40%
 details -> rates      "complete request"
@@ -59,7 +59,7 @@ margin -> quote       "margin"
 quote writes sent
 quote -> chase        "PDF by email"
 chase reads sent
-chase -> reply
+chase -> reply        "their answer"
 reply -> won          "yes"           p: 13%?     # today 11 in 100. A target of about 2 more from asking: nobody chases today, so nobody knows
 reply -> lost         "no"            p: ~30%     # "About thirty say no"
 reply -> closed       "no answer"     p: 57%?     # the rest

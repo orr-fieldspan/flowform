@@ -42,7 +42,7 @@ papers reads rules     "what to put in"
 papers -> order        "papers go off"
 order writes sheet     "where each job is"            # kept up along the way; drawn once, here
 order -> permit        "meanwhile"
-permit -> ok
+permit -> ok           "operator's answer"
 ok -> book             "no, permit's in"   p: 75%     # the other 3 of 4
 ok -> fix              "yes"               p: 25%     # "One in four comes back because something's missing"
 fix -> again           "what was missing"

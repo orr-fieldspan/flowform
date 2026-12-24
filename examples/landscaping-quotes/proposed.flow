@@ -34,7 +34,7 @@ price -> reply        "quote"
 reply -> book         "yes"         p: 30%
 reply -> lost         "no"          p: 25%
 reply -> chase        "no answer"   p: 45%
-chase -> now
+chase -> now          "their answer"
 now -> book           "yes"         p: 5%?
 now -> closed         "still nothing"  p: 95%?
 book -> won           "which week"

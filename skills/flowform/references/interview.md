@@ -1,13 +1,13 @@
 # The call: what to ask, and what to ask afterwards
 
-A map needs six things: what starts it, who does what in which order, what they use, how long each thing takes and lies waiting, what happens to the ones that go wrong, and how many there are. Twenty-five minutes is enough for one process.
+A map follows one piece of work from start to end. So the call does too: take the last real one, and walk with it through the business until it is over. On the way you need what started it, who had it and what they turned it into, where it lay and for how long, what they used, what happens to the ones that go wrong, and how many there are. Twenty-five minutes is enough for one process.
 
 ## Before the call
 Agree on one process ("how a request becomes a booked job"). Ask for the person who does the work, not only the owner. Ask if you may record, and say what happens with the recording. If AI already does part of the work, ask for its instructions too: the prompts, the settings, the last bill.
 
 ## The questions, in order
 1. **Tell me about the last one.** Not how it usually goes: the last real one. What came in, and who saw it first?
-2. **And then?** Until it is finished. For each step: who, in what, on which screen or paper?
+2. **What did you do with it, and what did you have in your hands afterwards?** A note, a price, a signed form. **Who got it next?** Keep asking until it is finished. For each step: who, in what, on which screen or paper?
 3. **How long does that take you when you sit down to it?** (work)
 4. **And how long had it been lying there before you got to it?** (waiting)
 5. **Of the last ten, how many went like this one?** What happened to the others?
@@ -33,12 +33,12 @@ Ask 3 and 4 separately, every time. People answer "about three days" and mean tw
 | "Ruth handles that" | "What would Ruth say she does?" |
 
 ## After the call
-`node "$KIT" confirm today.flow` prints a draft: first the questions you wrote as `# ask: …` in the map, then what is missing, then the guesses. Below the line it lists, for you only, what it left out and the words behind every number. Send the picture with the message: people correct a picture faster than they answer a list. Send it the same day, while they still remember.
+`node "$KIT" confirm today.flow` prints a draft: how one of them moves, stop by stop, then the questions you wrote as `# ask: …` in the map, then what is missing, then the guesses. Say the first part in two or three sentences of your own: if the order is wrong, that is where they notice. Below the line it lists, for you only, what it left out and the words behind every number. Send the picture with the message: people correct a picture faster than they answer a list. Send it the same day, while they still remember.
 
 Keep the message short, and address it to the person who does the work. Put the two or three questions that change the picture first, and drop the ones that do not matter. What they asked you not to write down stays out of every file, also out of your notes; so does what one of them said while the other was out of the room.
 
-> Thanks for today. Here is how I understood the way a request becomes a job (picture attached). Three things I was not sure about:
-> 1. After you send the quote, about 4 days pass before they answer. Is that right?
+> Thanks for today. Here is how I understood it, with a picture attached. A request comes in by phone or WhatsApp. About five days later you visit the garden and come back with photos and sizes. On Sunday you price it, and Dana sends the quote. Three things I was not sure about:
+> 1. After the quote is out, about 4 days pass before they answer. Is that right?
 > 2. Of 40 requests a month, about 18 never answer and nobody follows up. Did I get that right?
 > 3. How long does Dana need to send one quote?
 > Anything else that looks wrong, just tell me.

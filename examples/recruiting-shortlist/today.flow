@@ -41,7 +41,7 @@ call -> ad            "what they want"
 ad -> apply           "ad"
 apply -> read         "about 60"                    # "Sixty or so for an order."
 read reads cvs
-read -> wanted
+read -> wanted        "twelve to ring"
 wanted -> ring        "yes"   p: 83%                # the other 5 in 6
 wanted -> cancel      "no"    p: 17%                # "One in six gets cancelled". Drawn after the reading, about half the hands-on work; "It feels like half."
 ring reads ear

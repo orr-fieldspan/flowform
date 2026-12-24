@@ -35,11 +35,11 @@ label -> box         "label"
 box -> check         "box"
 check writes clip
 notify reads clip
-check -> worn
+check -> worn        "checked shoes"
 worn -> refund       "no"    p: ~85%
 worn -> argue        "yes"   p: ~15%
 refund -> paid
-argue -> clear
+argue -> clear       "photos, emails"
 clear -> settled     "yes"   p: 30%?   # target, deliberately low: nobody has tried a written guide
 clear -> decide      "no"    p: 70%?
 decide reads feel

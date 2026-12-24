@@ -54,7 +54,7 @@ function trays(g, nodes, box, known, z) {
 function render(g, opt = {}) {
   const ctx = context(g, opt), { by, R, status: S, z, known } = ctx, L = opt.layout || layout(g, opt), P = L.P, nodes = drawn(g).filter(n => P[n.id]), order = opt.order || {}, rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
   const k = studio(`f${opt.uid ?? hash(JSON.stringify([g, S, P, order, opt.theme, opt.portrait, opt.bare, opt.motion, opt.security, rows.length]))}-`);
-  const snap = v => Math.round(v / U) * U, W = Math.max(L.W, opt.minW ?? (opt.portrait ? 760 : 1120)), dx = snap((W - L.W) / 2), big = opt.portrait ? 1.35 : 1, page = W / big, head = opt.bare ? { svg: '', h: 0 } : header(g, R, page, was, !!opt.status), top = Math.ceil(head.h * big / U) * U, H = L.H;
+  const snap = v => Math.round(v / U) * U, W = Math.max(L.W, opt.minW ?? (opt.portrait ? 540 : 1120)), dx = snap((W - L.W) / 2), big = opt.portrait ? 1.35 : 1, page = W / big, head = opt.bare ? { svg: '', h: 0 } : header(g, R, page, was, !!opt.status), top = Math.ceil(head.h * big / U) * U, H = L.H;
   // ---- who stands where ----
   const art = {}, box = {};
   for (const n of nodes) {
@@ -74,11 +74,11 @@ function render(g, opt = {}) {
     buttons.push([x, y, x + tw, y + 34]); tags.push([x, y, x + tw, y + 34]); rims.push(...edges([x, y, x + w, y + h])); soft.push(...edges([x, y, x + w, y + h]));
   }
   // ---- lines. Data flows the way the arrow points, so a read runs from the store to its reader ----
-  const main = new Set(R.main.items.map(x => x.key)), links = [];
+  const main = new Set(R.main.items.map(x => x.key)), links = [], forks = id => by[id].kind !== 'gate' && g.links.filter(l => l.from === id && look(l.type) === 'hand' && box[l.to] && S['l:' + linkKey(l)] !== 'removed').length > 1;
   for (const l of g.links) {
     if (!box[l.from] || !box[l.to] || l.from === l.to) continue;
     const key = linkKey(l), st = S['l:' + key], v = dress(l.type, ctx.flow[key], st), ends = l.type === 'reads' ? [l.to, l.from] : [l.from, l.to], spoke = L.round && !v.data && l.type !== 'rework' && (l.from === L.hub || l.to === L.hub);
-    const rank = st === 'removed' ? 4 : ['rework', 'checks'].includes(l.type) ? 3 : v.data || l.type === 'calls' ? 2 : main.has(key) ? 0 : 1, b = { l, key, st, v, flow: ctx.flow[key] || 0, direct: spoke, rank, faint: st === 'removed', trunk: by[l.from].kind === 'gate' && rank && !v.data ? l.from : null };
+    const rank = st === 'removed' ? 4 : ['rework', 'checks'].includes(l.type) ? 3 : v.data || l.type === 'calls' ? 2 : main.has(key) ? 0 : 1, b = { l, key, st, v, flow: ctx.flow[key] || 0, direct: spoke, rank, faint: st === 'removed', fork: st !== 'removed' && look(l.type) === 'hand' && forks(l.from), trunk: st !== 'removed' && look(l.type) === 'hand' && forks(l.from) ? l.from : by[l.from].kind === 'gate' && rank && !v.data ? l.from : null };
     if (l.a.via && box[l.a.via]) links.push({ ...b, from: ends[0], to: l.a.via }, { ...b, from: l.a.via, to: ends[1], quiet: 1, trunk: null }); else links.push({ ...b, from: ends[0], to: ends[1] });
   }
   if (L.round && art[L.hub]) { const h = art[L.hub]; soft.push([h.x - 158, h.y - 74, h.x + 158, h.y + 102, 30]); }

@@ -5,7 +5,9 @@
                   [--still] [--no-font]                      without motion; without the typeface inside (30 KB)
   flowform check in.flow ... [--fix] [--json]                find mistakes and gaps, each with its line and what to write instead; - reads a map from standard input
                   --fix makes the repairs that leave no doubt; --json prints [{ file, line, level, text, fix }]
+  flowform language                                          the whole text form on one page: a complete example, the rules, every kind, verb and key
   flowform read in.flow [--for translator] [--json]          the map in words or as data, for agents: who does what, what they share, times, ends; --for gives one of them its brief
+  flowform model in.flow                                     the map as a document in the model of the spec (JSON, which is also YAML), to add bindings, policies and evals to
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow) */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
@@ -69,6 +71,8 @@ const DO = {
     const { read, tell, brief } = require('./read.js'), o = read(open(f)), me = value('for') && brief(o, value('for'));
     if (flag('json')) { if (me) delete me.text; console.log(JSON.stringify(me || o, null, 1)); } else console.log(me ? me.text : tell(o));
   }],
+  language: [0, () => console.log(require('./language.js').sheet())],
+  model: [1, f => console.log(JSON.stringify(require('./model.js').model(open(f).g), null, 2))],
   book: [2, (from, to) => {
     const { book } = require('./book.js'), m = open(from), w = value('with'), n = value('notes'), p = w && open(w);
     fs.writeFileSync(to, book({ main: m, proposed: p, changes: p && (o => compare(m, p, { security: false, ...o }).svg), notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, draw: one, face: face(), theme }));

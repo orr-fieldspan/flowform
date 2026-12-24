@@ -40,10 +40,10 @@ call -> askall         "visits to fill"
 askall reads memory    "who suits"
 askall -> ring         "visits still open"
 ring reads memory      "who to ask"
-ring -> found
+ring -> found          "carers' answers"
 found -> swap          "yes"                 p: ~90%      # the other thirty-six of the forty
 found -> tell          "no"                  p: ~10%      # "In time? Maybe four out of the forty"; we do not promise fewer
-tell -> safe
+tell -> safe           "manager knows"
 swap -> covered
 safe -> drive          "no"                  p: unknown   # "Oh, I couldn't tell you. Depends on the day"
 safe -> family         "yes, like shopping"  p: unknown   # "one that can safely go without, a shopping call, say"

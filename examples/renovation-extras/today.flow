@@ -30,7 +30,7 @@ system    accounts "Accounts package"        at: 2,3  role: "on the office compu
 # the way through
 ask starts agree
 agree -> do        "spoken yes"
-do -> noted
+do -> noted        "finished extra"
 do writes pad
 noted -> bring     "yes"    p: 67%   # the other 20 of 30
 noted -> unbilled  "no"     p: 33%   # "About ten in every thirty never get written down"
@@ -38,7 +38,7 @@ bring -> price     "slips"
 price reads memory
 price -> invoice   "price"
 invoice writes accounts
-invoice -> argue
+invoice -> argue   "final bill"
 argue -> paid      "no"     p: 75%   # "The other three in four, yes, no bother"
 argue -> settle    "yes"    p: 25%   # "One in four of the ones we bill ends in an argument"
 settle -> cut

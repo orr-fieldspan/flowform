@@ -40,7 +40,7 @@ pick    calls   booking
 pick    ->      fix      "chosen time"
 fix     reads   memory
 fix     ->      trial    "time, teacher"
-trial   ->      show
+trial   ->      show     "trial hour"
 show    ->      noshow   "no"             p: ~17%
 show    ->      level    "yes"            p: ~83%
 level   ->      suggest  "level"

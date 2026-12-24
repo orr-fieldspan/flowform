@@ -40,7 +40,7 @@ price -> offer         "price"
 offer writes booking   "rooms blocked"
 offer -> think         "offer, with a date"
 think -> remind        "answer, or silence"
-remind -> reply
+remind -> reply        "their answer"
 reply -> won           "yes"       p: 31%?   # today 29%; a few of the silent ones answer
 reply -> lost          "no"        p: 21%
 reply -> hold          "nothing"   p: 48%?
