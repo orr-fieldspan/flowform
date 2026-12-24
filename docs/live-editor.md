@@ -10,11 +10,12 @@ node tools/cli.js play map.flow                    # on this computer, linked to
 node tools/cli.js play map.flow --since main       # compared with the version on main
 node tools/cli.js play map.flow --with today.flow  # compared with another file
 node tools/cli.js play map.flow page.html          # one file to open, send or put on a server
+node tools/cli.js play map.flow https://you.example/live.html   # a link to such a page on a server, with the map in it
 node tools/cli.js play editor.html                 # the editor with the examples
 ```
 For a page that you send, add `--repo https://github.com/you/repo/blob/main`: it says where the folder you are in stands on the web, so that the skills of your agents become links.
 
-A map can also travel in the address of a page that stands on a server: **Copy a link to it** in the menu does that, and an agent writes `#flow=` and the text of the map, URL-encoded. The part behind the `#` never reaches the server. `#garage-approvals` opens the example with that name. Pasting works too, straight from a chat, with other text around the map.
+**To a phone, send a link.** A phone shows a page that comes as an attachment in a preview, and a preview runs no script: the reader sees the map as still pictures, but cannot follow or change it. A link opens in the browser, with everything in it. **Copy a link to it** in the menu, or **Send it** on a phone, puts the whole map with its proposal into the address of a page that stands on a server, in about 1,600 to 4,000 letters. The part behind the `#` never reaches the server, and a link that was cut off on the way says so. Without the page, the last command above prints the same link; `write()` in `tools/link.js` makes the code behind `#z=`. An agent that can run nothing writes `#flow=` and the text of the map, URL-encoded. `#garage-approvals` opens the example with that name. Pasting works too, straight from a chat, with other text around the map.
 
 A **Mermaid flowchart** becomes a map when you paste it. `node tools/cli.js mermaid chart.mmd map.flow` does the same without the page, and `node tools/cli.js mermaid map.flow` makes a flowchart of a map, for a README or a wiki. Paste two versions of a flowchart, and the page shows what changed.
 
@@ -80,5 +81,6 @@ The page draws with the same code as `flowform render`, so a map looks the same 
 | Who shares a program, a model or a tool; one box into several jobs | `tools/team.js`, `tools/jobs.js` |
 | The answers for agents | `tools/api.js` |
 | All of it in one file; the link to the files | `tools/bundle.js`, `tools/play.js` |
+| A whole map in an address | `tools/link.js` |
 
 `node tools/test-play.js` tests what stands behind the page, also with hundreds of broken maps, and `node tools/test-mermaid.js` the flowcharts. In another project copy `play/` into the folder of `cli.js`.

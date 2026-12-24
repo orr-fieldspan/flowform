@@ -6,7 +6,7 @@ const root = path.join(__dirname, '..'), find = f => [__dirname, root].map(d => 
 const text = f => { const p = find(f); if (!p) throw new Error(`flowform: the live page needs ${f}, which is not here; copy the folder play/ into the folder of cli.js`); return fs.readFileSync(p, 'utf8'); };
 const inScript = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'), inJson = o => JSON.stringify(o).replace(/</g, '\\u003c');
 
-function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'jobs', 'read', 'language']) {
+function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'jobs', 'read', 'language', 'link']) {
   const src = {}, visit = n => {
     if (n in src) return;
     src[n] = text(`${n}.js`).replace(/^#!.*\n/, '');
@@ -53,10 +53,20 @@ const PARTS = ['kit', 'moves', 'stage', 'editor', 'ask', 'talk', 'agents', 'pane
 const LENT = ['person', 'agent', 'model', 'store', 'outside', 'system', 'added', 'removed', 'changed', 'floor', 'floor2', 'floor3', 'glow'], lend = t => LENT.map(k => `--p-${k}:${t[k]}`).join(';');
 const style = () => `${face()}\n:root{${lend(LIGHT)}}\n.dark{${lend(DARK)}}\n${text('play/style.css')}\n${css('light', '.pic,.gl')}\n${css('dark', '.dark .pic,.dark .gl')}`;
 
+// What a reader sees where no script runs, as in the previews of mail programs and chats on a phone: the map as still pictures. Where
+// scripts run, the first one turns all of this into a comment, so it is not even read.
+function still({ after, before }) {
+  const N = require('./nest.js'), [a, b] = [after, before].map(m => m && N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors: [] })), nodes = m => (m ? m.g.nodes.length : 0);
+  const draw = (m, uid) => N.draw(m, { portrait: true, motion: false, theme: 'page', uid }).svg, pictures = !nodes(a) || nodes(a) + nodes(b) > 200 ? [] : [draw(a, 's1'), ...(nodes(b) ? [draw(N.compare(b, a), 's2')] : [])];
+  const say = pictures.length ? 'This is a still copy. Open the file in a browser to follow the work and to change it.' : 'This preview cannot run the page. Open it in a browser to see its maps.';
+  const look = `${css('auto', '#still')}#app,.toast{display:none}html,body{height:auto;overflow:auto}#still{background:var(--floor);color:var(--ink);min-height:100vh}#still p{margin:0;padding:14px 20px;background:var(--floor3);text-align:center}#still svg{display:block;width:100%;max-width:640px;height:auto;margin:0 auto 24px}`;
+  return `<script>document.write('<!--')</script>\n<main id="still"><style>${look}</style><p>${say}</p>\n${pictures.join('\n')}</main>\n`.replace(/--(!?)>/g, '--$1&gt;') + '<!-- -->';
+}
+
 // start: a map to open with, { title, after, before }. live: { main, ask } when the page is served and linked to files (see play.js).
 function page({ title, start, live } = {}) {
   const data = { examples: start || live ? [] : examples(), start: start ? { id: 'f' + createHash('sha256').update(JSON.stringify(start)).digest('hex').slice(0, 12), ...start } : null, live: live || null };
-  const put = { STYLE: () => `<style>\n${style()}\n</style>`, DATA: () => `<script type="application/json" id="data">${inJson(data)}</script>`, ENGINE: () => `<script id="engine">\n${inScript(engine())}</script>`, APP: () => PARTS.map(n => `<script>\n${inScript(text(`play/${n}.js`))}</script>`).join('\n') };
-  const html = text('play/index.html').replace(/<!--(STYLE|DATA|ENGINE|APP)-->/g, (_, k) => put[k]()); return title ? html.replace(/<title>[^<]*/, () => `<title>${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}`) : html;
+  const put = { STILL: () => (live ? '' : still(start || {})), STYLE: () => `<style>\n${style()}\n</style>`, DATA: () => `<script type="application/json" id="data">${inJson(data)}</script>`, ENGINE: () => `<script id="engine">\n${inScript(engine())}</script>`, APP: () => PARTS.map(n => `<script>\n${inScript(text(`play/${n}.js`))}</script>`).join('\n') };
+  const html = text('play/index.html').replace(/<!--(STILL|STYLE|DATA|ENGINE|APP)-->/g, (_, k) => put[k]()); return title ? html.replace(/<title>[^<]*/, () => `<title>${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}`) : html;
 }
 module.exports = { engine, gather, examples, page };

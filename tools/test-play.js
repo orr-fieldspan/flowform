@@ -211,6 +211,12 @@ const tests = {
   'two people on one text: both changes stay, and a clash is said'() {
     const base = 'one\ntwo\nthree\nfour'; assert.deepEqual(T.merge(base, 'one\n2\nthree\nfour', 'one\ntwo\nthree\nfour\nfive'), { text: 'one\n2\nthree\nfour\nfive', clash: false }); assert.equal(T.merge(base, 'one\n2\nthree\nfour', 'one\nzwei\nthree\nfour').clash, true);
   },
+  'a pasted file keeps every line, also its notes and open questions'() {
+    const files = fs.readdirSync(folder).filter(d => fs.statSync(path.join(folder, d)).isDirectory()).flatMap(d => fs.readdirSync(path.join(folder, d)).filter(f => f.endsWith('.flow')).map(f => path.join(folder, d, f))); assert(files.length > 50);
+    for (const f of files) { const text = fs.readFileSync(f, 'utf8'), u = T.unpack(text); assert.equal(u.files[u.main].trim(), text.trim(), path.relative(folder, f)); }
+    const notes = '# ask: is the list in returns.flow still right?\n# note: nobody said who packs on Sundays', said = T.unpack(`Here is the map.\n\n${ORDER}\n${notes}\n\nTell me what is wrong.`); assert(said.files[said.main].includes(notes)); assert.doesNotMatch(said.files[said.main], /Here is|Tell me/); assert.equal(Object.keys(said.files).length, 1);
+    const bent = T.unpack('title: T\nstep a \u201cOne\u201d note: "x y"\nstep b "Two" role: "\u201cjust so\u201d"\nend c \u201cDone\u201d\na -> b "it" channel: "\u201cnow\u201d"\nb -> c'), g = parse(bent.files[bent.main], []); assert.deepEqual([g.nodes[0].name, g.nodes[0].a.note, g.nodes[1].a.role, g.nodes[2].name, g.links[0].a.channel], ['One', 'x y', '\u201cjust so\u201d', 'Done', '\u201cnow\u201d']);
+  },
   'a map is found in a pasted chat answer'() {
     const u = T.unpack(`Sure! Here is today:\n\n\`\`\`flow\n# today.flow\n${ORDER.replace('unit: order', 'unit: order\nstate: as-is')}\n\`\`\`\nand my proposal:\n\`\`\`\n${ORDER.replace('unit: order', 'unit: order\nstate: proposed')}\n\`\`\`\nHope it helps.`);
     assert.equal(Object.keys(u.files).length, 2); assert.equal(parse(u.files[u.main]).state, 'proposed'); assert.equal(parse(u.files[u.before]).state, 'as-is');
@@ -260,6 +266,22 @@ const tests = {
     // whoever copies the command line, as the skill does, finds everything the page needs by following its requires
     const has = new Set(), follow = f => { if (has.has(f)) return; has.add(f); for (const m of fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8').matchAll(/require\('\.\/([\w-]+)\.js'\)/g)) follow(m[1]); }; follow('cli');
     for (const [, n] of engine().matchAll(/^"([\w-]+)"\(module, exports, require\) \{$/gm)) assert(has.has(n), `cli.js does not lead to ${n}.js`);
+  },
+  async 'a link holds a whole map, and one that lost a part of itself on the way is noticed'() {
+    const { write, read } = require('./link.js'), { link } = require('./play.js'), T = require('./text.js'), tidy = m => Object.fromEntries(Object.entries(m.files).map(([f, t]) => [f, t.trim()]));
+    for (const [dir, after, before] of [['supplier-bills', 'proposed.flow', 'today.flow'], ['garage-approvals', 'proposed.flow', 'today.flow'], ['bug-reports', 'today.flow']]) {
+      const m = N.pack(example(dir, after), before && example(dir, before)), code = await write(m), back = T.unpack(await read(code)); assert.match(code, /^[\w-]+$/); assert(code.length < encodeURIComponent(T.oneText(m)).length / 2, dir);
+      assert.deepEqual(tidy(back), tidy(m), dir); assert.equal(back.main, m.main); assert.equal(!!back.before, !!before);
+      for (const bad of ['', code.slice(0, -1), code.slice(0, 900), code + 'A', code.slice(0, 300) + (code[300] === 'x' ? 'y' : 'x') + code.slice(301), encodeURIComponent('title: T')]) assert.equal(await read(bad), null, `${dir}: ${bad.length} of ${code.length} letters`);
+    }
+    const odd = 'title: "\u05e7\u05d1\u05dc\u05d4 \u{1f9fe} 100% & more"\n'; assert.equal(await read(await write(odd)), odd); assert.equal(await read(await write('a'.repeat(5e6))), null, 'made to fill the memory of its reader');
+    const at = f => path.join(__dirname, '../examples/supplier-bills', f), url = await link(at('proposed.flow'), 'https://you.example/live.html#old', { before: at('today.flow') }); assert.match(url, /^https:\/\/you\.example\/live\.html#z=[\w-]+$/); assert(T.unpack(await read(url.split('#z=')[1])).before);
+  },
+  'where no script runs, a page shows its map as still pictures'() {
+    const { page } = require('./bundle.js'), still = html => html.match(/<script>document\.write\('<!--'\)<\/script>([\s\S]*?)-->/)[1];
+    const start = { after: map(ORDER), before: map(ORDER.replace(/ct: \d+m/, 'ct: 45m')) }, all = still(page({ title: 'T', start })), one = still(page({ title: 'T', start: { after: start.after } })); assert.equal((all.match(/<svg /g) || []).length, 2); assert.equal((one.match(/<svg /g) || []).length, 1);
+    for (const n of parse(ORDER).nodes.filter(n => n.kind === 'step')) assert(one.includes(n.name.split(' ')[0]), n.name); assert.match(all, /This is a still copy/); assert.match(all, /<\/main>\s*<!-- $/, 'nothing in it ends the comment early'); assert.doesNotMatch(all, /<(animate|script)/);
+    for (const none of [page(), page({ start: { after: map('') } })]) assert.doesNotMatch(still(none), /<svg/); assert.doesNotMatch(page({ live: { main: 'a.flow', state: { after: map(ORDER) } } }), /still copy|id="still"/);
   },
   async 'the page on this computer opens only with its key, writes only files of its map, and hears of every change'() {
     const { serve } = require('./play.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), at = f => path.join(dir, f), s = (fs.writeFileSync(at('map.flow'), ORDER), serve(at('map.flow'), { port: 4700 }));

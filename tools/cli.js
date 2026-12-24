@@ -16,6 +16,7 @@
   flowform play in.flow [out.html]                           the live page, where people and agents change a map together. With out.html it is one file to open or
                                                              send (only out.html: the editor with the examples). Without, it is served on this computer and linked
                                                              to the files: whoever changes one, a person on the page or an agent in the folder, the other sees it
+  flowform play in.flow https://you.example/live.html        a link to such a page on a server, with the whole map in it; the server never sees the map
                 [--with before.flow] [--since main]          compare with another file, or with the same file in git
                 [--ask "Build this?"]                        wait until a person keeps or discards the change, then print the answer and their words as JSON
                 [--open] [--port 4173]                       open the browser; use another port
@@ -120,8 +121,9 @@ const DO = {
     fs.writeFileSync(to, book({ main: m, proposed: p, changes: p && (o => compare(m, p, { security: false, ...o }).svg), notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, home, draw: one, face: face(), theme }));
   }],
   play: [[1, 2], (...files) => {
-    const { write, serve } = require('./play.js'), opt = { before: value('with'), since: value('since') }, out = /\.html?$/i.test(files[files.length - 1]) && files.pop();
+    const { write, link, serve } = require('./play.js'), opt = { before: value('with'), since: value('since') }, last = files[files.length - 1], to = /^https?:\/\//i.test(last) && files.pop(), out = !to && /\.html?$/i.test(last) && files.pop();
     if (files[0] && isFlowchart(load(files[0], { tolerant: true, optional: true }).text)) stop(`${path.basename(files[0])} is a Mermaid flowchart, and the page changes maps. Make a map of it first: flowform mermaid ${files[0]} ${files[0].replace(/\.\w+$/, '')}.flow`);
+    if (to) { if (!files[0]) stop('play needs a map before the address of the page'); link(files[0], to, opt).then(url => { console.log(url); if (url.length > 2000) console.error(`${url.length} characters. A chat takes that; some mail programs cut links of more than 2000, and then the page says so`); }); return; }
     if (out) { write(files[0], out, { ...opt, home: files[0] && home({ file: files[0] }) }); console.log(`Wrote ${out}`); return; } if (files.length > 1) stop('play takes one map, and out.html as the second name; to compare two maps write --with before.flow');
     const ask = flag('ask') ? value('ask') || 'Keep this change?' : null, say = ask == null ? console.log : console.error; // with --ask only the answer goes to the output
     const s = serve(files[0], { ...opt, ask, port: +value('port') || undefined, log: (t, more) => say(flag('json') ? JSON.stringify(more) : t) });

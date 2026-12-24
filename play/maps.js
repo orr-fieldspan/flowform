@@ -13,23 +13,25 @@ function createMaps(app) {
   const ago = t => { const m = (Date.now() - t) / 60000; return m < 1.5 ? 'just now' : m < 60 ? `${Math.round(m)} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hour${m < 90 ? '' : 's'} ago` : m < 2880 ? 'yesterday' : `${Math.round(m / 1440)} days ago`; };
 
   // ---- one text for a map and everything in it ----
-  const block = m => { const names = [m.main, ...Object.keys(m.files).filter(f => f !== m.main)]; return names.length > 1 ? names.map(f => `${f}\n\`\`\`\n${m.files[f].trim()}\n\`\`\``).join('\n\n') + '\n' : m.files[m.main]; };
-  const asText = m => block(N.pack(m));
-  const bothText = () => block(N.pack(app.now(), app.pair() && (S.before || S.pending) ? app.was() : null));
+  const asText = m => T.oneText(N.pack(m));
+  const bothText = exact => T.oneText(N.pack(app.now(), app.pair() && (S.before || S.pending) ? app.was() : null), exact);
 
   // ---- the menu ----
   const head = (t, back) => `<header>${back ? `<button type="button" class="ib" data-a="home" aria-label="Back" title="Back" style="margin-left:-12px">${icon('back')}</button>` : ''}<h2 style="margin-right:auto">${t}</h2><button type="button" class="ib" data-a="close" aria-label="Close" title="Close">${icon('close')}</button></header>`;
   const card = e => `<button type="button" data-ex="${esc(e.id)}"><strong>${esc(e.title)}</strong>${e.was && e.now ? `<em>${esc(e.was)} → ${esc(e.now)}</em>` : ''}<small>${esc([e.industry, e.summary].filter(Boolean).join('. '))}</small></button>`;
   const cards = q => { const w = (q || '').toLowerCase().split(/\s+/).filter(Boolean), hit = data.examples.filter(e => w.every(x => `${e.title} ${e.industry} ${e.summary}`.toLowerCase().includes(x))), few = !all && !w.length && hit.length > 7 ? hit.slice(0, 6) : hit; return (few.map(card).join('') || '<p class="muted">No example has these words.</p>') + (few.length < hit.length ? `<button type="button" class="btn" data-a="all">Show all ${hit.length}</button>` : ''); };
-  // a page on a server can be sent with the map in its address; the part behind the # never reaches the server
-  const sent = /^https?:$/.test(location.protocol) && !window.claude && !data.live;
+  // A page on a server can be sent with the map in its address; the part behind the # never reaches the server. The address is made when
+  // the menu opens, because a phone copies and sends only in the moment of a tap.
+  const sent = /^https?:$/.test(location.protocol) && !window.claude && !data.live, phone = matchMedia('(pointer: coarse)').matches; let link = { text: '', at: '' };
+  const address = async () => { const text = bothText(true), page = location.href.split('#')[0]; if (link.text !== text) link = { text, at: `${page}#${window.CompressionStream ? 'z=' + await FF('link').write(text) : 'flow=' + encodeURIComponent(text)}` }; return link.at; };
+  const linked = use => (link.at && link.text === bothText(true) ? use(link.at) : address().then(use));
   const act = (a, i, t) => `<button type="button" class="btn" data-a="${a}">${icon(i)}<span>${t}</span></button>`;
   const PAGES = {
     home() {
       const own = mine().filter(m => m.id !== S.id), some = app.M.B.g.nodes.length;
       return `${head('Maps')}<div class="acts">${act('blank', 'new', 'New map')}${act('paste', 'open', 'Paste or open a map')}</div>
         <h3>This map</h3><label class="f"><span>Name</span><input id="named" dir="auto" value="${esc(app.M.B.g.title || '')}" placeholder="Pay a supplier bill" autocomplete="off"></label>
-        ${some ? `<div class="acts">${act('picture', 'save', 'Save the picture')}${act('copy', 'copy', 'Copy it as text')}${act('mermaid', 'copy', 'Copy it as a Mermaid flowchart')}${sent ? act('link', 'link', 'Copy a link to it') : ''}${act('agents', 'talk', 'Work with an AI agent')}${act('help', 'key', 'How to read a map')}</div>` : `<div class="acts">${act('help', 'key', 'How to read a map')}</div>`}
+        ${some ? `<div class="acts">${sent && phone && navigator.share ? act('send', 'send', 'Send it') : ''}${act('picture', 'save', 'Save the picture')}${act('copy', 'copy', 'Copy it as text')}${act('mermaid', 'copy', 'Copy it as a Mermaid flowchart')}${sent ? act('link', 'link', 'Copy a link to it') : ''}${act('agents', 'talk', 'Work with an AI agent')}${act('help', 'key', 'How to read a map')}</div>` : `<div class="acts">${act('help', 'key', 'How to read a map')}</div>`}
         ${own.length ? `<h3>Your maps on this device</h3><ul class="cards">${own.map(m => `<li><button type="button" data-mine="${esc(m.id)}"><strong>${bdi(m.title)}</strong><small>Changed ${ago(m.at)}</small></button><button type="button" class="ib" data-drop="${esc(m.id)}" aria-label="Delete ${esc(m.title)}" title="Delete">${icon('bin')}</button></li>`).join('')}</ul>` : ''}
         ${data.examples.length ? `<h3>Examples, all made up</h3>${data.examples.length > 7 ? `<label class="f"><span class="sr">Find an example</span><input id="find" type="search" placeholder="Find an example: invoices, clinic, returns" autocomplete="off"></label>` : ''}<div class="cards" id="cards">${cards()}</div>` : ''}`;
     },
@@ -38,6 +40,7 @@ function createMaps(app) {
       ${way('In a chat', 'Any AI chat, on a phone too. Paste the brief, say what you want, then bring the whole answer back.', two(act('brief', 'copy', 'Copy the brief'), act('paste', 'open', 'Paste the answer')))}
       ${way('In your browser', 'An agent that can use this page reads the map, checks it and suggests changes by itself.', two(act('tell', 'copy', 'Copy what to tell it')))}
       ${way('In a project folder', live ? `This page is linked to <code>${live}</code>. Let Claude Code, Codex or Gemini CLI edit that file, and the map follows.` : 'Claude Code, Codex or Gemini CLI edit the file, and the map follows while they work.', live ? '' : `<pre><code>flowform play map.flow</code></pre>${two(act('cmd', 'copy', 'Copy the command'))}`)}`; },
+    cut: () => `${head('This link is not whole')}<p class="muted">Part of it got lost on the way to you, so its map cannot be shown. Ask for the link again, or for the map as a file.</p><div class="btns"><button type="button" class="btn main" data-a="close">Look at an example</button></div>`,
     paste: () => `${head('Paste or open a map', true)}<p class="muted">Paste a map, a Mermaid flowchart or a whole chat answer. An answer about the map on the page becomes a suggestion; a map of today and a proposal become before and after.</p><textarea class="big wide" id="paste" aria-label="The map as text" placeholder="title: Pay a supplier bill" spellcheck="false" autocapitalize="off"></textarea><div class="btns"><button type="button" class="btn main" data-a="take">Show the map</button><button type="button" class="btn" data-a="files">${icon('open')}Open files</button></div><input type="file" id="pick" multiple accept=".flow,.txt,.md,text/plain" hidden>`,
     help() {
       const { art } = app.form, sign = m => mark(m), row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`, small = (kind, a = {}) => `<span style="display:block;width:52px">${art({ kind, a }).replace('class="gl"', 'class="gl" width="52" height="48"')}</span>`;
@@ -46,12 +49,13 @@ function createMaps(app) {
         <h3>Writing one</h3><p class="muted">First who takes part, then the steps, then how the work moves from step to step.</p><dl class="read code">${[['agent reader "Bill reader" runtime: claude', 'an AI job, and what runs it'], ['role clerk "Bookkeeper"', 'a person or a team'], ['step read "Read the bill" by: reader ct: 2m', 'a step, who does it, and how long it takes'], ['read -> pay "bill as data"', 'where the work goes next, and what it is by then'], ['right -> pay "yes" p: 80%', 'out of a decision: the answer, and how often'], ['right back read "no" p: 20%', 'the work goes back'], ['wait: 2h?', 'waiting time. The ? marks a guess'], ['drill: ./pay.flow', 'the map inside this step']].map(([a, b]) => `<dt><code>${esc(a)}</code></dt><dd>${esc(b)}</dd>`).join('')}</dl>`;
     },
   };
-  function menu(page = 'home') { all = page === 'home' ? all : false; d.innerHTML = `<div class="dlg">${PAGES[page]()}</div>`; if (!d.open) d.showModal(); d.scrollTop = 0; if (page === 'paste' && wide()) $('#paste').focus(); }
+  function menu(page = 'home') { if (sent && page === 'home' && app.M.B.g.nodes.length) address(); all = page === 'home' ? all : false; d.innerHTML = `<div class="dlg">${PAGES[page]()}</div>`; if (!d.open) d.showModal(); d.scrollTop = 0; if (page === 'paste' && wide()) $('#paste').focus(); }
   const DO = {
     close: () => d.close(), home: () => menu(), paste: () => menu('paste'), help: () => menu('help'), agents: () => menu('agents'), files: () => $('#pick').click(), all: () => { all = true; $('#cards').innerHTML = cards(); },
     take: () => { const t = $('#paste').value; if (t.trim()) { d.close(); openText(t); } else $('#paste').focus(); }, blank: () => { d.close(); fresh(); },
     copy: () => { d.close(); app.copy(bothText(), S.before || S.pending ? 'Both versions copied' : 'Map copied'); }, mermaid: () => { d.close(); app.copy(FF('mermaid').toMermaid(app.side().g), 'Flowchart copied. GitHub and many wikis draw it'); }, picture: () => { d.close(); picture(); },
-    link: () => { d.close(); app.copy(`${location.href.split('#')[0]}#flow=${encodeURIComponent(bothText())}`, 'Link copied. The whole map is in it'); },
+    link: () => { d.close(); linked(url => app.copy(url, 'Link copied. The whole map is in it')); },
+    send: () => { d.close(); linked(url => navigator.share({ title: app.M.B.g.title || 'A map', url }).catch(e => { if (e.name !== 'AbortError') app.copy(url, 'Link copied. The whole map is in it'); })); },
     brief: () => { d.close(); app.copy(app.ask.prompt('Read the map above, then ask me what I want to change.', { now: app.now(), was: S.before && !S.pending ? S.before : null }), 'Copied. Paste it into your AI chat'); },
   };
   DO.tell = () => { d.close(); app.copy(`The page "${document.title}" in my browser shows a process map. Run await flowform.help() in that page to see its functions. Read the map with flowform.read_map() and put your changes in front of me with flowform.propose_change(). I keep or discard them.`, 'Copied. Paste it to your agent'); };

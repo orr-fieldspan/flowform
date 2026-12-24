@@ -281,18 +281,24 @@ function open(d, { opened = [], view } = {}) {
 }
 const state = () => ({ v: 2, id: S.id, own: S.own, title: S.title, before: S.before, start: S.start, after: S.after, home: S.home, pending: S.pending, said: S.said, view: S.view, opened: [...S.opened], tab: S.tab }); let saving = 0;
 function save() { if (S.id === 'live') return live && live.save(); clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, home: S.home, view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }
-// The address can hold a map (#flow=...) or name an example (#garage-approvals). Whoever went on with that map gets their own version back.
+// The address can hold a map, as it is (#flow=...) or made small (#z=...), or name an example (#garage-approvals). Whoever went on with
+// that map gets their own version back.
+let small = { code: '', text: '' }, broken = false;
+const behind = () => { const [, how, s] = location.hash.match(/^#(flow|z)(?:=|%3D)(.*)/s) || []; return how === 'z' ? { code: s, text: small.code === s ? small.text : '' } : { text: how ? safe(() => decodeURIComponent(s), '') : null }; };
+const unfold = then => { const { code } = behind(); if (!code || code === small.code) return then(); FF('link').read(code).then(t => { small = { code, text: t || '' }; then(); }); };
 function visit(last) {
-  const h = location.hash.slice(1), text = h.startsWith('flow=') ? safe(() => decodeURIComponent(h.slice(5)), '') : '', ex = data.examples.find(e => e.id === h), u = text && T.unpack(text), to = ex ? ex.after : u && { files: N.reach(u.files, u.main), main: u.main };
+  const h = location.hash.slice(1), { text } = behind(), ex = data.examples.find(e => e.id === h), u = text && T.unpack(text), to = ex ? ex.after : u && u.main && { files: N.reach(u.files, u.main), main: u.main }; if (text != null && !to) broken = true;
   if (!to || (last && last.own && last.start && JSON.stringify(slim(last.start)) === JSON.stringify(slim(to)))) return; if (ex) maps.example(h); else maps.openText(text);
 }
 function start(hot) {
-  if (data.live) { live = app.live = createLive(app); return begin(); } let d = hot && hot.after ? hot : null; if (!d) visit(maps.kept(maps.OLD)); addEventListener('hashchange', () => visit());
+  if (data.live) { live = app.live = createLive(app); return begin(); } let d = hot && hot.after ? hot : null; if (!d) visit(maps.kept(maps.OLD)); addEventListener('hashchange', () => unfold(() => { visit(); lost(); }));
   if (!S.after && !d) { const s = maps.kept(maps.OLD), ex = s && data.examples.find(e => e.id === s.id); if (s && s.after && s.after.files && (s.own || s.pending || !ex || JSON.stringify(slim(ex.after)) !== JSON.stringify(slim(s.after)))) d = s; }
   if (!S.after && d) { open({ ...d, start: d.start || d.after, own: d.own }, { opened: d.opened || [], view: d.view === 'before' && !d.before ? 'after' : d.view || 'after' }); if (d.pending) { suggest(d.pending, d.said); S.view = pair() ? 'changes' : 'after'; talk.offer(); refresh(); } S.tab = { time: 'flow' }[d.tab] || d.tab || S.tab; panel(); if (!hot) toast('Your last map is back', data.start ? 'Open it as it was' : 'Open the example', () => (data.start ? open(data.start) : maps.example(location.hash.slice(1)))); }
   if (!S.after) { if (data.start) open(data.start); else if (data.examples.length) maps.example(); else maps.fresh(); }
-  begin();
+  begin(); lost();
 }
+// a link that lost a part of itself says so, over whatever the page shows instead
+function lost() { if (broken) maps.menu('cut'); broken = false; }
 function begin() {
   sheet(S.sheet); talk.ask.start(); if (window.claude && window.claude.use) Promise.resolve().then(() => window.claude.use('downloads')).then(x => { maps.saver = x; }, () => {});
   SIDE.addEventListener('change', () => sheet(wide() ? 'low' : S.sheet)); addEventListener('resize', () => sheet(S.sheet));
@@ -301,6 +307,6 @@ function begin() {
 }
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(state);
 // in a frame on another page of the same artifact nobody calls back, so there the page starts by itself
-if (hot && hot.ready && !window.frameElement) hot.ready(start); else start(hot && hot.data);
+if (hot && hot.ready && !window.frameElement) hot.ready(d => unfold(() => start(d))); else unfold(() => start(hot && hot.data));
 window.flowform = { ...createAgents(app, talk), app };
 })();

@@ -1,7 +1,7 @@
 // The live page for a map on disk. write() makes one file of it. serve() shows it on this computer only and links it to the files:
 // an agent or an editor changes a file and the map on the page follows; a person changes the map and the file follows.
 const fs = require('fs'), path = require('path'), http = require('http'), { randomBytes } = require('crypto'), { spawnSync } = require('child_process');
-const N = require('./nest.js'), A = require('./api.js'), { parse, items, address } = require('./parse.js'), { page } = require('./bundle.js');
+const N = require('./nest.js'), A = require('./api.js'), { parse, items, address } = require('./parse.js'), { page } = require('./bundle.js'), small = require('./link.js');
 
 // ---- the texts of a folder, by name: as the files are now, or as git has them ----
 const plain = t => t.replace(/^\ufeff/, '').replace(/\r\n/g, '\n');
@@ -30,6 +30,8 @@ function write(file, out, { home, ...opt } = {}) {
   const v = file && versions(file, opt), t = v && title(v.after); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   fs.writeFileSync(out, page(v ? { title: t, start: { own: true, title: t, after: v.after, before: v.before, ...(home && { home }) } } : {}));
 }
+// The address of such a page on a server, `to`, with the map in it. The server never sees what stands behind the #.
+const link = async (file, to, opt) => { const v = versions(file, opt); return `${to.replace(/#.*/s, '')}#z=${await small.write(N.pack(v.after, v.before))}`; };
 
 // ---- served and linked ----
 // Only this computer can reach the page, and only with the key in its address, so no other site in the browser can read or change a map.
@@ -88,4 +90,4 @@ function serve(file, { before, since, port = 4173, ask, log = () => {} } = {}) {
   return { ready, answer, close, get files() { return Object.keys(state.after.files); } };
 }
 
-module.exports = { versions, write, serve };
+module.exports = { versions, write, link, serve };

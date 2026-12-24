@@ -235,11 +235,16 @@ function charted(lines) {
     while (to > at && !PART.test(lines[to - 1])) to--; return lines.slice(from, to).join('\n');
   }).filter(isFlowchart);
 }
+// A map with the maps inside it, { files, main }, as one text to copy; unpack() reads it back. `exact` puts one map alone into a block
+// too, so that its name and every line stay, also one that cannot be read yet.
+const oneText = (m, exact) => { const names = [m.main, ...Object.keys(m.files).filter(f => f !== m.main)]; return exact || names.length > 1 ? names.map(f => `${f}\n\`\`\`\n${m.files[f].trim()}\n\`\`\``).join('\n\n') + '\n' : m.files[m.main]; };
+// Chats and notes bend the quotes of a line. Where straight ones hold it together, bent ones inside them are somebody's words.
+const straight = l => { if (!/[\u201c\u201d]/.test(l)) return l; const wrong = []; if (l.includes('"')) { parse(l, wrong); if (!wrong.some(e => e.lost)) return l; } return l.replace(/[\u201c\u201d]/g, '"'); };
 // Returns { files: { name: text }, main, before }. Works on plain .flow text, on ``` blocks, on several maps under each other
 // (each starts with its title:) and on text with talk around it. Without a baseline:, a map of today and a proposal still pair up.
 // A Mermaid flowchart becomes a map when the text holds no map; charts has the flowcharts as they were.
 function unpack(pasted) {
-  const text = String(pasted).replace(/\r\n?/g, '\n').replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ').replace(/^(\s*>)+ ?/gm, '').split('\n').map(gershayim).join('\n'), files = {}, lines = text.split('\n'), charts = [];
+  const text = String(pasted).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').replace(/^(\s*>)+ ?/gm, '').split('\n').map(straight).map(gershayim).join('\n'), files = {}, lines = text.split('\n'), charts = [];
   const nameIn = s => (s || '').match(/([\w./-]+\.flow)\b/)?.[1].replace(/^\.?\//, '') || '', ids = new Set(lines.map(scan).filter(s => s.type === 'node').map(s => s.id));
   // "he calls her" reads like a line of the map; it is one only when the map knows him or her
   const sure = l => { const s = scan(l); return s.type === 'link' ? s.verb === '->' || ids.has(s.from) || ids.has(s.to) : s.type !== 'none' || OTHER.test(l); };
@@ -265,14 +270,16 @@ function unpack(pasted) {
   if (!Object.keys(files).length && !charts.length) charts.push(...charted(lines));
   const chart = !Object.keys(files).length && charts.length > 0; if (chart) for (const m of asMaps(charts)) files[free('map.flow')] = m;
   if (!Object.keys(files).length) {
-    // no blocks: keep the paragraphs that are mostly map, and the lines of the map in the others
+    // a file as it is, without a word of talk, stays whole, with the notes and questions that stand between and below its lines
+    const heads = l => /^\s*#+\s*[`*]*[\w./-]+\.flow[`*:]*\s*$/.test(l), note = l => /^\s*#\s*(ask|note)\s*:/i.test(l), whole = lines.some(sure) && lines.every(l => !l.trim() || sure(l) || (/^\s*#/.test(l) && !heads(l)));
+    // of all else keep the paragraphs that are mostly map, and the lines of the map in the others
     let name = '', body = [], para = []; const flush = () => { if (body.some(sure)) save(name, body); body = []; name = ''; };
     const close = () => {
       const some = para.filter(sure).length, good = some && some + para.filter(l => !sure(l) && NEAR.test(l)).length, said = para.filter(l => !/^\s*#/.test(l)).length;
-      for (const l of para) { const n = !sure(l) && l.length < 90 && nameIn(l); if (n) { flush(); name = n; } else if (good && (sure(l) || good * 2 >= said)) body.push(l); }
-      if (good) body.push(''); para = [];
+      for (const l of para) { const n = !sure(l) && !note(l) && l.length < 90 && nameIn(l); if (n) { flush(); name = n; } else if (good && (sure(l) || good * 2 >= said)) body.push(l); }
+      if (!good && body.length && para.every(note)) body.push(...para, ''); else if (good) body.push(''); para = [];
     };
-    for (const l of [...lines, '']) if (l.trim()) para.push(l); else close();
+    if (whole) save('', lines); else for (const l of [...lines, '']) if (l.trim()) para.push(l); else close();
     flush(); if (!Object.keys(files).length && text.trim()) files['map.flow'] = text.trim() + '\n';
   }
   const names = Object.keys(files), G = Object.fromEntries(names.map(f => [f, parse(files[f], [])])), drill = f => (f || '').replace(/^\.\//, ''), held = new Set(names.flatMap(f => G[f].nodes.map(n => drill(n.a.drill))));
@@ -287,4 +294,4 @@ function unpack(pasted) {
 // Maps as text, the older version first. A flowchart in Mermaid becomes a map, and a map stays as it is.
 const asMaps = texts => versions(texts, freshId);
 
-module.exports = { asMaps, WHAT, keysOf, named, scan, setAttr, append, setName, setKind, setVerb, setLabel, setEnd, setId, setHeader, squeeze, freshId, suggest, explain, faults, duration, portion, gershayim, merge, unpack };
+module.exports = { asMaps, WHAT, keysOf, named, scan, setAttr, append, setName, setKind, setVerb, setLabel, setEnd, setId, setHeader, squeeze, freshId, suggest, explain, faults, duration, portion, gershayim, merge, oneText, unpack };
