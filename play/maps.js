@@ -92,7 +92,7 @@ function createMaps(app) {
   }
   async function picture() {
     const M = app.M, two = app.pair() && S.view === 'changes', lv = two ? M.D : app.side(), ribbons = two ? [{ R: M.A.R }, { R: M.B.R, hl: FF('diff').marks(M.A.R, M.B.R) }] : [{ R: lv.R }];
-    const flat = app.R.flat(N.draw(lv, { opened: S.opened, ribbons, motion: false, theme: 'light' }).svg, 'light'), name = (titleOf(app.now()) || 'map').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'map';
+    const flat = FF('flowform').flat(N.draw(lv, { opened: S.opened, ribbons, motion: false, theme: 'light' }).svg, 'light'), name = (titleOf(app.now()) || 'map').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'map';
     let blob = null, ext = 'png'; try { blob = await png(flat); } catch { blob = new Blob([flat], { type: 'image/svg+xml' }); ext = 'svg'; }
     if (saver) try { await saver.save({ filename: `${name}.${ext}`, data: blob }); return app.toast('Picture saved'); } catch (e) { if (e && e.code === 'dismissed') return; }
     if (window.claude) return app.copy(flat, 'Saving is blocked here, so the picture was copied as SVG');

@@ -17,10 +17,11 @@ function unreadable(m, { lv, errors } = load(m)) {
   return [...new Set(errors.map(e => e.file))].flatMap(f => T.faults(m.files[f] || '', errors.filter(x => x.file === f), (all.find(l => l.file === f) || lv).g).map(({ line, text, fix }) => ({ level: 'error', file: f, line, text, ...(fix && { fix }) })));
 }
 // Then gaps, shares that do not add up, guesses, in this map and in every map inside it. Each map speaks for itself.
-function findings(m, loaded = load(m)) {
-  const { lv } = loaded, one = l => check({ ...l, maps: {}, errors: [], base: null, text: m.files[l.file] }, { icons }).map(({ level, line, text, fix }) => ({ level, file: l.file, ...(line && { line }), text, ...(fix && { fix }) }));
-  return [...unreadable(m, loaded), ...(lv.g.nodes.length ? N.levels(lv).flatMap(one) : [])];
+function gaps(m, { lv } = load(m)) {
+  const one = l => check({ ...l, maps: {}, errors: [], base: null, text: m.files[l.file] }, { icons }).map(({ level, line, text, fix }) => ({ level, file: l.file, ...(line && { line }), text, ...(fix && { fix }) }));
+  return lv.g.nodes.length ? N.levels(lv).flatMap(one) : [];
 }
+const findings = (m, loaded = load(m)) => [...unreadable(m, loaded), ...gaps(m, loaded)];
 // the way of one piece of work in words, one line for each stop, with the maps inside told where they belong
 const journey = lv => Story.itinerary(lv, lv.R.main, { opened: new Set(N.openable(lv)) });
 
@@ -54,4 +55,4 @@ function revise(m, { files, edits, main } = {}) {
   return { next: { files: out, main: to }, wrong, loose: given.filter(f => !all || !Object.hasOwn(all, f)) };
 }
 
-module.exports = { load, times, journey, unreadable, findings, mend, changes, revise };
+module.exports = { load, times, journey, unreadable, gaps, findings, mend, changes, revise };

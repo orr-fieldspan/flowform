@@ -1,0 +1,123 @@
+// "Follow one bill": one piece of work goes through the map from start to end, and the map goes along. At every stop a card says
+// who has it, how long it lies and takes, and what it has become. On the map it is a sheet of paper that gets a line in the
+// colour of everybody who worked on it.
+function createTrip(app) {
+  const { S, stage, Story } = app, { linkKey } = app.P, say = Story.time, card = $('#trip'), over = $('#over'), ease = t => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2), unit = () => app.M.B.g.unit || 'run';
+  let T = null, run = 0, turns = [];
+
+  // ---- which way it goes ----
+  // `turns` are the ways somebody took at the decisions; a map that changes meanwhile keeps as many of them as still fit
+  const taken = w => w.branches.map(linkKey);
+  function way(lv = app.side()) {
+    const { paths, main } = lv.R, most = l => (l.includes(main) ? main : l.reduce((a, b) => (b.mass > a.mass ? b : a))), same = paths.find(w => taken(w).join() === turns.join()); if (same) return same;
+    for (let n = turns.length; n; n--) { const l = paths.filter(w => { const k = taken(w); return turns.slice(0, n).every(t => k.includes(t)); }); if (l.length) return most(l); }
+    return main;
+  }
+  // every stop on that way; next to an earlier version also what is new there, what was different, and what is gone
+  const stops = () => { const o = { opened: S.opened }; return app.pair() && S.view !== 'before' ? Story.journeys(app.M.D, way(app.M.B), o) : Story.journey(app.side(), way(), o); };
+  // the stops to call at, each with the lines of the picture that lead there. Nothing happens where an opened map begins and ends.
+  function plan() {
+    const to = app.moved(), key = k => to[k] || k, out = []; let via = [];
+    for (const s of stops()) { if (s.gone) continue; if (s.key) via.push({ key: key(s.key), from: s.from, to: s.id }); if (s.pass) continue; out.push({ ...s, via, lines: { uses: s.uses.map(u => key(u.key)), back: s.back.map(b => key(b.key)), side: s.side.map(x => key(x.key)), ways: s.ways.map(w => key(w.key)), meets: s.meets.map(m => key(m.key)) } }); via = []; }
+    return out;
+  }
+
+  // ---- the sheet of paper ----
+  const spot = (s, how) => (s.opens ? null : stage.hand(s.id, how, s.kind === 'gate')), along = (key, f) => { const p = stage.path(key); if (!p) return null; const q = p.getPointAtLength(p.getTotalLength() * f); return [q.x, q.y]; };
+  const lines = () => { const l = T.list.slice(0, T.i + (T.done ? 1 : 0)).filter(s => s.ct || s.kind === 'step').map(s => tone(s.by)).slice(-7), gap = l.length > 4 ? 3.6 : 4.8; return l.map((c, i) => `<path d="M7.500 ${(9.5 + i * gap).toFixed(1)}h${i % 3 === 1 ? 9 : 13}" style="stroke:${c}"/>`).join(''); };
+  function sheet(label, { wait = false } = {}) {
+    if (!over.firstChild || !over.firstChild.matches('.sheet')) over.innerHTML = '<div class="token sheet"><i><svg viewBox="0 0 28 36"><path class="p" d="M4.500 1.500h13l6 6V32a2.500 2.500 0 0 1-2.500 2.500H6.500A2.500 2.500 0 0 1 4 32V2z"/><path class="f" d="M17.500 1.500V7.500h6"/><g></g></svg></i><span></span></div>';
+    const e = over.firstChild, g = $('g', e), html = lines(); if (g.innerHTML !== html && g.dataset.html !== html) { g.innerHTML = html; g.dataset.html = html; } const l = $('span', e); if (l.textContent !== label) { l.textContent = label; T.half = l.offsetWidth / 2 + 6; } e.classList.toggle('wait', wait); place();
+  }
+  function place() { const e = T && T.pos && over.firstChild; if (!e) return; const { cam } = stage, W = stage.view().w, x = T.pos[0] * cam.k + cam.x, y = T.pos[1] * cam.k + cam.y; e.style.transform = `translate(${x}px,${y}px)`; $('span', e).style.setProperty('--nudge', Math.round(x < T.half ? T.half - x : x > W - T.half ? W - T.half - x : 0) + 'px'); }
+
+  // ---- one stop after the other ----
+  // f(0..1) while ms go by: it stands still while the trip is paused and ends when something newer has begun
+  const act = (ms, f, me) => new Promise(ok => {
+    if (me !== run) return ok(false); if (calm() || ms < 20) { f(1); return ok(true); } let t = 0, last = 0;
+    const step = now => { if (me !== run) return ok(false); if (last && !T.paused) t += Math.min(60, now - last); last = now; f(Math.min(1, t / ms)); if (t < ms) requestAnimationFrame(step); else ok(true); }; requestAnimationFrame(step);
+  });
+  const clock = m => { T.at = m; const e = $('.clk', card), t = m >= .5 / 60 ? say(m) : ''; if (e && e.textContent !== t) e.textContent = t; }, phase = p => { card.dataset.on = p; };
+  // everything it has passed stays lit, the rest of the map steps back
+  function light(uses = 99) {
+    const past = T.list.slice(0, T.i + 1), s = past[T.i], used = s.uses.slice(0, uses);
+    stage.mark({ nodes: [s.id], near: [...past.map(p => p.id), ...used.map(u => u.to), ...s.side.map(x => x.id), ...s.back.map(b => b.to)], links: [...past.flatMap(p => [...p.via.map(v => v.key), ...p.lines.meets]), ...s.lines.uses.slice(0, uses), ...s.lines.back, ...s.lines.side, ...s.lines.ways], dim: true });
+  }
+  const words = () => (card.innerText || '').split(/\s+/).length;
+  async function go(k, { jump = false } = {}) {
+    const t = T; if (!t || k < 0 || k >= t.list.length) return; const me = ++run, s = t.list[k], on = !jump && k === t.i + 1 && t.pos, born = performance.now(); t.i = k; t.done = false; draw(); phase('way'); light(0); app.flow.now(s.id);
+    // the map stands still when all of it can be read at once; else it comes along at one size
+    stage.reveal(stage.gather([s.id, ...(on && s.from ? [s.from] : []), ...s.uses.map(u => u.to)], .8), { ms: calm() ? 0 : 850, near: .8, far: 1.05, force: !stage.allIn || stage.cam.k < .7 });
+    const from = t.pos, goal = spot(s, s.wait ? 'rest' : 'work'), glide = (a, b, ms) => act(ms, p => { const e = ease(p); t.pos = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; place(); }, me);
+    if (on) {
+      sheet(iso(s.work)); for (const v of s.via) { const a = along(v.key, 0); if (!a) continue; if (Math.hypot(a[0] - t.pos[0], a[1] - t.pos[1]) > 4 && !(await glide(t.pos, a, 200))) return; const n = stage.path(v.key).getTotalLength() * stage.cam.k; if (!(await act(Math.max(480, Math.min(1150, 260 + n * 2.6)), p => { t.pos = along(v.key, ease(p)) || t.pos; place(); }, me))) return; }
+      clock(s.arrive); if (goal && !(await glide(t.pos, goal, 240))) return;
+    } else { clock(s.arrive); t.pos = goal || (s.via.length && along(s.via[s.via.length - 1].key, 1)) || from; sheet(''); if (from && t.pos && !(await glide(from, t.pos, 320))) return; }
+    if (me !== run) return; light(0);
+    if (s.wait) { phase('wait'); sheet(`waits ${say(s.wait)}`, { wait: true }); if (!(await act(950, p => clock(s.arrive + (s.start - s.arrive) * p), me))) return; }
+    if (s.wait && spot(s)) { sheet(''); if (!(await glide(t.pos, spot(s), 320))) return; }
+    if (s.ct || s.uses.length) { phase('work'); sheet(''); let lit = 0; if (!(await act(620 + 260 * Math.min(5, s.uses.length), p => { clock(s.start + (s.leave - s.start) * p); over.firstChild.style.setProperty('--p', p); const n = Math.ceil(p * s.uses.length); if (n !== lit) light(lit = n); }, me))) return; }
+    t.done = true; phase('out'); light(); clock(s.leave); over.firstChild.style.setProperty('--p', 0); sheet('');
+    // time to read, then on to the next one; the button fills up meanwhile
+    if (calm() || k === t.list.length - 1) return; const b = $('[data-f=next]', card), rest = Math.max(700, 700 + words() * 170 - (performance.now() - born)); if (await act(rest, p => { if (b) b.style.setProperty('--p', p); }, me)) go(k + 1);
+  }
+
+  // ---- the card ----
+  const EMPTY = { wait: 0, ways: [] };
+  function draw() {
+    const { list, i } = T, s = list[i], n = list.length, end = i === n - 1, two = app.pair() && S.view !== 'before', u = unit(), alone = s.who === s.name, wasIt = s.was, M = app.M, inside = s.opens || (!S.opened.has(s.id) && (l => l && l.lv.inside[l.n.id] && l.lv.inside[l.n.id].g.nodes.length)(app.locate(s.id)));
+    const by = [s.runtime && `runs on ${bdi(s.runtime)}`, s.model && `thinks with ${bdi(s.model)}`].filter(Boolean).join(', '), was = !wasIt ? '' : [wasIt.other && `by ${iso(wasIt.who)}`, wasIt.longer && [wasIt.ct && say(wasIt.ct), wasIt.wait && `${wasIt.ct ? 'after ' : ''}waiting ${say(wasIt.wait)}`].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    const took = [s.wait && `<li class="lies">${icon('time')}waits ${say(s.wait)}${s.estWait ? ' <small>est.</small>' : ''}</li>`, s.ct && `<li class="does">${say(s.ct / s.turns)} of work${s.est ? ' <small>est.</small>' : ''}</li>`].filter(Boolean).join('');
+    const sub = s.kind === 'trigger' ? [s.role, M.B.g.volume].filter(Boolean).map(t => esc(cap(t))).join('. ') || `This is where one ${bdi(u)} begins` : s.kind === 'gate' ? 'The work goes one way or the other' : s.kind === 'end' ? '' : [alone ? esc(app.form.KIND[s.by] || '') : `<b>${bdi(s.who)}</b>`, by].filter(Boolean).join(', ');
+    const more = Story.tell({ ...s, ...EMPTY, meets: s.meets.length > 1 ? s.meets : [] }, u), ways = s.kind === 'gate' && s.ways.length > 1 ? s.ways : [], turnsInto = !['gate', 'end', 'trigger'].includes(s.kind) && s.gives && s.gives !== s.work;
+    // a word at the start on which of the ways this is
+    const sort = !i && way().end && way().share != null && way().share < .995 ? `This one ends with ${iso(way().end.name)}, as ${Story.often(way().share)} do` : '';
+    const others = end && s.kind === 'end' ? app.side().R.paths.filter(w => w.end && w.end.id !== s.id.split('/').pop() && w.share !== 0) : [], h = M.h, faster = end && two && h.A.now && h.B.now && h.A.now !== h.B.now && way() === app.side().R.main;
+    card.innerHTML = `<div class="at"><ol aria-hidden="true">${list.map((_, k) => `<li${k <= i ? ' class="on"' : ''}></li>`).join('')}</ol><span class="sr">Stop ${i + 1} of ${n}.</span><b class="clk" title="Since the start"></b><button type="button" class="ib" data-f="stop" aria-label="Close" title="Close">${icon('close')}</button></div>
+      <div class="said"${T.first ? '' : ' aria-live="polite"'}><div class="who">${app.form.portrait(s.id)}<div>${s.aside ? '<em>Meanwhile</em>' : ''}<h2 dir="auto">${s.mark ? mark(s.mark) : ''}<span>${esc(s.name)}</span></h2>${sub ? `<p>${sub}</p>` : ''}${was ? `<p class="was" dir="auto">Before: ${esc(was)}</p>` : ''}</div></div>
+        ${end && s.leave ? `<p class="huge${faster && (h.A.now + h.B.now).length > 14 ? ' long' : ''}">${faster ? `<s>${esc(h.A.now)}</s>${icon('arrow')}<span>${esc(h.B.now)}</span>` : `<span>${say(s.leave)}</span>`}</p><p class="muted">${faster && h.B.gain ? esc(h.B.gain) : `from start to end${way().total - way().wait > .01 && way().wait ? `, ${say(way().total - way().wait)} of it work` : ''}`}</p>` : took ? `<ul class="took">${took}</ul>` : ''}
+        ${sort ? `<p class="more" dir="auto">${esc(sort)}</p>` : ''}
+        ${turnsInto ? `<p class="into"><span dir="auto">${esc(s.work)}</span>${icon('arrow')}<b dir="auto">${esc(s.gives)}</b></p>` : ''}
+        ${more.length ? `<ul class="more">${more.map(l => `<li dir="auto">${esc(l)}</li>`).join('')}</ul>` : ''}
+        ${ways.length ? `<ul class="fork">${ways.map((w, k) => `<li><button type="button" data-w="${k}"${w.taken ? ' class="on" aria-current="true"' : ''}${s.depth ? ' disabled' : ''}><b>${w.p == null ? '?' : esc(Story.often(w.p))}</b><span dir="auto">${esc(w.words || w.name)}</span>${w.words ? `<small dir="auto">${esc(w.name)}</small>` : ''}</button></li>`).join('')}</ul>` : ''}
+        ${others.length ? `<ul class="fork ends">${others.slice(0, 4).map(w => `<li><button type="button" data-end="${esc(taken(w).join(' '))}"><b>${w.share == null ? '?' : esc(Story.often(w.share))}</b><span dir="auto">${esc(w.end.name)}</span>${w.total ? `<small>${say(w.total)}</small>` : ''}</button></li>`).join('')}</ul>` : ''}</div>
+      <div class="go2">${i ? `<button type="button" class="btn sq" data-f="back" aria-label="Back" title="Back">${icon('back')}</button>` : ''}${end ? `${two && M.beats.length ? '<button type="button" class="btn main" data-f="changes">What changed</button>' : ''}<button type="button" class="btn${two && M.beats.length ? '' : ' main'}" data-f="stop">Done</button>` : `${calm() ? '' : `<button type="button" class="btn sq" data-f="pause"></button>`}${inside && !s.opens ? `<button type="button" class="btn sq" data-f="dive" aria-label="Follow it inside" title="Follow it inside">${icon('inside')}</button>` : ''}<button type="button" class="btn main" data-f="next">Next${icon('go')}</button>`}</div>`;
+    hold(T.paused); clock(T.at || 0); app.inset();
+  }
+  // stands still, or goes on
+  function hold(v = true) { if (!T) return; T.paused = v; const b = $('[data-f=pause]', card), t = v ? 'Go on' : 'Pause'; if (b) { b.innerHTML = icon(v ? 'play' : 'pause'); b.setAttribute('aria-label', t); b.title = t; } }
+
+  // ---- setting off and ending ----
+  async function start({ first = false, id } = {}) {
+    if (T) stop({ quiet: true }); if (app.run.on) app.run.stop(); if (app.tour.on) app.tour.stop({ quiet: true }); if (S.sel) app.select(null, { quiet: true }); S.beat = null; if (S.view === 'changes') await app.setView('after', { ms: 500 }); if (!wide()) app.sheet('low'); else if (S.tab !== 'flow') app.show('flow');
+    const list = plan(); if (!list.length) return; T = { list, i: -1, first, paused: false, pos: null, at: 0, half: 0, done: false }; card.hidden = false; $('#app').classList.add('going'); stage.quiet(true);
+    go(Math.max(0, id ? list.findIndex(s => s.id === id) : 0), { jump: true });
+  }
+  function stop({ quiet } = {}) {
+    if (!T) return; T = null; run++; over.innerHTML = ''; card.hidden = true; card.innerHTML = ''; $('#app').classList.remove('going'); stage.quiet(false); app.marks(); app.flow.now(null); app.inset(); if (quiet) return; stage.fit(650, true); if (wide()) $('#explain').focus({ preventScroll: true });
+  }
+  // the same stop after something changed around it: the version on screen, the way it takes, a map that was opened
+  function again(step = 0) {
+    if (!T) return; const id = T.list[Math.max(0, T.i)].id, i = T.i, list = plan(); if (!list.length) return stop({ quiet: true }); T.list = list; const at = list.findIndex(s => s.id === id), k = at < 0 ? Math.min(i, list.length - 1) : at; T.i = k; go(Math.min(k + step, list.length - 1), { jump: !step });
+  }
+  const jump = id => { const k = T ? T.list.findIndex(s => s.id === id) : -1; if (k >= 0) go(k, { jump: true }); };
+  // from a decision on along another way
+  function choose(key) { const w = Story.turn(app.side().R, way(), key); if (!w) return; turns = taken(w); app.flow.show(); if (T) { T.paused = false; again(1); } else start(); }
+  function take(w) { turns = taken(w); app.flow.show(); start(); }
+  async function dive(id) { const t = T; hold(true); S.opened.add(id); app.head(); await app.draw({ anchor: id, show: [id], near: .5 }); if (T !== t) return; hold(false); again(1); }
+  // a press on the map while it is on the way: a stop to go to, a way to take, or a rest
+  function tap(hit) {
+    if (!T) return; const s = T.list[T.i]; if (!hit || hit.type === 'none' || hit.type === 'frame') return hold(!T.paused); if (hit.type === 'close') return app.toggle(hit.id, false);
+    if (hit.type === 'open') { const k = T.list.findIndex(q => q.id === hit.id); if (k < 0) return app.toggle(hit.id, true); T.i = k; return dive(hit.id); }
+    if (hit.type === 'link') { const k = s.lines.ways.indexOf(hit.key); if (k >= 0 && !s.depth) return choose(s.ways[k].key); return; }
+    const k = T.list.findIndex(q => q.id === hit.id || q.uses.some(u => u.to === hit.id)); if (k >= 0) go(k, { jump: true }); else { const w = s.ways.find(w => w.to === hit.id); if (w && !s.depth) choose(w.key); }
+  }
+  const DO = { stop: () => stop(), next: () => { hold(false); go(T.i + 1); }, back: () => go(T.i - 1, { jump: true }), pause: () => hold(!T.paused), dive: () => dive(T.list[T.i].id), changes: () => { stop({ quiet: true }); app.tour.start(); } };
+  card.addEventListener('click', e => { if (!T) return; const f = pressed(e, 'f'), w = pressed(e, 'w'), end = pressed(e, 'end'); if (f) DO[f](); else if (w != null) choose(T.list[T.i].ways[w].key); else if (end) { const p = app.side().R.paths.find(p => taken(p).join(' ') === end); if (p) take(p); } });
+  addEventListener('keydown', e => { if (!T || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || $('dialog[open]')) return; const f = { ArrowRight: 'next', ArrowLeft: 'back', Escape: 'stop', ' ': e.target.tagName === 'BUTTON' ? '' : 'pause' }[e.key]; if (!f) return; e.preventDefault(); e.stopPropagation(); DO[f](); }, true);
+  let x0 = null; card.addEventListener('pointerdown', e => { x0 = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; }); card.addEventListener('pointerup', e => { if (!x0 || !T) return; const dx = e.clientX - x0[0], dy = e.clientY - x0[1]; x0 = null; if (Math.abs(dx) > 48 && Math.abs(dx) > 1.6 * Math.abs(dy)) DO[dx < 0 ? 'next' : 'back'](); });
+
+  // what the button on the map says
+  function offer() { if (S.view === 'changes' && app.pair()) return 'Explain the changes'; const t = `Follow one ${iso(unit())}`; return t.length < 24 ? t : 'Follow it'; }
+  return { start, stop, hold, tap, jump, place, again, choose, take, way, stops, offer, clear() { turns = []; }, get on() { return !!T; }, get resting() { return !!T && T.paused; }, get i() { return T ? T.i : -1; }, get list() { return T && T.list; } };
+}

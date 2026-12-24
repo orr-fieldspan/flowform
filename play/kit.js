@@ -12,3 +12,5 @@ const MARK = { added: ['+', 'New'], removed: ['−', 'Gone'], changed: ['=', 'Ch
 const mark = m => `<span class="mk ${m}" aria-label="${MARK[m][1]}">${MARK[m][0]}</span>`;
 // one of a fixed set of buttons was pressed: data-<name>="value" -> what[value]
 const pressed = (e, name) => { const b = e.target.closest(`[data-${name}]`); return b && !b.disabled ? b.dataset[name] : null; };
+// the colour of a participant, as on the map
+const TONE = { person: 'person', role: 'person', agent: 'agent', supervisor: 'agent', model: 'model', store: 'store', external: 'outside', gate: 'changed', end: 'added' }, tone = kind => `var(--p-${TONE[kind] || 'system'})`;

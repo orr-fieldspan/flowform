@@ -277,6 +277,8 @@ function createStage(root, on = {}) {
   return {
     show, extend, mix, rollTo, fit, gather, reveal, mark, by, pan, insets, follow, glide, view, cam, under, world,
     path: key => (els && lead(els).querySelector(`.ff-link[data-key="${CSS.escape(key)}"] path`)) || null, spot: id => scene && at(scene, id),
+    // where the work lies while it waits for a step (rest) and while somebody has it (work); beside a sign that has no tile
+    hand: (id, how = 'work', left) => { const b = scene && scene.box[id]; return b ? b[how] || [left ? b.glyph[0] - 8 : b.glyph[2] + 8, (b.glyph[1] + b.glyph[3]) / 2 + 4] : scene && at(scene, id); },
     // is all that is drawn in sight?
     get allIn() { if (!scene) return true; const v = view(), r = bounds(); return r[0] * cam.k + cam.x > v.x - 4 && r[1] * cam.k + cam.y > v.y - 4 && r[2] * cam.k + cam.x < v.x + v.w + 4 && r[3] * cam.k + cam.y < v.y + v.h + 4; },
     clear() { clear(); world.querySelectorAll('.scene').forEach(e => e.remove()); scene = els = null; }, quiet(v) { hush = v; motion(!v && !flight); },

@@ -6,7 +6,7 @@
 <head>
 <meta charset="utf-8">
 <title>Flowform live editor</title>
-<meta name="claude:search" content="A live editor for business process maps. Type, paste or ask Claude for .flow text and watch the map redraw. Tap a step to open the map inside it, close it again to see the summary, walk through a change step by step, and compare today with a proposal as one picture with the time saved.">
+<meta name="claude:search" content="A live editor for business process maps. Type, paste or ask Claude for .flow text and watch the map redraw. Tap a step to open the map inside it, close it again to see the summary, follow one piece of work from start to end, see who does what and which AI jobs share a tool or a model, and compare today with a proposal as one picture with the time saved.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%234f46e5' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='M14 3.500l10 5.300-10 5.300L4 8.800z' fill='%234f46e5'/%3E%3Cpath d='M4 14.200l10 5.300 10-5.300M4 19.600l10 5.300 10-5.300'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <script>(r => { const m = matchMedia('(prefers-color-scheme: dark)'), set = () => r.classList.toggle('dark', r.dataset.theme ? r.dataset.theme === 'dark' : m.matches); set(); m.addEventListener('change', set); new MutationObserver(set).observe(r, { attributes: true, attributeFilter: ['data-theme'] }); })(document.documentElement)</script>
@@ -43,6 +43,8 @@
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M5 19l1-4L16.500 4.500l3 3L9 18zM14 7l3 3"/></symbol>
   <symbol id="i-talk" viewBox="0 0 24 24"><path d="M12 3.500l1.900 5.600 5.600 1.900-5.600 1.900L12 18.500l-1.900-5.600L4.500 11l5.600-1.900zM18.500 16l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8z"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><circle cx="6" cy="5.500" r="2.500"/><circle cx="18" cy="18.500" r="2.500"/><path d="M8.500 5.500H15a3.250 3.250 0 0 1 0 6.500H9a3.250 3.250 0 0 0 0 6.500h6.500"/></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 19.500c0-3.600 2.900-5.500 6.500-5.500s6.500 1.900 6.500 5.500M15.500 5.300a3.500 3.500 0 0 1 0 6.400M18 14.600c2.100.7 3.500 2.300 3.500 4.900"/></symbol>
   <symbol id="i-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.500 15.500L20 20"/></symbol>
 </defs></svg>
 <div id="app">
@@ -65,20 +67,22 @@
     </div>
     <div class="blank" id="blank" hidden></div>
     <div class="left" id="levels" role="group" aria-label="Level of detail" hidden><button type="button" class="ib" id="up" aria-label="Close the map inside" title="Close the map inside"><svg class="i"><use href="#i-outside"/></svg></button><button type="button" id="level" title="Show all of it"></button><button type="button" class="ib" id="down" aria-label="Open the maps inside" title="Open the maps inside"><svg class="i"><use href="#i-inside"/></svg></button></div>
-    <div class="right" id="tools"><button type="button" class="ib" id="fit" aria-label="Show the whole map" title="Show the whole map" hidden><svg class="i"><use href="#i-fit"/></svg></button><button type="button" class="ib" id="add" aria-label="Add a step" title="Add a step"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" class="ib go" id="explain"><svg class="i"><use href="#i-play"/></svg><span>Explain it</span></button></div>
+    <div class="right" id="tools"><button type="button" class="ib" id="fit" aria-label="Show the whole map" title="Show the whole map" hidden><svg class="i"><use href="#i-fit"/></svg></button><button type="button" class="ib" id="add" aria-label="Add a step" title="Add a step"><svg class="i"><use href="#i-plus"/></svg></button><button type="button" class="ib go" id="explain"><svg class="i"><use href="#i-play"/></svg><span>Follow it</span></button></div>
     <section class="card player" id="player" aria-label="Race" hidden></section>
   </main>
   <aside class="side" id="side" aria-label="Details">
     <div class="grab" id="grab" aria-hidden="true"><i></i></div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Details">
+      <button type="button" role="tab" data-tab="flow" id="t-flow" aria-controls="p-flow"><svg class="i"><use href="#i-flow"/></svg><span>Flow</span></button>
       <button type="button" role="tab" data-tab="changes" id="t-changes" aria-controls="p-changes"><svg class="i"><use href="#i-diff"/></svg><span>Changes</span><b hidden></b></button>
-      <button type="button" role="tab" data-tab="time" id="t-time" aria-controls="p-time"><svg class="i"><use href="#i-time"/></svg><span>Time</span></button>
+      <button type="button" role="tab" data-tab="team" id="t-team" aria-controls="p-team"><svg class="i"><use href="#i-team"/></svg><span>Team</span></button>
       <button type="button" role="tab" data-tab="check" id="t-check" aria-controls="p-check"><svg class="i"><use href="#i-check"/></svg><span>Check</span><b hidden></b></button>
       <button type="button" role="tab" data-tab="text" id="t-text" aria-controls="p-text"><svg class="i"><use href="#i-text"/></svg><span>Text</span></button>
     </nav>
     <div class="panes">
+      <section class="pane" id="p-flow" role="tabpanel" aria-labelledby="t-flow" tabindex="0"></section>
       <section class="pane" id="p-changes" role="tabpanel" aria-labelledby="t-changes" tabindex="0"></section>
-      <section class="pane" id="p-time" role="tabpanel" aria-labelledby="t-time" tabindex="0"></section>
+      <section class="pane" id="p-team" role="tabpanel" aria-labelledby="t-team" tabindex="0"></section>
       <section class="pane" id="p-check" role="tabpanel" aria-labelledby="t-check" tabindex="0"></section>
       <section class="pane editor" id="p-text" role="tabpanel" aria-labelledby="t-text">
         <div class="files" id="files" role="group" aria-label="Which text" hidden></div>
@@ -95,7 +99,8 @@
     </form>
   </aside>
   <p class="sr">For AI agents: run await flowform.help() in this page to read the map, check it and suggest changes.</p>
-  <section class="card tour" id="tour" aria-label="Walk-through" hidden></section>
+  <section class="card tour" id="tour" aria-label="What changes, step by step" hidden></section>
+  <section class="card tour trip" id="trip" aria-label="Follow the work" hidden></section>
 </div>
 <dialog id="menu" aria-label="Maps"></dialog>
 <dialog id="palette" aria-label="Add to the map"></dialog>

@@ -20,8 +20,8 @@ function createEditor(root, T, on) {
   // the first line that cannot be read, said in words, with the fix when it is clear; a line still being typed is left in peace
   function fault() {
     const e = errors.find(e => e.line === here && !hush) || errors.find(e => e.line !== here);
-    note.hidden = !e; const key = e ? [e.line, e.say.text].join() : ''; if (note.dataset.key === key) return; note.dataset.key = key; if (!e) return; // said again only when it is news
-    note.innerHTML = `<button type="button" class="at">Line ${e.line}</button><span>${esc(e.say.text)}</span>${e.say.fix != null || e.say.add ? `<button type="button" class="fix">${e.say.add ? 'Add it' : 'Fix it'}</button>` : ''}`;
+    note.hidden = !e; const key = e ? [e.line, e.text].join() : ''; if (note.dataset.key === key) return; note.dataset.key = key; if (!e) return; // said again only when it is news
+    note.innerHTML = `<button type="button" class="at">Line ${e.line}</button><span>${esc(e.text)}</span>${e.fix ? `<button type="button" class="fix">${e.fix.after != null ? 'Add it' : 'Fix it'}</button>` : ''}`;
     note.querySelector('.at').onclick = () => go(e.line, { focus: true }); const f = note.querySelector('.fix'); if (f) f.onclick = () => on.fix(e);
   }
   function offers() {

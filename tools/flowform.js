@@ -60,7 +60,7 @@ function render(g, opt = {}) {
   for (const n of nodes) {
     const x = snap(P[n.id][0] + dx), y = snap(P[n.id][1] + top), a = actor(n, ctx), at = b => [b[0] + x, b[1] + y, b[2] + x, b[3] + y];
     art[n.id] = { ...a, x, y, hit: a.hit.map(at), ports: a.ports.map(p => ({ ...p, x: p.x + x, y: p.y + y })), centre: [a.centre[0] + x, a.centre[1] + y] };
-    const out = bounds(a.hit); box[n.id] = { cx: x, glyph: at(a.card ? out : a.piece), text: at(a.text), all: at(out) };
+    const out = bounds(a.hit), on = ([p, q]) => [p + x, q + y]; box[n.id] = { cx: x, glyph: at(a.card ? out : a.piece), text: at(a.text), all: at(out), ...(a.spots && { rest: on(a.spots.row), work: on(a.spots.work) }) };
   }
   // ---- zones and opened maps. A line may cross their rims, but not run along them ----
   const tags = [], soft = [], rims = [], edges = r => [[r[0] - 5, r[1], r[0] + 5, r[3], 5], [r[2] - 5, r[1], r[2] + 5, r[3], 5], [r[0], r[1] - 5, r[2], r[1] + 5, 5], [r[0], r[3] - 5, r[2], r[3] + 9, 5]];
