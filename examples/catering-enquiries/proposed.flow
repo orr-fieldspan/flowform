@@ -1,0 +1,58 @@
+title: Turn an enquiry into a booking
+state: proposed
+baseline: ./today.flow
+volume: Caterer, weddings and company events. ~55 enquiries a month
+unit: enquiry
+source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est. are targets
+
+# who does the work
+role      owner    "Founder"               initials: F  tint: #7c2d12
+role      office   "Events coordinator"    initials: E  tint: #b45309
+external  client   "Customer"              initials: C  tint: #64748b
+agent     helper   "Reply assistant"       icon: spark  tint: #4f46e5  limits: "ranges only from the founder's list; sends nothing"
+system    remind   "Auto reminder"         icon: clock  tint: #0f766e  mode: deterministic
+
+# what happens, in order: the first reply on the top row, from the price on below
+trigger   enq      "Enquiry arrives"       at: 0,0  role: web form to Gmail, or WhatsApp                      # "Mostly the form on the website"; "Some on WhatsApp"
+step      draft    "Draft a price range"   at: 1,0  by: helper  limits: "founder's list only; sends nothing"
+step      ask      "Send range, questions" at: 2,0  by: office  ct: 5m?   review: human  role: checked on the phone; within the hour?   # "within the hour" is the founder's wish; "I'd like it on my phone"
+step      answer   "Send the details"      at: 3,0  by: client  wait: ~2d                                     # "about two days before people answer"
+step      chase1   "Remind them twice"     at: 4,0  by: remind  role: "if quiet: day 3? and 7?"
+gate      got      "Do they answer?"       at: 5,0
+step      price    "Write menu and price"  at: 0,2  by: owner   wait: ~4d  ct: 1h  role: at night; some ring on day 3; a third want a change   # "call it four days"; "an hour"; "I've had brides ring me on day three"; "A third of them want something changed"; "It's quick, mostly"
+step      chase2   "Follow up the price"   at: 1,2  by: remind  role: "if quiet: day 3? and 7?"
+gate      reply    "What comes back?"      at: 2,2
+step      taste    "Hold a tasting"        at: 3,2  by: owner   ct: 2h    role: for the serious ones          # "Two hours each, with the preparation"
+gate      happy    "Happy to book?"        at: 4,2
+step      deposit  "Send deposit invoice"  at: 5,2  by: office
+end       booked   "Date booked"           at: 6,2  status: done     role: theirs once the deposit is paid
+end       quiet1   "Closed, no answer"     at: 5,1  status: aside    role: after two reminders
+end       quiet2   "Closed after price"    at: 2,3  status: aside    role: after two reminders
+end       no       "Says no"               at: 3,3  status: done     role: too dear, or a friend does food
+end       after    "No booking"            at: 4,3  status: done
+
+# what they use, under the step that uses it
+knowledge guide    "Price range list"      at: 1,1   role: written by the founder, by season
+knowledge costs    "Founder's memory"      at: 0,3   role: dish costs, season by season
+store     word     "Old Word quotes"       at: 1,3   icon: doc  tint: #1d4ed8
+
+# the way through
+enq starts draft
+draft reads guide
+draft -> ask         "draft"
+ask -> answer        "range"
+answer -> chase1
+chase1 -> got
+got -> price         "yes, forwarded"  p: 76%?   # target: about 1 in 20 of the quiet ones answers after a reminder
+got -> quiet1        "no"              p: 24%?   # the rest
+price reads costs
+price reads word
+price -> chase2      "quote"
+chase2 -> reply
+reply -> taste       "serious"         p: 35%?   # target: a few of the reminded ones go on to a tasting
+reply -> quiet2      "nothing"         p: 32%?   # target: about 1 in 20 fewer than today
+reply -> no          "no"              p: 33%?   # the rest
+taste -> happy
+happy -> deposit     "yes"             p: ~64%   # "Nine a month" pay, of "About fourteen" tastings
+happy -> after       "no"              p: ~36%   # the other 5 of the 14
+deposit -> booked    "paid"

@@ -1,0 +1,57 @@
+title: Fix a breakdown and get paid
+state: proposed
+baseline: ./today.flow
+volume: Heating and plumbing firm, 6 engineers. ~130 breakdowns a month
+unit: breakdown
+source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
+
+# who does the work
+role      office    "Dispatcher"     initials: D  tint: #b45309
+role      eng       "Engineer"       initials: E  tint: #1d4ed8  holders: 6   # "Six."
+role      owner     "Owner"          initials: O  tint: #7c2d12
+external  client    "Customer"       initials: C  tint: #64748b
+external  merchant  "Parts merchant" initials: M  tint: #475569
+
+# what happens, in order
+trigger   ring     "Breakdown call"       at: 0,0  role: boiler dead, leak
+step      book     "Book an engineer"     at: 1,0  by: office                ct: ~8m?       channel: phone  role: asks make and noise
+step      visit    "Visit and repair"     at: 2,0  by: eng       wait: ~1d   ct: ~1h 15m                    role: brings the likely part
+gate      fixed    "Fixed first time?"    at: 3,0
+step      order    "Order the part"       at: 4,1  by: office                                               role: engineer rings it in
+step      deliver  "Deliver the part"     at: 5,1  by: merchant  wait: ~2d                                  role: customer has had a text
+step      again    "Go back and fit it"   at: 6,1  by: eng                   ct: 45m   # "another three quarters of an hour"
+
+step      sheet    "Hand in job sheet"    at: 4,0  by: eng       wait: 1d?                                  role: on the phone, that day
+step      invoice  "Make the invoice"     at: 0,2  by: office                ct: 10m   # "Ten minutes."
+step      pay      "Pay the invoice"      at: 1,2  by: client    wait: ~14d   # "Usually about two weeks."
+gate      late     "Needs chasing?"       at: 2,2
+end       paid     "Job paid"             at: 3,2  status: done
+step      chase    "Chase the payment"    at: 3,3  by: owner
+
+# what they use, under the step that uses it
+knowledge head     "Dispatcher's memory"  at: 0,1  role: who suits which job
+store     board    "Pad and wall board"   at: 1,1  role: names and days  icon: table  tint: #15803d
+store     cabinet  "Job records"          at: 0,3  role: from phone job sheets  icon: table  tint: #15803d
+knowledge parts    "Fault and parts list" at: 2,1  role: make, noise, bring this
+system    texts    "Text to customer"     at: 4,2  icon: chat  tint: #0369a1  mode: deterministic  role: part ordered, visit to follow
+
+# the way through
+ring starts book
+book reads head        "who to send"
+book reads parts       "likely part"
+book writes board      "job"
+book -> visit          "job, likely part"
+visit -> fixed
+fixed -> sheet         "yes"   p: 80%?
+fixed -> order         "no"    p: 20%?
+order calls texts
+order -> deliver
+deliver -> again       "part"
+again -> sheet
+sheet -> invoice       "on screen"
+invoice writes cabinet
+invoice -> pay
+pay -> late
+late -> paid           "no"    p: 90%   # the other nine in ten
+late -> chase          "yes"   p: 10%   # "One in ten needs chasing."
+chase -> paid

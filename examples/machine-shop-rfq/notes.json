@@ -1,0 +1,30 @@
+{
+  "main": {
+    "look":  { "k": "head", "loop": "broken",
+               "knows": "Which jobs the shop never wins, such as ten thousand washers",
+               "lives": "With the owner: \"I just know. When I see it.\"",
+               "learns": "Nothing is written down, so these wait in the tray with the rest" },
+    "price": { "k": "head", "loop": "partial",
+               "knows": "Which machine, how long it runs, setup, material, tooling, and the last price",
+               "lives": "In the owner's head after 26 years; last prices are somewhere in old emails",
+               "learns": "A last price has to be remembered or searched for" },
+    "reply": { "k": "head", "loop": "broken",
+               "knows": "Why customers say no: usually \"too slow, already ordered\"",
+               "lives": "With the office assistant, who reads the answers",
+               "learns": "Drawings still wait about four days; the silent ones are never asked" }
+  },
+  "proposed": {
+    "look":  { "k": "written", "loop": "closed",
+               "knows": "Which jobs to turn down, and which steels need a supplier price",
+               "lives": "One page: the owner says the rules, the office assistant writes them down",
+               "learns": "A job the owner still turns down later goes on the page" },
+    "price": { "k": "head", "loop": "partial",
+               "knows": "Run times and setup. The owner still sets every price",
+               "lives": "In the owner's head and the old emails, as today",
+               "learns": "No change here yet" },
+    "chase": { "k": "written", "loop": "partial",
+               "knows": "Which offers have had no answer, and since when. A fixed rule, no AI",
+               "lives": "The offers sent by email",
+               "learns": "Answers go to the office assistant, with the reason if one is given" }
+  }
+}

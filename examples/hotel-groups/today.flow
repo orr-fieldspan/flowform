@@ -1,0 +1,39 @@
+title: Answer a group request
+state: as-is
+volume: Hotel, 34 rooms. ~28 group requests a month
+# "We've thirty-four" / "In a month, about twenty-eight"
+unit: request
+source: call with the owner and the front office manager, 22 Sep 2026 (made up)
+
+# who does the work. No at: here, they are drawn on their steps
+role      office   "Front office manager"    initials: F  tint: #b45309
+role      owner    "Owner"                   initials: O  tint: #7c2d12
+external  group    "Group organiser"         initials: G  tint: #64748b
+
+# what happens, in order: first row up to the offer, second row is what comes after
+trigger   ask      "Group request comes in"  at: 0,0  role: cycling clubs, weddings, choirs
+step      check    "Check the rooms"         at: 1,0  by: office  ct: 10m  role: sends a thank-you, when remembered   # "Ten minutes to check the dates and see what can move"  ask: When you do not have the rooms, what happens, and how many of the 28 is that? I drew all 28 as getting an offer.
+step      price    "Work out the price"      at: 2,0  by: owner   wait: ~1.5d   # "One or two days, yes"  ask: For the owner: once you sit down to it, how long does one price take?
+step      offer    "Write the offer"         at: 3,0  by: office  ct: 25m   # "I write the offer. Twenty-five minutes"
+step      think    "Think it over"           at: 0,2  by: group   wait: ~10d  role: chased only if someone remembers   # "Ten days, roughly, before something comes back" / "If I remember one"
+gate      reply    "What comes back?"        at: 2,2
+end       won      "Offer signed"            at: 3,2  status: done     role: mostly by email, then a normal booking   # "Email, mostly" / "a booking like any other"
+end       lost     "Group says no"           at: 3,3  status: done     role: too expensive, or found something else   # ask: When a group says no, are their rooms free again the same day?
+end       silent   "Rooms stay blocked"      at: 2,3  status: dropped  role: date not checked; once, guests were turned away   # "They stay blocked." / "Who looks at that date?" "Honestly? Nobody." / "in June we sent people away for a group that never came"
+
+# what they use
+knowledge head     "Owner's memory"          at: 2,-1  role: weekend, nights, meals, been here before   # "If she was inside my head"
+system    booking  "Booking system"          at: 1.5,1   # ask: Which booking system is it, and can a block in it end by itself on a date? How many days do you hold the rooms now?
+
+# the way through
+ask starts check
+check reads booking    "free rooms"
+check -> price         "note on the pass"
+price reads head       "good price or not"
+price -> offer         "price"
+offer writes booking   "rooms blocked"
+offer -> think         "offer, with a date"
+think -> reply
+reply -> won           "yes"       p: 29%   # "Eight sign", 8 of 28
+reply -> lost          "no"        p: 21%   # "Six write and say no, thank you", 6 of 28
+reply -> silent        "nothing"   p: 50%   # "Nothing. Silence.": the other 14 of 28

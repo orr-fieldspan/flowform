@@ -1,0 +1,67 @@
+title: Get a signed job switched on
+state: proposed
+baseline: ./today.flow
+volume: Solar installer, 2 install teams. ~12 jobs a month          # "About twelve a month"
+unit: job
+source: our proposal after the call of 6 Oct 2026 (made up). Numbers marked est. are targets
+
+# three changes: (1) what each grid operator wants goes from one head onto a list, used from the survey on;
+# (2) an assistant holds the papers against that list before they go; (3) the tracker says the stage in words, and
+# customers can look it up. Everything else keeps today's numbers
+
+# who does the work. No at: here, they are drawn on their steps
+role      surveyor "Surveyor"               initials: S  tint: #0f766e
+role      team     "Install team"           initials: T  tint: #1d4ed8  holders: 6     # "One of the two teams, three people"
+external  grid     "Grid operator"          initials: G  tint: #64748b                 # "three grid operators round here"
+agent     checker  "Papers assistant"       icon: spark  tint: #4f46e5  limits: "says what is missing; changes nothing and sends nothing"
+
+# these two also stand on the map by themselves: customers ring while their job waits
+role      office   "Project coordinator"    at: 5,-1  initials: P  tint: #b45309  role: "or whoever is in; reads the stage in the tracker"
+external  client   "Customer"               at: 6,-1  initials: C  tint: #64748b  role: "where are we? is it this week?"
+system    page     "Status page"            at: 5,-2  icon: check  tint: #4f46e5  mode: deterministic  role: "stage, since when, and how long it usually takes"   # the wish: "see where it is themselves. Just look it up"
+
+# what happens, in order. Top row: up to the grid operator's answer
+trigger   sign     "Customer signs"         at: 0,0  role: the owner hands the job over                                  # "I sign them up and then I throw them over the wall"
+step      survey   "Survey the roof"        at: 1,0  by: surveyor  wait: ~10d  ct: 2h   role: "roof, fuse box, where the cables go"   # "About ten days" / "Two hours on site"
+step      papers   "Do the grid papers"     at: 2,0  by: office    ct: 3h     role: "drawing and forms; longer if the phone rings"    # "That's three hours, if nobody rings me"
+step      proof    "Check before it goes"   at: 3,0  by: checker   role: "every photo, data sheet and signature on the list"  limits: "says what is missing, sends nothing"
+step      order    "Order the panels"       at: 4,0  by: office    ct: 30m    role: "3 weeks to our unit, while the papers are out"   # "Half an hour to put the order in, and they're three weeks coming" / "To our unit". Runs beside the five weeks, so not added
+step      permit   "Check the papers"       at: 5,0  by: grid      wait: ~35d role: "no receipt, no date"                             # "About five weeks. And they never say when"
+gate      ok       "Anything missing?"      at: 6,0
+
+# the one in four that comes back. Steps of its own and not a back arrow: the second round takes two weeks, not five
+step      fix      "Fix it, send it again"  at: 5,1  by: office                # "I fix it, send it again". ask: when papers come back, how long do they take you to fix?
+step      again    "Check them again"       at: 4,1  by: grid      wait: 14d   # "that's another two weeks"
+
+# second row: after the permit
+step      book     "Book the install"       at: 0,2  by: office                                                        # "Then we book the install". ask: who books the install, and how long does a job wait for a free team?
+step      install  "Install the panels"     at: 1,2  by: team      ct: 48h     role: "one team of 3, two days on site"  # "three people, two days on site": 3 x 2 x 8h
+step      inspect  "Inspect and switch on"  at: 2,2  by: grid      wait: ~14d  role: "until then the panels are dead"   # "about two weeks after we've finished. And then it gets switched on the same day"
+end       live     "Switched on"            at: 3,2  status: done
+
+# what they use, beside the step that uses it
+knowledge rules    "A list per grid operator"  at: 2,-1  role: "photos, data sheets, signatures; grows with each return"
+store     sheet    "Job tracker in Excel"   at: 4,-1  icon: table  tint: #15803d  role: "one row a job; the stage in words, with its date"
+
+# the way through
+sign starts survey
+survey reads rules     "photos to take"
+survey -> papers       "photos"
+papers reads rules     "what to put in"
+papers -> proof        "papers"
+proof reads rules      "what they want"
+proof -> order         "papers go off"
+order writes sheet     "stage in words, date"         # and at every later move, or the page goes stale
+order -> permit        "meanwhile"
+permit -> ok
+ok -> book             "no, permit's in"   p: 85%?
+ok -> fix              "yes"               p: 15%?    # target: fewer than today's one in four
+fix -> again           "what was missing"
+again -> book          "permit's in"                  # ask: does the second try always go through?
+book -> install
+install -> inspect                                    # ask: who asks for the inspection, and could that happen before the install ends?
+inspect -> live
+page reads sheet       "stage and date"
+client reads page      "looks it up"
+client asks office     "what the page can't say"
+office reads sheet     "stage and date"

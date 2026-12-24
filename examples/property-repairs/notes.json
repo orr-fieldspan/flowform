@@ -1,0 +1,12 @@
+{
+  "main": {
+    "ask":   { "k": "head", "loop": "partial", "knows": "Which flat it is and what to ask: a photo, what it is doing, any error code", "lives": "With the maintenance coordinator and in the work WhatsApp", "learns": "Back-and-forth is needed for almost every report" },
+    "book":  { "k": "head", "loop": "broken", "knows": "Who can do the job and who is free", "lives": "Mostly in the coordinator's head; an Excel line when remembered", "learns": "Nobody records whether the repair held" },
+    "visit": { "k": "external", "loop": "broken", "knows": "What was done at the flat", "lives": "With the contractor; an invoice arrives", "learns": "A fault that was not fixed comes back looking like a new one" }
+  },
+  "proposed": {
+    "ask":   { "k": "written", "loop": "partial", "knows": "What the coordinator asks every time: a photo, what it is doing, any error code", "lives": "In the assistant's instructions, one page the coordinator can change", "learns": "Every report goes on the shared list with its photo, so the coordinator sees which questions were not enough" },
+    "book":  { "k": "head", "loop": "partial", "knows": "Who can do the job and who is free", "lives": "Still with the coordinator; the repair is on the shared list", "learns": "Earlier repairs at the flat can be looked up" },
+    "check": { "k": "written", "loop": "closed", "knows": "Whether the tenant says it is still broken", "lives": "On the shared repair list", "learns": "Repeat faults stay with the old repair and can be counted" }
+  }
+}

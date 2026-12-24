@@ -1,0 +1,49 @@
+title: Send a monthly client report
+state: proposed
+baseline: ./today.flow
+volume: Marketing agency, 22 clients. 22 reports a month
+unit: report
+source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est. are targets
+
+# who does the work
+role      junior  "Junior"             initials: J  tint: #0f766e
+role      am      "Account manager"    initials: A  tint: #7c2d12
+role      md      "Managing director"  initials: M  tint: #b45309
+
+# what happens, in order: first row, the report is made
+trigger   first   "First of the month"     at: 0,0  role: all 22 due together
+step      pull    "Copy in the numbers"    at: 1,0  by: puller  wait: 1d?   role: a changed login can still hold one up   # target: in on the 2nd, "The numbers just being there on the second"
+step      verify  "Check the numbers"      at: 2,0  by: junior  ct: 15m?    role: and fills any gap by hand   # target, in place of "An hour and a half" of copying
+step      write   "Write what it means"    at: 3,0  by: am      wait: ~3d?  ct: 40m     role: they all land at once, between calls   # "can wait about three days before I even open it" / "The writing is forty minutes"
+step      check   "Read every report"      at: 4,0  by: md      wait: ~1d?  ct: 10m     review: human   # "Ten minutes" / "probably waits about a day"
+
+# second row: changes, sending, and what comes back
+gate      changes "Changes needed?"        at: 0,2
+step      fix     "Make the changes"       at: 0,3  by: am      ct: 10m?    role: a wrong number takes longer   # "It doesn't take long, usually. Unless a number's wrong"
+step      send    "Email the PDF"          at: 1,2  by: am      ct: 5m?     channel: email  role: goes out around the 9th   # "That bit's quick" / "They go out around the ninth"
+gate      reply   "Client comes back?"     at: 2,2
+end       asked   "Client asks questions"  at: 3,2  status: done
+end       silent  "Sent, no word back"     at: 2,3  status: done  role: nobody knows if it was read
+
+# what they use
+system    puller  "Report filler"           icon: flow  tint: #4f46e5  mode: deterministic  role: fixed rules, not AI
+system    tools   "Five reporting tools"    at: 0,1    icon: table  role: ads, web, email, social and more
+store     deck    "Slide template"          at: 1,1    icon: doc
+knowledge head    "Client notes"            at: 3,1    role: how to break news to each client
+
+# the way through
+first starts pull
+pull reads tools
+pull writes deck
+pull -> verify       "slides"
+verify -> write      "checked"
+write reads head
+write -> check       "report"
+check -> changes
+changes -> fix       "yes"  p: ~20%    # "One in five, I'd say"
+changes -> send      "no"   p: ~80%    # the other four in five
+fix -> send
+send -> reply        "PDF"
+reply -> asked       "questions"  p: ~16%?   # "three or four" of 22 clients
+reply -> silent      "silence"    p: ~84%?   # the rest; "And the others" ... "Silence."
+

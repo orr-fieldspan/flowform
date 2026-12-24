@@ -1,0 +1,8 @@
+{ "main": {
+   "fix":     { "k": "head", "loop": "partial", "knows": "Which teacher suits which student", "lives": "In the front desk's head; not written down", "learns": "The desk remembers, but whoever covers cannot look it up" },
+   "level":   { "k": "head", "loop": "broken", "knows": "The student's level after the trial", "lives": "Told in the corridor, sometimes on a sticky note", "learns": "Nothing is filed" },
+   "suggest": { "k": "head", "loop": "broken", "knows": "Which group and price to offer", "lives": "With the front desk; the sent folder shows who was written to", "learns": "Quiet students are not chased, so their reason is not heard" } },
+  "proposed": {
+   "fix":     { "k": "written", "loop": "partial", "knows": "Which teacher suits which student", "lives": "Short notes anyone covering the desk can read", "learns": "A match that worked, or did not, gets added" },
+   "level":   { "k": "head", "loop": "broken", "knows": "The student's level after the trial", "lives": "Corridor or sticky note, as today", "learns": "Nothing is filed" },
+   "suggest": { "k": "head", "loop": "partial", "knows": "Which group and price to offer", "lives": "With the front desk; the sent folder shows who was written to", "learns": "One follow-up gives quiet students a second chance to answer" } } }

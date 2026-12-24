@@ -1,0 +1,64 @@
+# The proposal
+
+The proposal is today's map with a few things changed. The owner should see their own business, better, not somebody else's software.
+
+## Where to look, in this order
+1. **What is dropped.** Runs that just stop are money already paid for and lost. Following up is cheap and rarely argued with.
+2. **What lies waiting for one person.** A long `wait` before a short `ct` means the work is small and the queue is the problem. Let someone or something prepare it, so that the busy person only decides.
+3. **What is typed twice.** Copying between tools is a `system` job.
+4. **What only one person knows.** Write it down where the step can read it. Do this before any agent, because the agent needs it too.
+5. **Work done from scratch each time.** Drafts from the last ten good ones.
+
+Leave alone what works, what people enjoy, and what customers come for.
+
+## Who does the new step
+| The work | Give it to |
+|---|---|
+| always the same rule: remind after 3 days, copy a field, book a slot | `system` |
+| reading free text, sorting, drafting, answering a common question | `agent` with `limits:` |
+| a price, a promise, a refusal, anything about health, law, money or an upset customer | a person, with `review: human`, on work an agent prepared |
+| rare, odd or angry cases | the person who does them today; keep that way on the map |
+
+## Patterns that fit most small businesses
+**Prepare, then sign.** The agent drafts, the person checks in a tenth of the time.
+```
+agent quoter "Quote assistant"  icon: spark  tint: #4f46e5  limits: "never sends a price the owner has not approved"
+step  draft  "Draft the quote"  at: 2,0  by: quoter  limits: "sends nothing by itself"
+step  price  "Check the price"  at: 3,0  by: owner   wait: 1d?  ct: 10m?  review: human
+```
+**Chase, then hand back.** Nobody is forgotten, and a person takes over when it matters.
+```
+system chaser "Reminder"  icon: clock  tint: #0f766e
+step   chase  "Ask again, twice"  at: 5,1  by: chaser  wait: 7d?  channel: WhatsApp  role: the same two messages for everyone
+```
+That is a fixed rule, so it is a `system`. It becomes an `agent` when it has to understand the answers.
+**Sort at the door.** The agent reads what comes in, answers the plain ones, and passes on the rest with a summary.
+```
+gate sorted "Can it answer?"  at: 2,0
+sorted -> answer  "yes"              p: 60%?
+sorted -> person  "no, with a summary"  p: 40%?
+```
+**Write it down once.** The memory becomes a `knowledge` thing that grows: each finished job adds what it really cost.
+
+## Keep it honest
+- **Limits in plain words.** "Never sends a price the owner has not approved" beats "human in the loop". Write them on the step the agent does as well, or nobody sees them in the picture.
+- **Show where the agent fails.** If it can only do 60%, the other 40% still need a way, a person and a time. When two gates are used up already, say it on the step: `role: what it cannot read goes to the office`.
+- **New numbers are targets.** Mark them with `?`. Checking takes time too: a signed-off draft is not free.
+- **Set low targets.** A few of the silent ones coming back is `p: 5%?`. What depends on somebody remembering gets rarer, not zero. If the result is better than you said, nobody minds.
+- **Do not count agent minutes as savings.** `numbers` counts people's hours only.
+- **Before a machine writes to anyone, ask who else reads that phone.** A reminder about a divorce, a test result or a debt can land in front of the wrong person. Then the message only says "please ring us".
+- **A shorter wait is worth as much as less work.** An answer in one day and not eight may win more jobs, but do not put a number on that unless the client did.
+- **Say what is not on the map:** setting it up, running cost, someone to look after it, and what a mistake would cost.
+- **Do not remove a person from the map.** Remove a chore. If a role has no steps left, say in the hand-over what that person now has time for.
+
+## Keep the comparison readable
+- Start from a copy of `today.flow`. Same id for the same thing, also when its name, its performer or its place changes: a paper list that becomes a shared sheet is still `list`.
+- One gate more than today at most, three in all. A follow-up can do without its own gate; `layout.md`, "A side way that comes back to the main way", shows both shapes.
+- Move `at:` as little as you can. Adding one step in the middle shifts the rest of the row by one column.
+- Delete the `dropped` end only if those runs really get an answer now; lead them to where they go. After a reminder or two that is an `aside` end, such as "Closed after two tries".
+- Following up takes time, so the ways that go through a reminder get longer, and with them the average. Say it in words: those runs just stopped before.
+- Look at the `-changes.png` that `look` saves. Green is added, red removed, amber changed. If most of it is coloured, you changed too much for one step: keep the two or three changes that answer what hurts most.
+- Two stages are often easier to agree to than one: `proposed.flow` for next month, `later.flow` for after that.
+
+## What to say with it
+One sentence each: what hurts today (with its number), what changes, what stays in human hands, what it might save (from `numbers`, with "about"), what to try first and how you will both know that it worked.

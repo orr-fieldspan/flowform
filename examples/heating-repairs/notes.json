@@ -1,0 +1,8 @@
+{ "main": {
+    "book":  { "k": "head", "loop": "broken", "knows": "Who suits which job, and often the likely part from make and noise", "lives": "The dispatcher's head; the board has only names and days", "learns": "Make and noise are not asked, so they are not matched to what gets fitted" },
+    "visit": { "k": "lost", "loop": "broken", "knows": "What to bring: pumps, valves, boards for this model", "lives": "Years of paper job sheets in three filing cabinets", "learns": "Past jobs are not looked up before setting off" },
+    "sheet": { "k": "written", "loop": "partial", "knows": "What was fitted", "lives": "Paper, often in a van door pocket until evening or the week's end", "learns": "Used for the invoice, then filed" } },
+  "proposed": {
+    "book":  { "k": "written", "loop": "closed", "knows": "Questions on make and noise, and the likely part", "lives": "Fault and parts list", "learns": "Job records are checked against the list and it is corrected" },
+    "visit": { "k": "written", "loop": "partial", "knows": "The likely part for this make and fault", "lives": "On the job before setting off", "learns": "What was fitted is recorded the same day" },
+    "sheet": { "k": "written", "loop": "closed", "knows": "What was fitted, entered on the phone", "lives": "Job records", "learns": "Builds a history of make, fault and part" } } }

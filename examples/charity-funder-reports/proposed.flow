@@ -1,0 +1,49 @@
+title: Report to a funder
+state: proposed
+volume: Youth charity, 16 staff, 14 funders. 14 reports a quarter, March the busiest
+unit: report
+source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est. are targets
+baseline: ./today.flow
+
+# who does the work
+role      grants   "Grants officer"           initials: G  tint: #0f766e
+role      leads    "Project leads"            initials: L  tint: #a16207  holders: 5
+role      director "Director"                 initials: D  tint: #9f1239
+system    chaser   "Reminder"                 icon: clock  tint: #475569
+agent     drafter  "Report drafter"           icon: spark  tint: #4f46e5  limits: "drafts only; sends nothing; no children's names"
+
+# what happens, in order
+trigger   due      "Report date comes up"     at: 0,0  role: each funder, once a quarter   # "they each want one a quarter"; "March is grim"
+step      ask      "Ask the project leads"    at: 1,0  by: grants    ct: 30m   channel: email   # "Writing it, half an hour"
+step      gather   "Send the stories"         at: 2,0  by: leads    wait: ~6d?  role: numbers already in the register                 # target: half of today's ~12 days
+step      chase    "Chase what is missing"    at: 3,0  by: chaser               role: reminds leads; officer asks if still missing
+step      draft    "Draft the report"         at: 4,0  by: drafter              limits: "sends nothing, invents nothing, sees no child's name"
+step      write    "Finish the report"        at: 5,0  by: grants   ct: 8h?     review: human                                     # target: a day instead of "a day and a half"
+
+step      sign     "Read and sign"            at: 0,2  by: director  wait: ~4d  ct: 45m  review: human  role: true claims, no child identifiable   # "It's about four days it sits there" / "three quarters of an hour" / "not claiming anything we didn't do... no child can be picked out"
+step      send     "Send the report"          at: 1,2  by: grants    role: today, one in seven goes out late
+gate      reply    "Any questions back?"      at: 2,2
+end       done     "Report accepted"          at: 3,2  status: done
+step      answer   "Answer the questions"     at: 2,3  by: grants    ct: ~2h   role: mismatched numbers, budget lines   # "a couple of hours to answer, going back through everything"
+
+# what they use
+system    cal      "Team calendar"            at: 1,1  icon: clock   tint: #475569   role: report dates in red
+knowledge mind     "What each funder wants"   at: 2,1  role: written down, one page per funder
+store     register "Night register"           at: 4,1  icon: table  tint: #15803d  role: leads tick who came, on the night   # "ticks who came on the night, and it's just there"
+
+# the way through
+due starts ask
+ask reads cal
+ask reads mind
+ask -> gather         "what's needed"
+gather -> chase       "meanwhile"
+chase -> draft        "stories"
+draft reads mind
+draft reads register  "totals"
+draft -> write        "draft"
+write -> sign         "report"
+sign -> send          "signed"
+send -> reply
+reply -> done         "no"    p: 75%?  # target: the rest
+reply -> answer       "yes"   p: 25%?  # target: one in four, as numbers come from one register
+answer -> done

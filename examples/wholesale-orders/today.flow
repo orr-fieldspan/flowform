@@ -1,0 +1,38 @@
+title: Get a chef's order onto the van
+state: as-is
+volume: Fresh produce wholesaler, 6 nights. ~420 orders a week
+unit: order
+source: call with the night manager and the office manager, 19 Nov 2026 (made up)
+# volume: "Seventy, about. Six nights." 70 x 6 = 420
+
+# who does the work
+role      night   "Night manager"        initials: N  tint: #7c2d12
+role      lads    "Pickers and drivers"  initials: P  tint: #0f766e
+role      office  "Office manager"       initials: O  tint: #b45309
+
+# what happens, in order: the night on the top row, the morning below
+trigger   ask     "Order comes in"       at: 0,0  role: "all evening and night: message, voice note, call"
+step      type    "Type in the order"    at: 1,0  by: night   wait: 4h?  ct: ~2m  role: replays voice notes; swaps stock, no time to ring   # "I start at three... done about half past five": 150 min for about 70. Wait is a guess: orders come "All evening, all night"
+step      pick    "Pick and load"        at: 2,0  by: lads    # "the lads pick off it and it goes on the van"
+gate      right   "Order right?"         at: 0,1
+end       good    "Order arrives right"  at: 1,1  status: done  role: some chefs first see a swap in the box   # "some of them find out when they open the box"
+step      fix     "Sort out the mistake" at: 1,2  by: office  ct: 25m  role: van goes back or a credit; owner, driver may help   # "Twenty-five minutes of somebody's morning each time"
+end       fixed   "Mistake put right"    at: 2,2  status: done
+
+# what they use
+knowledge usual   "Night manager's memory" at: 0.5,-1 role: each usual, what is in stock, what to swap
+system    orders  "Order system"           at: 1.5,-1  icon: table  tint: #15803d  role: its delivery notes feed the invoices
+
+# the way through
+ask starts type
+type reads usual      "the usual"
+type writes orders    "order"
+type -> pick          "delivery note"
+pick -> right         "delivered"
+right -> good         "yes"             p: ~93%   # the other 14 of 15
+right -> fix          "no, chef rings"  p: ~7%    # "One in fifteen": typed or heard wrong, three weeks of tally; swaps not counted
+fix -> fixed
+
+# ask: the three-week tally says about 1 order in 15 goes out wrong. Were those normal weeks?
+# ask: does the 25 minutes include taking the small van back out?
+# ask: how many of the 70 are calls you pick up and type while they talk?

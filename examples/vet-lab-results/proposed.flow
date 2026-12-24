@@ -1,0 +1,49 @@
+title: Get a lab result to the owner
+state: proposed
+baseline: ./today.flow
+volume: Vet practice, 3 vets. ~110 results a month
+unit: result
+source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
+
+# who does the work
+role      nurse   "Head nurse"               initials: N  tint: #0f766e
+role      vet     "Vet"                      initials: V  tint: #7c2d12  holders: 3
+# fixed rules, so a system and not an agent. It takes the place of the trays (same id) and of the pile by the phone
+# find out first: can the program that holds the animals' records keep such a list and send texts?
+system    results "Results list"             at: 1,-1  icon: table  tint: #4f46e5  role: "every result: read or not, owner told or not"
+
+# what happens, in order
+trigger   lab     "Lab result comes in"      at: 0,0  role: by email, on the lab's portal, or both
+step      print   "Put it on the list"       at: 1,0  by: nurse    ct: 4m?  role: finds it and checks it is the right animal
+step      there   "Remind until it's read"   at: 2,0  by: results  mode: deterministic  role: each evening, for any unread result on the list
+step      read    "Read the result"          at: 3,0  by: vet      wait: ~1d    ct: 5m   review: human  role: marks it fine or not; no text goes out before that
+gate      fine    "All fine?"                at: 4,0
+step      explain "Ring and explain"         at: 5,0  by: vet      wait: ~4h?   ct: 15m  role: at the end of the day
+end       known   "Result explained"         at: 5,1  status: done
+step      send    "Send the good news"       at: 0,2  by: results  channel: text message  mode: deterministic  role: one fixed text; the vet picks the next visit
+gate      got     "Did it arrive?"           at: 1,2
+end       told    "Good news told"           at: 2,2  status: done
+step      ring    "Ring with the good news"  at: 1,3  by: nurse    wait: ~0.5d  ct: 6m   role: only if the text does not arrive
+
+# what they use
+knowledge rule    "What counts as fine"      at: 3,-1  role: in each vet's head, not written down
+
+# the way through
+lab starts print
+print writes results
+print -> there      "on the list"
+there -> read
+read reads rule
+read -> fine
+fine -> send        "fine"  p: ~70%
+fine -> explain     "no"    p: ~30%
+send -> got
+got -> told         "yes"   p: 90%?
+got -> ring         "no"    p: 10%?
+ring -> told
+explain -> known
+
+# not on the map: setting it up, what the texts cost, who looks after the list, and what a text about the wrong animal would cost
+# a result that nobody puts on the list gets no reminder, so it can still be missed
+# the wait to be read stays as today: the reminder is there for the ones that would be forgotten
+# later, not now: the three vets write down what counts as fine

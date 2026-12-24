@@ -1,0 +1,61 @@
+title: Quote a shipment
+state: as-is
+volume: Freight forwarder, 8 people. ~160 rate requests a month   # "We're eight people", "Around a hundred and sixty a month"
+unit: request
+source: call with the sales lead and the pricing clerk, 3 Nov 2026 (made up)
+
+# Left off this map, on purpose:
+# - the customs papers after a booking: a process of its own ("That's where the real pain is"), for another call
+# - a phoned booking that was not passed on: it happened once
+# - requests by phone: the caller is asked to put it in writing
+# - the wish for all rates in one place: it is in the proposal
+
+# Questions for the client, the ones that change the picture first
+# ask: Of 100 quotes, 11 book, about 30 say no and about 59 never answer. That is about 94 of your 160 a month, and nobody chases them. Right?
+# ask: The price takes a day and a half to two days, and the carriers about one of those. I guessed that the other half day is waiting for the margin when the sales lead is out. Fair? And is that on every quote?
+# ask: When you write back for a missing weight or date, how many out of ten never answer, if any?
+# ask: When a customer does answer a quote, how many days does that usually take?
+# ask: How many times this year did a surcharge slip through, like a missed tail lift charge?
+# ask: Can you look up a price online with any of the three carriers, or is it all by email?
+
+# who does the work. No at: here, they are drawn on their steps
+role      clerk    "Pricing clerk"          initials: PC  tint: #b45309
+role      sales    "Sales lead"             initials: SL  tint: #7c2d12
+external  customer "Customer"               initials: C   tint: #64748b
+external  carriers "Three carriers"         initials: 3   tint: #64748b
+
+# what happens, in order. First row: getting the rates
+trigger   ask      "Rate request comes in"  at: 0,0  role: all by email
+step      read     "Read the request"       at: 1,0  by: clerk     ct: 6m       role: says 'got it' the same day               # "six minutes to go through it properly"
+gate      full     "All there?"             at: 2,0
+step      details  "Send what's missing"    at: 2,1  by: customer  wait: 0.5d   role: asked for weight, ready date, pallets     # "half a day before they come back to me, because they have to go and ask their own warehouse"
+step      rates    "Ask three carriers"     at: 3,0  by: clerk     ct: ~12m     role: each wants it their own way               # "about twelve minutes, because each one wants it their own way"
+step      answer   "Send their rate"        at: 4,0  by: carriers  wait: ~1d    role: one of the three never does               # "About a day. Sometimes two. And one of the three never does."
+
+# second row: making the quote, and what comes of it
+step      margin   "Set the margin"         at: 0,2  by: sales     wait: 0.5d?  role: the quote waits if they are out           # "if he's out seeing a customer it waits for him", "sometimes it sits a while". Worked back: "a day and a half, two days" in all, less the day at the carriers
+step      quote    "Build the quote"        at: 1,2  by: clerk     ct: 15m      role: in Excel, read twice before it goes      mark: quote out   # "Fifteen minutes", "No. I read it twice."
+gate      reply    "Do they book?"          at: 2,2
+end       won      "Shipment booked"        at: 3,2  status: done     role: they write back, or ring       # "They reply go ahead. Or they ring"
+end       lost     "Customer says no"       at: 3,3  status: done     role: too dear, gone elsewhere, cancelled                         # "Too expensive, or gone with someone else, or the shipment's cancelled"
+end       silent   "Nobody chases"          at: 2,3  status: dropped                      # "Nobody chases. There's nothing that tells you which ones are still open."
+
+# what they use, under the step that uses it
+knowledge memory   "Sales lead's head"      at: 0,3  role: which customer gets which margin   # "It's written here. I'm pointing at my head"
+store     sent     "Sent folder"            at: 1,3  role: the only list of open quotes       # "It's just my sent folder"
+
+# the way through
+ask starts read
+read -> full
+full -> rates         "yes"           p: 60%     # the other six in every ten
+full -> details       "no"            p: 40%     # "four in every ten"
+details -> rates
+rates -> answer       "three emails"
+answer -> margin      "two rates"
+margin reads memory
+margin -> quote       "margin"
+quote writes sent
+quote -> reply        "PDF by email"
+reply -> won          "yes"           p: 11%     # "Eleven out of a hundred, I pulled that for the year-end talk"
+reply -> lost         "no"            p: ~30%    # "About thirty say no"
+reply -> silent       "no answer"     p: ~59%    # the rest of the hundred: "They never reply"

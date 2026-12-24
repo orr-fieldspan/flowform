@@ -1,0 +1,55 @@
+title: Take on a new client
+state: proposed
+baseline: ./today.flow
+volume: Family law firm, 3 lawyers. ~50 enquiries a month   # "All together it's about fifty a month" / "we're three"
+unit: enquiry
+source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est. are targets
+
+# who does the work
+system    nudge    "Reminder"              icon: clock  tint: #0f766e  mode: deterministic
+role      intake   "Intake assistant"      initials: I  tint: #b45309
+role      lawyer   "Lawyer"                initials: L  tint: #7c2d12  holders: 3   # "we're three"
+external  client   "Enquirer"              initials: E  tint: #64748b
+
+# what happens, in order
+trigger   ask      "Enquiry comes in"      at: 0,0  role: "phone or email; January is the rush"
+step      take     "Take their details"    at: 1,0  by: intake  ct: ~15m  role: "Word form; also note which contact is safe"   # "about fifteen minutes"
+step      check    "Check for conflicts"   at: 2,0  by: intake  ct: 10m                   # "Ten minutes"; "Every one"
+gate      ours     "One for us?"           at: 3,0  role: "odd ones: ask a partner"
+step      refer    "Pass to another firm"  at: 4,0  by: intake  ct: 5m?  channel: email   # "Quick email, here's who to try"
+end       passed   "Sent elsewhere"        at: 5,0  status: aside
+
+step      book     "Pick a slot online"    at: 0,2  by: client  role: "link only after the list check, to a safe contact"   # "Not before you've done your list"
+step      talk     "Hold the first talk"   at: 1,2  by: lawyer  wait: ~3d?  ct: 30m   # target: court days still limit it / "Half an hour"
+step      dictate  "Dictate the letter"    at: 2,2  by: lawyer  role: "dictation software types the draft"
+step      type     "Check and send it"     at: 3,2  by: intake  wait: 1d?  ct: 10m?  channel: "email or post"  role: "post if not wanted in the house inbox"  review: human   # targets
+step      think    "Sign and return"       at: 4,2  by: client
+gate      signed   "Signed?"               at: 5,2
+end       won      "Signed up"             at: 6,2  status: done
+step      chase    "Send one plain note"   at: 4,3  by: nudge   wait: 7d?  role: "'please ring us'; no firm name or case; safe contact only"   # wait is a target
+gate      again    "Signs after all?"      at: 5,3
+end       silent   "Closed, no reply"      at: 6,3  status: aside
+
+# what they use, under the step that uses it
+knowledge ear      "Partner's ear"         at: 0,1  role: "which cases are ours; not written down"
+store     list     "Old case list"         at: 2,1  icon: table  tint: #15803d  role: "Excel; added when a file opens"
+
+# the way through
+ask starts take
+take reads ear
+take -> check
+check reads list
+check -> ours
+ours -> refer    "no"   p: 40%   # "Twenty out of the fifty, roughly": wrong kind of case, or a conflict
+refer -> passed
+ours -> book     "yes"  p: 60%   # "the other thirty"
+book -> talk
+talk -> dictate
+dictate -> type
+type -> think
+think -> signed
+signed -> won    "yes"  p: 40%   # "Twelve. Out of the thirty who had the talk"
+signed -> chase  "no"   p: 60%   # the other 18 of 30, as today
+chase -> again
+again -> won     "yes"  p: 5%?   # target: nobody follows up today
+again -> silent  "no"   p: 95%?

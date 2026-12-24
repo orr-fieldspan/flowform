@@ -1,0 +1,55 @@
+title: Get a repair done
+state: proposed
+baseline: ./today.flow
+volume: Property manager, 300 flats. ~90 repairs a month
+unit: repair
+source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est. are targets
+
+# who does the work
+role      coord      "Maintenance coordinator"  initials: MC  tint: #7c2d12
+external  tenant     "Tenant"                   initials: T   tint: #64748b
+external  landlord   "Landlord"                 initials: L   tint: #64748b
+external  contractor "Contractor"               initials: C   tint: #64748b
+agent     helper     "Repair assistant"         icon: spark   tint: #4f46e5  limits: "never promises a date or a price; an emergency goes to a person at once"
+system    auto       "Automatic message"        icon: bolt    tint: #0f766e  mode: deterministic
+
+# what happens, in order: across the top, the landlord below
+trigger   report  "Tenant reports a repair"  at: 0,0  role: "WhatsApp, email, phone; emergencies handled apart"
+step      ask     "Ask for details"          at: 1,0  by: helper  role: "reads text and photo, asks what is missing"  limits: "no dates, no prices; emergencies to a person"
+step      photo   "Send photo and details"   at: 2,0  by: tenant  wait: 1d
+gate      cost    "Over £200?"               at: 3,0
+step      write   "Email the landlord"       at: 3,1  by: coord   channel: email  role: "what it is, photo, likely cost"
+step      approve "Approve the cost"         at: 4,1  by: landlord  wait: ~3d  role: some need two reminders
+
+step      book    "Book a contractor"        at: 4,0  by: coord   ct: ~18m?  role: reads the summary first   # 15m today, plus about 3m to read what the assistant put together
+step      visit   "Visit and repair"         at: 5,0  by: contractor  wait: ~6d  role: "tenants see the status; invoice follows"
+
+# second row: how it ends
+step      check   "Ask if it's fixed"        at: 0,2  by: auto    wait: 1d?  channel: WhatsApp
+gate      again   "Still broken?"            at: 1,2
+end       fixed   "Taken as fixed"           at: 2,2  status: done   role: "tenant says so, or no reply"
+end       repeat  "Reopened with history"    at: 2,3  status: aside  role: same repair, not a new one
+
+# what they use
+store     chat    "Work WhatsApp"            at: 1,1  role: the real history    icon: chat
+knowledge memory  "Coordinator's memory"     at: 4,-1  role: "mostly in my head"
+store     sheet   "Shared repair list"       at: 2,1  role: every repair; tenants can look  icon: table
+
+# the way through
+report starts ask
+ask -> photo
+ask writes chat
+ask writes sheet
+photo -> cost
+cost -> write    "yes"  p: 33%
+cost -> book     "no"   p: 67%
+write -> approve
+approve -> book  "yes"
+book reads memory
+book writes sheet
+book -> visit
+visit back book  "nobody home"  rework: 20%
+visit -> check
+check -> again
+again -> fixed   "no"   p: unknown
+again -> repeat  "yes"  p: unknown

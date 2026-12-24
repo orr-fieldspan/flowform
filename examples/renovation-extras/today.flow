@@ -1,0 +1,45 @@
+title: Bill a job extra
+state: as-is
+volume: Kitchen and bathroom fitter, 11 people. ~30 extras a month
+unit: extra
+source: call with the owner and the site manager, 22 Sep 2026 (made up)
+
+# who does the work
+role      owner    "Owner"                   initials: O  tint: #7c2d12
+role      site     "Site manager"            initials: S  tint: #b45309
+
+# what happens, in order
+trigger   ask      "Customer wants more"     at: 0,0  role: "“while you're here...”"
+step      agree    "Say yes on site"         at: 1,0  by: site   ct: 5m       role: "no price, maybe a WhatsApp"        # "Takes me five minutes to look at it and agree"
+step      do       "Do the extra"            at: 2,0  by: site   ct: 1h 30m   role: "or one of the crew"              # "About an hour and a half on average"
+gate      noted    "Put on a slip?"          at: 3,0
+end       unbilled "Never billed"            at: 4,0  status: dropped
+step      bring    "Take slips to office"    at: 0,2  by: site   wait: ~3.5d?  role: "Fridays; big ones told that day"  # "I bring the slips to the office on Fridays", so half a week on average
+step      price    "Price the extra"         at: 1,2  by: owner  ct: 10m                                              # "Ten minutes each"
+step      invoice  "Add to final bill"       at: 2,2  by: owner  wait: ~25d                                           # "About twenty-five days, from me pricing it to it landing with them"
+gate      argue    "Customer argues?"        at: 3,2
+end       paid     "Paid, no bother"         at: 4,2  status: done
+step      settle   "Settle the argument"     at: 3,3  by: owner  ct: 30m      role: "phone, then email"               # "Half an hour each. Phone, then the email"
+end       cut      "Argument closed"         at: 4,3  status: done   role: "mostly dropped or halved"                  # "Usually I drop it or I halve it"; "now and then an arguer pays the lot"
+
+# what they use
+store     pad      "Slip pads"               at: 2,1  role: "two, paper, in the vans"
+knowledge memory   "Owner's memory"          at: 1,3  role: "what each extra costs"
+system    accounts "Accounts package"        at: 2,3  role: "on the office computer"
+
+# the way through
+ask starts agree
+agree -> do
+do -> noted
+do writes pad
+noted -> bring     "yes"    p: 67%   # the other 20 of 30
+noted -> unbilled  "no"     p: 33%   # "About ten in every thirty never get written down"
+bring -> price     "slips"
+price reads memory
+price -> invoice
+invoice writes accounts
+invoice -> argue
+argue -> paid      "no"     p: 75%   # "The other three in four, yes, no bother"
+argue -> settle    "yes"    p: 25%   # "One in four of the ones we bill ends in an argument"
+settle -> cut
+# ask: once the slips are in on Friday, do you price them that day?

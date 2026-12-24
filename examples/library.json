@@ -1,0 +1,218 @@
+[
+ {
+  "name": "landscaping-quotes",
+  "title": "Quote a garden job",
+  "industry": "landscaping",
+  "summary": "Requests wait for the owner twice, and nearly half of the quotes are never followed up.",
+  "shape": "quote, follow-up, knowledge in one head",
+  "words": "gardener garden patio outdoor trades quote estimate follow-up site visit voice note forgot to chase ghosted",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "agency-reports",
+  "title": "Send a monthly client report",
+  "industry": "marketing agency",
+  "summary": "22 client reports a month, each with 90 minutes of copying numbers by hand and days of waiting.",
+  "shape": "monthly batch, review queue",
+  "words": "marketing agency monthly client report dashboard screenshots copy paste analytics slides approval",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "catering-enquiries",
+  "title": "Turn an enquiry into a booking",
+  "industry": "event catering",
+  "summary": "Half of about 55 monthly enquiries go quiet and nobody chases; quotes wait about four days.",
+  "shape": "enquiry, quote, follow-up",
+  "words": "caterer wedding corporate events enquiry quote follow-up deposit tasting WhatsApp Gmail slow reply ghosted",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "charity-funder-reports",
+  "title": "Report to a funder",
+  "industry": "youth charity",
+  "summary": "Funder reports wait about 12 days for numbers, then 4 for a signature; one in seven goes out late.",
+  "shape": "collect, write, sign-off",
+  "words": "charity nonprofit grants funder foundation quarterly impact report attendance stories chasing deadlines spreadsheet safeguarding",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "cleaning-complaints",
+  "title": "Handle a client complaint",
+  "industry": "office cleaning",
+  "summary": "Of about 25 complaints a month, about 12 clients never hear back that it was sorted.",
+  "shape": "complaint, rework, lost follow-up",
+  "words": "commercial cleaning janitorial facilities complaint re-clean rota Excel WhatsApp photos site visit credit follow-up",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "dental-cancellations",
+  "title": "Fill a cancelled slot",
+  "industry": "dental practice",
+  "summary": "Ringing a paper list one by one leaves 22 of 35 cancelled slots empty in a month.",
+  "shape": "cancellation, waiting list, knowledge in one head",
+  "words": "dentist, clinic, reception, appointment, cancellation, empty chair, waiting list, short notice, ring round, group text, booking system",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "freight-quotes",
+  "title": "Quote a shipment",
+  "industry": "freight forwarding",
+  "summary": "About 59 of every 100 freight quotes never get an answer, and nobody chases them.",
+  "shape": "quote, carriers, no follow-up",
+  "words": "freight forwarder haulage logistics shipping rates carriers surcharges Excel quoting margin follow-up pallets",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "garage-approvals",
+  "title": "Repair a customer's car",
+  "industry": "car repair garage",
+  "summary": "Cars wait about 5 hours for a yes by phone, sometimes blocking a lift, at about 85 cars a month.",
+  "shape": "repair with customer approval",
+  "words": "garage, auto repair shop, mechanic, car service, estimate approval, customer not answering, lift blocked, parts ordering, photo quote, booking system, workshop",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "gym-cancellations",
+  "title": "Cancel a membership",
+  "industry": "gym and fitness",
+  "summary": "Payments are stopped by hand from a paper list, so about 5 of 60 leavers a month are charged again.",
+  "shape": "cancellation, notice, manual stop",
+  "words": "fitness studio, health club, membership cancellation, direct debit, freeze, retention, churn, front desk, notice period, double charged, refunds, booking software",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "heating-repairs",
+  "title": "Fix a breakdown and get paid",
+  "industry": "heating and plumbing",
+  "summary": "One breakdown in four needs a second visit for a part, and invoices go about five days after the work.",
+  "shape": "breakdown, visit, invoice",
+  "words": "boiler repair, plumber, gas engineer, emergency callout, job sheet, parts on van, second visit, late invoicing, dispatch board, paper records, first time fix",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "homecare-cover",
+  "title": "Cover a sick carer's visits",
+  "industry": "home care",
+  "summary": "About 40 sick calls a month, each covered by one person ringing round for about 35 minutes.",
+  "shape": "urgent cover, ringing round",
+  "words": "domiciliary care, care agency, carer sickness, shift cover, rota, on-call phone, ring round, absence, missed visits, medication visits, home help",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "hotel-groups",
+  "title": "Answer a group request",
+  "industry": "small hotel",
+  "summary": "Half of 28 group requests a month get no reply, and their rooms stay blocked.",
+  "shape": "offer, hold, silence",
+  "words": "hotel, guesthouse, inn, group booking, room block, booking system, quote, wedding party, cycling club, unanswered offer, follow-up",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "language-school-trials",
+  "title": "Turn a course enquiry into an enrolment",
+  "industry": "language school",
+  "summary": "Fixing a trial lesson takes two days of chasing teachers, and quiet students are never followed up.",
+  "shape": "enquiry, trial, follow-up",
+  "words": "language school, tutoring, music lessons, trial lesson, booking, teacher availability, enquiries, enrolment, no-shows, follow-up, sticky notes, self-booking",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "law-intake",
+  "title": "Take on a new client",
+  "industry": "family law",
+  "summary": "18 of every 30 people who have a first talk never sign, and nobody rings them.",
+  "shape": "intake, sorting, follow-up",
+  "words": "solicitor lawyer attorney divorce intake enquiries conflict check engagement letter follow-up dictation booking",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "machine-shop-rfq",
+  "title": "Quote a part from a drawing",
+  "industry": "precision machining",
+  "summary": "Drawings wait about 4 days for one person to price; about 33 of 60 a month get no answer or follow-up.",
+  "shape": "quote, follow-up, knowledge in one head",
+  "words": "machine shop CNC turning RFQ quoting drawings estimate slow quotes follow-up job shop",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "optician-glasses",
+  "title": "Get a pair of glasses made",
+  "industry": "optician, eyewear",
+  "summary": "Orders are typed twice, 7 in 100 lenses come back wrong, and about 15 pairs sit uncollected.",
+  "shape": "order, rework, uncollected pickups",
+  "words": "optician optometrist spectacles lens lab prescription double entry remakes pickup reminders",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "print-proofs",
+  "title": "Get a file ready to print",
+  "industry": "print shop",
+  "summary": "4 in 10 customer files have a fault, and judging what will print badly sits in one person's head.",
+  "shape": "proofing, approval loop, knowledge",
+  "words": "print shop printer prepress artwork proofs bleed blurry pictures approval reprints upload",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "property-repairs",
+  "title": "Get a repair done",
+  "industry": "property management",
+  "summary": "Of about 90 repairs a month, nobody checks any is fixed, so failed ones come back looking new.",
+  "shape": "repair, approval, no follow-up",
+  "words": "landlord letting agent tenants maintenance repairs contractor approval boiler WhatsApp Excel repeat",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "recruiting-shortlist",
+  "title": "Send a shortlist of five",
+  "industry": "staffing and recruitment",
+  "summary": "A client waits about 10 days for five names, mostly for CVs to arrive and people to answer their phones.",
+  "shape": "order, screening, shortlist",
+  "words": "recruitment agency, staffing, temp agency, drivers, warehouse, CV screening, phone screen, shortlist, job site, WhatsApp, Excel, slow placements",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "renovation-extras",
+  "title": "Bill a job extra",
+  "industry": "kitchen and bathroom",
+  "summary": "Extras agreed with a nod: about 10 in every 30 are never written down or billed.",
+  "shape": "unrecorded work, late billing",
+  "words": "renovation builder fitter remodelling extras variations change orders job slips unbilled work invoice disputes quote on site",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "solar-installs",
+  "title": "Get a signed job switched on",
+  "industry": "solar installation",
+  "summary": "Customers ring for news while jobs wait on the grid operator, and 1 in 4 sets of papers comes back.",
+  "shape": "permit wait, status calls",
+  "words": "solar panel installer PV rooftop grid connection permit DNO survey Excel tracker customers chasing",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "vet-lab-results",
+  "title": "Get a lab result to the owner",
+  "industry": "veterinary practice",
+  "summary": "Good news takes about a day and a half to reach the owner, and some results get buried under papers.",
+  "shape": "review, sort, notify",
+  "words": "vet, veterinary clinic, animal hospital, lab results, blood tests, lab portal, phone calls, call back, paper trays, lost results, text message, head nurse",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "webshop-returns",
+  "title": "Handle a shoe return",
+  "industry": "online shoe shop",
+  "summary": "About 15 in 100 returns are worn or damaged, and only the founder can rule, by an unwritten feel.",
+  "shape": "returns, check, judgement call",
+  "words": "ecommerce, footwear, returns, refunds, exchanges, web shop, warehouse, where is my refund, damaged goods, return label",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ },
+ {
+  "name": "wholesale-orders",
+  "title": "Get a chef's order onto the van",
+  "industry": "produce wholesale",
+  "summary": "Night orders are typed by hand and about 1 in 15 goes out wrong, costing 25 minutes each.",
+  "shape": "order entry, knowledge in one head",
+  "words": "greengrocer, fruit and veg supplier, food wholesaler, restaurant orders, voice notes, WhatsApp orders, night typing, wrong delivery, the usual, substitutions, delivery note, order system",
+  "files": { "call": "call.md", "today": "today.flow", "proposed": "proposed.flow", "notes": "notes.json", "message": "message.md" }
+ }
+]

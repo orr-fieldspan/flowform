@@ -1,0 +1,46 @@
+title: Handle a shoe return
+state: proposed
+baseline: ./today.flow
+volume: Shoe web shop, 4 people. ~210 returns a month
+unit: return
+source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
+
+# who does the work
+role      service  "Customer service"    initials: CS  tint: #b45309
+role      wh       "Warehouse"           initials: W   tint: #7c2d12
+role      founder  "Founder"             initials: F   tint: #1d4ed8
+external  client   "Customer"            initials: C   tint: #64748b
+
+# what happens, in order
+trigger   mail     "Return email arrives"    at: 0,0  role: won't fit, or not the colour they saw
+step      label    "Send return label"       at: 1,0  by: service  wait: ~4h?  ct: ~5m  channel: email  role: same email offers another size instead
+step      box      "Send the box back"       at: 2,0  by: client   wait: ~8d   role: told automatically when the box is in
+step      check    "Check the shoes"         at: 3,0  by: wh       ct: 6m      role: after a wait on the shelf; good pairs go back
+gate      worn     "Worn or damaged?"        at: 4,0
+step      refund   "Type in the refund"      at: 0,1  by: service  wait: ~2d?  ct: 3m   role: by hand in the web shop, Tuesdays and Fridays
+end       paid     "Money returned"          at: 1,1  status: done   role: or the other size sent instead
+step      argue    "Send photos and discuss" at: 5,0  by: service  ct: ~20m   role: with the wear guide; warehouse takes photos
+gate      clear    "Guide settles it?"       at: 5,1
+step      decide   "Decide the case"         at: 4,1  by: founder  role: only what the guide leaves open
+end       settled  "Case decided"            at: 5,2  status: done
+
+# what they use
+store     clip     "Shared returns list"     at: 3,-1 icon: table  tint: #15803d  role: each box logged as it arrives
+system    notify   "Status messages"         at: 2,-1 icon: bolt   tint: #4f46e5  mode: deterministic  role: tells the customer the box is in
+knowledge feel     "Written wear guide"      at: 4,2  role: photos of fine and of worn
+
+# the way through
+mail starts label
+label -> box         "label"
+box -> check         "box"
+check writes clip
+notify reads clip
+check -> worn
+worn -> refund       "no"    p: ~85%
+worn -> argue        "yes"   p: ~15%
+refund -> paid
+argue -> clear
+clear -> settled     "yes"   p: 30%?   # target, deliberately low: nobody has tried a written guide
+clear -> decide      "no"    p: 70%?
+decide reads feel
+decide -> settled

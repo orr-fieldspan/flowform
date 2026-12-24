@@ -1,0 +1,48 @@
+title: Cancel a membership
+state: as-is
+volume: Gym, about 1,400 members. ~60 cancellations a month
+unit: cancellation
+source: call with the owner and the front desk lead, 3 Nov 2026 (made up)
+# "Sixty-ish" a month. January is different and nobody gave a number for it
+
+# who does the work
+role      desk    "Front desk staff"       initials: D  tint: #b45309  role: whoever is on
+role      lead    "Front desk lead"        initials: L  tint: #7c2d12
+
+# what happens, in order
+trigger   ask     "Member asks to cancel"  at: 0,0  role: by email, or at the desk
+step      take    "Take the request"       at: 1,0  by: desk  role: "why is not asked, a freeze is rarely offered"   # "nobody actually asks them"; "we rarely do". A clear email is taken as it is
+gate      mind    "Changes their mind?"    at: 2,0
+end       stays   "Member stays"           at: 3,0  status: aside
+
+step      proc    "Process the cancellation" at: 0,2  by: lead  wait: ~3.5d?  ct: 7m  role: "leaving date counts from hand-in; some argue"   # "Mondays I go through the lot", so half a week; "seven minutes a head"
+step      stop    "Stop the payment"       at: 1,2  by: lead  wait: ~26.5d?  role: by hand, when the 30 days' notice ends   # "thirty days' notice" from hand-in, less the days before Monday
+gate      charged "Charged once more?"     at: 2,2
+end       gone    "Membership ends"        at: 3,2  status: done
+step      refund  "Call and refund"        at: 3,3  by: lead  ct: 15m  role: "when the member rings, upset"   # "the call and the refund together, fifteen minutes"
+end       refunded "Refunded, member gone" at: 4,3  status: done
+
+# what they use
+store     tray    "Tray and inbox"         at: 0,1  icon: doc    role: paper forms, emails
+store     list    "Stop list by the till"  at: 1,3  icon: doc    role: on paper, with dates
+system    booking "Booking system"         at: 0,3  icon: laptop
+system    pay     "Payment system"         at: 2,3  icon: cloud  role: not linked to booking
+
+# the way through
+ask starts take
+take writes tray    "form, or email"
+take -> mind
+mind -> proc        "no"          p: ~90%   # the rest of the sixty
+mind -> stays       "yes"         p: ~10%   # "perhaps six of the sixty"
+proc reads tray
+proc calls booking  "arrears?"
+proc writes list    "date"
+proc -> stop        "confirmed"              # "send them the email that says we've got it"
+stop reads list
+stop calls pay      "one by one"             # "stop each one by hand"
+stop -> charged
+charged -> gone     "no"          p: ~91%
+charged -> refund   "yes"         p: ~9%    # "about five of the sixty", of the 54 who leave; day off, or "mad at the desk"
+refund -> refunded
+
+# ask: when somebody changes their mind, is it before the Monday, or can it be any time in the 30 days?

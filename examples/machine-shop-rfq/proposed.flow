@@ -1,0 +1,54 @@
+title: Quote a part from a drawing
+state: proposed
+baseline: ./today.flow
+volume: Precision turning shop, 14 people. ~60 requests a month
+unit: request
+source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est. are targets
+
+# Three changes: the office assistant looks first, with a list of jobs to turn down;
+# special steel is asked for that same day; two reminders go to those who do not answer.
+
+# who does the work. No at: here, they are drawn on their steps
+role      owner    "Owner"                initials: O  tint: #7c2d12
+role      office   "Office assistant"     initials: A  tint: #b45309
+external  supplier "Steel supplier"       initials: S  tint: #64748b
+system    mailer   "Reminder"             icon: clock  tint: #0f766e
+
+# what happens, in order
+trigger   ask      "Drawing comes in"      at: 0,0  role: by email, asking for a price
+step      save     "Save the drawing"      at: 1,0  by: office    ct: 5m    role: folder with customer and date
+step      look     "Look at the drawing"   at: 2,0  by: office    wait: 4h? ct: 5m?  role: same day; asks for special steel
+gate      special  "What kind of job?"     at: 3,0
+end       declined "Quick no"              at: 2,1  status: done  role: the same day, from the list
+step      steel    "Send the steel price"  at: 3,-1  by: supplier  wait: 2d  channel: email  role: asked with grade and bar size
+# Modest: fewer drawings in the tray. The map adds the supplier's 2 days on top, though they can now overlap
+step      price    "Work out the price"    at: 4,0  by: owner     wait: 3d? ct: ~35m
+step      offer    "Type up the offer"     at: 0,2  by: office    ct: 10m   channel: email  mark: Offer sent
+step      chase    "Ask again, twice"      at: 1,2  by: mailer    channel: email  role: only if no answer, day 3 and 7
+gate      reply    "What comes back?"      at: 2,2
+end       won      "Becomes an order"      at: 3,2  status: done
+end       lost     "Customer says no"      at: 3,3  status: done
+end       silent   "Closed after two tries" at: 2,3 status: aside
+
+# what they use, under the step that uses it
+knowledge list     "Jobs to turn down"     at: 1,1  role: one page, the owner's rules
+knowledge memory   "Owner's memory"        at: 4,1  role: run times, 26 years, not written down
+store     emails   "Old emails"            at: 5,1  role: searched by customer for the last price
+
+# the way through
+ask starts save
+save -> look          "drawing"
+look reads list       "yes or no"
+look -> special
+special -> price      "normal steel"          p: 70%?   # the rest
+special -> steel      "special steel"         p: ~25%
+special -> declined   "not for us"            p: 5%?    # a guess, 3 of 60: "You can smell some of them."
+steel -> price
+price reads memory    "run time"
+price reads emails    "last price"
+price -> offer        "number on the printout"
+offer -> chase
+chase -> reply
+reply -> won          "order"                 p: 22%?   # about today's 12 orders, out of 57 that get a price
+reply -> lost         "no"                    p: 28%?   # a few more answer once asked
+reply -> silent       "nothing"               p: 50%?   # the rest

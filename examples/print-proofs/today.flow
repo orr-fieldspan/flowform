@@ -1,0 +1,46 @@
+title: Get a file ready to print
+state: as-is
+volume: Print shop, 7 people. ~220 jobs a month   # "two hundred and twenty, about"; "seven of us share one decent monitor"
+unit: job
+source: call with the owner and the prepress operator, 14 Oct 2026 (made up)
+
+# who does the work
+role      prepress "Prepress operator"       initials: P  tint: #b45309
+external  client   "Customer"                initials: C  tint: #64748b
+
+# what happens, in order
+trigger   file    "File arrives"             at: 0,0  role: from a customer
+step      check   "Check the file"           at: 1,0  by: prepress  wait: ~4h?  ct: ~12m   # "half a day before I get to it", read as half a working day; "twelve minutes, give or take"
+gate      wrong   "Anything wrong?"          at: 2,0
+gate      kind    "Can it be fixed?"         at: 3,0
+step      askpic  "Ask for a better picture" at: 4,0  by: prepress  channel: email
+step      newpic  "Send a new picture"       at: 3,1  by: client    role: some need chasing   # "some are straight back, some I have to chase"
+step      fix     "Fix the file"             at: 2,1  by: prepress  role: small faults
+step      proof   "Email a proof"            at: 0,2  by: prepress  ct: 8m   # "that's eight minutes"
+step      look    "Look at the proof"        at: 1,2  by: client    wait: ~1.5d   # "about a day and a half, typically"
+end       done    "Goes to the press"        at: 2,2  status: done  role: "2 or 3 a year: wrong after yes, shop reprints"   # "two or three a year, and each costs us a print run"
+
+# what they use
+knowledge eye     "Prepress operator's eye"  at: 1,1  role: what will print badly
+
+# the way through
+file starts check
+check reads eye
+check -> wrong
+wrong -> proof "no"           p: 60%       # the other six in ten
+wrong -> kind  "yes"          p: 40%       # "four in ten have something"
+kind -> askpic "bad picture"  p: unknown
+kind -> fix    "small fault"  p: unknown
+askpic -> newpic
+newpic -> proof                            # assumed: the call does not say what happens when the picture arrives
+fix -> proof
+proof -> look
+look back proof "changes"     rework: 35%  # "thirty-five in a hundred want something changed"; usually once, sometimes three times
+look -> done   "yes"
+
+# ask: of ten files with a fault, how many can you fix without going back to the customer, and how long does a fix take?
+# ask: when a customer wants a change, how long does making it take you?
+# ask: when the better picture arrives, does it go straight to a proof, or do you check it again first?
+# ask: do any jobs stall for good, with no new picture or no answer to a proof?
+# ask: is "half a day" in the queue about four working hours?
+# ask: what does a reprint cost on a typical job, even roughly?

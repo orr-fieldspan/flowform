@@ -1,0 +1,13 @@
+{
+  "main": {
+    "call":   { "k": "lost", "loop": "broken", "knows": "How long the carer will be off", "lives": "Nowhere for certain. Carers are meant to get back in touch, and not all do", "learns": "Sometimes it only comes out on the morning itself" },
+    "ring":   { "k": "head", "loop": "partial", "knows": "Who usually says yes, who pairs well, and which clients need a face they know", "lives": "In the coordinator's head. Some of it is in the care notes", "learns": "The coordinator remembers. Nobody else can use it" },
+    "safe":   { "k": "head", "loop": "broken", "knows": "Which visits can safely go without, such as a shopping call", "lives": "With the coordinator, decided on the morning", "learns": "A missed one reaches the manager at the weekly meeting" }
+  },
+  "proposed": {
+    "call":   { "k": "lost", "loop": "broken", "knows": "How long the carer will be off", "lives": "Still nowhere for certain", "learns": "Not solved here. It is worth looking at next" },
+    "askall": { "k": "written", "loop": "partial", "knows": "Who suits which visit", "lives": "The who-suits-whom list. It says who, never why", "learns": "The coordinator updates the list when something changes" },
+    "ring":   { "k": "written", "loop": "partial", "knows": "Who to ring for the visits still open", "lives": "The same list, so it no longer sits with one person", "learns": "The coordinator updates the list when something changes" },
+    "safe":   { "k": "head", "loop": "partial", "knows": "Which visits can safely go without", "lives": "Still a person's call, on the morning", "learns": "The manager hears the same morning" }
+  }
+}

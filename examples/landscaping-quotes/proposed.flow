@@ -1,0 +1,40 @@
+title: Quote a garden job
+state: proposed
+baseline: ./today.flow
+volume: Landscaper, 2 crews. ~40 requests a month
+unit: request
+source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est. are targets
+
+role      owner   "Owner"               initials: O  tint: #7c2d12
+role      office  "Office manager"      initials: M  tint: #b45309
+agent     drafter "Quote assistant"     icon: spark  tint: #4f46e5  limits: "never sends a price the owner has not approved"
+system    chaser  "Reminder"            icon: clock  tint: #0f766e
+
+trigger   ask     "Request comes in"    at: 0,0  role: phone, web form, WhatsApp
+step      visit   "Visit the garden"    at: 1,0  by: owner   wait: ~5d   ct: 90m
+step      draft   "Draft the quote"     at: 2,0  by: drafter limits: "sends nothing by itself"
+step      price   "Check and send"      at: 3,0  by: owner   wait: 4h?   ct: 10m?  review: human  channel: email
+gate      reply   "What comes back?"    at: 4,0
+step      book    "Book a week"         at: 5,0  by: office
+end       won     "Job booked"          at: 6,0  status: done
+end       lost    "Customer says no"    at: 5,-1 status: done
+step      chase   "Ask again, twice"    at: 4,1  by: chaser  wait: 7d?   channel: WhatsApp   role: the same two messages for everyone
+gate      now     "And now?"            at: 5,1
+end       closed  "Closed, no answer"   at: 6,1  status: aside
+
+knowledge memory  "Past jobs"           at: 2,1  role: each job, its price and what it really cost
+store     sheet   "Quote spreadsheet"   at: 3,1  icon: table  tint: #15803d
+
+ask starts visit
+visit -> draft        "sizes, photos"
+draft reads memory    "jobs like it"
+draft -> price        "draft"
+price writes sheet    "amount, date"
+price -> reply        "quote"
+reply -> book         "yes"         p: 30%
+reply -> lost         "no"          p: 25%
+reply -> chase        "no answer"   p: 45%
+chase -> now
+now -> book           "yes"         p: 5%?
+now -> closed         "still nothing"  p: 95%?
+book -> won           "which week"

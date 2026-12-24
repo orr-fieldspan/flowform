@@ -1,0 +1,54 @@
+title: Bill a job extra
+state: proposed
+baseline: ./today.flow
+volume: Kitchen and bathroom fitter, 11 people. ~30 extras a month
+unit: extra
+source: our proposal after the call of 22 Sep 2026 (made up). Numbers marked est. are targets
+
+# who does the work
+role      owner    "Owner"                   initials: O  tint: #7c2d12
+role      site     "Site manager"            initials: S  tint: #b45309
+external  client   "Customer"                initials: C  tint: #64748b
+
+# what happens, in order
+trigger   ask      "Customer wants more"     at: 0,0  role: "“while you're here...”"
+step      agree    "Look and log it"         at: 1,0  by: site   ct: 8m?      role: "on the phone, not a slip"  # five minutes to look as today, about three to log it
+step      price    "Price the extra"         at: 2,0  by: owner  wait: 10m?   ct: 3m?   role: "only if not on the list"   # "Ten minutes each", on about 3 in 10, averaged
+step      approve  "Say yes to the price"    at: 3,0  by: client wait: 30m?   channel: WhatsApp                        # ask: how long can a job stand while the customer decides?
+gate      noted    "Yes in the log?"         at: 4,0
+end       declined "Not wanted"              at: 5,0  status: done
+step      nod      "Do it anyway"            at: 4,1  by: site   ct: 1h 30m?  role: "spoken yes, then forgotten"
+end       unbilled "Never billed"            at: 5,1  status: dropped
+step      do       "Do the extra"            at: 0,2  by: site   ct: 1h 30m   role: "or one of the crew"
+step      invoice  "Add to final bill"       at: 2,2  by: owner  wait: ~25d                                            # as today
+gate      argue    "Customer argues?"        at: 3,2
+end       paid     "Paid, no bother"         at: 4,2  status: done
+step      settle   "Settle the argument"     at: 3,3  by: owner  ct: 30m      role: "phone, then email"
+end       cut      "Argument closed"         at: 4,3  status: done   role: "mostly dropped or halved"
+
+# what they use
+knowledge list     "Common extras price list" at: 1,1  role: "written by the owner"
+knowledge memory   "Owner's memory"          at: 2,1  role: "the unusual ones"
+system    log      "Extras log"              at: 3,1  role: "phone form, fixed rules"  mode: deterministic
+system    accounts "Accounts package"        at: 2,3  role: "on the office computer"
+
+# the way through
+ask starts agree
+agree -> price
+agree reads list
+price reads memory
+price -> approve   "price"
+approve writes log
+approve -> noted
+noted -> do        "yes"          p: 80%?
+noted -> declined  "they say no"  p: 10%?   # "A few would think about it and say no"
+noted -> nod       "only spoken"  p: 10%?   # it still depends on somebody remembering
+nod -> unbilled
+do -> invoice
+invoice writes accounts
+invoice -> argue
+argue -> paid      "no"   p: 90%?   # target: the price was agreed first
+argue -> settle    "yes"  p: 10%?
+settle -> cut
+# ask: what are the ten or so extras you are asked for most often?
+# ask: when you cannot answer the phone, who else may give a price?

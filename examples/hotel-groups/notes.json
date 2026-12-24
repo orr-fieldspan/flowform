@@ -1,0 +1,10 @@
+{
+  "main": {
+    "price": { "k": "head", "loop": "partial", "knows": "Which weekend, how many nights, meals, and whether the group has been before", "lives": "Only the owner knows", "learns": "Some groups answer that it was too expensive. The call does not say this changes the next price" },
+    "offer": { "k": "written", "loop": "broken", "knows": "Until what date the rooms are held", "lives": "In the offer; the rooms are blocked in the booking system", "learns": "Nobody looks at the date, so silent groups keep their rooms" }
+  },
+  "proposed": {
+    "draft": { "k": "written", "loop": "partial", "knows": "The usual price for a weekend, a stay and a returning group", "lives": "On a price sheet that starts with what the owner says about ten past groups", "learns": "Every price the owner changes goes onto the sheet" },
+    "hold":  { "k": "written", "loop": "closed", "knows": "The date in the offer", "lives": "In the offer and the booking system", "learns": "Each unsigned hold ends on its date and the rooms are free again" }
+  }
+}

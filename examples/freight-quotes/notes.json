@@ -1,0 +1,13 @@
+{
+  "main": {
+    "rates":  { "k": "head", "loop": "broken", "knows": "How each carrier wants to be asked: one wants a table, one wants it in the subject line", "lives": "With the pricing clerk", "learns": "One of the three never answers, and it is not always the same one" },
+    "margin": { "k": "head", "loop": "broken", "knows": "Which margin fits which customer: how often they ship, whether they pay on time, whether they shop around", "lives": "Only in the sales lead's head", "learns": "There is no list of won and lost quotes to check it against" },
+    "quote":  { "k": "external", "loop": "partial", "knows": "The better rate, and every surcharge: fuel, tail lift, booking-in", "lives": "In the carriers' replies, sometimes in small grey print", "learns": "A missed surcharge is paid by the business. The quote is read twice, by the same person" }
+  },
+  "proposed": {
+    "lineup": { "k": "written", "loop": "partial", "knows": "Each rate and each surcharge, next to the carrier's own words", "lives": "One table for each request", "learns": "The pricing clerk checks it and corrects what was read wrong" },
+    "margin": { "k": "head", "loop": "partial", "knows": "Which customer gets which margin", "lives": "Still with the sales lead, who still decides", "learns": "The open quotes list shows which prices were booked" },
+    "sent":   { "k": "written", "loop": "closed", "knows": "Every quote sent, and how it ended", "lives": "One list that both can open", "learns": "It shows how many were booked, turned down or closed" },
+    "chase":  { "k": "written", "loop": "partial", "knows": "Which quotes have had no answer, and for how long", "lives": "The open quotes list", "learns": "The reason for a no, when the customer gives one" }
+  }
+}
