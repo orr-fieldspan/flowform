@@ -14,7 +14,7 @@ follow('cli.js');
 const walkDir = (d, base = '') => fs.readdirSync(path.join(d, base), { withFileTypes: true }).flatMap(x => (x.isDirectory() ? walkDir(d, path.posix.join(base, x.name)) : [path.posix.join(base, x.name)]));
 for (const x of fs.readdirSync(path.join(root, 'tools'), { withFileTypes: true })) if (x.isDirectory()) for (const f of walkDir(path.join(root, 'tools'), x.name)) want['scripts/tools/' + f] = fs.readFileSync(path.join(root, 'tools', f));
 
-// the example maps in one file, without the calls they came from
+// the example maps in one file, without the calls and the folders they came from
 const list = JSON.parse(fs.readFileSync(path.join(root, 'examples', 'library.json'), 'utf8'));
 const lib = list.map(e => {
   const dir = path.join(root, 'examples', e.name), text = {}, add = f => {
@@ -22,7 +22,7 @@ const lib = list.map(e => {
     text[f] = fs.readFileSync(path.join(dir, f), 'utf8');
     for (const m of text[f].matchAll(/\bdrill:\s*"?(\.\/[\w./-]+\.flow)/g)) add(path.posix.join(path.posix.dirname(f), m[1]));
   };
-  Object.entries(e.files).forEach(([k, f]) => { if (k !== 'call') add(f); });
+  Object.entries(e.files).forEach(([k, f]) => { if (!['call', 'setup'].includes(k)) add(f); });
   const { files, ...about } = e;
   return { ...about, text };
 });

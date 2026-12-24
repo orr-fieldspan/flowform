@@ -112,7 +112,10 @@ function findings(file, plain) {
   const r = lint(file), c = plain('check', file, '--json');
   let own; try { own = JSON.parse(c.stdout); } catch { own = [{ level: 'error', text: c.stderr.trim().split('\n').pop() || 'the map cannot be drawn' }]; }
   const named = t => t.replace(/\b(\w+)\|(\w+)\|(\w+)\b/g, (x, a, v, b) => (r.m.byId[a] && r.m.byId[b] ? `"${r.m.byId[a].name}" to "${r.m.byId[b].name}"` : x));
-  for (const x of own) if (!SAID.test(x.text) || !r.out.length) r.out.push({ level: SERIOUS.test(x.text) ? 'fix' : LEVEL[x.level], ...(x.line ? { line: x.line } : {}), text: named(x.text), ...(x.fix ? { fix: x.fix } : {}) });
+  // two AI jobs that send work back to each other cost nobody's time, so there is no ct: to put anywhere
+  const { g, at, byId } = r.m, person = id => PEOPLE.includes((byId[byId[id].a.by] || byId[id]).kind);
+  const free = x => /repeats nothing that has a time/.test(x.text) && g.links.some(l => l.type === 'rework' && (at[`${l.from}|${l.type}|${l.to}`] || {}).no === x.line && !person(l.from) && !person(l.to));
+  for (const x of own) if ((!SAID.test(x.text) || !r.out.length) && !free(x)) r.out.push({ level: SERIOUS.test(x.text) ? 'fix' : LEVEL[x.level], ...(x.line ? { line: x.line } : {}), text: named(x.text), ...(x.fix ? { fix: x.fix } : {}) });
   return { ...r, broken: r.m.errors.length > 0, all: r.out.sort((x, y) => 'fln'.indexOf(x.level[0]) - 'fln'.indexOf(y.level[0]) || (x.line || 0) - (y.line || 0)) };
 }
 module.exports = { lint, findings };
