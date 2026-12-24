@@ -18,6 +18,11 @@ for (const e of list) {
   }
 }
 
+// the head of the skill: some programs read it strictly, and leave out the whole skill when a value holds a colon and a space
+const head = Object.fromEntries(fs.readFileSync(path.join(__dirname, 'flowform', 'SKILL.md'), 'utf8').split(/^---$/m)[1].trim().split('\n').map(l => [l.split(':')[0], l.slice(l.indexOf(':') + 2)]));
+for (const [k, v] of Object.entries(head)) if (/: | #|^["'[{>|*&!%@`]/.test(v)) bad.push(`SKILL.md: strict readers cannot read ${k}: in its head; write it without ": " and " #", and start it with a word`);
+if (head.name !== 'flowform' || !head.description || head.description.length > 1024 || /[<>]/.test(head.description)) bad.push('SKILL.md: the head needs name: flowform and a description: of at most 1,024 characters without < or >');
+
 // the instructions: a whole map has to be clean, a snippet has to be readable
 let snippets = 0;
 const docs = ['SKILL.md', ...fs.readdirSync(path.join(__dirname, 'flowform', 'references')).map(f => 'references/' + f)];
