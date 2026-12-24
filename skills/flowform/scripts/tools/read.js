@@ -3,16 +3,16 @@
 //   tell(o)        the same in words
 //   brief(o, id)   what one participant has to know: goal, limits, what it does, where work comes from and where it goes
 // What the author wrote stays as written ("ct": "10m..15m"); what the tools worked out is a number of minutes.
-const { facts, shared, byId, endsAs, ACTORS, AGENTS, FLOW, DATA, KEYS, linkKey } = require('./parse.js'), { fmt, labour, money, pct, volume } = require('./time.js'), { list } = require('./words.js');
+const { facts, shared, carried, byId, endsAs, ACTORS, AGENTS, FLOW, DATA, KEYS, linkKey } = require('./parse.js'), { fmt, labour, money, sums, pct, volume } = require('./time.js'), { list } = require('./words.js');
 const HOW = { hand: 'hands on to', event: 'starts', wait: 'waits for', runs: 'runs', calls: 'calls', assigns: 'assigns work to', asks: 'asks', escalate: 'escalates to', money: 'pays', checks: 'checks', reads: 'reads', writes: 'writes to', rework: 'sends back to' };
-const STATE = { 'as-is': 'as it works today', proposed: 'a proposal' }, NUMBERS = ['ct', 'wait', 'times', 'parallel', 'people', 'batch', 'cost', 'source', 'channel', 'review'];
+const STATE = { 'as-is': 'as it works today', proposed: 'a proposal' }, NUMBERS = ['ct', 'wait', 'times', 'parallel', 'people', 'batch', 'cost', 'income', 'source', 'channel', 'review'];
 const pick = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)));
 const some = (a, keys) => Object.fromEntries(keys.filter(k => a[k]).map(k => [k, a[k]])), round = n => +n.toFixed(2);
 
 function read(m) {
   const { g, R } = m, by = byId(g.nodes), F = facts(g), S = shared(g, F), zone = byId(g.zones, z => z.name);
-  const spent = w => pick({ total: round(w.total), work: round(w.work), wait: round(w.wait), cost: Object.keys(w.cost || {}).length ? w.cost : null });
-  const arrow = (l, to = l.to) => pick({ how: HOW[l.type], to, words: l.label, share: l.a.p ?? l.a.rework, max: l.a.max, back: l.type === 'rework' || undefined, ...some(l.a, NUMBERS), via: l.a.via });
+  const spent = w => pick({ total: round(w.total), work: round(w.work), wait: round(w.wait), cost: Object.keys(w.cost || {}).length ? w.cost : null, income: Object.keys(w.income || {}).length ? w.income : null });
+  const arrow = (l, to = l.to) => pick({ how: HOW[l.type], to, words: l.label, share: l.a.p ?? l.a.rework, max: l.a.max, back: l.type === 'rework' || undefined, ...some(l.a, NUMBERS), via: l.a.via, data: l.a.data });
   // in the order of a run: the numbers on the picture, then whatever has none
   const no = Object.fromEntries(g.links.map(l => [linkKey(l), R.order[linkKey(l)]])), first = id => Math.min(...g.links.map(l => (l.from === id && no[linkKey(l)] ? parseFloat(no[linkKey(l)]) : l.to === id && no[linkKey(l)] ? parseFloat(no[linkKey(l)]) + .5 : Infinity)));
   const does = id => g.nodes.filter(n => n.kind === 'step' && n.a.by === id).map(n => n.id), acts = g.nodes.filter(n => ACTORS.includes(n.kind));
@@ -20,42 +20,49 @@ function read(m) {
     const f = F[n.id], outs = g.links.filter(l => l.from === n.id), agent = AGENTS.includes(n.kind);
     return pick({
       id: n.id, kind: n.kind, name: n.name, role: n.a.role, goal: n.a.goal, instructions: n.a.instructions, limits: n.a.limits,
-      runtime: agent ? (f.runtime || {}).name : undefined, model: (f.model || {}).name, on: zone[f.on] || f.on, as: f.as, inside: n.a.drill, mode: n.a.mode, api: n.a.api, holders: n.a.holders,
+      runtime: agent ? (f.runtime || {}).name : undefined, model: (f.model || {}).name, on: zone[f.on] || f.on, as: f.as, inside: n.a.drill, mode: n.a.mode, api: n.a.api, holders: n.a.holders, data: n.a.data,
       does: does(n.id), arrows: outs.map(l => arrow(l)), checkedBy: g.links.filter(l => l.type === 'checks' && l.to === n.id).map(l => l.from),
     });
   };
+  const place = z => `${z.name}${z.region ? ` (${z.region})` : ''}`;
   const used = [...S.runtime, ...S.model].map(t => t.id);
   const steps = g.nodes.filter(n => ['trigger', 'step', 'gate'].includes(n.kind)).map((n, i) => [first(n.id), i, n]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , n]) => {
     const inner = m.children[F[n.id].drill];
     return pick({ id: n.id, kind: n.kind, name: n.name, by: n.a.by, role: n.a.role, ...some(n.a, NUMBERS), mode: n.a.mode, limits: n.a.limits, status: n.a.status, inside: F[n.id].drill, insideTakes: inner && n.kind === 'step' ? spent({ ...inner.expected, total: inner.expected.clock + inner.expected.wait }) : null, next: g.links.filter(l => l.from === n.id).map(l => arrow(l)) });
   });
   const ends = g.nodes.filter(n => n.kind === 'end').map(n => { const ps = R.paths.filter(p => p.end && p.end.id === n.id), most = ps.length && ps.reduce((a, b) => (b.mass > a.mass ? b : a)); return pick({ id: n.id, name: n.name, status: endsAs(n), share: ps.length && ps.every(p => p.share != null) ? +ps.reduce((s, p) => s + p.share, 0).toFixed(4) : null, ...(most ? spent(most) : { never: true }) }); });
+  const gaps = new Set(R.paths.flatMap(p => p.untimed));
   return pick({
     title: g.title, state: g.state, unit: g.unit, volume: g.volume, source: g.source, baseline: g.baseline, file: m.file,
     run: R.main.total || R.main.end ? { ...spent(R.main), end: R.main.end && R.main.end.id } : null, average: R.average ? spent(R.average) : null,
+    // what all runs of a day, a week or a month add up to, and whose work has no time on the map
+    all: R.load && sums(R.load).length ? pick({ per: R.load.per, runs: R.load.n, people: +R.load.staff.toFixed(2), cost: money(R.load.cost) && R.load.cost, income: money(R.load.income) && R.load.income }) : null,
+    noTime: g.nodes.filter(n => gaps.has(n.name)).map(n => n.id),
     agents: acts.filter(n => AGENTS.includes(n.kind)).map(who), people: acts.filter(n => ['person', 'role'].includes(n.kind)).map(who),
     others: acts.filter(n => !AGENTS.includes(n.kind) && !['person', 'role'].includes(n.kind) && !(used.includes(n.id) && !does(n.id).length && !g.links.some(l => [l.from, l.to].includes(n.id)))).map(who),
-    shared: pick({ runtime: S.runtime, model: S.model }), steps, ends,
+    shared: pick({ runtime: S.runtime, model: S.model }), data: carried(g, F).map(d => pick({ kinds: d.data, from: d.from.id, to: d.to.id, leaves: d.out && place(d.out), reaches: d.into && place(d.into), channel: d.link.a.channel })), steps, ends,
   });
 }
 
 // ---- in words ----
-const minutes = t => `${fmt(t.total)}${t.work && t.wait ? `, of which ${labour(t.work)} is work and ${fmt(t.wait)} is waiting` : t.wait ? ' of waiting' : ' of work'}${t.cost ? `, and it costs ${money(t.cost)}` : ''}`;
+const minutes = t => `${fmt(t.total)}${t.work && t.wait ? `, of which ${labour(t.work)} is work and ${fmt(t.wait)} is waiting` : t.wait ? ' of waiting' : ' of work'}${t.cost || t.income ? `, and it ${[t.cost && `costs ${money(t.cost)}`, t.income && `brings in ${money(t.income)}`].filter(Boolean).join(' and ')}` : ''}`;
 const every = o => byId([...(o.agents || []), ...(o.people || []), ...(o.others || []), ...(o.steps || []), ...(o.ends || [])]);
-const spell = a => [a.mode === 'deterministic' && 'by a fixed rule', a.ct && `${a.ct} of work`, a.times && `${a.times} times`, a.parallel && `${a.parallel} at once`, a.people && `${a.people} people together`, a.batch && `for ${a.batch} in one go`, a.wait && `after a wait of ${a.wait}`, a.cost, a.channel && `by ${a.channel}`, a.review && `checked by a ${a.review}`].filter(Boolean).join(', ');
+const spell = a => [a.mode === 'deterministic' && 'by a fixed rule', a.ct && `${a.ct} of work`, a.times && `${a.times} times`, a.parallel && `${a.parallel} at once`, a.people && `${a.people} people together`, a.batch && `for ${a.batch} in one go`, a.wait && `after a wait of ${a.wait}`, a.cost && `costs ${a.cost}`, a.income && `brings in ${a.income}`, a.channel && `by ${a.channel}`, a.review && `checked by a ${a.review}`].filter(Boolean).join(', ');
 // the words on an arrow are the work itself, out of a gate the answer, and on any other arrow a remark
 const goes = (x, all, from = {}) => { const n = all[x.to] || {}, gate = from.kind === 'gate' && x.words, work = x.how === HOW.hand && x.words && !gate, extra = [x.share && (x.share === 'unknown' ? 'nobody knows how often' : `${x.share} of the time`), x.max && `${x.max} rounds at most`, spell(x)].filter(Boolean).join(', '); return `${gate ? `${x.words}: ${x.back ? 'back to' : x.how === HOW.hand ? 'on to' : x.how}` : work ? `hands on "${x.words}" to` : x.how} ${x.to}${n.name ? ` "${n.name}"` : ''}${n.status && n.kind === undefined ? ` (end: ${n.status})` : ''}${x.words && !gate && !work ? `: ${x.words}` : ''}${extra ? ` (${extra})` : ''}`; };
 const setup = a => [a.runtime && `runs on ${a.runtime}`, a.model && `uses ${a.model}`, a.on && `in ${a.on}`, a.as && `with the login of ${a.as}`].filter(Boolean).join(', ');
 
 function tell(o) {
   const all = every(o), out = [`${o.title || 'A process'}${STATE[o.state] ? `, ${STATE[o.state]}` : ''}.${o.unit ? ` One run is one ${o.unit}.` : ''}${o.volume ? ` ${o.volume}.` : ''}`];
-  if (o.run) out.push(`One run takes ${minutes(o.run)}${(o.ends || []).length > 1 && o.run.end ? ` when it ends at "${all[o.run.end].name}"` : ''}.`);
+  if (o.run) out.push(`One run takes ${minutes(o.run)}${(o.ends || []).length > 1 && o.run.end ? ` when it ends at "${all[o.run.end].name}"` : ''}.${o.all ? ` A ${o.all.per} adds up to ${list(sums({ ...o.all, staff: o.all.people }), 'and')}.` : ''}`);
+  if (o.noTime) out.push(`No time on the map for ${list(o.noTime.map(id => `${id} "${all[id].name}"`), 'and')}, so the totals leave that work out.`);
   const block = (name, rows) => rows && rows.length && out.push('', name, ...rows);
-  const line = a => [`- ${a.id} "${a.name}"${a.kind === 'agent' || a.kind === 'role' ? '' : ` (${a.kind})`}`, a.role, a.goal && `goal: ${a.goal}`, a.limits && `limits: ${a.limits}`, setup(a), a.instructions && `instructions: ${a.instructions}`, a.does && `does: ${a.does.join(', ')}`, a.checkedBy && `checked by ${a.checkedBy.join(', ')}`, a.inside && `more in ${a.inside}`].filter(Boolean).join('; ');
+  const line = a => [`- ${a.id} "${a.name}"${a.kind === 'agent' || a.kind === 'role' ? '' : ` (${a.kind})`}`, a.role, a.goal && `goal: ${a.goal}`, a.limits && `limits: ${a.limits}`, setup(a), a.instructions && `instructions: ${a.instructions}`, a.data && `${a.data} data`, a.does && `does: ${a.does.join(', ')}`, a.checkedBy && `checked by ${a.checkedBy.join(', ')}`, a.inside && `more in ${a.inside}`].filter(Boolean).join('; ');
   // arrows of an actor that belong to no step stand under it
   const full = a => [line(a), ...(a.arrows || []).map(x => `    ${goes(x, all)}`)];
   block('Agents', (o.agents || []).flatMap(full)); block('People', (o.people || []).flatMap(full)); block('Systems, data and others', (o.others || []).flatMap(full));
   const S = o.shared || {}; block('Shared', [...(S.runtime || []).filter(t => t.agents.length > 1).map(t => `- ${t.name} runs ${list(t.agents, 'and')}`), ...(S.model || []).filter(t => t.agents.length > 1).map(t => `- ${t.name} is the model of ${list(t.agents, 'and')}`)]);
+  block('Data', (o.data || []).map(d => `- ${list(d.kinds, 'and')} data goes from ${d.from} to ${d.to}${d.channel ? ` by ${d.channel}` : ''}${d.reaches && d.leaves !== d.reaches ? `, ${d.leaves ? `from ${d.leaves} ` : ''}to ${d.reaches}` : d.reaches ? `, inside ${d.reaches}` : ''}`));
   block('Steps', (o.steps || []).flatMap(s => [`- ${s.id} "${s.name}"${s.kind === 'step' ? '' : ` (${s.kind})`}${[s.by && ` by ${s.by}`, spell(s), s.role, s.insideTakes && `${minutes(s.insideTakes)}, see ${s.inside}`].filter(Boolean).map((t, i) => (i || !s.by ? ', ' : '') + t).join('')}`, ...(s.next || []).map(x => `    ${goes(x, all, s)}`)]));
   block('Ends', (o.ends || []).map(e => `- ${e.id} "${e.name}" (${e.status})${e.never ? ': no run gets there' : `${e.share == null ? '' : `: ${pct(e.share)} of the runs`}${e.total ? `, ${fmt(e.total)}` : ''}`}`));
   return out.join('\n');
@@ -82,7 +89,7 @@ function brief(o, id) {
   const stuck = [...new Set([me, ...mine].flatMap(s => (s.next || s.arrows || []).filter(x => x.how === HOW.escalate).map(x => x.to)))];
   return { ...me, ...pick({ checkedBy: watch, decides, seenBy, endsUnseen: unseen, whenStuck: stuck }), process: o.title, state: o.state, unit: o.unit, volume: o.volume, comesIn: into(id).map(x => pick({ ...x, from: x.from.id, to: undefined })), steps: mine.map(s => ({ ...s, comesIn: into(s.id).map(x => pick({ ...x, from: x.from.id, to: undefined })) })), text: [
     `You are "${me.name}" in the process "${o.title || 'without a title'}"${STATE[o.state] ? `, ${STATE[o.state]}` : ''}.${o.unit ? ` One run is one ${o.unit}.` : ''}${o.volume ? ` ${o.volume}.` : ''}`,
-    ...[me.role && `What you are here for: ${me.role}.`, me.goal && `Your goal: ${me.goal}.`, me.limits && `Your limits: ${me.limits}.`, me.instructions && `Your instructions: ${me.instructions}`, setup(me) && `Your setup: ${setup(me)}.`, watch.length && `Your work is checked by ${list(watch.map(x => name(all[x])), 'and')}.`].filter(Boolean),
+    ...[me.role && `What you are here for: ${me.role}.`, me.goal && `Your goal: ${me.goal}.`, me.limits && `Your limits: ${me.limits}.`, me.instructions && `Your instructions: ${me.instructions}`, setup(me) && `Your setup: ${setup(me)}.`, (o.data || []).some(d => d.to === id) && `Data you get: ${list([...new Set((o.data || []).filter(d => d.to === id).map(d => `${list(d.kinds, 'and')} data from ${name(all[d.from] || { id: d.from, name: d.from })}`))], 'and')}.`, watch.length && `Your work is checked by ${list(watch.map(x => name(all[x])), 'and')}.`].filter(Boolean),
     ...(comes(id).length ? ['', 'Work reaches you', ...comes(id).map(t => `- ${t}`)] : []),
     ...(mine.length ? ['', 'What you do', ...mine.flatMap(s => [`- ${s.id} "${s.name}"${[spell(s), s.role, s.limits && `limits: ${s.limits}`, s.inside && `step by step in ${s.inside}`].filter(Boolean).map(t => `, ${t}`).join('')}`, ...comes(s.id).map(t => `    ${t}`), ...(s.next || []).flatMap(x => onward(x, '        ').map((t, i) => (i ? t : `    then ${t}`)))])] : []),
     ...(decides.length ? ['', 'What you decide', ...decides.map(d => `- ${d.id} "${d.question}"${d.answers.length ? `: answer ${list(d.answers.map(t => `"${t}"`))}` : ''}`)] : []),

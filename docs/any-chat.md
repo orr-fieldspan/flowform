@@ -111,6 +111,7 @@ EXAMPLE
   title: Answer the support mail
   unit: mail
   volume: 60 mails a day
+  source: call with the clerk
 
   system desk      "Claude Code"  as: support  model: Claude Haiku
   agent  sorter    "Mail sorter"  runtime: desk                goal: "every mail has a label"        limits: "never answers"
@@ -141,8 +142,9 @@ RULES
   3. An arrow out of a step says what the work is by then: write -> check "draft", check -> send "checked draft".
   4. A choice is a gate. Every way out says the answer, has a share, p: 40% or p: unknown, and leads to an end.
   5. Several arrows out of one step go at the same time. Where arrows meet, the run waits for all of them.
-  6. Do not fill in what you do not know: 15m? is a guess to confirm, unknown is a question to ask.
-  7. Keep the short names when something is renamed, so that a comparison shows one change.
+  6. Do not fill in what you do not know: 15m? is a guess to confirm, unknown is a question to ask. source: at the top says where the numbers come from.
+  7. Where people's data is used, write data: personal on the store that holds it, and on: with a zone on everybody who works with it.
+  8. Keep the short names when something is renamed, so that a comparison shows one change.
 
 ON TOP OF THE FILE
   title:      the name of the process
@@ -197,7 +199,7 @@ KEYS: WHO, WHERE, HOW
   by:            who does it: the short name of an actor, or nobody (step, gate)
   on:            the zone it runs in (who and what, step)
   as:            whose login it uses (who and what, step, arrow)
-  holders:       how many people fill the seat (role, person)
+  holders:       how many people fill the seat (role)
   review:        how the work is checked: rule, model or human (any line with a name, arrow)
   mode:          how it decides: deterministic, reasoning or human (system, step, gate, model, agent, supervisor)
   status:        on an end: done, dropped or aside. On a step: live, partial, experiment or absent (end, step)
@@ -205,6 +207,7 @@ KEYS: WHO, WHERE, HOW
   orchestrator:  true: it conducts the others, and stands in the middle of the picture (who and what)
   via:           who carries it: the short name of an actor (arrow)
   channel:       how it travels, such as email (step, arrow)
+  data:          what kind of data it holds or carries: personal, health, payment, secret, or a word of your own (system, external, store, knowledge, item, arrow)
   api:           none: only a person or a screen robot can use it (system, external)
   form:          system: it is software of somebody else (external)
 
@@ -217,7 +220,8 @@ KEYS: NUMBERS
   parallel:      how many of these times run side by side (any line with a name, arrow)
   people:        how many people do it together (any line with a name, arrow)
   batch:         how many units are done in one go; work and cost are shared between them (any line with a name, arrow)
-  cost:          what it costs each time, 0.30 USD, or 90 ILS/h for an hour of its work (any line with a name, arrow)
+  cost:          what it costs you each time, 0.30 USD, or 90 ILS/h for an hour of its work (any line with a name, arrow)
+  income:        what comes in each time, written like a cost (step, end, arrow)
   source:        where a number or a fact comes from (zone, any line with a name, arrow)
 
 KEYS: THE PICTURE
@@ -235,11 +239,12 @@ KEYS: THE PICTURE
 
 KEYS: ON A ZONE
   kind:          local, cloud, vendor or customer (zone)
+  region:        where it stands: a country, or EU (zone)
 
 HOW TO WRITE A NUMBER
-  time        40s, 15m, 3h 30m, 2d, and on wait: also until tue, thu. A day of waiting is 24 hours, a day of work 8
+  time        40s, 15m, 3h 30m, 2d, and on wait: also until tue, thu. A day of waiting is 24 hours, a day of work 8, or 24 for a machine
   share       40%, 12/40
   count       4
   money       0.30 USD each time, 90 ILS/h for an hour of work
-  any number  ~20 when the source said "about", 10m..15m for a range, 15m? for a guess of yours, unknown when nobody knows
+  any number  ~20 when the source said "about", 10m..15m for a range, 0d..14d for "within two weeks", 15m? for a guess of yours, unknown when nobody knows
 ````

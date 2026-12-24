@@ -1,9 +1,10 @@
 title: Resolve a return
 unit: case
+source: made-up example
 zone eu "EU cloud" kind: vendor
 
 agent helper "Returns helper" on: eu runtime: Acme Desk model: acme-large limits: "refunds up to 200 EUR per case"
-supervisor guard "Refund guard" on: eu role: can block or escalate
+supervisor guard "Refund guard" on: eu runtime: Acme Desk model: acme-guard role: can block or escalate
 role tier2 "Tier 2" role: may stop the agent
 system oms "Order system"
 
@@ -11,7 +12,7 @@ trigger ask "Customer asks"
 step find "Find the order" by: helper ct: 40s
 gate window "Within 30 days?" mode: deterministic
 step pay "Refund" by: helper review: rule
-step take "Take the case over" by: tier2
+step take "Take the case over" by: tier2 ct: unknown
 end closed "Case closed" status: done
 end handed "With a person" status: aside
 
