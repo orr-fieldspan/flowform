@@ -1,28 +1,24 @@
-// The grammar of lines. Work moves in ink, the wider the more of it passes; instructions are blue and data is brown.
-// Every other difference is one of shape, so that it survives a grey printer and eyes that see no colour.
-const { share } = require('./time.js'), { n1 } = require('./solid.js'), { trail } = require('./route.js');
+// The grammar of lines. The work has a road of its own, as wide as the share of all runs that come by. Everything else is a thin line:
+// instructions are blue and data is brown. Every other difference is one of shape, so that it survives a grey printer and eyes that
+// see no colour.
+const { share } = require('./time.js'), { Q, n1 } = require('./solid.js'), { trail } = require('./route.js');
 const { text, width, wrap } = require('./type.js'), { pill, pillW, show, effort, price, hatch, badge, REVIEW } = require('./nodes.js');
 
 const LINE = {
-  hand: { name: 'work moves on', col: 'flow', w: 3.4, head: 1, flow: 1 },
-  event: { name: 'starts it', col: 'flow', w: 3.4, head: 1, flow: 1, plug: 1 },
-  wait: { name: 'waits before the next step', col: 'wait', w: 3.4, head: 1, dash: '0.1 7.6' },
-  escalate: { name: 'escalates', col: 'flow', w: 3, head: 2, flow: 1 },
-  money: { name: 'pays', col: 'flow', w: 5, head: 1, rail: 1 },
+  way: { name: 'the way of the work', col: 'flow', w: 3.4, head: 1, flow: 1 },
   rework: { name: 'sent back, done again', col: 'flow2', w: 2.4, head: 1, dash: '9 5.5' },
-  control: { name: 'asks, assigns or runs', col: 'ask', w: 2.2 },
-  reads: { name: 'reads data', col: 'data', w: 2, data: 1 },
-  writes: { name: 'writes data', col: 'data', w: 2.8, head: 1, data: 1 },
+  control: { name: 'asks for help or uses a tool', col: 'ask', w: 2.2 },
+  reads: { name: 'reads', col: 'data', w: 2, data: 1 },
+  writes: { name: 'writes down', col: 'data', w: 2.8, head: 1, data: 1 },
   checks: { name: 'checks', col: 'flow2', w: 1.6, tick: 1 },
 };
-const look = t => (['runs', 'calls', 'assigns', 'asks'].includes(t) ? 'control' : t);
+const look = t => (['calls', 'asks'].includes(t) ? 'control' : LINE[t] ? t : 'way');
 
-// The look of one line on this map. f: how much of the work passes along it, from 0 to 1. st: what a change did to it.
-function dress(type, f, st) {
+// The look of one thin line on this map. st: what a change did to it.
+function dress(type, st) {
   const v = { ...LINE[look(type)] };
-  if (v.flow && f != null) { v.w = n1(1.7 + 3.1 * f ** .75); v.col = f >= .5 ? 'flow' : f >= .1 ? 'flow2' : 'flow3'; }
   if (st === 'added') v.col = 'added';
-  if (st === 'removed') Object.assign(v, { col: 'removed', w: Math.min(v.w, 1.8), dash: '5 5', head: v.head ? 1 : 0, rail: 0, plug: 0, gone: 1 });
+  if (st === 'removed') Object.assign(v, { col: 'removed', w: Math.min(v.w, 1.8), dash: '5 5', head: v.head ? 1 : 0, gone: 1 });
   return v;
 }
 
@@ -41,26 +37,42 @@ function track(route, v, gaps = []) {
   const cut = back + (v.tick ? 7 : v.head ? z * (v.head > 1 ? 1.5 : .8) : 1), d = trail(q.pts, { cut, gaps }), below = q.shade ? trail(q.shade, { cut }) : d;
   let s = v.gone ? '' : `<path d="${below}" fill="none" stroke="var(--shade)" stroke-opacity=".045" stroke-width="${n1(v.w + 4.5)}" transform="translate(2,4)"/><path d="${below}" fill="none" stroke="var(--shade)" stroke-opacity=".075" stroke-width="${n1(v.w + 1.5)}" transform="translate(1.2,2.6)"/>`;
   s += stroke(c, v.w, `${v.dash ? ` stroke-linecap="${v.dash[0] === '0' ? 'round' : 'butt'}" stroke-dasharray="${v.dash}"` : ''}`);
-  if (v.rail) s += stroke('var(--bed)', v.w * .34);
-  if (v.plug) { const [sx, sy] = q.s, [tx, ty] = q.pts[1], M = Math.hypot(tx - sx, ty - sy) || 1, o = (q.tuck || 0) + 8 + v.w * .3; s += `<circle cx="${n1(sx + (tx - sx) / M * o)}" cy="${n1(sy + (ty - sy) / M * o)}" r="${n1(3 + v.w * .8)}" fill="${c}"/>`; }
   return s + head(v, x - ux * back, y - uy * back, deg(ux, uy));
 }
-// Several lines out of one gate begin as one, as wide as all of them together, and get thinner where one leaves. What a step hands
-// to several at once is the same work for each of them, so there the trunk is as wide as one.
-// Returns what to draw over the line that carries the others: { route: svg }
-function trunks(links, routes) {
-  const out = {}, kids = i => routes.flatMap((r, j) => (r.kin === i ? [j] : [])), load = i => (links[i].v.gone ? 0 : links[i].flow) + kids(i).reduce((s, j) => s + load(j), 0), alive = i => !links[i].v.gone || kids(i).some(alive);
-  routes.forEach((r, i) => {
-    const leave = kids(i).sort((a, b) => routes[b].stem.len - routes[a].stem.len); let f = links[i].v.gone ? 0 : links[i].flow, on = !links[i].v.gone;
-    for (const j of leave) { f = links[i].fork ? Math.max(f, load(j)) : f + load(j); on = on || alive(j); const v = dress('hand', f, on ? '' : 'removed'); (out[i] ??= []).push(`<path d="${trail(routes[j].stem.pts)}" fill="none" stroke="var(--${v.col})" stroke-width="${v.w}"${v.dash ? ` stroke-dasharray="${v.dash}"` : ''}/>`); }
-  });
-  return Object.fromEntries(Object.entries(out).map(([i, s]) => [i, s.join('')]));
+// ---- the road ----
+// It lies on the floor, so it is drawn as seen from straight above and then flattened: a stretch that comes towards the reader looks
+// wider than one across the page.
+const ROAD = 24, LIFT = 4, TURN = 34; // its width when all of the work comes by, its height, the radius of a bend
+const broad = f => ROAD * Math.max(.3, Math.sqrt(Math.min(1, f)));
+const above = q => trail(q.pts.map(([x, y]) => [x, y / Q]), { r: TURN, q: 1 }), flatten = s => `<g transform="scale(1,${Q})" fill="none" stroke-linecap="round">${s}</g>`;
+// small arrows that say which way it goes. from, to: how much of either end lies under a tile
+function marks(q, w, from, to) {
+  const size = Math.min(5.4, w * .27), gap = 23, whole = q.seg.reduce((s, g) => s + g[4], 0); let out = '', run = 0;
+  for (const [i, [x1, y1, x2, y2, L]] of q.seg.entries()) {
+    const flat = y1 === y2, k = flat ? 1 : Q, a = Math.max(i ? TURN * k : 0, from - run) + 8 * k, b = Math.min(L - (i < q.seg.length - 1 ? TURN * k : 0), whole - to - run) - 8 * k, n = Math.floor((b - a) / (gap * k)), rest = (b - a - n * gap * k) / 2, turn = deg(x2 - x1, y2 - y1);
+    for (let j = 0; j <= n && b > a; j++) { const t = a + rest + j * gap * k; out += `<path d="M${n1(-size * .55)},${n1(-size)}l${n1(size * 1.1)},${n1(size)}l${n1(-size * 1.1)},${n1(size)}" transform="translate(${n1(x1 + (x2 - x1) * t / L)},${n1((y1 + (y2 - y1) * t / L) / Q)}) rotate(${turn})"/>`; }
+    run += L;
+  }
+  return out;
+}
+// Roads that touch are drawn together, layer by layer: soft shadows, the edges that face the reader, the tops. So where they part or
+// meet no seam shows. ways: [{ q: the whole way, own: what no other has laid before, w, st, from, to, wrap: puts it into its group }];
+// wide: [{ q, w, st }], where several run as one and are as wide as all of them. The first path in every group is the middle of the
+// road, for whoever wants to move along it.
+function road(ways, wide = []) {
+  const line = ({ q }, w, col, more = '') => `<path d="${above(q)}" stroke="var(--${col})" stroke-width="${n1(w)}"${more}/>`, tone = p => (p.st === 'added' ? 'added' : 'road'), all = [...ways, ...wide], every = f => all.map(f).join('');
+  const cast = (o, dx, dy, more) => `<g stroke-opacity="1" opacity="${o}" transform="translate(${dx},${dy})">${every(p => line(p, p.w + more, 'shade'))}</g>`, mid = p => `<path d="${trail(p.q.pts, { r: TURN })}" fill="none" stroke="none"/>`;
+  const edge = p => `<g transform="translate(0,${n1(LIFT / Q)})">${line(p, p.w, `${tone(p)}-side`)}</g>`, top = p => line(p, p.w, tone(p)) + line(p, Math.max(1, p.w - 3), 'glow', ' stroke-opacity=".16"'), inner = p => line(p, Math.max(1, p.w - 5), tone(p));
+  const arrows = p => `<g stroke="var(--road-mark)" stroke-width="2.3" stroke-linejoin="round">${marks(p.own || p.q, p.w, p.from || 0, p.to || 0)}</g>`, shade = flatten(cast('.07', 4, 15, 9) + cast('.1', 2, 11, 3));
+  if (all.length === 1) return ways[0].wrap(mid(ways[0]) + shade + flatten(edge(ways[0]) + top(ways[0]) + inner(ways[0]) + arrows(ways[0])));
+  const layer = (f, more = () => '') => ways.map(p => p.wrap(mid(p) + flatten(f(p)))).join('') + (wide.length ? flatten(wide.map(f).join('')) : '') + ways.map(more).join('');
+  return shade + layer(edge) + layer(top) + layer(inner, p => p.wrap(mid(p) + flatten(arrows(p))));
 }
 // Where two lines cross, the lesser one passes under: { route: [[segment, from, to]] }
 function gaps(routes, looks) {
   const out = {};
   for (let i = 0; i < routes.length; i++) for (let j = i + 1; j < routes.length; j++) {
-    if (routes[i].direct || routes[j].direct) continue;
+    if (!looks[i] || !looks[j]) continue; // a road lies on top anyway
     (routes[i].own || routes[i]).seg.forEach((a, p) => (routes[j].own || routes[j]).seg.forEach((b, q) => {
       const flat = a[1] === a[3], tall = b[0] === b[2]; if (flat !== tall) return;
       const h = flat ? a : b, v = flat ? b : a, x = v[0], y = h[1], m = 17;
@@ -74,7 +86,13 @@ function gaps(routes, looks) {
 // as it stands in the legend
 function sample(v) {
   const z = tipSize(v), end = 42, cut = v.tick ? 7 : v.head ? z * (v.head > 1 ? 1.5 : .8) : 1, line = (c, w) => `<path d="M0,0H${n1(end - (v.tick ? 7 : 0) - cut)}" stroke="${c}" stroke-width="${n1(w)}"${v.dash ? ` stroke-linecap="${v.dash[0] === '0' ? 'round' : 'butt'}" stroke-dasharray="${v.dash}"` : ''}/>`;
-  return line(`var(--${v.col})`, v.w) + (v.rail ? line('var(--bed)', v.w * .34) : '') + (v.plug ? `<circle cx="4" r="${n1(3 + v.w * .7)}" fill="var(--${v.col})"/>` : '') + head(v, v.tick ? end - 7 : end, 0, 0);
+  return line(`var(--${v.col})`, v.w) + head(v, v.tick ? end - 7 : end, 0, 0);
+}
+
+// A road that splits, for the legend: into two of the same width, or into a wide one and a narrow one
+function crossing(uneven) {
+  const [a, b] = uneven ? [9, 4] : [6, 6], y = uneven ? -2 : 0, d = [[`M0,${y}H34`, a], uneven ? [`M8,${y}H12Q16,${y} 16,${y + 5}V${y + 6}Q16,${y + 10} 20,${y + 10}H34`, b] : ['M10,0V4Q10,8 15,8H34', b]].slice(uneven ? 0 : 1), up = uneven ? '' : `<path d="M0,0H10V-4Q10,-8 15,-8H34" stroke-width="${a}"/><path d="M0,0H8" stroke-width="${a}"/>`;
+  return `<g fill="none" stroke="var(--road)" stroke-linejoin="round">${up}${d.map(([p, w]) => `<path d="${p}" stroke-width="${w}"/>`).join('')}</g>`;
 }
 
 // ---- the words that travel with a line: what it is, and under it the facts ----
@@ -82,19 +100,22 @@ function sample(v) {
 function facts(l) {
   const back = l.type === 'rework', odds = back ? l.a.p ?? l.a.rework : l.a.p, unknown = odds && share(odds) == null;
   return {
-    p: odds && !back ? (unknown ? 'share unknown' : show(odds)) : '', again: !back ? '' : [unknown ? 'how often is unknown' : odds && !String(l.label).includes(odds) && `${show(odds)} redone`, l.a.max && `at most ${show(l.a.max)} times`].filter(Boolean).join(', '),
+    p: odds && !back ? (unknown ? 'share unknown' : show(odds)) : '', again: !back ? '' : [unknown ? 'how often is unknown' : odds && !String(l.label).includes(odds) && `${show(odds)} redone`, l.a.max && `at most ${{ 1: 'once', 2: 'twice' }[l.a.max] || `${show(l.a.max)} times`}`].filter(Boolean).join(', '),
     work: effort(l.a).replace(' work', ''), cost: price(l.a), wait: l.a.wait ? `waits ${show(l.a.wait)}` : '',
   };
 }
-function linkText(l, z = 1, { st, what } = {}) {
-  const big = 12.4, small = 11.8, col = st === 'removed' ? 'var(--removed)' : st === 'added' ? 'var(--added)' : LINE[look(l.type)].col, name = col.startsWith('var') ? col : ['ask', 'data'].includes(col) ? `var(--${col})` : 'var(--ink)';
+// way: a stretch of the road. Its name is what the work is there; behind a gate it is the answer. said: { work, wait }, what its tile
+// already says.
+function linkText(l, z = 1, { st, what, way, said = {} } = {}) {
+  const big = 12.4, small = 11.8, look_ = LINE[look(l.type)].col, name = st === 'removed' ? 'var(--removed)' : st === 'added' ? 'var(--added)' : !way && ['ask', 'data'].includes(look_) ? `var(--${look_})` : 'var(--ink)';
   const fold = (t, size, w) => wrap(t, size * z, z > 1 ? Math.max(88, ...String(t).split(' ').map(q => Math.min(126, width(q, size * z, w) + 1))) : 108, w);
   const line = (t, size, w, c, strike) => (t ? fold(t, size, w).map(s => ({ t: s, size: size * z, w, c, strike, h: 14.6 * z, width: width(s, size * z, w) })) : []), tag = (t, icon, more) => (t ? [{ pill: t, icon, more, h: 22 * z, width: pillW(t, z, icon) }] : []);
   const block = t => ({ t, w: Math.max(0, ...t.map(q => q.width + (q.mark ? 17 : 0))), h: t.reduce((s, q) => s + q.h, 0) });
-  const { p, again, work, cost, wait } = facts(l), rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)';
-  const verb = line([l.label, l.a.channel && `by ${l.a.channel}`].filter(Boolean).join(', '), big, 700, name, gone);
+  const { p, again, work, cost, wait } = facts(l), rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)', by = l.a.channel && `by ${l.a.channel}`, label = way && way.card ? way.name : l.label;
+  // behind a gate the answer and how often it is given belong together; what nobody knows yet is said under the picture
+  const answer = way && !way.card, odds = p === 'share unknown' && way ? '' : p, said_ = [label, by].filter(Boolean).join(', '), both = `${said_} · ${odds}`, one = answer && odds && said_ && fold(both, big, 700).length === 1, verb = line(one ? both : said_, big, 700, name, gone); if (answer && odds && !one) verb.push(...line(odds, big, 700, 'var(--ink)'));
   if (verb.length && st === 'added') verb[0].mark = st;
-  return { head: block(verb), meta: block([...line(p, big, 700, gone ? dim : 'var(--ink)'), ...line(again, small, 700, dim), ...line(work, small, 500, dim), ...line(cost, small, 500, dim), ...(gone ? line(wait, small, 500, dim) : tag(wait, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
+  return { head: block(verb), meta: block([...(answer ? [] : line(odds, big, 700, gone ? dim : 'var(--ink)')), ...line(again, small, 700, dim), ...(said.work ? [] : [...line(work, small, 500, dim), ...line(cost, small, 500, dim)]), ...(said.wait ? [] : gone ? line(wait, small, 500, dim) : tag(wait, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
 }
 // draws a block of such words; at: [x, y of its top, anchor]
 function put(k, b, at, z = 1) {
@@ -107,4 +128,4 @@ function put(k, b, at, z = 1) {
   }
   return s;
 }
-module.exports = { LINE, look, dress, track, trunks, gaps, sample, facts, linkText, put };
+module.exports = { LINE, look, dress, track, road, broad, LIFT, TURN, gaps, sample, crossing, facts, linkText, put };
