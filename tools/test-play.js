@@ -257,6 +257,9 @@ const tests = {
     const box = vm.createContext({}); vm.runInContext(engine() + ';globalThis.FF = FF;', box); const m = map(OUTER, { 'write.flow': INNER }), same = f => JSON.stringify(f);
     assert.equal(vm.runInContext(`JSON.stringify(FF('api').journey(FF('api').load(${same(m)}).lv))`, box), same(A.journey(A.load(m).lv))); assert.equal(vm.runInContext(`JSON.stringify(FF('api').findings(${same(m)}))`, box), same(A.findings(m)));
     for (const e of examples()) { assert.deepEqual(A.load(e.after).errors, [], e.id); assert(e.now, `${e.id} has no time to show`); }
+    // whoever copies the command line, as the skill does, finds everything the page needs by following its requires
+    const has = new Set(), follow = f => { if (has.has(f)) return; has.add(f); for (const m of fs.readFileSync(path.join(__dirname, f + '.js'), 'utf8').matchAll(/require\('\.\/([\w-]+)\.js'\)/g)) follow(m[1]); }; follow('cli');
+    for (const [, n] of engine().matchAll(/^"([\w-]+)"\(module, exports, require\) \{$/gm)) assert(has.has(n), `cli.js does not lead to ${n}.js`);
   },
   async 'the page on this computer opens only with its key, writes only files of its map, and hears of every change'() {
     const { serve } = require('./play.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), at = f => path.join(dir, f), s = (fs.writeFileSync(at('map.flow'), ORDER), serve(at('map.flow'), { port: 4700 }));
@@ -330,6 +333,40 @@ const tests = {
       const r = run('map.flow', 'out.html', '--repo', 'https://git.example/acme/orders/blob/main'); assert.equal(r.status, 0, r.stderr); const page = fs.readFileSync(path.join(top, 'out.html'), 'utf8'); assert.ok(page.includes('"home":{"root":"https://git.example/acme/orders/blob/main","dir":""}')); assert.ok(page.includes('Read the order'));
     } finally { fs.rmSync(top, { recursive: true, force: true }); }
   },
+  // ---- the picture on a page: only what is near is there, and the browser moves the papers ----
+  'every piece of a picture says where it is'() {
+    const { extent } = require('./extent.js'), at = s => [...s.matchAll(/data-at="([^"]*)"/g)].map(m => m[1].split(' ').map(Number));
+    const small = '<svg><g class="ff-node" data-id="a" transform="translate(10,20)"><rect x="-5" y="-5" width="10" height="10"/></g><g class="ff-link"><path d="M0,0L100,0A17,9.8 0 0 1 117,9.8L117,50"/></g><g class="ff-node still"><rect width="900" height="900"/></g></svg>', e = extent(small);
+    assert.deepEqual(at(e.svg), [[5, 15, 15, 25], [0, 0, 117, 50]]); assert.deepEqual([...e.rect], [0, 0, 117, 50]);
+    for (const [dir, main] of [['newsletter', 'newsletter.flow'], ['supplier-bills', 'proposed.flow'], ['garage-approvals', 'proposed.flow']]) for (const portrait of [true, false]) {
+      const { lv } = A.load(example(dir, main)), { svg } = N.draw(lv, { portrait, bare: true }), { svg: told, rect } = N.draw(lv, { portrait, bare: true, where: true }), name = `${dir} ${portrait}`; assert.equal(told.replace(/ data-at="[^"]*"/g, ''), svg, 'nothing else changes');
+      const pieces = [...told.matchAll(/<g( data-at="([^"]*)")? class="ff-(node|tile|link|shared|words)"([^>]*)>/g)]; assert(pieces.length > 20, name);
+      for (const { 0: all, 2: box, 3: kind, 4: more, index } of pieces) {
+        if (!box) { assert(told.startsWith('<g class="ff-work still">', index + all.length), `${name}: a ${kind} without a place`); continue; } // only there in a picture that stands still
+        const [x0, y0, x1, y1] = box.split(' ').map(Number), [, x, y] = more.match(/translate\(([-\d.]+),([-\d.]+)\)/) || []; assert(x0 <= x1 && y0 <= y1, name);
+        if (kind === 'node' && x != null) assert(x0 <= +x && +x <= x1 && y0 <= +y && +y <= y1 && x0 >= rect[0] && y1 <= rect[3], `${name}: ${more}`);
+      }
+    }
+  },
+  'the papers on the road move as the picture says, and nothing is left for the page to work out'() {
+    const { read, traced, along } = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../play/moves.js'), 'utf8') + ';({ read, traced, along })', { CSS: { escape: s => s } });
+    const tree = svg => { const all = [], inside = (x, e) => { while (x && x !== e) x = x.parentNode; return !!x; }; let up = null; for (const [, close, localName, a, self] of svg.matchAll(/<(\/)?(\w+)((?:\s+[\w:-]+="[^"]*")*)\s*(\/)?>/g)) { if (close) { up = up.parentNode; continue; } const e = { localName, parentNode: up, getAttribute: k => (a.match(new RegExp(`\\s${k}="([^"]*)"`)) || [])[1] ?? null, querySelector: s => all.find(x => (s[0] === '#' ? x.getAttribute('id') === s.slice(1) : x.localName === s) && inside(x, e)) }; all.push(e); if (!self) up = e; } return all; };
+    const curve = ([x1, y1, x2, y2], t) => { const f = (a, b, u) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3; let lo = 0, hi = 1; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (f(x1, x2, m) < t) lo = m; else hi = m; } return f(y1, y2, (lo + hi) / 2); };
+    const spot = (T, t) => { let i = 1; while (i < T.length - 1 && T[i] <= t) i++; return [i, T[i] > T[i - 1] ? (t - T[i - 1]) / (T[i] - T[i - 1]) : 1]; }; let roads = 0;
+    for (const [dir, main] of [['newsletter', 'newsletter.flow'], ['bug-reports', 'today.flow'], ['supplier-bills', 'proposed.flow']]) for (const portrait of [true, false]) {
+      const all = tree(N.draw(A.load(example(dir, main)).lv, { portrait, bare: true }).svg), ways = {}, list = (e, k, by = ';') => e.getAttribute(k).split(by).map(v => (by === ';' && k === 'keySplines' ? v.trim().split(/[\s,]+/).map(Number) : +v));
+      for (const e of all.filter(e => ['animate', 'animateMotion', 'animateTransform', 'set'].includes(e.localName))) {
+        const r = read(e, all[0], ways); assert(r, `${dir}: <${e.localName}> is left to the picture`); if (e.localName !== 'animateMotion') continue; roads++;
+        const w = traced(all[0].querySelector('#' + e.querySelector('mpath').getAttribute('href').slice(1)).getAttribute('d')), T = list(e, 'keyTimes'), P = list(e, 'keyPoints'), E = list(e, 'keySplines'), O = r.frames.map(f => f.offset); assert.deepEqual(O, [...O].sort((a, b) => a - b));
+        for (let k = 0; k < 40; k++) {
+          const t = (k + .37) / 40, [i, f] = spot(T, t), want = along(w, (P[i - 1] + (P[i] - P[i - 1]) * curve(E[i - 1], f)) * w.len), [j, g] = spot(O, t), a = r.frames[j - 1], how = (a.easing.match(/\((.*)\)/) || [])[1], y = how ? curve(how.split(',').map(Number), g) : g, [p, q] = [a, r.frames[j]].map(x => x.transform.match(/-?[\d.]+/g).map(Number));
+          const off = Math.hypot(p[0] + (q[0] - p[0]) * y - want[0], p[1] + (q[1] - p[1]) * y - want[1]); assert(off < .3, `${dir} ${portrait}: a paper is ${off.toFixed(1)} px off at ${t}`);
+        }
+      }
+    }
+    assert(roads > 20);
+  },
+
   // ---- whatever somebody types ----
   'odd and broken maps never stop anything'() {
     let s = 20261224; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, int = n => Math.floor(rnd() * n), one = l => l[int(l.length)];

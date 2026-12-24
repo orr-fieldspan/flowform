@@ -7,11 +7,11 @@
 function pictures(FF, q, keep) {
   if (keep.doc !== q.doc) { keep.doc = q.doc; keep.cells = {}; }
   const N = FF('nest'), load = m => N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors: [] });
-  const opt = { bare: true, minW: 0, theme: 'page', portrait: q.portrait, legendW: q.legendW, memory: keep.cells }, opened = new Set(q.opened), out = { layers: {}, boxes: {}, loops: {}, box: {}, z: q.portrait ? 1.2 : 1 };
+  const opt = { where: true, bare: true, minW: 0, theme: 'page', portrait: q.portrait, legendW: q.legendW, memory: keep.cells }, opened = new Set(q.opened), out = { layers: {}, boxes: {}, loops: {}, rects: {}, box: {}, z: q.portrait ? 1.2 : 1 };
   const B = load(q.now), A = q.was && load(q.was), D = A && N.compare(A, B), U = D && N.open(D, opened, opt);
   for (const name of q.want) {
     const r = N.draw({ before: A, both: D, after: B }[name], { ...opt, opened, like: U, motion: name === 'both' ? false : undefined, uid: { before: 'a', both: 'b', after: 'c' }[name] + q.id + '_' }), p = r.report;
-    out.layers[name] = r.svg; out.boxes[name] = p.box; out.loops[name] = p.loop; out.box = { ...p.box, ...out.box };
+    out.layers[name] = r.svg; out.rects[name] = r.rect; out.boxes[name] = p.box; out.loops[name] = p.loop; out.box = { ...p.box, ...out.box };
     if (!out.w || name === q.first) Object.assign(out, { w: p.w, h: p.h, legend: p.legend });
     out.frames = (U || r.opened).frames.map(({ id, x0, y0, x1, y1 }) => ({ id, x0, y0, x1, y1 }));
   }
@@ -21,26 +21,53 @@ function pictures(FF, q, keep) {
 function createStage(root, on = {}) {
   const NAMES = ['after', 'before', 'both'], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2), smooth = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, still = () => calm() || document.hidden;
-  const world = root.querySelector('.world'), cam = { x: 0, y: 0, k: 1 }, pad = { l: 0, r: 0, t: 0, b: 0 }, pts = new Map();
-  let scene = null, els = null, laid = 1, t = 1, settle = 0, flight = 0, fling = 0, roll = 0, rolled = null, landed = null, gone = [], touched = false, born = 0, hush = false;
+  const world = root.querySelector('.world'), floor = root.querySelector('.grid').style, cam = { x: 0, y: 0, k: 1 }, pad = { l: 0, r: 0, t: 0, b: 0 }, pts = new Map();
+  let scene = null, els = null, laid = 1, t = 1, settle = 0, flight = 0, fling = 0, roll = 0, rolled = null, landed = null, gone = [], touched = false, hush = false;
 
   // ---- camera ----
   const paint = () => {
     world.style.transform = `translate3d(${cam.x}px,${cam.y}px,0) scale(${cam.k / laid})`;
-    const dot = 24 * cam.k * (cam.k < .3 ? 4 : cam.k < .62 ? 2 : 1); root.style.setProperty('--gx', cam.x + 'px'); root.style.setProperty('--gy', cam.y + 'px'); root.style.setProperty('--gs', dot + 'px');
-    if (on.camera) on.camera(cam);
+    const dot = 24 * cam.k * (cam.k < .3 ? 4 : cam.k < .62 ? 2 : 1); floor.backgroundPosition = `${cam.x}px ${cam.y}px`; floor.backgroundSize = `${dot}px ${dot}px`; // on the ground alone: what the stage hands down, every piece of the map would have to look up again
+    near(); if (on.camera) on.camera(cam);
   };
   const size = () => { for (const s of world.querySelectorAll('.scene')) { s.style.width = s.w * laid + 'px'; s.style.height = s.h * laid + 'px'; if (s.shift) s.style.transform = `translate(${s.shift[0] * laid}px,${s.shift[1] * laid}px)`; } };
   // at rest the picture is laid out at its real size, so lines and letters are sharp
-  const relay = () => { settle = 0; if (!els || pts.size || flight) return; motion(true); if (Math.abs(cam.k / laid - 1) > .01) { laid = cam.k; size(); paint(); } };
+  const relay = () => { settle = 0; if (!els || pts.size || flight) return; near(true); motion(true); if (Math.abs(cam.k / laid - 1) > .01) { laid = cam.k; size(); paint(); } };
   const later = () => { clearTimeout(settle); settle = setTimeout(relay, 140); if (on.moved) on.moved(); };
   const view = () => { const r = root.getBoundingClientRect(); return { w: Math.max(80, r.width - pad.l - pad.r), h: Math.max(80, r.height - pad.t - pad.b), x: pad.l, y: pad.t, left: r.left, top: r.top }; };
   const keep = () => {
     if (!scene) return; const v = view(), m = Math.min(90, v.w / 4);
     cam.x = clamp(cam.x, v.x + m - scene.w * cam.k, v.x + v.w - m); cam.y = clamp(cam.y, v.y + m - scene.h * cam.k, v.y + v.h - m);
   };
-  // the moving boxes stand still while the map itself moves
-  const motion = go => { if (els) for (const n in els) { const s = els[n]; if (!s.pauseAnimations) continue; if (go && !hush && !calm() && s.style.visibility !== 'hidden') s.unpauseAnimations(); else s.pauseAnimations(); } };
+  // One clock for all pictures, so that a paper does not jump when a picture is drawn again. The papers stand still while the map itself moves
+  let ran = 0, since = 0; const clock = () => ran + (since ? performance.now() - since : 0);
+  const motion = go => {
+    go = go && !hush && !calm(); if (go && !since) since = performance.now(); else if (!go && since) { ran = clock(); since = 0; } if (!els) return;
+    for (const n in els) { const s = els[n], live = go && s.style.display !== 'none'; if (s.live === live) continue; s.live = live; if (live) s.moves.go(); else s.moves.hold(); }
+  };
+
+  // ---- only what is near the window is there ----
+  // A phone shows three steps of sixty, and the other fifty-seven would cost as much whenever something changes
+  const ALIVE = '.ff-float,.ff-eye';
+  const there = (svg, p, yes) => { p.away = p.e.away = !yes; p.e.style.display = yes ? '' : 'none'; svg.moves.piece(p.e, yes); };
+  const room = { w: 0, h: 0 }, touches = (p, w, dx = 0, dy = 0) => p.x1 + dx > w[0] && p.x0 + dx < w[2] && p.y1 + dy > w[1] && p.y0 + dy < w[3];
+  // The picture says itself where each of its pieces is. What stands in a hidden <g> is still worked out, robots hover in it and all; in a hidden <a> it is not
+  function stock(svg) {
+    svg.stock = []; svg.seen = null;
+    for (const g of svg.querySelectorAll('[data-at]')) {
+      const [x0, y0, x1, y1] = g.dataset.at.split(' ').map(Number); if (!(x0 <= x1 && y0 <= y1)) continue; let e = g;
+      if (g.localName === 'g') { e = document.createElementNS(g.namespaceURI, 'a'); for (const a of g.attributes) e.setAttribute(a.name, a.value); e.append(...g.childNodes); g.replaceWith(e); }
+      svg.stock.push(e.stock = { e, away: false, x0, y0, x1, y1 });
+    }
+  }
+  function near(again) {
+    if (!els || !room.w) return; const { k } = cam, w = room.w / k, h = room.h / k, x = -cam.x / k, y = -cam.y / k;
+    for (const n in els) {
+      const s = els[n], o = s.seen; if (!s.stock || s.style.display === 'none' || (o && !again && x >= o[0] && y >= o[1] && x + w <= o[2] && y + h <= o[3])) continue;
+      const mx = w * .3 + 20, my = h * .4 + 20, win = s.seen = [x - mx, y - my, x + w + mx, y + h + my], turn = s.stock.filter(p => p.away === touches(p, win));
+      for (const p of turn) there(s, p, p.away);
+    }
+  }
   const halt = () => { cancelAnimationFrame(flight); cancelAnimationFrame(fling); flight = fling = 0; if (landed) { landed(false); landed = null; } };
   function glide(to, ms = 520) {
     halt(); if (still() || ms < 20) { Object.assign(cam, to); paint(); later(); return Promise.resolve(true); }
@@ -60,13 +87,8 @@ function createStage(root, on = {}) {
   const limits = () => { const v = view(); return [Math.min(.25, .7 * Math.min(v.w / (scene?.w || 1), v.h / (scene?.h || 1))), 3]; };
   function zoom(f, sx, sy) { const [lo, hi] = limits(), k = clamp(cam.k * f, lo, hi); cam.x = sx - (sx - cam.x) * k / cam.k; cam.y = sy - (sy - cam.y) * k / cam.k; cam.k = k; }
   // what is really drawn, without the empty margins
-  function measure(svg) {
-    const r = [1e9, 1e9, -1e9, -1e9];
-    for (const e of svg.querySelectorAll('.ff-node,.ff-link,.ff-words,.ff-frame,.ff-minus,.ff-loose')) { let b; try { b = e.getBBox(); } catch { continue; } if (!b.width && !b.height) continue; r[0] = Math.min(r[0], b.x); r[1] = Math.min(r[1], b.y); r[2] = Math.max(r[2], b.x + b.width); r[3] = Math.max(r[3], b.y + b.height); }
-    return r[0] < r[2] ? r : [0, 0, scene.w, scene.h];
-  }
   function bounds() {
-    const R = (els.before || els.after ? ['before', 'after'] : ['both']).filter(n => els[n]).map(n => (els[n].rect ||= measure(els[n])));
+    const R = (els.before || els.after ? ['before', 'after'] : ['both']).filter(n => els[n]).map(n => scene.rects[n] || [0, 0, scene.w, scene.h]);
     return R.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
   }
   // the whole map when its names stay readable, else its full width from the top
@@ -103,7 +125,7 @@ function createStage(root, on = {}) {
   const pick = (svg, cls) => new Map([...svg.querySelectorAll(cls)].map(e => [e.dataset.id || e.dataset.key, e]));
   const at = (s, id) => { const b = s.box[id]; if (b) return [b.cx, b.glyph[3]]; const f = s.frames.find(f => f.id === id); return f && [(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2]; };
   function build(sc) {
-    const wrap = document.createElement('div'), out = {}; Object.assign(wrap, { className: 'scene', w: sc.w, h: sc.h });
+    const wrap = document.createElement('div'), out = {}; Object.assign(wrap, { className: 'scene', w: sc.w, h: sc.h, pics: out });
     sc.box = Object.assign(Object.create(null), sc.box); // an id can be any word, "constructor" too
     for (const n of NAMES) if (sc.layers[n]) addLayer(wrap, out, n, sc.layers[n]); return [wrap, out];
   }
@@ -111,8 +133,13 @@ function createStage(root, on = {}) {
     const box = document.createElement('template'); box.innerHTML = text; const svg = box.content.querySelector('svg');
     // a map can come from anyone: what the renderer lets through is still checked here
     for (const e of svg.querySelectorAll('script,foreignObject,iframe,a')) e.remove();
-    for (const e of svg.querySelectorAll('*')) for (const a of [...e.attributes]) if (/^on/i.test(a.name)) e.removeAttribute(a.name);
+    if (/[\s"'/]on[a-z]+\s*=/i.test(text)) for (const e of svg.querySelectorAll('*')) for (const a of [...e.attributes]) if (/^on/i.test(a.name)) e.removeAttribute(a.name);
+    stock(svg);
     for (const e of svg.children) if (!e.matches('defs,title,desc,style,.anim,.ff-node,.ff-tile,.ff-link,.ff-shared,.ff-frame,.ff-minus') && !e.querySelector('.ff-words')) e.classList.add('ff-loose'); // stages, zones and shadows
+    // Copies of something that hovers would have to be worked out again for every frame: each gets a body of its own
+    // What is only there to be copied is not laid out.
+    const store = document.createElementNS('http://www.w3.org/2000/svg', 'defs'), moulds = [...svg.querySelectorAll('defs>g[id]')], alive = new Map(moulds.filter(m => m.querySelector(ALIVE)).map(m => ['#' + m.id, m])); store.style.display = 'none'; store.append(...moulds); svg.append(store);
+    if (alive.size) for (const u of svg.querySelectorAll('use')) { const m = alive.get(u.getAttribute('href')); if (!m || u.hasAttribute('x') || u.hasAttribute('y')) continue; const g = m.cloneNode(true); g.removeAttribute('id'); for (const a of u.attributes) if (a.name !== 'href') g.setAttribute(a.name, a.value); u.replaceWith(g); }
     // the tile somebody stands on lies below the lines, in a group of its own, and moves along; so does the name of an opened map
     for (const [a, b] of [['.ff-node', '.ff-tile'], ['.ff-frame', '.ff-minus']]) { const more = pick(svg, b); for (const [id, e] of pick(svg, a)) e.tile = more.get(id); }
     // the middle of every line, once, however many layers it is drawn in. Past a conductor several arrows are one stretch of the road
@@ -120,7 +147,7 @@ function createStage(root, on = {}) {
     for (const e of svg.querySelectorAll('.ff-link')) { const p = e.querySelector('path'), k = e.dataset.key; if (!p) continue; const d = p.getAttribute('d'), w = ways[k] ??= { parts: [], half: 0 }; if (!w.parts.some(q => q.getAttribute('d') === d)) w.parts.push(p); for (const x of e.querySelectorAll('[stroke-width]')) w.half = Math.max(w.half, Math.min(24, x.getAttribute('stroke-width')) / 2); (same[d] ??= new Set()).add(k); }
     for (const l of Object.values(same)) for (const k of l) svg.kin[k] = [...new Set([...(svg.kin[k] || []), ...l])];
     for (const a of ['width', 'height', 'role']) svg.removeAttribute(a);
-    svg.setAttribute('aria-hidden', 'true'); svg.classList.add('pic', 'pic-' + name); wrap.append(svg); out[name] = svg;
+    svg.setAttribute('aria-hidden', 'true'); svg.classList.add('pic', 'pic-' + name); wrap.append(svg); out[name] = svg; svg.moves = createMoves(svg, clock);
   }
   // A line from end to end, as something to move along. One that takes a detour past a tool is drawn as two.
   function path(key) {
@@ -131,23 +158,21 @@ function createStage(root, on = {}) {
   // layers that were still being drawn when the scene came up
   function extend(more) {
     if (!scene) return; const w = world.querySelector('.scene.now');
-    for (const n of NAMES) if (more.layers[n] && !els[n]) { addLayer(w, els, n, more.layers[n]); clock(els[n]); }
-    for (const n of NAMES) if (els[n]) w.append(els[n]);
-    Object.assign(scene.boxes, more.boxes); scene.box = { ...more.box, ...scene.box }; mix(t); mark();
+    // each goes where it belongs. A picture that is there stays where it is: moved, all in it would begin to move anew
+    const had = { ...els }; for (const n of NAMES) if (more.layers[n] && !had[n]) { addLayer(w, els, n, more.layers[n]); const above = NAMES.slice(NAMES.indexOf(n) + 1).find(x => had[x]); els[n].style.display = 'none'; if (above) w.insertBefore(els[n], had[above]); }
+    Object.assign(scene.boxes, more.boxes); Object.assign(scene.rects, more.rects); scene.box = { ...more.box, ...scene.box }; mix(t); mark();
     if (!touched && !flight) { const f = fitted(false); if (!isFit(f)) glide(f, 420); }
   }
-  // all pictures share one clock, so a box does not jump when a layer is drawn again
-  const clock = svg => { try { svg.setCurrentTime((performance.now() - born) / 1000); if (calm() || hush || flight) svg.pauseAnimations(); } catch { /* no SMIL here */ } };
-  function clear() { for (const a of gone) try { a.finish(); } catch { a.cancel(); } gone = []; world.querySelectorAll('.scene.old').forEach(e => e.remove()); }
+  const away = wrap => { if (!wrap) return; for (const n in wrap.pics) wrap.pics[n].moves.end(); wrap.remove(); };
+  function clear() { for (const a of gone) try { a.finish(); } catch { a.cancel(); } gone = []; world.querySelectorAll('.scene.old').forEach(away); }
 
   // opt.anchor: the node that keeps its place on the screen. opt.fit: start over with this map. opt.show: nodes to bring into view.
   function show(next, opt = {}) {
     clear();
     const was = scene, old = world.querySelector('.scene.now'), prev = els, front = prev && lead(prev), [wrap, layers] = build(next);
-    if (!was) born = performance.now(); scene = next; els = layers; if (opt.mix != null) t = opt.mix;
-    wrap.classList.add('now'); world.append(wrap); for (const n in layers) clock(layers[n]);
+    scene = next; els = layers; if (opt.mix != null) t = opt.mix; wrap.classList.add('now');
     if (!was || opt.fit) {
-      halt(); if (old) old.remove(); touched = false; laid = 1; size(); Object.assign(cam, fitted(false)); laid = cam.k; size(); paint(); mix(t); mark(); if (!still()) enter(lead(layers)); if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: 0, near: opt.near, far: opt.far }); later(); return;
+      halt(); away(old); touched = false; Object.assign(cam, fitted(false)); laid = cam.k; mix(t); world.append(wrap); size(); paint(); mark(); if (!still()) enter(lead(layers)); if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: 0, near: opt.near, far: opt.far }); later(); return;
     }
     const v = view(), shared = Object.keys(next.box).concat(next.frames.map(f => f.id)).filter(id => at(was, id) && at(next, id));
     const mid = [(v.x + v.w / 2 - cam.x) / cam.k, (v.y + v.h / 2 - cam.y) / cam.k], far = id => { const p = at(was, id); return Math.hypot(p[0] - mid[0], p[1] - mid[1]); };
@@ -155,16 +180,16 @@ function createStage(root, on = {}) {
     if (!hold && opt.anchor && at(was, opt.anchor)) hold = shared.find(id => id.startsWith(opt.anchor + '/')) || null;
     if (!hold && shared.length) hold = shared.reduce((a, b) => (far(b) < far(a) ? b : a));
     const p0 = hold ? at(was, hold) : [was.w / 2, 0], p1 = hold ? at(next, hold) : [next.w / 2, 0], shift = [p1[0] - p0[0], p1[1] - p0[1]];
-    cam.x -= shift[0] * cam.k; cam.y -= shift[1] * cam.k;
+    cam.x -= shift[0] * cam.k; cam.y -= shift[1] * cam.k; mix(t); world.append(wrap);
     if (old) { old.classList.remove('now'); old.classList.add('old'); old.shift = shift; }
-    size(); paint(); mix(t); mark();
-    if (!still() && old) change(was, next, old, front, lead(layers), shift, opt); else if (old) old.remove();
+    size(); paint(); mark();
+    if (!still() && old) change(was, next, old, front, lead(layers), shift, opt); else away(old);
     // a map that filled the view before still does; otherwise stay with what the person was looking at
     if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: opt.ms || 560, near: opt.near, far: opt.far, force: opt.force }); else if (!touched) { const f = fitted(false); if (!isFit(f)) glide(f, 560); else later(); } else later();
   }
   const leadName = (l = els) => (t < .25 && l.before ? 'before' : t > .75 && l.after ? 'after' : l.both ? 'both' : l.after ? 'after' : 'before'), lead = l => l[leadName(l)];
   // translate and scale, not transform: a card has its place in a transform of its own, and that one has to stay
-  const go = (e, frames, o) => { if (e.tile) go(e.tile, frames, o); const a = e.animate(frames, { fill: 'backwards', easing: 'cubic-bezier(.22,.8,.24,1)', ...o }); gone.push(a); return a; };
+  const go = (e, frames, o) => { if (e.tile) go(e.tile, frames, o); if (e.away) return; const a = e.animate(frames, { fill: 'backwards', easing: 'cubic-bezier(.22,.8,.24,1)', ...o }); gone.push(a); return a; };
   const about = (e, p) => { for (const x of [e, e.tile]) if (x) x.style.transformOrigin = `${p[0]}px ${p[1]}px`; };
   const LINES = '.ff-link,.ff-shared,.ff-words,.ff-loose,:scope>.anim', IN = [{ opacity: 0 }, {}];
   // the first picture arrives in the order of the run
@@ -183,8 +208,10 @@ function createStage(root, on = {}) {
     };
     if (moved < 1 && next.frames.length === was.frames.length) {
       // nothing moved: only what is new fades in, so typing does not make the map blink
-      old.remove(); for (const [id, e] of nodes) if (!before.has(id)) grow(e, id); for (const [k, e] of links) if (!oldLinks.has(k)) go(e, IN, { duration: 300 }); return;
+      away(old); for (const [id, e] of nodes) if (!before.has(id)) grow(e, id); for (const [k, e] of links) if (!oldLinks.has(k)) go(e, IN, { duration: 300 }); return;
     }
+    // what leaves the window for its new place is seen leaving
+    for (const [id, e] of nodes) if (delta[id] && svg.seen) for (const x of [e, e.tile]) if (x && x.away && touches(x.stock, svg.seen, ...delta[id])) there(svg, x.stock, true);
     for (const [id, e] of nodes) if (!delta[id]) grow(e, id); else if (Math.hypot(...delta[id]) > .5) go(e, [{ translate: `${delta[id][0]}px ${delta[id][1]}px` }, { translate: '0 0' }], { duration: ms });
     for (const e of svg.querySelectorAll('.ff-frame')) {
       const f = next.frames.find(f => f.id === e.dataset.id), g = was.frames.find(x => x.id === f.id), a = g ? [(g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2] : at(was, f.id), c = [(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2], s = g ? [(g.x1 - g.x0) / (f.x1 - f.x0), (g.y1 - g.y0) / (f.y1 - f.y0)] : [.12, .12];
@@ -199,15 +226,15 @@ function createStage(root, on = {}) {
       go(e, [{ opacity: 1, translate: '0 0', scale: '1' }, { opacity: 0, translate: b ? `${b[0] - shift[0] - a[0]}px ${b[1] - shift[1] - a[1]}px` : '0 0', scale: b ? '.3' : '.8' }], { duration: ms * .6, fill: 'both' });
     }
     oldSvg.querySelectorAll(LINES + ',.ff-frame').forEach(e => go(e, [{}, { opacity: 0 }], { duration: ms * .3, fill: 'both' }));
-    const last = go(old, [{ opacity: 1 }, { opacity: 1 }], { duration: ms * .62 }); last.onfinish = () => old.remove();
+    const last = go(old, [{ opacity: 1 }, { opacity: 1 }], { duration: ms * .62 }); last.onfinish = () => away(old);
   }
 
   // ---- before, both, after: old lines go, the pieces change over, new lines come, so the picture is never a tangle of two ----
   function mix(v) {
     t = v; if (!els) return; const three = els.before && els.both && els.after, only = three ? null : lead(els);
     const o = three && { before: [1 - smooth(.2, .4, v), 1 - smooth(.02, .18, v)], both: [smooth(.16, .36, v) * (1 - smooth(.62, .82, v)), smooth(.3, .48, v) * (1 - smooth(.54, .68, v))], after: [smooth(.6, .8, v), smooth(.76, .94, v)] };
-    for (const n in els) { const [a, l] = o ? o[n] : els[n] === only ? [1, 1] : [0, 1], s = els[n].style; s.opacity = a === 1 ? '' : a; s.visibility = a ? '' : 'hidden'; if (l === 1) s.removeProperty('--l'); else s.setProperty('--l', l.toFixed(3)); }
-    const rest = !three || v === 0 || v === .5 || v === 1; root.classList.toggle('rolling', !rest); motion(!flight && !pts.size && rest); if (on.mix) on.mix(v);
+    for (const n in els) { const [a, l] = o ? o[n] : els[n] === only ? [1, 1] : [0, 1], s = els[n].style; s.opacity = a === 1 ? '' : a; s.display = a ? '' : 'none'; if (l === 1) s.removeProperty('--l'); else s.setProperty('--l', l.toFixed(3)); }
+    const rest = !three || v === 0 || v === .5 || v === 1; root.classList.toggle('rolling', !rest); near(); motion(!flight && !pts.size && rest); if (on.mix) on.mix(v);
   }
   // resolves true when it got there, false when something else took over
   function rollTo(v, ms = 900) {
@@ -233,14 +260,14 @@ function createStage(root, on = {}) {
   function under(cx, cy, touch) {
     if (!els) return null; const svg = lead(els), r = svg.getBoundingClientRect(), k = r.width / scene.w, x = (cx - r.left) / k, y = (cy - r.top) / k, slack = touch ? 22 : 12, boxes = scene.boxes[leadName()] || scene.box;
     let best = null; const try_ = (d, hit) => { if (d < slack && (!best || d < best.d)) best = { d, ...hit }; };
-    for (const e of svg.querySelectorAll('.ff-plus')) { const b = e.getBoundingClientRect(); try_(Math.hypot(cx - (b.left + b.right) / 2, cy - (b.top + b.bottom) / 2) - b.width / 2, { type: 'open', id: e.closest('.ff-node').dataset.id }); }
-    for (const e of svg.querySelectorAll('.ff-minus')) { const b = e.getBoundingClientRect(); try_(Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top - cy, 0, cy - b.bottom)), { type: 'close', id: e.dataset.id }); }
+    for (const e of svg.querySelectorAll('.ff-plus')) { const b = e.getBoundingClientRect(); if (b.width) try_(Math.hypot(cx - (b.left + b.right) / 2, cy - (b.top + b.bottom) / 2) - b.width / 2, { type: 'open', id: e.closest('.ff-node').dataset.id }); }
+    for (const e of svg.querySelectorAll('.ff-minus')) { const b = e.getBoundingClientRect(); if (b.width) try_(Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top - cy, 0, cy - b.bottom)), { type: 'close', id: e.dataset.id }); }
     if (best) return best;
     const node = Object.entries(boxes).filter(([, b]) => x > b.all[0] - 4 && x < b.all[2] + 4 && y > b.all[1] - 4 && y < b.all[3] + 4).map(([id, b]) => [Math.hypot(x - b.cx, y - (b.all[1] + b.all[3]) / 2), id]).sort((a, b) => a[0] - b[0])[0];
     if (node) return { type: 'node', id: node[1] };
     const reach = (touch ? 18 : 9) / k; let link = null;
-    for (const e of svg.querySelectorAll('.ff-words')) { const b = e.getBBox(); if (b.width && x > b.x - 4 && x < b.x + b.width + 4 && y > b.y - 4 && y < b.y + b.height + 4) return { type: 'link', key: e.dataset.key }; }
-    for (const key in svg.ways) { const { parts, half } = svg.ways[key], far = Math.max(reach, half); for (const p of parts) { const b = p.getBBox(); if (x < b.x - far || x > b.x + b.width + far || y < b.y - far || y > b.y + b.height + far) continue; for (let s = 0, n = p.getTotalLength(); s <= n; s += 9) { const q = p.getPointAtLength(s), d = Math.hypot(q.x - x, q.y - y); if (d < far && (!link || d < link.d - .01)) link = { d, type: 'link', key }; } } }
+    for (const e of svg.querySelectorAll('.ff-words')) if (!e.away) { const b = e.getBBox(); if (b.width && x > b.x - 4 && x < b.x + b.width + 4 && y > b.y - 4 && y < b.y + b.height + 4) return { type: 'link', key: e.dataset.key }; }
+    for (const key in svg.ways) { const { parts, half } = svg.ways[key], far = Math.max(reach, half); for (const p of parts) { if (p.parentNode.away) continue; const b = p.getBBox(); if (x < b.x - far || x > b.x + b.width + far || y < b.y - far || y > b.y + b.height + far) continue; for (let s = 0, n = p.getTotalLength(); s <= n; s += 9) { const q = p.getPointAtLength(s), d = Math.hypot(q.x - x, q.y - y); if (d < far && (!link || d < link.d - .01)) link = { d, type: 'link', key }; } } }
     if (link) return link;
     const f = scene.frames.filter(f => x > f.x0 && x < f.x1 && y > f.y0 && y < f.y1).sort((a, b) => b.id.length - a.id.length)[0]; return f ? { type: 'frame', id: f.id } : { type: 'none' };
   }
@@ -285,7 +312,8 @@ function createStage(root, on = {}) {
 
   // ---- the lie of the land ----
   function insets(p) { const was = view(); Object.assign(pad, p); const now = view(); if (scene && !touched && (Math.abs(was.w - now.w) > 1 || Math.abs(was.h - now.h) > 1)) glide(fitted(false), 320); }
-  new ResizeObserver(() => { if (scene && !touched) { Object.assign(cam, fitted(false)); paint(); later(); } if (on.resize) on.resize(); }).observe(root);
+  const measured = () => { room.w = root.clientWidth; room.h = root.clientHeight; near(); }; measured();
+  new ResizeObserver(() => { measured(); if (scene && !touched) { Object.assign(cam, fitted(false)); paint(); later(); } if (on.resize) on.resize(); }).observe(root);
   const follow = (x, y, soft = .08) => { // keep a moving point in the middle part of the view
     const v = view(), sx = x * cam.k + cam.x, sy = y * cam.k + cam.y, mx = v.w * .16, my = v.h * .16, dx = sx < v.x + mx ? v.x + mx - sx : sx > v.x + v.w - mx ? v.x + v.w - mx - sx : 0, dy = sy < v.y + my ? v.y + my - sy : sy > v.y + v.h - my ? v.y + v.h - my - sy : 0;
     if (!pts.size && !flight && (dx || dy)) { touched = true; cam.x += dx * soft; cam.y += dy * soft; paint(); }
@@ -307,7 +335,7 @@ function createStage(root, on = {}) {
     hand: (id, how = 'work', left) => { const b = scene && scene.box[id]; return b ? b[how] || [left ? b.glyph[0] - 8 : b.glyph[2] + 8, (b.glyph[1] + b.glyph[3]) / 2 + 4] : scene && at(scene, id); },
     // is all that is drawn in sight?
     get allIn() { if (!scene) return true; const v = view(), r = bounds(); return r[0] * cam.k + cam.x > v.x - 4 && r[1] * cam.k + cam.y > v.y - 4 && r[2] * cam.k + cam.x < v.x + v.w + 4 && r[3] * cam.k + cam.y < v.y + v.h + 4; },
-    clear() { clear(); world.querySelectorAll('.scene').forEach(e => e.remove()); scene = els = null; }, quiet(v) { hush = v; motion(!v && !flight); },
+    clear() { clear(); world.querySelectorAll('.scene').forEach(away); scene = els = null; }, quiet(v) { hush = v; motion(!v && !flight); },
     get mixed() { return t; }, get scene() { return scene; }, get layers() { return els; }, get still() { return !touched; }, set still(v) { touched = !v; },
   };
 }

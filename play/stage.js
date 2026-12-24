@@ -7,11 +7,11 @@
 function pictures(FF, q, keep) {
   if (keep.doc !== q.doc) { keep.doc = q.doc; keep.cells = {}; }
   const N = FF('nest'), load = m => N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors: [] });
-  const opt = { bare: true, minW: 0, theme: 'page', portrait: q.portrait, legendW: q.legendW, memory: keep.cells }, opened = new Set(q.opened), out = { layers: {}, boxes: {}, loops: {}, rects: {}, box: {}, z: q.portrait ? 1.2 : 1 };
+  const opt = { where: true, bare: true, minW: 0, theme: 'page', portrait: q.portrait, legendW: q.legendW, memory: keep.cells }, opened = new Set(q.opened), out = { layers: {}, boxes: {}, loops: {}, rects: {}, box: {}, z: q.portrait ? 1.2 : 1 };
   const B = load(q.now), A = q.was && load(q.was), D = A && N.compare(A, B), U = D && N.open(D, opened, opt);
   for (const name of q.want) {
-    const r = N.draw({ before: A, both: D, after: B }[name], { ...opt, opened, like: U, motion: name === 'both' ? false : undefined, uid: { before: 'a', both: 'b', after: 'c' }[name] + q.id + '_' }), p = r.report, e = FF('extent').extent(r.svg);
-    out.layers[name] = e.svg; out.rects[name] = e.rect; out.boxes[name] = p.box; out.loops[name] = p.loop; out.box = { ...p.box, ...out.box };
+    const r = N.draw({ before: A, both: D, after: B }[name], { ...opt, opened, like: U, motion: name === 'both' ? false : undefined, uid: { before: 'a', both: 'b', after: 'c' }[name] + q.id + '_' }), p = r.report;
+    out.layers[name] = r.svg; out.rects[name] = r.rect; out.boxes[name] = p.box; out.loops[name] = p.loop; out.box = { ...p.box, ...out.box };
     if (!out.w || name === q.first) Object.assign(out, { w: p.w, h: p.h, legend: p.legend });
     out.frames = (U || r.opened).frames.map(({ id, x0, y0, x1, y1 }) => ({ id, x0, y0, x1, y1 }));
   }

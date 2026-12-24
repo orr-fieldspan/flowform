@@ -6,7 +6,7 @@ const root = path.join(__dirname, '..'), find = f => [__dirname, root].map(d => 
 const text = f => { const p = find(f); if (!p) throw new Error(`flowform: the live page needs ${f}, which is not here; copy the folder play/ into the folder of cli.js`); return fs.readFileSync(p, 'utf8'); };
 const inScript = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'), inJson = o => JSON.stringify(o).replace(/</g, '\\u003c');
 
-function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'jobs', 'read', 'language', 'extent']) {
+function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'jobs', 'read', 'language']) {
   const src = {}, visit = n => {
     if (n in src) return;
     src[n] = text(`${n}.js`).replace(/^#!.*\n/, '');

@@ -24,8 +24,8 @@ const along = (w, s) => { const A = w.at, hi = Math.min(A.length - 1, Math.max(1
 // stops: which share of the way is done at each turn. Returns [when a part begins, how it goes on] for every part
 function parts([x1, y1, x2, y2], stops) {
   const b = (p, q, u, v, w) => p * (u * (1 - v) * (1 - w) + (1 - u) * v * (1 - w) + (1 - u) * (1 - v) * w) + q * (u * v * (1 - w) + u * (1 - v) * w + (1 - u) * v * w) + u * v * w, X = (u, v, w) => b(x1, x2, u, v, w), Y = (u, v, w) => b(y1, y2, u, v, w);
-  const U = [0, ...stops.map(y => { let lo = 0, hi = 1; for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (Y(m, m, m) < y) lo = m; else hi = m; } return (lo + hi) / 2; }), 1], to1 = v => +Math.min(1, Math.max(0, v)).toFixed(3);
-  return U.slice(1).map((v, i) => { const u = U[i], x = X(u, u, u), y = Y(u, u, u), w = X(v, v, v) - x, h = Y(v, v, v) - y; return [x, w > 1e-6 && h > 1e-6 ? `cubic-bezier(${to1((X(u, u, v) - x) / w)},${+((Y(u, u, v) - y) / h).toFixed(3)},${to1((X(u, v, v) - x) / w)},${+((Y(u, v, v) - y) / h).toFixed(3)})` : 'linear']; });
+  const U = [0, ...stops.map(y => { let lo = 0, hi = 1; for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (Y(m, m, m) < y) lo = m; else hi = m; } return (lo + hi) / 2; }), 1], to1 = v => +Math.min(1, Math.max(0, v)).toFixed(5);
+  return U.slice(1).map((v, i) => { const u = U[i], x = X(u, u, u), y = Y(u, u, u), w = X(v, v, v) - x, h = Y(v, v, v) - y; return [x, w > 1e-6 && h > 1e-6 ? `cubic-bezier(${to1((X(u, u, v) - x) / w)},${+((Y(u, u, v) - y) / h).toFixed(5)},${to1((X(u, v, v) - x) / w)},${+((Y(u, v, v) - y) / h).toFixed(5)})` : 'linear']; });
 }
 
 // One SVG animation as [property frames, how long it takes, when it began], { href } for a picture that is exchanged, or null

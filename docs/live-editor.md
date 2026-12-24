@@ -63,12 +63,14 @@ Wherever a function takes the text of a map, a Mermaid flowchart works too. `awa
 The linked page is served to this computer only, under an address with a key that nobody can guess. It writes to the maps in the folder of the file you named and to nothing else. It also shows the skill files that a map names in `instructions:`, as plain text, if they lie in the same project. No other file can be opened. When a file and the page change at the same moment, both changes are kept where they are on different lines, and shown as a suggestion where they are not.
 
 ## How it is built
-The page draws with the same code as `flowform render`, so a map looks the same everywhere.
+The page draws with the same code as `flowform render`, so a map looks the same everywhere. It draws beside the page, in a worker, and rests while a person only looks. With 60 steps on a slow phone nothing holds the page for longer than 0.4 seconds; 300 steps take some seconds to draw, and the page says so.
 
 | Part | Where |
 |---|---|
 | What is on the page, one file for each part | [`play/`](../play) |
 | Maps inside maps: load, open, compare | `tools/nest.js` |
+| Where every piece of a picture is, so that only what is near the window is there | `tools/extent.js`, `play/stage.js` |
+| The papers on the road, moved by the browser itself | `play/moves.js` |
 | The way of one piece of work, and every sentence about it | `tools/story.js` |
 | How an agent does its job, today and after the change | `play/how.js`, with the words from `tools/story.js` |
 | Reading, repairing and editing the text line by line | `tools/text.js` |
