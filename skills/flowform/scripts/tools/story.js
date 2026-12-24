@@ -173,11 +173,10 @@ function itinerary(level, way, opt) {
 }
 
 // ---- who spends how long ----
-const all = R => R.paths.reduce((s, p) => s + p.mass, 0) || 1;
-// minutes of people's work in one average run, the maps inside included
+// minutes of people's work in one average run, the maps inside included; where nobody knows the shares, in one run on the main way
 function people(level) {
-  const part = level.R.paths.reduce((s, p) => s + p.mass * p.steps.reduce((t, x) => { const m = x.rolled && level.inside[x.to]; return t + (m ? (m.R.expected.work ? x.work * people(m) / m.R.expected.work : 0) : HUMAN.includes(x.kind) ? x.work : 0); }, 0), 0);
-  return part / all(level.R);
+  const ways = level.R.weighed === false ? [level.R.main] : level.R.paths, part = ways.reduce((s, p) => s + p.mass * p.steps.reduce((t, x) => { const m = x.rolled && level.inside[x.to]; return t + (m ? (m.R.expected.work ? x.work * people(m) / m.R.expected.work : 0) : HUMAN.includes(x.kind) ? x.work : 0); }, 0), 0);
+  return part / (ways.reduce((s, p) => s + p.mass, 0) || 1);
 }
 // { id: minutes } that a participant works in one run it has a part in, and that a step takes each time it is done
 function minutes(level) {
@@ -193,9 +192,10 @@ function minutes(level) {
 function headline(level, before) {
   const unit = level.g.unit || 'run', R = level.R, m = R.main, was = before && before.R.main, busy = m.total - m.wait, out = { unit, now: m.total ? time(m.total) : '', was: was && was.total ? time(was.total) : '', better: was ? was.total - m.total : 0, guessed: R.guessed || !!(before && before.R.guessed), about: '', gain: '' };
   const done = R.paths.filter(p => !p.end || p.end.status === 'done'), rest = done.filter(p => p !== m && p.share), others = rest.reduce((s, p) => s + p.share, 0), mean = others ? rest.reduce((s, p) => s + p.total * p.share, 0) / others : 0;
-  if (R.paths.length > 1 && m.share != null) out.about = `for ${of(m.share, unit)}` + (mean > m.total * 1.5 && others > .02 ? `, the others take about ${time(mean)}` : ''); else out.about = busy > .001 && m.wait ? `per ${iso(unit)}, ${time(busy)} of it work` : m.total ? `per ${iso(unit)}, ${m.wait ? 'all of it waiting' : 'no waiting'}` : '';
+  if (R.weighed === false) out.about = `for one of ${R.paths.length} ways; nobody knows how often each is taken`;
+  else if (R.paths.length > 1 && m.share != null) out.about = `for ${of(m.share, unit)}` + (mean > m.total * 1.5 && others > .02 ? `, the others take about ${time(mean)}` : ''); else out.about = busy > .001 && m.wait ? `per ${iso(unit)}, ${time(busy)} of it work` : m.total ? `per ${iso(unit)}, ${m.wait ? 'all of it waiting' : 'no waiting'}` : '';
   if (before && (m.work || was.work)) {
-    const a = people(before), b = people(level), v = volume(level.g.volume || before.g.volume, unit), d = a - b, on = v ? d * v.month : d;
+    const a = people(before), b = people(level), v = [R, before.R].every(r => r.weighed !== false) && volume(level.g.volume || before.g.volume, unit), d = a - b, on = v ? d * v.month : d;
     if (Math.abs(d) > .5) { const t = v ? `about ${effort(Math.abs(on))}` : labour(Math.abs(d)); out.gain = `${d > 0 ? `Frees ${t}` : `Takes ${v ? t.replace(/(\w+)$/, 'more $1') : t + ' more'}`} of people's work ${v ? 'a month' : `per ${iso(unit)}`}`; out.month = v ? { n: v.month, before: a * v.month, after: b * v.month } : null; }
   }
   return out;
@@ -214,7 +214,7 @@ const got = (l, by) => iso((by[l.from].kind !== 'trigger' && l.label) || by[l.fr
 const gets = (l, by, unit) => got(l, by) + (by[l.from].kind !== 'trigger' && part(l, unit) ? ` (${part(l, unit)})` : '');
 
 // ---- what a new version changes ----
-const NUM = [['ct', 'Work'], ['wait', 'Waiting'], ['times', 'Times'], ['parallel', 'At once'], ['people', 'People together'], ['batch', 'Done together'], ['cost', 'Cost']];
+const NUM = [['ct', 'Work'], ['wait', 'Waiting'], ['times', 'Times'], ['parallel', 'At once'], ['people', 'People together'], ['batch', 'Done together'], ['cost', 'Cost'], ['income', 'Income']];
 // What changed about a participant itself; how it looks and where it stands is not news. o and n are { n: node, f: facts }.
 function news(o, n, by, intro = () => []) {
   const out = [], a = o.n.a, b = n.n.a, name = t => (t ? iso(t.name) : ''), who = id => iso(id === 'nobody' ? 'nobody' : (by[id] || { name: id }).name);
@@ -233,6 +233,7 @@ function news(o, n, by, intro = () => []) {
   if (a.as !== b.as) out.push(`Logs in as ${b.as ? who(b.as) : 'itself'}`);
   if (a.api !== b.api) out.push(b.api === 'none' ? 'Has no way in for software' : 'Software can now talk to it');
   if (a.status !== b.status) out.push(n.n.kind === 'end' ? `Ends as ${b.status || 'done'}` : `Is ${b.status || 'live'} now`);
+  if (a.data !== b.data) out.push(b.data ? `Holds ${iso(b.data)} data` : `Holds no ${iso(a.data)} data any more`);
   if (a.drill !== b.drill) out.push(b.drill ? (a.drill ? 'Has another map inside' : 'Has a map inside now') : 'The map inside is gone');
   return out;
 }
