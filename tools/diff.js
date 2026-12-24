@@ -2,7 +2,7 @@
 // status: 'n:<node>' and 'l:<link>' -> added, removed or changed; 'd:<node>' and 'w:<link>' -> what changed, in a few words.
 // An agent that only stands on the steps it does shows its changes there: another model, other limits, a new goal.
 // marks: which steps of the run are new or changed, for the time rows
-const { linkKey, facts, shared } = require('./parse.js'), { drawn } = require('./layout.js'), { KIND, show } = require('./nodes.js'), { list } = require('./words.js');
+const { linkKey, byId, facts, shared } = require('./parse.js'), { drawn } = require('./layout.js'), { KIND, show } = require('./nodes.js'), { list } = require('./words.js');
 const HINTS = ['at', 'icon', 'tint', 'fg', 'image', 'initials', 'scale'], TAKEN = ['runtime', 'model', 'on', 'as', 'limits', 'drill']; // only looks; what a step takes from its agent, and an agent from what runs it
 const real = a => Object.fromEntries(Object.entries(a).filter(([k]) => !HINTS.includes(k)));
 const WORD = { ct: 'work', wait: 'waiting', p: 'share', rework: 'sent back', by: 'done by', on: 'runs in', role: 'task', holders: 'people', drill: 'map inside', as: 'login', api: 'API', mode: 'way of deciding', step: 'kind of step', status: 'ending', load: 'in use', orchestrator: 'conductor', via: 'goes through', mark: 'milestone', runtime: 'run by', goal: 'goal', instructions: 'instructions', times: 'times', parallel: 'at once', people: 'people together', batch: 'done together', max: 'most rounds' };
@@ -10,7 +10,7 @@ const SAYS = { hand: 'hands to', event: 'starts', wait: 'waits before', escalate
 
 function diff(a, b) {
   const S = {}, changes = [], U = { ...b, title: b.title || a.title, zones: [...b.zones], nodes: [], links: [] }, index = l => Object.fromEntries(l);
-  const an = index(a.nodes.map(n => [n.id, n])), bn = index(b.nodes.map(n => [n.id, n])), nm = id => (bn[id] || an[id] || { name: id }).name, place = id => (U.zones.find(z => z.id === id) || { name: id }).name;
+  const an = byId(a.nodes), bn = byId(b.nodes), nm = id => (bn[id] || an[id] || { name: id }).name, place = id => (U.zones.find(z => z.id === id) || { name: id }).name;
   for (const z of a.zones) if (!U.zones.some(x => x.id === z.id)) U.zones.push(z);
   const say = (k, v) => (v == null ? 'none' : ['by', 'via', 'as', 'runtime', 'model'].includes(k) ? (v === 'nobody' ? v : nm(v)) : k === 'on' ? place(v) : show(v));
   // the list tells old and new; the picture has room for one or two short facts
@@ -68,7 +68,7 @@ function diff(a, b) {
 }
 // A repeat that got rarer shortens every step inside it, which does not make those steps new: they are compared per turn.
 function marks(A, B) {
-  const was = {}, out = {}; for (const p of A.paths) for (const [id, x] of rows(p)) was[id] = x;
+  const was = byId(), out = byId(); for (const p of A.paths) for (const [id, x] of rows(p)) was[id] = x;
   for (const p of B.paths) for (const [id, x] of rows(p)) { const o = was[id]; if (!o) out[id] = 'added'; else if (o.doer !== x.doer || Math.abs(o.ct / o.times - x.ct / x.times) > .01 || Math.abs(o.wait / o.turns - x.wait / x.turns) > .01) out[id] = 'changed'; }
   return out;
 }
@@ -76,5 +76,5 @@ function marks(A, B) {
 const spot = x => (x.link && x.ct && x.link.a.ct && x.link.type !== 'runs' ? x.from : x.to);
 // The rows of a way, each with a name of its own. A step is the same whichever arrow leads to it. For everybody else it is the arrow
 // that tells what they do, and one arrow can have two rows: the work of its sender, and that of its receiver.
-const rows = p => { const seen = {}; return p.steps.map(x => { const at = spot(x), id = x.kind === 'step' || x.doer !== at ? at : x.key || x.to, n = (seen[id] = (seen[id] || 0) + 1); return [n > 1 ? `${id}#${n}` : id, x]; }); };
+const rows = p => { const seen = byId(); return p.steps.map(x => { const at = spot(x), id = x.kind === 'step' || x.doer !== at ? at : x.key || x.to, n = (seen[id] = (seen[id] || 0) + 1); return [n > 1 ? `${id}#${n}` : id, x]; }); };
 module.exports = { diff, marks, rows, spot };

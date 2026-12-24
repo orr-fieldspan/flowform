@@ -17,7 +17,7 @@ const join = (from, f) => {
 // Which piece of the picture opens which map. A step opens its own, or that of the agent that does it; an agent that is drawn only
 // on several steps opens on the first of them.
 function doors(g) {
-  const F = facts(g), here = new Set(drawn(g).map(n => n.id)), out = {};
+  const F = facts(g), here = new Set(drawn(g).map(n => n.id)), out = byId();
   for (const n of g.nodes) if (here.has(n.id) && F[n.id].drill) out[n.id] = F[n.id].drill;
   for (const n of g.nodes) if (n.a.drill && !here.has(n.id) && !Object.values(out).includes(n.a.drill)) { const s = g.nodes.find(s => s.kind === 'step' && s.a.by === n.id && !out[s.id]); if (s) out[s.id] = n.a.drill; }
   return out;
@@ -44,7 +44,7 @@ function load(read, file, { errors, seen = [], outer = [] } = {}) {
 // ---- versions: { files: { name: text }, main } ----
 // the main file and every map inside it, and nothing else; read(name) returns a text, or null when there is none
 function collect(read, main) {
-  const out = {}, add = f => { const text = f in out ? null : read(f); if (text == null) return; out[f] = text; for (const n of parse(text, []).nodes) if (n.a.drill) add(join(dir(f), n.a.drill)); };
+  const out = {}, add = f => { const text = Object.hasOwn(out, f) ? null : read(f); if (text == null) return; out[f] = text; for (const n of parse(text, []).nodes) if (n.a.drill) add(join(dir(f), n.a.drill)); };
   add(main); return out;
 }
 const reach = (files, main) => collect(f => (Object.hasOwn(files, f) ? files[f] : null), main);

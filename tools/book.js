@@ -1,12 +1,12 @@
 // One self-contained page: a map at full width, the maps inside it, and optionally a proposal with its changes. A tap on
 // anything opens what the map knows about it; a phone gets the upright drawing.
 // notes: { "<map>": { "<node id>": { k, loop, knows, lives, learns } } }, every field optional
-const ff = require('./flowform.js'), { linkKey, facts: resolve, shared } = require('./parse.js'), { KIND, ENDNAME, REVIEW, show, pick, effort, price } = require('./nodes.js'), { facts: told } = require('./lines.js'), { path } = require('./path.js'), { list } = require('./words.js'), { esc } = ff;
+const ff = require('./flowform.js'), { linkKey, byId, endsAs, facts: resolve, shared } = require('./parse.js'), { KIND, ENDNAME, REVIEW, show, pick, effort, price } = require('./nodes.js'), { facts: told } = require('./lines.js'), { path } = require('./path.js'), { list } = require('./words.js'), { esc } = ff;
 
 // What a map says about one of its nodes, as [heading, lines]. The numbers of the steps are those on the picture.
 function facts(n, { g, R }, { at, on } = path(g, R)) {
-  const by = Object.fromEntries(g.nodes.map(m => [m.id, m])), a = n.a, all = resolve(g), f = all[n.id], team = shared(g, all), own = n.kind === 'step' && by[a.by] ? by[a.by] : n, free = ['trigger', 'gate', 'end'].includes(n.kind), zone = g.zones.find(z => z.id === f.on);
-  const kind = n.kind === 'end' ? ENDNAME[a.status || 'done'] || 'End' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : own !== n ? `Done by ${own.name}` : KIND[n.kind];
+  const by = byId(g.nodes), a = n.a, all = resolve(g), f = all[n.id], team = shared(g, all), own = n.kind === 'step' && by[a.by] ? by[a.by] : n, free = ['trigger', 'gate', 'end'].includes(n.kind), zone = g.zones.find(z => z.id === f.on);
+  const kind = n.kind === 'end' ? ENDNAME[endsAs(n)] : n.kind === 'external' && a.form === 'system' ? 'Outside software' : own !== n ? `Done by ${own.name}` : KIND[n.kind];
   // what is read comes in, although the link starts at the reader
   const into = l => (l.type === 'reads' ? l.from : l.to) === n.id, tell = l => { const no = on[linkKey(l)], end = l.from === n.id ? l.to : l.from, other = `${at[end] ? at[end] + ' ' : ''}${by[end].name}`; return `${no ? no + '  ' : ''}${!l.label ? other : into(l) ? `${l.label}, from ${other}` : `${l.label} → ${other}`}${Object.values(told(l)).filter(Boolean).map(v => ', ' + v).join('')}`; }, mine = g.links.filter(l => l.from === n.id || l.to === n.id);
   const ends = R.paths.filter(p => p.end && p.end.id === n.id), times = [...new Set(ends.filter(p => p.total).map(p => ff.fmt(p.total)))], share = ends.length && R.paths.length > 1 && ends.every(p => p.share != null) ? ends.reduce((t, p) => t + p.share, 0) : null;

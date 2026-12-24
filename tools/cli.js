@@ -51,13 +51,15 @@ function open(name, opt) {
   const m = load(name, { ...opt, tolerant: true }), bad = Object.values(m.maps).concat(m).filter(x => x.errors.length); if (!bad.length) return m;
   return stop(bad.flatMap(x => x.errors.map(e => `${x.file} line ${e.line}: ${e.text}`)).join('\n'));
 }
-const name = (m, id) => `"${m.g.nodes.find(n => n.id === id).name}"`;
+const called = (m, id) => `"${m.g.nodes.find(n => n.id === id).name}"`;
 const look = m => {
   const out = check({ ...m, base: baseline(m, { tolerant: true }) }, { icons }), rep = {};
   if (m.errors.length || !m.g.nodes.length) return out; // the picture of half a map says nothing
   one(m, { report: rep });
-  if (rep.crossings) out.push({ level: 'warn', text: 'a line crosses a node; give a node more room with at: column,row' });
-  for (const l of m.g.links.filter(l => rep.covered.includes(linkKey(l)))) out.push({ level: 'warn', line: l.line, text: `the words on the arrow from ${name(m, l.from)} to ${name(m, l.to)} lie on top of something else on the picture; write fewer of them, or give both ends more room with at: column,row` });
+  // one at: turns the arranging off for the whole map, so it is no advice for a map without any
+  const placed = m.g.nodes.some(n => n.a.at), how = placed ? ', or leave out at: on every line' : '';
+  if (rep.crossings) out.push({ level: 'warn', text: `a line crosses a node${placed ? '; give a node more room with at: column,row, or leave out at: on every line' : ''}` });
+  for (const l of m.g.links.filter(l => rep.covered.includes(linkKey(l)))) out.push({ level: 'warn', line: l.line, text: `the words on the arrow from ${called(m, l.from)} to ${called(m, l.to)} lie on top of something else on the picture; write fewer of them${how}` });
   return out;
 };
 

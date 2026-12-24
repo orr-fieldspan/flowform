@@ -185,11 +185,11 @@ function explain(raw, e, g = { nodes: [], zones: [] }, rows = [raw]) {
 // Every line of a file that cannot be read, in words: [{ line, text, fix }]. A name nobody knows because its own line cannot be
 // read is no second problem, and a name that is missing ten times is one problem: those lines are counted on the first.
 function faults(text, errors, g) {
-  const L = text.split('\n'), broken = {}, asked = {}, out = [];
+  const L = text.split('\n'), broken = Object.create(null), asked = Object.create(null), out = [];
   for (const e of errors) { const t = (L[e.line - 1] || '').trim().split(/\s+/); if (!/unknown actor/.test(e.text) && /^\w+$/.test(t[1] || '')) broken[t[1]] ??= e; }
   const held = new Map();
   for (const e of errors) {
-    const id = (e.text.match(/unknown actor "([^"]+)"/) || [])[1], first = id && ((Object.hasOwn(broken, id) && broken[id]) || (Object.hasOwn(asked, id) && asked[id]));
+    const id = (e.text.match(/unknown actor "([^"]+)"/) || [])[1], first = id && (broken[id] || asked[id]);
     if (first) { held.set(first, (held.get(first) || 0) + 1); continue; }
     if (id) asked[id] = e; out.push(e);
   }

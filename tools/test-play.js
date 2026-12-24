@@ -250,6 +250,12 @@ const tests = {
       setTimeout(() => fs.writeFileSync(at('map.flow'), ORDER.replace('ct: 5m', 'ct: 7m')), 60); await heard;
     } finally { s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
   },
+  'a step that only takes another time is a change, and an id can be any word'() {
+    const odd = ORDER.replace(/\bpack\b/g, 'constructor').replace(/\bclerk\b/g, 'toString'), D = N.compare(level(ORDER.replace('Pack it', 'Fold it')), level(ORDER.replace('Pack it', 'Fold it').replace('ct: 10m', 'ct: 4m')));
+    assert.deepEqual(Story.change(D).map(b => [b.id, b.mark, b.effect, b.lines]), [['pack', 'changed', '10 min → 4 min', []]]);
+    const E = N.compare(level(ORDER), level(odd)); assert.deepEqual(Story.change(E).map(b => [b.id, b.mark]), [['read', 'changed'], ['pack', 'removed'], ['constructor', 'added']]);
+    const told = t => Story.itinerary(level(t)); assert.deepEqual(told(odd), told(ORDER));
+  },
   // ---- whatever somebody types ----
   'odd and broken maps never stop anything'() {
     let s = 20261224; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, int = n => Math.floor(rnd() * n), one = l => l[int(l.length)];
@@ -261,7 +267,8 @@ const tests = {
         if (what === 0) L.splice(k, 1, ''); else if (what === 1) L.splice(k, 0, one(L)); else if (what === 2) { w.splice(int(w.length), 1); L[k] = w.join(''); } else if (what === 3) { w.splice(int(w.length + 1), 0, ` ${one(WORDS)} `); L[k] = w.join(''); }
         else if (what === 4) { const c = int(L[k].length + 1); L[k] = L[k].slice(0, c) + one(['"', ':', '-', '>', ' ', '%', '\t', '\u200f']) + L[k].slice(c + int(2)); } else if (what === 5) { const ids = L.map(l => l.trim().split(/\s+/)[1]).filter(Boolean); L.push(`${one(ids)} ${one(['->', 'back', 'starts', 'runs', 'reads'])} ${one(ids)}`); } else L[k] = L[k].replace(/\b(\w+)\b/, () => one(WORDS));
       }
-      return L.join('\n');
+      const ids = L.map(l => (l.match(/^(?:role|agent|step|gate|end|trigger|store)\s+(\w+)/) || [])[1]).filter(Boolean), to = one(['constructor', 'toString', '__proto__']), text = L.join('\n');
+      return ids.length && !int(8) ? text.replace(new RegExp(`\\b${one(ids)}\\b`, 'g'), to) : text;
     };
     const maps = [map(ORDER), map(MENU), map(OLD), map(OUTER, { 'write.flow': INNER }), example('supplier-bills', 'proposed.flow'), example('dubbing', 'head.flow')], until = Date.now() + 6000;
     for (let i = 0; i < 300 && Date.now() < until; i++) {
