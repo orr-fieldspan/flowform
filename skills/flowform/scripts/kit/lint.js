@@ -65,7 +65,7 @@ function lint(file) {
     if (!touched.has(n.id) && !performs.has(n.id) && !told.has(n.id) && !['step', 'gate', 'end', 'trigger'].includes(n.kind)) say('fix', n.id, `"${n.name}" does nothing here, so it would float alone in the picture. ${
       !PEOPLE.includes(n.kind) ? 'Give it a step, link it, or delete the line'
         : base && base.byId[n.id] ? 'Does this person still sign something off, or take the cases that a machine cannot do? Then give them that step. If not, delete the line, and say when you hand over what they now have time for'
-          : "If they only send the request or get the result, delete the line and name them in the trigger's or the end's role:. If the work waits for them, give them a step, or write by: ${n.id} on the gate they decide"}`);
+          : `If they only send the request or get the result, delete the line and name them in the trigger's or the end's role:. If the work waits for them, give them a step, or write by: ${n.id} on the gate they decide`}`);
     else if (performs.has(n.id) && touched.has(n.id) && isPlace(n) && g.links.some(l => (l.from === n.id || l.to === n.id) && !['reads', 'writes', 'calls', 'runs'].includes(l.type) && !(isPlace(byId[l.from]) && isPlace(byId[l.to])))) say('note', n.id, `"${n.name}" performs steps and also stands on the map by itself. If that is not on purpose, link the step instead`);
   }
 
