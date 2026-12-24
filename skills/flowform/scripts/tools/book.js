@@ -1,14 +1,14 @@
 // One self-contained page: a map at full width, the maps inside it, and optionally a proposal with its changes. A tap on
 // anything opens what the map knows about it; a phone gets the upright drawing.
 // notes: { "<map>": { "<node id>": { k, loop, knows, lives, learns } } }, every field optional
-const ff = require('./flowform.js'), { linkKey, facts: resolve, shared } = require('./parse.js'), { KIND, ENDNAME, REVIEW, show, pick, effort, price } = require('./nodes.js'), { facts: told } = require('./lines.js'), { list } = require('./words.js'), { esc } = ff;
+const ff = require('./flowform.js'), { linkKey, facts: resolve, shared } = require('./parse.js'), { KIND, ENDNAME, REVIEW, show, pick, effort, price } = require('./nodes.js'), { facts: told } = require('./lines.js'), { path } = require('./path.js'), { list } = require('./words.js'), { esc } = ff;
 
-// What a map says about one of its nodes, as [heading, lines]. Numbers are those on the picture.
-function facts(n, { g, R }) {
+// What a map says about one of its nodes, as [heading, lines]. The numbers of the steps are those on the picture.
+function facts(n, { g, R }, { at, on } = path(g, R)) {
   const by = Object.fromEntries(g.nodes.map(m => [m.id, m])), a = n.a, all = resolve(g), f = all[n.id], team = shared(g, all), own = n.kind === 'step' && by[a.by] ? by[a.by] : n, free = ['trigger', 'gate', 'end'].includes(n.kind), zone = g.zones.find(z => z.id === f.on);
   const kind = n.kind === 'end' ? ENDNAME[a.status || 'done'] || 'End' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : own !== n ? `Done by ${own.name}` : KIND[n.kind];
   // what is read comes in, although the link starts at the reader
-  const into = l => (l.type === 'reads' ? l.from : l.to) === n.id, tell = l => { const no = R.order[linkKey(l)], other = by[l.from === n.id ? l.to : l.from].name; return `${no ? no + '  ' : ''}${!l.label ? other : into(l) ? `${l.label}, from ${other}` : `${l.label} → ${other}`}${Object.values(told(l)).filter(Boolean).map(v => ', ' + v).join('')}`; }, mine = g.links.filter(l => l.from === n.id || l.to === n.id);
+  const into = l => (l.type === 'reads' ? l.from : l.to) === n.id, tell = l => { const no = on[linkKey(l)], end = l.from === n.id ? l.to : l.from, other = `${at[end] ? at[end] + ' ' : ''}${by[end].name}`; return `${no ? no + '  ' : ''}${!l.label ? other : into(l) ? `${l.label}, from ${other}` : `${l.label} → ${other}`}${Object.values(told(l)).filter(Boolean).map(v => ', ' + v).join('')}`; }, mine = g.links.filter(l => l.from === n.id || l.to === n.id);
   const ends = R.paths.filter(p => p.end && p.end.id === n.id), times = [...new Set(ends.filter(p => p.total).map(p => ff.fmt(p.total)))], share = ends.length && R.paths.length > 1 && ends.every(p => p.share != null) ? ends.reduce((t, p) => t + p.share, 0) : null;
   // one product can run several agents, and one model can serve them: name the others
   const with_ = (k, does) => { const q = f[k], others = q ? (team[k].find(t => (q.id ? t.id === q.id : t.name === q.name)) || { agents: [] }).agents.filter(id => id !== own.id) : []; return q ? [q.name + (others.length ? `, which also ${does} ${list(others.map(id => by[id].name), 'and')}` : '')] : []; };
@@ -24,7 +24,7 @@ function facts(n, { g, R }) {
 function book({ main, proposed, changes, notes = {}, draw, face = '', theme = 'light' }) {
   const pages = {}; let uid = 0;
   const twice = f => [f({ uid: `p${uid}`, theme: 'page', portrait: false }), f({ uid: `p${uid++}t`, theme: 'page', portrait: true })];
-  const tell = m => Object.fromEntries(m.g.nodes.map(n => [n.id, facts(n, m)]));
+  const tell = m => { const way = path(m.g, m.R); return Object.fromEntries(m.g.nodes.map(n => [n.id, facts(n, m, way)])); };
   const add = (key, m) => {
     pages[key] = { title: m.g.title, svg: twice(o => draw(m, o)), about: tell(m), drill: {} };
     for (const [f, c] of Object.entries(m.maps)) { const k = f.replace(/^.*\//, '').replace(/\.flow$/, ''); pages[key].drill[f] = k; if (!pages[k]) add(k, c); }
@@ -72,7 +72,7 @@ const narrow=()=>innerWidth<700;
 function close(){side.classList.remove('on');if(sel)sel.classList.remove('sel');sel=null}
 function open(m,n){
   const id=n.dataset.id,f=pages[m].about[id]||{kind:'',role:'',rows:[]},k=noteOf(m,id)||{},x=el('button','x','×');if(sel)sel.classList.remove('sel');sel=n;n.classList.add('sel');x.setAttribute('aria-label','Close');x.onclick=()=>{const s=sel;close();if(s)s.focus({preventScroll:true})};
-  side.replaceChildren(x,el('h2','',n.dataset.name),el('p','',[f.kind,f.role].filter(Boolean).join(' · ')));
+  side.replaceChildren(x,el('h2','',[n.dataset.no,n.dataset.name].filter(Boolean).join('  ')),el('p','',[f.kind,f.role].filter(Boolean).join(' · ')));
   for(const t of [has(WHERE,k.k),has(LOOP,k.loop)])if(t){const p=el('span','pill',t[0]);p.style.background='var(--'+t[1]+')';side.append(p)}
   for(const [h,t] of [['What it takes to know',k.knows],['Where that knowledge lives',k.lives],['How it learns',k.learns],...f.rows]){if(!t)continue;side.append(el('h3','',h));const u=el('ul');for(const s of [t].flat())u.append(el('li','',s));side.append(u)}
   const d=has(pages[m].drill,n.dataset.drill);if(d){const b=el('button','go','Open the map inside');b.onclick=()=>dive(d,n);side.append(b)}

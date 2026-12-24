@@ -10,23 +10,23 @@ role      am      "Account manager"    initials: A
 role      md      "Managing director"  initials: M
 
 # what happens, in order: first row, the report is made
-trigger   first   "First of the month"     at: 0,0  role: all 22 due together
-step      pull    "Copy in the numbers"    at: 1,0  by: junior  wait: ~2d?  ct: 1h 30m  role: a changed login can hold one up   # "An hour and a half. Per report." The wait is our sum: they start on the "First of the month", 22 x 1.5h = 33h, about 4 working days, and a report waits half of that
-step      write   "Write what it means"    at: 2,0  by: am      wait: ~3d?  ct: 40m     role: they all land at once, between calls   # "can wait about three days before I even open it" / "The writing is forty minutes"
-step      check   "Read every report"      at: 3,0  by: md      wait: ~1d?  ct: 10m     review: human   # "Ten minutes" / "probably waits about a day"
+trigger   first   "First of the month"  role: all 22 due together
+step      pull    "Copy in the numbers"  by: junior  wait: ~2d?  ct: 1h 30m  role: a changed login can hold one up   # "An hour and a half. Per report." The wait is our sum: they start on the "First of the month", 22 x 1.5h = 33h, about 4 working days, and a report waits half of that
+step      write   "Write what it means"  by: am      wait: ~3d?  ct: 40m     role: they all land at once, between calls   # "can wait about three days before I even open it" / "The writing is forty minutes"
+step      check   "Read every report"  by: md      wait: ~1d?  ct: 10m     review: human   # "Ten minutes" / "probably waits about a day"
 
 # second row: changes, sending, and what comes back
-gate      changes "Changes needed?"        at: 0,2
-step      fix     "Make the changes"       at: 0,3  by: am      ct: 10m?    role: a wrong number takes longer   # "It doesn't take long, usually. Unless a number's wrong"
-step      send    "Email the PDF"          at: 1,2  by: am      ct: 5m?     channel: email  role: goes out around the 9th   # "That bit's quick" / "They go out around the ninth"
-gate      reply   "Client comes back?"     at: 2,2
-end       silent  "Sent, no word back"     at: 2,3  status: done  role: nobody knows if it was read
-end       asked   "Client asks questions"  at: 3,2  status: done
+gate      changes "Changes needed?"
+step      fix     "Make the changes"  by: am      ct: 10m?    role: a wrong number takes longer   # "It doesn't take long, usually. Unless a number's wrong"
+step      send    "Email the PDF"  by: am      ct: 5m?     channel: email  role: goes out around the 9th   # "That bit's quick" / "They go out around the ninth"
+gate      reply   "Client comes back?"
+end       silent  "Sent, no word back"  status: done  role: nobody knows if it was read
+end       asked   "Client asks questions"  status: done
 
 # what they use
-system    tools   "Five reporting tools"    at: 0,1    icon: table  role: ads, web, email, social and more
-store     deck    "Slide template"          at: 1,1    icon: doc
-knowledge head    "Account manager's head"  at: 2,1    role: how to break news to each client
+system    tools   "Five reporting tools"    icon: table  role: ads, web, email, social and more
+store     deck    "Slide template"    icon: doc
+knowledge head    "Account manager's head"    role: how to break news to each client
 
 # the way through
 first starts pull

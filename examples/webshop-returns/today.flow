@@ -11,20 +11,20 @@ role      founder  "Founder"             initials: F
 external  client   "Customer"            initials: C
 
 # what happens, in order
-trigger   mail     "Return email arrives"    at: 0,0  role: won't fit, or not the colour they saw
-step      label    "Send return label"       at: 1,0  by: service  wait: ~4h?  ct: ~5m  channel: email  role: finds the order in the web shop   # "About five minutes" ; "Same day. Next day if it lands in the evening, or on a Monday"
-step      box      "Send the box back"       at: 2,0  by: client   wait: ~8d   role: a third of emails before the refund ask where it is   # "About eight days" ; "a third of the emails that come in before the money goes out"
-step      check    "Check the shoes"         at: 3,0  by: wh       ct: 6m      role: after a wait on the shelf; good pairs go back   # "Six minutes a pair" ; "It sits on the shelf till he gets to it", how long: not said
-gate      worn     "Worn or damaged?"        at: 4,0
-step      refund   "Type in the refund"      at: 0,1  by: service  wait: until tue, fri  ct: 3m   role: by hand in the web shop   # "Three minutes each" ; "No, Tuesdays and Fridays"
-end       paid     "Money returned"          at: 1,1  status: done
-step      argue    "Send photos and discuss" at: 5,0  by: service  ct: ~20m   role: warehouse takes the photos   # "Twenty minutes of work on one pair, easily" ; "two or three emails"
-step      decide   "Decide the case"         at: 4,1  by: founder  role: every worn or damaged pair   # "Every single one" ; wait and time: not said
-end       settled  "Case decided"            at: 5,2  status: done
+trigger   mail     "Return email arrives"  role: won't fit, or not the colour they saw
+step      label    "Send return label"  by: service  wait: ~4h?  ct: ~5m  channel: email  role: finds the order in the web shop   # "About five minutes" ; "Same day. Next day if it lands in the evening, or on a Monday"
+step      box      "Send the box back"  by: client   wait: ~8d   role: a third of emails before the refund ask where it is   # "About eight days" ; "a third of the emails that come in before the money goes out"
+step      check    "Check the shoes"  by: wh       ct: 6m      role: after a wait on the shelf; good pairs go back   # "Six minutes a pair" ; "It sits on the shelf till he gets to it", how long: not said
+gate      worn     "Worn or damaged?"
+step      refund   "Type in the refund"  by: service  wait: until tue, fri  ct: 3m   role: by hand in the web shop   # "Three minutes each" ; "No, Tuesdays and Fridays"
+end       paid     "Money returned"  status: done
+step      argue    "Send photos and discuss"  by: service  ct: ~20m   role: warehouse takes the photos   # "Twenty minutes of work on one pair, easily" ; "two or three emails"
+step      decide   "Decide the case"  by: founder  role: every worn or damaged pair   # "Every single one" ; wait and time: not said
+end       settled  "Case decided"  status: done
 
 # what they use
-store     clip     "Clipboard list"          at: 3,-1 icon: doc  role: on paper; the rest is in the inbox
-knowledge feel     "Founder's feel for wear" at: 4,2  role: not written down
+store     clip     "Clipboard list" icon: doc  role: on paper; the rest is in the inbox
+knowledge feel     "Founder's feel for wear"  role: not written down
 
 # the way through
 mail starts label

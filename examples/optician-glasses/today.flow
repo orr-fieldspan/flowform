@@ -10,23 +10,23 @@ role      assistant "Shop assistant"    initials: A
 external  lab       "Lens lab"          initials: L
 
 # what happens, in order
-trigger   picked    "Frame is picked"        at: 0,0  role: after the eye test
-step      measure   "Measure and take money" at: 1,0  by: assistant  role: paid in full or a deposit
-step      order     "Type the order twice"   at: 2,0  by: assistant  ct: 12m  role: walk-ins interrupt    # "Twelve minutes, the whole lot. If nobody walks in."
-step      make      "Make the lenses"        at: 4,0  by: lab        wait: ~8d  role: customers ring; courier varies  # "Eight days, about" / "rings on day three"
-step      check     "Check the lenses"       at: 5.2,0  by: assistant  ct: 6m   role: whoever is free  # "Six minutes a pair"
-step      call      "Ring the customer"      at: 0,2  by: assistant  ct: 4m   channel: phone  role: often takes two tries  # "Four minutes, by the time you've tried twice and left a message"
-gate      reach     "Get hold of them?"      at: 2,2
-step      fit       "Fit the glasses"        at: 3,2  by: assistant  wait: ~4d  ct: 15m  role: varifocals can take longer  # "About four days after, they come in" / "Fifteen minutes. Longer for varifocals"
-end       done      "Glasses collected"      at: 4,2  status: done
+trigger   picked    "Frame is picked"  role: after the eye test
+step      measure   "Measure and take money"  by: assistant  role: paid in full or a deposit
+step      order     "Type the order twice"  by: assistant  ct: 12m  role: walk-ins interrupt    # "Twelve minutes, the whole lot. If nobody walks in."
+step      make      "Make the lenses"  by: lab        wait: ~8d  role: customers ring; courier varies  # "Eight days, about" / "rings on day three"
+step      check     "Check the lenses"  by: assistant  ct: 6m   role: whoever is free  # "Six minutes a pair"
+step      call      "Ring the customer"  by: assistant  ct: 4m   channel: phone  role: often takes two tries  # "Four minutes, by the time you've tried twice and left a message"
+gate      reach     "Get hold of them?"
+step      fit       "Fit the glasses"  by: assistant  wait: ~4d  ct: 15m  role: varifocals can take longer  # "About four days after, they come in" / "Fifteen minutes. Longer for varifocals"
+end       done      "Glasses collected"  status: done
 # "always about fifteen pairs sitting in there" / "Who chases those?" "nobody, really"
-end       drawer    "Left in the drawer"     at: 2,3  status: dropped  role: about 15 pairs at any time, chased if remembered
+end       drawer    "Left in the drawer"  status: dropped  role: about 15 pairs at any time, chased if remembered
 
 # what they use
-system    labsite   "Lab's website"          at: 1,1   icon: cloud
-store     ours      "Shop system"            at: 2,1   icon: table
+system    labsite   "Lab's website"   icon: cloud
+store     ours      "Shop system"   icon: table
 # "If I'm in and I see the prescription, I can tell when something's funny"
-knowledge eye       "Manager's eye"          at: 2,-1  role: spots odd prescriptions, only if in
+knowledge eye       "Manager's eye"  role: spots odd prescriptions, only if in
 
 # the way through
 picked starts measure

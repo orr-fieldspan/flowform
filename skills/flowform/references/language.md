@@ -85,7 +85,7 @@ Every message says what to write instead, and `look <map> --fix` makes the repai
 | `does nothing here` | give it a step, link it, or delete it. Someone who only sends the request belongs in the trigger's `role:` |
 | `is named after a product` | ask which job it does, and name it after that; if it does two, write two agents |
 | `checks its own work` | give the check to another agent or to a person |
-| `a line crosses a node`, `words overlap at` | move one thing by a column or a row; shorten the words. Two names in the message are the arrow between them |
+| `a line crosses a node`, `words overlap at` | shorten the words, or leave out the tool that stands in the way. Two names in the message are the arrow between them |
 
 ## For programs
 

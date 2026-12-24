@@ -10,23 +10,23 @@ role      nurse   "Head nurse"               initials: N
 role      vet     "Vet"                      initials: V  holders: 3
 # fixed rules, so a system and not an agent. It takes the place of the trays (same id) and of the pile by the phone
 # find out first: can the program that holds the animals' records keep such a list and send texts?
-system    results "Results list"             at: 1,-1  icon: table  role: "every result: read or not, owner told or not"
+system    results "Results list"  icon: table  role: "every result: read or not, owner told or not"
 
 # what happens, in order
-trigger   lab     "Lab result comes in"      at: 0,0  role: by email, on the lab's portal, or both
-step      print   "Put it on the list"       at: 1,0  by: nurse    ct: 4m?  role: finds it and checks it is the right animal
-step      there   "Remind until it's read"   at: 2,0  by: results  mode: deterministic  role: each evening, for any unread result on the list
-step      read    "Read the result"          at: 3,0  by: vet      wait: ~1d    ct: 5m   review: human  role: marks it fine or not; no text goes out before that
-gate      fine    "All fine?"                at: 4,0
-step      explain "Ring and explain"         at: 5,0  by: vet      wait: ~4h?   ct: 15m  role: at the end of the day
-step      send    "Send the good news"       at: 0,2  by: results  channel: text message  mode: deterministic  role: one fixed text; the vet picks the next visit
-gate      got     "Did it arrive?"           at: 1,2
-end       told    "Good news told"           at: 2,2  status: done
-end       known   "Result explained"         at: 5,1  status: done
-step      ring    "Ring with the good news"  at: 1,3  by: nurse    wait: ~0.5d  ct: 6m   role: only if the text does not arrive
+trigger   lab     "Lab result comes in"  role: by email, on the lab's portal, or both
+step      print   "Put it on the list"  by: nurse    ct: 4m?  role: finds it and checks it is the right animal
+step      there   "Remind until it's read"  by: results  mode: deterministic  role: each evening, for any unread result on the list
+step      read    "Read the result"  by: vet      wait: ~1d    ct: 5m   review: human  role: marks it fine or not; no text goes out before that
+gate      fine    "All fine?"
+step      explain "Ring and explain"  by: vet      wait: ~4h?   ct: 15m  role: at the end of the day
+step      send    "Send the good news"  by: results  channel: text message  mode: deterministic  role: one fixed text; the vet picks the next visit
+gate      got     "Did it arrive?"
+end       told    "Good news told"  status: done
+end       known   "Result explained"  status: done
+step      ring    "Ring with the good news"  by: nurse    wait: ~0.5d  ct: 6m   role: only if the text does not arrive
 
 # what they use
-knowledge rule    "What counts as fine"      at: 3,-1  role: in each vet's head, not written down
+knowledge rule    "What counts as fine"  role: in each vet's head, not written down
 
 # the way through
 lab starts print

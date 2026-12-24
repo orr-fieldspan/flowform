@@ -9,19 +9,19 @@ role      owner   "Owner"               initials: O
 role      office  "Office manager"      initials: M
 
 # what happens, in order
-trigger   ask     "Request comes in"    at: 0,0  role: phone, web form, WhatsApp
-step      visit   "Visit the garden"    at: 1,0  by: owner   wait: ~5d   ct: 90m   # "Usually within the week" / "An hour and a half, with the measuring"
-step      price   "Price the job"       at: 2,0  by: owner   wait: until sun  ct: 45m   # "It sits till Sunday" / "three quarters of an hour each"
-step      send    "Send the quote"      at: 3,0  by: office  channel: email        # nobody gave a time: "Depends if I can hear him over the radio"
-gate      reply   "What comes back?"    at: 4,0
-step      book    "Book a week"         at: 5,0  by: office
-end       won     "Job booked"          at: 6,0  status: done
-end       lost    "Customer says no"    at: 5,1  status: done
-end       silent  "Nobody follows up"   at: 4,1  status: dropped  role: nothing shows who has not answered   # "honestly I just forget about them"
+trigger   ask     "Request comes in"  role: phone, web form, WhatsApp
+step      visit   "Visit the garden"  by: owner   wait: ~5d   ct: 90m   # "Usually within the week" / "An hour and a half, with the measuring"
+step      price   "Price the job"  by: owner   wait: until sun  ct: 45m   # "It sits till Sunday" / "three quarters of an hour each"
+step      send    "Send the quote"  by: office  channel: email        # nobody gave a time: "Depends if I can hear him over the radio"
+gate      reply   "What comes back?"
+step      book    "Book a week"  by: office
+end       won     "Job booked"  status: done
+end       lost    "Customer says no"  status: done
+end       silent  "Nobody follows up"  status: dropped  role: nothing shows who has not answered   # "honestly I just forget about them"
 
 # what they use, under the step that uses it
-knowledge memory  "Owner's memory"      at: 2,1  role: what jobs like this one were charged
-store     sheet   "Quote spreadsheet"   at: 3,1  icon: table
+knowledge memory  "Owner's memory"  role: what jobs like this one were charged
+store     sheet   "Quote spreadsheet"  icon: table
 
 # the way through
 ask starts visit

@@ -11,17 +11,17 @@ role      lads    "Pickers and drivers"  initials: P
 role      office  "Office manager"       initials: O
 
 # what happens, in order: the night on the top row, the morning below
-trigger   ask     "Order comes in"       at: 0,0  role: "all evening and night: message, voice note, call"
-step      type    "Type in the order"    at: 1,0  by: night   wait: 4h?  ct: ~2m  role: replays voice notes; swaps stock, no time to ring   # "I start at three... done about half past five": 150 min for about 70. Wait is a guess: orders come "All evening, all night"
-step      pick    "Pick and load"        at: 2,0  by: lads    # "the lads pick off it and it goes on the van"
-gate      right   "Order right?"         at: 0,1
-end       good    "Order arrives right"  at: 1,1  status: done  role: some chefs first see a swap in the box   # "some of them find out when they open the box"
-step      fix     "Sort out the mistake" at: 1,2  by: office  ct: 25m  role: van goes back or a credit; owner, driver may help   # "Twenty-five minutes of somebody's morning each time"
-end       fixed   "Mistake put right"    at: 2,2  status: done
+trigger   ask     "Order comes in"  role: "all evening and night: message, voice note, call"
+step      type    "Type in the order"  by: night   wait: 4h?  ct: ~2m  role: replays voice notes; swaps stock, no time to ring   # "I start at three... done about half past five": 150 min for about 70. Wait is a guess: orders come "All evening, all night"
+step      pick    "Pick and load"  by: lads    # "the lads pick off it and it goes on the van"
+gate      right   "Order right?"
+end       good    "Order arrives right"  status: done  role: some chefs first see a swap in the box   # "some of them find out when they open the box"
+step      fix     "Sort out the mistake"  by: office  ct: 25m  role: van goes back or a credit; owner, driver may help   # "Twenty-five minutes of somebody's morning each time"
+end       fixed   "Mistake put right"  status: done
 
 # what they use
-knowledge usual   "Night manager's memory" at: 0.5,-1 role: each usual, what is in stock, what to swap
-system    orders  "Order system"           at: 1.5,-1  icon: table  role: its delivery notes feed the invoices
+knowledge usual   "Night manager's memory" role: each usual, what is in stock, what to swap
+system    orders  "Order system"  icon: table  role: its delivery notes feed the invoices
 
 # the way through
 ask starts type

@@ -19,22 +19,22 @@ agent     translator  "Translator"      runtime: script  instructions: setup/age
 agent     proof       "Translation reader"  runtime: script  goal: "all three languages say the same"  limits: "marks doubts, changes nothing"
 
 # what happens, in order
-trigger   lot         "Lot is in for the sale"     at: 0,0
-step      photo       "Photograph the lot"         at: 1,0  by: porter      ct: ~4m
-step      describe    "Describe the photo"         at: 2,0  by: describer   wait: ~16h  role: all of it in one night run
-step      write       "Write the entry"            at: 3,0  by: writer      role: never sees the photo
-step      compare     "Hold it against the photo"  at: 4,0  by: checker     role: photo, note and entry side by side
-step      read        "Read it, set the estimate"  at: 5,0  by: specialist  wait: ~4d  ct: 3m  review: human  role: the odd ones come first
-step      copy        "Copy into the catalogue"    at: 6,0  by: office      ct: 1m
-end       listed      "In the catalogue"           at: 6,1  status: done    role: now and then a seller takes one home
+trigger   lot         "Lot is in for the sale"
+step      photo       "Photograph the lot"  by: porter      ct: ~4m
+step      describe    "Describe the photo"  by: describer   wait: ~16h  role: all of it in one night run
+step      write       "Write the entry"  by: writer      role: never sees the photo
+step      compare     "Hold it against the photo"  by: checker     role: photo, note and entry side by side
+step      read        "Read it, set the estimate"  by: specialist  wait: ~4d  ct: 3m  review: human  role: the odd ones come first
+step      copy        "Copy into the catalogue"  by: office      ct: 1m
+end       listed      "In the catalogue"  status: done    role: now and then a seller takes one home
 
 # side by side with that
-step      note        "Write the note"             at: 1,1  by: specialist  ct: 2m
-step      translate   "Translate the entry"        at: 4,1  by: translator
-step      proofread   "Read all three together"    at: 5,1  by: proof       role: a doubtful one goes out in English only
+step      note        "Write the note"  by: specialist  ct: 2m
+step      translate   "Translate the entry"  by: translator
+step      proofread   "Read all three together"  by: proof       role: a doubtful one goes out in English only
 
 # what they use
-knowledge eye         "Specialist's eye"           at: 1,2  role: wood, age, maker, price
+knowledge eye         "Specialist's eye"  role: wood, age, maker, price
 
 # the way through
 lot starts photo

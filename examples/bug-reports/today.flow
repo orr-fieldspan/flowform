@@ -15,27 +15,27 @@ agent     judge    "Fix judge"         runtime: chat  goal: "only good fixes go 
 system    timer    "Scheduled release" icon: clock
 
 # what happens, in order: from the school to the cause
-trigger   report   "School reports a bug"    at: 0,0  role: email, sometimes a voice message
-step      ticket   "Write the ticket"        at: 1,0  by: support  ct: 10m   # "Ten minutes. More if it's the voice message."
-step      steer    "Paste it in and steer"   at: 2,0  by: lead     wait: ~1d  ct: ~20m  role: cannot walk away until it is done   # "It lies there about a day." / "maybe twenty minutes of me, per bug", for the whole chat
-step      find     "Find the cause"          at: 3,0  by: finder
-gate      repro    "Can it make it happen?"  at: 4,0
-end       stuck    "Stays on the list"       at: 5,0  status: dropped  role: nobody asks the school
+trigger   report   "School reports a bug"  role: email, sometimes a voice message
+step      ticket   "Write the ticket"  by: support  ct: 10m   # "Ten minutes. More if it's the voice message."
+step      steer    "Paste it in and steer"  by: lead     wait: ~1d  ct: ~20m  role: cannot walk away until it is done   # "It lies there about a day." / "maybe twenty minutes of me, per bug", for the whole chat
+step      find     "Find the cause"  by: finder
+gate      repro    "Can it make it happen?"
+end       stuck    "Stays on the list"  status: dropped  role: nobody asks the school
 
 # second row: from the fix back to the school
-step      fix      "Write the fix"           at: 0,2  by: writer
-step      test     "Write a test, run it"    at: 1,2  by: tester   # "The test always passes. It wrote the test."
-step      verdict  "Say if it is good"       at: 2,2  by: judge    role: judges its own work   # "now review your own work, be harsh" / "Always fine."
-step      merge    "Read and merge"          at: 3,2  by: lead     ct: 10m  review: human   # "Ten minutes."
-step      release  "Put it live"             at: 4,2  by: timer    wait: until thu   # "it goes out Thursdays" / "nobody presses anything"
-step      tell     "Tell the school"         at: 5,2  by: support  role: if it clicks who reported it   # "I tell them. If I remember."
-gate      gets     "What does the school get?" at: 6,2
-end       known    "Fixed, and they know"    at: 6,3  status: done
-end       unheard  "School never hears"      at: 5,3  status: dropped  role: some go back to paper
+step      fix      "Write the fix"  by: writer
+step      test     "Write a test, run it"  by: tester   # "The test always passes. It wrote the test."
+step      verdict  "Say if it is good"  by: judge    role: judges its own work   # "now review your own work, be harsh" / "Always fine."
+step      merge    "Read and merge"  by: lead     ct: 10m  review: human   # "Ten minutes."
+step      release  "Put it live"  by: timer    wait: until thu   # "it goes out Thursdays" / "nobody presses anything"
+step      tell     "Tell the school"  by: support  role: if it clicks who reported it   # "I tell them. If I remember."
+gate      gets     "What does the school get?"
+end       known    "Fixed, and they know"  status: done
+end       unheard  "School never hears"  status: dropped  role: some go back to paper
 
 # what they use
-store     tickets  "GitHub tickets"          at: 1,1
-knowledge memory   "Lead developer's memory" at: 2,1  role: what a ticket has to say
+store     tickets  "GitHub tickets"
+knowledge memory   "Lead developer's memory"  role: what a ticket has to say
 
 # the way through
 report starts ticket

@@ -8,17 +8,17 @@ source: call with the practice manager and the receptionist, 3 Nov 2026 (made up
 role      desk     "Receptionist"          initials: R
 
 # what happens, in order
-trigger   cancel   "Patient cancels"       at: 0,0  role: mostly phone or answering machine
-step      ring     "Ring round the list"   at: 1,0  by: desk  wait: 1h?  ct: ~25m  channel: phone  role: about six calls, between other desk jobs  # "It might be an hour before I get to it. Mondays it's longer" / "for one gap, the ringing round is about twenty-five minutes" / "About six."
-gate      taken    "Does someone take it?" at: 2,0
-end       empty    "Chair stays empty"     at: 3,0  status: dropped  role: most do not pick up, or cannot come
-step      rebook   "Rebook and cross off"  at: 1,2  by: desk  ct: ~2m  # "A couple of minutes."
-end       filled   "Chair filled"          at: 2,2  status: done
+trigger   cancel   "Patient cancels"  role: mostly phone or answering machine
+step      ring     "Ring round the list"  by: desk  wait: 1h?  ct: ~25m  channel: phone  role: about six calls, between other desk jobs  # "It might be an hour before I get to it. Mondays it's longer" / "for one gap, the ringing round is about twenty-five minutes" / "About six."
+gate      taken    "Does someone take it?"
+end       empty    "Chair stays empty"  status: dropped  role: most do not pick up, or cannot come
+step      rebook   "Rebook and cross off"  by: desk  ct: ~2m  # "A couple of minutes."
+end       filled   "Chair filled"  status: done
 
 # what they use
-store     pad      "Paper waiting list"    at: 1,1  role: a pad by the phone
-knowledge memory   "Receptionist's memory" at: 1,-1 role: who can come at short notice, and when
-system    booking  "Booking system"        at: 0,2  icon: table
+store     pad      "Paper waiting list"  role: a pad by the phone
+knowledge memory   "Receptionist's memory" role: who can come at short notice, and when
+system    booking  "Booking system"  icon: table
 
 # the way through
 cancel starts ring

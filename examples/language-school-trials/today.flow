@@ -10,23 +10,23 @@ role      desk     "Front desk"                   initials: FD
 role      teacher  "Teacher"                      initials: T  holders: 9   # "Nine."
 
 # what happens, in order
-trigger   ask      "Someone asks about a course"  at: 0,0  role: message, email, form, walk-in
-step      answer   "Answer the enquiry"           at: 1,0  by: desk     wait: ~4h?  ct: 6m    role: director covers days off  # "That's usually the same day" / "Maybe six minutes each"
-step      fix      "Find a trial slot"            at: 2,0  by: desk     wait: 2d    ct: 20m   role: asks teachers one by one  # "About two days before it's fixed" / "is twenty minutes, say"
-step      trial    "Give the trial"               at: 3,0  by: teacher  wait: 5d    ct: 45m   # "About five days after we've fixed it" / "It's forty-five minutes"
-gate      show     "Did they turn up?"            at: 4,0
-end       noshow   "No-show"                      at: 4,1  status: aside
-step      level    "Pass on the level"            at: 0,2  by: teacher  channel: corridor or sticky note   # "Sometimes it's a sticky note. Mostly it's the corridor."
-step      suggest  "Suggest a group"              at: 1,2  by: desk     wait: 2d    ct: 10m   # "about two days after the trial" / "Takes me ten minutes"
-gate      reply    "What comes back?"             at: 2,2
-step      enrol    "Add to the register"          at: 3,2  by: desk
-end       won      "Enrolled"                     at: 4,2  status: done
-end       lost     "Student says no"              at: 3,3  status: done     role: price, evening, moving away
-end       silent   "Gone quiet, not chased"       at: 2,3  status: dropped  role: one message, and then the next trials come in
+trigger   ask      "Someone asks about a course"  role: message, email, form, walk-in
+step      answer   "Answer the enquiry"  by: desk     wait: ~4h?  ct: 6m    role: director covers days off  # "That's usually the same day" / "Maybe six minutes each"
+step      fix      "Find a trial slot"  by: desk     wait: 2d    ct: 20m   role: asks teachers one by one  # "About two days before it's fixed" / "is twenty minutes, say"
+step      trial    "Give the trial"  by: teacher  wait: 5d    ct: 45m   # "About five days after we've fixed it" / "It's forty-five minutes"
+gate      show     "Did they turn up?"
+end       noshow   "No-show"  status: aside
+step      level    "Pass on the level"  by: teacher  channel: corridor or sticky note   # "Sometimes it's a sticky note. Mostly it's the corridor."
+step      suggest  "Suggest a group"  by: desk     wait: 2d    ct: 10m   # "about two days after the trial" / "Takes me ten minutes"
+gate      reply    "What comes back?"
+step      enrol    "Add to the register"  by: desk
+end       won      "Enrolled"  status: done
+end       lost     "Student says no"  status: done     role: price, evening, moving away
+end       silent   "Gone quiet, not chased"  status: dropped  role: one message, and then the next trials come in
 
 # what they use
-knowledge memory   "Front desk's memory"          at: 2,1  role: which teacher suits whom                  # "I just know" / "None of that's written down"
-store     sent     "Sent folder"                  at: 1,3  role: the only list of who was written to       # "My sent folder."
+knowledge memory   "Front desk's memory"  role: which teacher suits whom                  # "I just know" / "None of that's written down"
+store     sent     "Sent folder"  role: the only list of who was written to       # "My sent folder."
 
 # the way through
 ask     starts  answer

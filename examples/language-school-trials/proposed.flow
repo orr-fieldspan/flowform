@@ -12,26 +12,26 @@ external  client   "Student"                      initials: S
 system    reminder "Follow-up reminder"           icon: bolt  mode: deterministic
 
 # what happens, in order
-trigger   ask      "Someone asks about a course"  at: 0,0  role: message, email, form, walk-in
-step      answer   "Answer the enquiry"           at: 1,0  by: desk     wait: ~4h?  ct: 8m?   role: sends free times of fitting teachers
-step      pick     "Pick a trial time"            at: 2,0  by: client   wait: 1d?             role: or the desk books it for them
-step      fix      "Approve the teacher"          at: 3,0  by: desk     wait: ~4h?  ct: 3m?   review: human
-step      trial    "Give the trial"               at: 4,0  by: teacher  wait: 5d    ct: 45m
-gate      show     "Did they turn up?"            at: 5,0
-end       noshow   "No-show"                      at: 5,1  status: aside
-step      level    "Pass on the level"            at: 0,2  by: teacher  channel: corridor or sticky note
-step      suggest  "Suggest a group"              at: 1,2  by: desk     wait: 2d    ct: 10m
-gate      reply    "What comes back?"             at: 2,2
-step      enrol    "Add to the register"          at: 3,2  by: desk
-end       won      "Enrolled"                     at: 4,2  status: done
-end       lost     "Student says no"              at: 3,3  status: done     role: price, evening, moving away
-step      chase    "Ask once more"                at: 2,3  by: reminder wait: 4d?             role: one message; replies go to the desk
-end       silent   "Closed, no answer"            at: 2,4  status: aside
+trigger   ask      "Someone asks about a course"  role: message, email, form, walk-in
+step      answer   "Answer the enquiry"  by: desk     wait: ~4h?  ct: 8m?   role: sends free times of fitting teachers
+step      pick     "Pick a trial time"  by: client   wait: 1d?             role: or the desk books it for them
+step      fix      "Approve the teacher"  by: desk     wait: ~4h?  ct: 3m?   review: human
+step      trial    "Give the trial"  by: teacher  wait: 5d    ct: 45m
+gate      show     "Did they turn up?"
+end       noshow   "No-show"  status: aside
+step      level    "Pass on the level"  by: teacher  channel: corridor or sticky note
+step      suggest  "Suggest a group"  by: desk     wait: 2d    ct: 10m
+gate      reply    "What comes back?"
+step      enrol    "Add to the register"  by: desk
+end       won      "Enrolled"  status: done
+end       lost     "Student says no"  status: done     role: price, evening, moving away
+step      chase    "Ask once more"  by: reminder wait: 4d?             role: one message; replies go to the desk
+end       silent   "Closed, no answer"  status: aside
 
 # what they use
-system    booking  "Booking page"                 at: 2,1  role: free hours; reminds the day before  icon: clock  mode: deterministic
-knowledge memory   "Teacher fit notes"            at: 3,1  role: who suits whom, written down
-store     sent     "Sent folder"                  at: 1,3  role: the only list of who was written to
+system    booking  "Booking page"  role: free hours; reminds the day before  icon: clock  mode: deterministic
+knowledge memory   "Teacher fit notes"  role: who suits whom, written down
+store     sent     "Sent folder"  role: the only list of who was written to
 
 # the way through
 ask     starts  answer

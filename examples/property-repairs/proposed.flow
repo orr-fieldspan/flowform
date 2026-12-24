@@ -14,26 +14,26 @@ agent     helper     "Repair intake"            goal: "the coordinator never has
 system    auto       "Automatic message"        icon: bolt  mode: deterministic
 
 # what happens, in order: across the top, the landlord below
-trigger   report  "Tenant reports a repair"  at: 0,0  role: "WhatsApp, email, phone; emergencies handled apart"
-step      ask     "Ask for details"          at: 1,0  by: helper  role: "reads text and photo, asks what is missing"
-step      photo   "Send photo and details"   at: 2,0  by: tenant  wait: 1d
-gate      cost    "Over £200?"               at: 3,0
-step      write   "Email the landlord"       at: 3,1  by: coord   channel: email  role: "what it is, photo, likely cost"
-step      approve "Approve the cost"         at: 4,1  by: landlord  wait: ~3d  role: some need two reminders
+trigger   report  "Tenant reports a repair"  role: "WhatsApp, email, phone; emergencies handled apart"
+step      ask     "Ask for details"  by: helper  role: "reads text and photo, asks what is missing"
+step      photo   "Send photo and details"  by: tenant  wait: 1d
+gate      cost    "Over £200?"
+step      write   "Email the landlord"  by: coord   channel: email  role: "what it is, photo, likely cost"
+step      approve "Approve the cost"  by: landlord  wait: ~3d  role: some need two reminders
 
-step      book    "Book a contractor"        at: 4,0  by: coord   ct: ~18m?  role: reads the summary first   # 15m today, plus about 3m to read what the intake put together
-step      visit   "Visit and repair"         at: 5,0  by: contractor  wait: ~6d  role: "tenants see the status; invoice follows"
+step      book    "Book a contractor"  by: coord   ct: ~18m?  role: reads the summary first   # 15m today, plus about 3m to read what the intake put together
+step      visit   "Visit and repair"  by: contractor  wait: ~6d  role: "tenants see the status; invoice follows"
 
 # second row: how it ends
-step      check   "Ask if it's fixed"        at: 0,2  by: auto    wait: 1d?  channel: WhatsApp
-gate      again   "Still broken?"            at: 1,2
-end       fixed   "Taken as fixed"           at: 2,2  status: done   role: "tenant says so, or no reply"
-end       repeat  "Reopened with history"    at: 2,3  status: aside  role: same repair, not a new one
+step      check   "Ask if it's fixed"  by: auto    wait: 1d?  channel: WhatsApp
+gate      again   "Still broken?"
+end       fixed   "Taken as fixed"  status: done   role: "tenant says so, or no reply"
+end       repeat  "Reopened with history"  status: aside  role: same repair, not a new one
 
 # what they use
-store     chat    "Work WhatsApp"            at: 1,1  role: the real history    icon: chat
-knowledge memory  "Coordinator's memory"     at: 4,-1  role: "mostly in my head"
-store     sheet   "Shared repair list"       at: 2,1  role: every repair; tenants can look  icon: table
+store     chat    "Work WhatsApp"  role: the real history    icon: chat
+knowledge memory  "Coordinator's memory"  role: "mostly in my head"
+store     sheet   "Shared repair list"  role: every repair; tenants can look  icon: table
 
 # the way through
 report starts ask

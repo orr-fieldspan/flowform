@@ -25,24 +25,24 @@ external  customer "Customer"               initials: C
 external  carriers "Three carriers"         initials: 3
 
 # what happens, in order. First row: getting the rates
-trigger   ask      "Rate request comes in"  at: 0,0  role: all by email
-step      read     "Read the request"       at: 1,0  by: clerk     ct: 6m       role: says 'got it' the same day               # "six minutes to go through it properly"
-gate      full     "All there?"             at: 2,0
-step      details  "Send what's missing"    at: 2,1  by: customer  wait: 0.5d   role: asked for weight, ready date, pallets     # "half a day before they come back to me, because they have to go and ask their own warehouse"
-step      rates    "Ask three carriers"     at: 3,0  by: clerk     ct: ~12m     role: each wants it their own way               # "about twelve minutes, because each one wants it their own way"
-step      answer   "Send their rate"        at: 4,0  by: carriers  wait: ~1d    role: one of the three never does               # "About a day. Sometimes two. And one of the three never does."
+trigger   ask      "Rate request comes in"  role: all by email
+step      read     "Read the request"  by: clerk     ct: 6m       role: says 'got it' the same day               # "six minutes to go through it properly"
+gate      full     "All there?"
+step      details  "Send what's missing"  by: customer  wait: 0.5d   role: asked for weight, ready date, pallets     # "half a day before they come back to me, because they have to go and ask their own warehouse"
+step      rates    "Ask three carriers"  by: clerk     ct: ~12m     role: each wants it their own way               # "about twelve minutes, because each one wants it their own way"
+step      answer   "Send their rate"  by: carriers  wait: ~1d    role: one of the three never does               # "About a day. Sometimes two. And one of the three never does."
 
 # second row: making the quote, and what comes of it
-step      margin   "Set the margin"         at: 0,2  by: sales     wait: 0.5d?  role: the quote waits if they are out           # "if he's out seeing a customer it waits for him", "sometimes it sits a while". Worked back: "a day and a half, two days" in all, less the day at the carriers
-step      quote    "Build the quote"        at: 1,2  by: clerk     ct: 15m      role: in Excel, read twice before it goes      mark: quote out   # "Fifteen minutes", "No. I read it twice."
-gate      reply    "Do they book?"          at: 2,2
-end       won      "Shipment booked"        at: 3,2  status: done     role: they write back, or ring       # "They reply go ahead. Or they ring"
-end       lost     "Customer says no"       at: 3,3  status: done     role: too dear, gone elsewhere, cancelled                         # "Too expensive, or gone with someone else, or the shipment's cancelled"
-end       silent   "Nobody chases"          at: 2,3  status: dropped  role: nothing shows which ones are still open   # "Nobody chases. There's nothing that tells you which ones are still open."
+step      margin   "Set the margin"  by: sales     wait: 0.5d?  role: the quote waits if they are out           # "if he's out seeing a customer it waits for him", "sometimes it sits a while". Worked back: "a day and a half, two days" in all, less the day at the carriers
+step      quote    "Build the quote"  by: clerk     ct: 15m      role: in Excel, read twice before it goes      mark: quote out   # "Fifteen minutes", "No. I read it twice."
+gate      reply    "Do they book?"
+end       won      "Shipment booked"  status: done     role: they write back, or ring       # "They reply go ahead. Or they ring"
+end       lost     "Customer says no"  status: done     role: too dear, gone elsewhere, cancelled                         # "Too expensive, or gone with someone else, or the shipment's cancelled"
+end       silent   "Nobody chases"  status: dropped  role: nothing shows which ones are still open   # "Nobody chases. There's nothing that tells you which ones are still open."
 
 # what they use, under the step that uses it
-knowledge memory   "Sales lead's head"      at: 0,3  role: which customer gets which margin   # "It's written here. I'm pointing at my head"
-store     sent     "Sent folder"            at: 1,3  role: the only list of open quotes       # "It's just my sent folder"
+knowledge memory   "Sales lead's head"  role: which customer gets which margin   # "It's written here. I'm pointing at my head"
+store     sent     "Sent folder"  role: the only list of open quotes       # "It's just my sent folder"
 
 # the way through
 ask starts read

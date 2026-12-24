@@ -1,52 +1,40 @@
-# Where things stand
+# When a picture is hard to read
 
-`at: column,row`. Columns go right, rows go down. The main way is row 0. Half a column is fine to stand between two things; use whole rows, because smaller steps down get evened out.
+You write what happens, and the picture arranges itself. So it gets better by changing what you wrote, not by moving things about.
 
-**The habit that works every time:** write the path of the work first, one step to a column, and number the columns 0, 1, 2, 3 as you go. A reader should be able to run a finger along it from the start to the end and never have to jump. Then hang everything else below the step it belongs to.
+## How to read it, and how it is built
+- **One road**, from the start to the good ending: the first `end` in the file with `status: done`. A long road winds. The first row runs to the right, the second back to the left, the third to the right again.
+- **A number on every step**, in the order of the work. `4a` and `4b` stand on two ways out of one gate, or are done at the same time.
+- **A card on the road** is the one piece of work. Every step writes a line on it, and the words beside it are the ones on your arrow. A stack of cards is a wait: the longer the wait, the more cards.
+- **The width of the road** shows how many go there, once every arrow out of a gate has its share `p:`.
+- **The other ways out** of a gate go below the road. Tools, stores and knowledge stand beside the step that uses them, on thin lines.
+- **The bars under the picture** have one row for each way through, and its time.
 
-## One gate, several ways out
-The best outcome carries straight on. The next one drops to row 1, one column to the right. The one that goes nowhere drops straight down.
-```
-gate  reply   "What comes back?"    at: 5,0
-end   won     "Job booked"          at: 6,0  status: done
-end   lost    "Client says no"      at: 6,1  status: done
-end   silent  "Nobody follows up"   at: 5,1  status: dropped
-```
-A fourth way goes to row 2: `at: 6,2`.
+## What helps against what
+| You see | Change this |
+|---|---|
+| Small grey words, a page full of things | More than 18 things is too many. Leave out tools that do not matter to the story, two or three are enough. Join what one person does in one go. Or give one stretch a map of its own, see below |
+| Roads that wander or cross | Usually a gate too many, or two ends that mean the same. Join answers that lead to the same place |
+| More than six rows of bars | Two gates in a row multiply. Ask the second question only where it matters, or put a small difference into the step's average |
+| Words on words, or a road through words | One to three words on an arrow, two to four in a name. The rest goes into `role:`, or behind the line as a `note:` |
+| A name in three lines | "Check and approve the supplier's invoice" is "Approve the invoice" |
+| A long thin line across the picture | Two steps far apart use the same store. Draw the use that matters to the story |
+| The road ends at the wrong place | The good ending is not the first `done` end in the file. Move its line up |
+| All roads have the same width | A share is missing: `p:` on every arrow out of a gate, or `p: unknown` when nobody knows |
 
-## Two rows
-Any map that would be wider than seven columns needs this; a small one does not. The page is as wide as a laptop, so every column more makes every word smaller: six columns read well, seven is the most. Go back to column 0 and carry on below, best right after a gate, so that the second row is what happens after the yes. Leave row 1 free for the ends and stores that hang under the first row. When nothing hangs there, the second row can be row 1.
-```
-step  price  "Write the quote"      at: 3,0  by: owner   wait: 3d  ct: 1h
-gate  yes    "Do they say yes?"     at: 4,0
-end   lost   "Client says no"       at: 5,0  status: done
-end   silent "Nobody follows up"    at: 5,1  status: dropped
-
-step  order  "Order the units"      at: 0,2  by: office  ct: 30m
-step  make   "Make the units"       at: 1,2  by: maker   wait: 4w
-step  fit    "Fit the kitchen"      at: 2,2  by: fitters ct: 3d  people: 2
-end   done   "Kitchen fitted"       at: 3,2  status: done
-
-yes -> lost   "no"         p: 30%
-yes -> silent "no answer"  p: 30%
-yes -> order  "yes"        p: 40%
-```
-No gate in a good place? Break where the work changes hands. If a side way rejoins the main way there, break one step later, so that it rejoins in its own row. Stores of the second row go under it, in row 3.
-
-**Is the second row long too, with ways of its own that come back?** Fourteen steps in two rows can be read if nothing hangs under them. Three rows are the point where a map stops being read. Before you add a third, give one stretch its own map: a step with `drill: ./detail.flow`, best the stretch that one person does alone, or the one that only a few runs reach. The reader sees the whole on one screen and opens the detail when they want it.
-
-A new step in the first row, such as in a proposal? Shift what stands to its right by one column. If that makes eight, let the last thing of the first row start the second one. Only one or two steps too many? Let the last ones turn down the right-hand side: `at: 6,0`, then `at: 6,1`, then `at: 6,2`.
+## A long process: a map inside a step
+Up to 14 steps can be read if few things hang on them. Before it gets more, give one stretch a map of its own: a step with `drill: ./detail.flow`. Best is the stretch that one person does alone, or one that only a few of them reach. The reader sees the whole on one page, and opens the detail when they want it.
 
 ## A side way that comes back to the main way
-Put the side way in row 1 under the gate, and let it rejoin one column further on. When both sides below are taken, an end may stand above, in row -1. Nearly every follow-up has this shape, and no line crosses another:
+Nearly every follow-up has this shape:
 ```
-gate  reply   "What comes back?"   at: 4,0
-step  book    "Book a week"        at: 5,0   by: office
-end   won     "Job booked"         at: 6,0   status: done
-end   lost    "Client says no"     at: 5,-1  status: done
-step  chase   "Ask again, twice"   at: 4,1   by: reminder  wait: 1w?
-gate  now     "And now?"           at: 5,1
-end   closed  "Closed, no answer"  at: 6,1   status: aside
+gate  reply   "What comes back?"
+step  book    "Book a week"        by: office
+end   won     "Job booked"         status: done
+end   lost    "Client says no"     status: done
+step  chase   "Ask again, twice"   by: reminder  wait: 1w?
+gate  now     "And now?"
+end   closed  "Closed, no answer"  status: aside
 
 reply -> book   "yes"            p: 30%
 reply -> lost   "no"             p: 25%
@@ -58,24 +46,15 @@ now -> closed   "still nothing"  p: 95%?
 Is there another gate on the map already? Then keep this one out: put the reminder on the main way in front of "What comes back?", with `role: only if no answer, day 3 and day 7`. Leave its `wait:` out, because everybody passes there, also those who answered at once. The gate stays as it was, and "no answer" now leads to "Closed after two tries".
 
 ## Sent back to be done again
-No gate. The step that finds the fault points back, and the arrow curves over the main way.
+No gate. The step that finds the fault points back, and a dashed line shows it.
 ```
-step  cost   "Work out the cost"  at: 2,0  by: sales
-step  check  "Check the price"    at: 3,0  by: boss  review: human
+step  cost   "Work out the cost"  by: sales
+step  check  "Check the price"    by: boss  review: human
 
 cost -> check        "price"
 check back cost      "too low"   p: 25%
 ```
-When the second round has steps of its own, put them in the row below, in reading order, and let the last one rejoin the main way one column further on. If the main way turns down into the next row there, turn one step later.
+When the second round has steps of its own, write them as steps, and lead the last one back into the main way.
 
-## Tools and stores
-Row 1, same column as the step that uses them, so the line is short and straight. When two steps share one store, put it between them: `at: 2.5,1`. When a side way, a long arrow or the second row already runs below the step, put the store above: `at: 3,-1`. Draw only the tools that matter to the story, usually two or three.
-
-## When it does not fit
-- More than 7 columns: use two rows, join steps done by the same person in one sitting, or move a stretch into its own map with `drill:`.
-- More than 6 ways through: two gates in a row multiply. Ask the second question only where it matters, or put a small difference into the step's average.
-- Words on words: shorten the words on the arrow first. Then put the lower thing one whole row further down, or one column to the side.
-- A line through a thing: move that thing half a column, or let the side way start one column later.
-- Two things on one spot: the step stays, the store or the tool moves, to the other side of the row (`-1`) or half a column on.
-- Lines that cross each other: swap the two ends they lead to, or move the store above the row. `look` does not report these, so see for yourself.
-- A large empty area: something stands far away on its own. Bring it back, or give everything an `at:`.
+## The last resort: `at:`
+`at: column,row` puts a thing in a fixed place, such as `at: 2,0`. One of them switches the arranging off for the whole map, so it is all or nothing: the road on row 0, one column to a step, seven columns at most, everything else on whole rows below. It is rarely worth it, because the next change to the map means placing it all again.

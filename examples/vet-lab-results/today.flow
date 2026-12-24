@@ -9,21 +9,21 @@ role      nurse   "Head nurse"               initials: N
 role      vet     "Vet"                      initials: V  holders: 3   # "There are three of us"
 
 # what happens, in order. The lab's own time comes before the start: "That's them, not us."
-trigger   lab     "Lab result comes in"      at: 0,0  role: by email, on the lab's portal, or both
-step      print   "Print it for the vet"     at: 1,0  by: nurse  ct: 4m   role: finds it and checks it is the right animal   # "Four minutes a go, with finding it and checking"
-gate      there   "Goes missing?"            at: 2,0
-end       lost    "Lost under other papers"  at: 2,-1  status: dropped     role: some turn up days later   # "Now and then one turns up days later under other papers"
-step      read    "Read the result"          at: 3,0  by: vet    wait: ~1d    ct: 5m   role: 1 in 4 owners ring first, worried   # "about a day, usually" / "Five minutes" / "About one in four have rung us first"
-gate      fine    "All fine?"                at: 4,0
-step      explain "Ring and explain"         at: 5,0  by: vet    wait: ~4h?   ct: 15m  role: at the end of the day   # "Fifteen minutes"; the wait is our guess from "at the end of the day, when surgery's finished"
-step      ring    "Ring with the good news"  at: 0,2  by: nurse  wait: ~0.5d  ct: 6m   role: two tries on average   # "Half a day or so before somebody picks up" / "Six minutes, all in", read as both tries together
-end       told    "Good news told"           at: 1,2  status: done
-end       known   "Result explained"         at: 5,1  status: done
+trigger   lab     "Lab result comes in"  role: by email, on the lab's portal, or both
+step      print   "Print it for the vet"  by: nurse  ct: 4m   role: finds it and checks it is the right animal   # "Four minutes a go, with finding it and checking"
+gate      there   "Goes missing?"
+end       lost    "Lost under other papers"  status: dropped     role: some turn up days later   # "Now and then one turns up days later under other papers"
+step      read    "Read the result"  by: vet    wait: ~1d    ct: 5m   role: 1 in 4 owners ring first, worried   # "about a day, usually" / "Five minutes" / "About one in four have rung us first"
+gate      fine    "All fine?"
+step      explain "Ring and explain"  by: vet    wait: ~4h?   ct: 15m  role: at the end of the day   # "Fifteen minutes"; the wait is our guess from "at the end of the day, when surgery's finished"
+step      ring    "Ring with the good news"  by: nurse  wait: ~0.5d  ct: 6m   role: two tries on average   # "Half a day or so before somebody picks up" / "Six minutes, all in", read as both tries together
+end       told    "Good news told"  status: done
+end       known   "Result explained"  status: done
 
 # what they use, under the step that uses it
-store     results "Vets' trays"              at: 1,-1  role: on paper, one tray for each vet   # "there are three of us, so three trays. In theory."
-knowledge rule    "What counts as fine"      at: 3,-1  role: in each vet's head, not written down   # "It's in my head. The other two have their own heads."
-store     pile    "Pile by the phone"        at: 0,3  role: printouts with the call noted on them   # "Left message", the time, initials; "Then it goes in a pile by the phone"
+store     results "Vets' trays"  role: on paper, one tray for each vet   # "there are three of us, so three trays. In theory."
+knowledge rule    "What counts as fine"  role: in each vet's head, not written down   # "It's in my head. The other two have their own heads."
+store     pile    "Pile by the phone"  role: printouts with the call noted on them   # "Left message", the time, initials; "Then it goes in a pile by the phone"
 
 # the way through
 lab starts print

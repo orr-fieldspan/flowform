@@ -9,23 +9,23 @@ role      owner    "Owner"                   initials: O
 role      site     "Site manager"            initials: S
 
 # what happens, in order
-trigger   ask      "Customer wants more"     at: 0,0  role: "“while you're here...”"
-step      agree    "Say yes on site"         at: 1,0  by: site   ct: 5m       role: "no price, maybe a WhatsApp"        # "Takes me five minutes to look at it and agree"
-step      do       "Do the extra"            at: 2,0  by: site   ct: 1h 30m   role: "or one of the crew"              # "About an hour and a half on average"
-gate      noted    "Put on a slip?"          at: 3,0
-end       unbilled "Never billed"            at: 4,0  status: dropped  role: no slip, so nobody knows of it
-step      bring    "Take slips to office"    at: 0,2  by: site   wait: until fri  role: "Fridays; big ones told that day"  # "I bring the slips to the office on Fridays"
-step      price    "Price the extra"         at: 1,2  by: owner  ct: 10m                                              # "Ten minutes each"
-step      invoice  "Add to final bill"       at: 2,2  by: owner  wait: ~25d                                           # "About twenty-five days, from me pricing it to it landing with them"
-gate      argue    "Customer argues?"        at: 3,2
-end       paid     "Paid, no bother"         at: 4,2  status: done
-step      settle   "Settle the argument"     at: 3,3  by: owner  ct: 30m      role: "phone, then email"               # "Half an hour each. Phone, then the email"
-end       cut      "Argument closed"         at: 4,3  status: done   role: "mostly dropped or halved"                  # "Usually I drop it or I halve it"; "now and then an arguer pays the lot"
+trigger   ask      "Customer wants more"  role: "“while you're here...”"
+step      agree    "Say yes on site"  by: site   ct: 5m       role: "no price, maybe a WhatsApp"        # "Takes me five minutes to look at it and agree"
+step      do       "Do the extra"  by: site   ct: 1h 30m   role: "or one of the crew"              # "About an hour and a half on average"
+gate      noted    "Put on a slip?"
+end       unbilled "Never billed"  status: dropped  role: no slip, so nobody knows of it
+step      bring    "Take slips to office"  by: site   wait: until fri  role: "Fridays; big ones told that day"  # "I bring the slips to the office on Fridays"
+step      price    "Price the extra"  by: owner  ct: 10m                                              # "Ten minutes each"
+step      invoice  "Add to final bill"  by: owner  wait: ~25d                                           # "About twenty-five days, from me pricing it to it landing with them"
+gate      argue    "Customer argues?"
+end       paid     "Paid, no bother"  status: done
+step      settle   "Settle the argument"  by: owner  ct: 30m      role: "phone, then email"               # "Half an hour each. Phone, then the email"
+end       cut      "Argument closed"  status: done   role: "mostly dropped or halved"                  # "Usually I drop it or I halve it"; "now and then an arguer pays the lot"
 
 # what they use
-store     pad      "Slip pads"               at: 2,1  role: "two, paper, in the vans"
-knowledge memory   "Owner's memory"          at: 1,3  role: "what each extra costs"
-system    accounts "Accounts package"        at: 2,3  role: "on the office computer"
+store     pad      "Slip pads"  role: "two, paper, in the vans"
+knowledge memory   "Owner's memory"  role: "what each extra costs"
+system    accounts "Accounts package"  role: "on the office computer"
 
 # the way through
 ask starts agree

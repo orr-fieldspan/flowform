@@ -10,21 +10,21 @@ role      owner   "Owner"                     initials: O
 role      clean   "Cleaner"                   initials: C  holders: 45
 
 # what happens, in order
-trigger   ask     "Complaint comes in"        at: 0,0  role: "email, phone, or told to the cleaner and heard later"
-step      find    "Find who was on site"      at: 1,0  by: ops    ct: 10m               role: "longer when shifts have been swapped"   # "Ten minutes, that. More if somebody swapped and didn't tell me."
-step      visit   "Go and look"               at: 2,0  by: ops    wait: 2d    ct: 50m   role: "drive included; often nothing left to see"   # "Usually that's two days later" / "Fifty minutes by the time I've gone there, looked, come back."
-step      talk    "Talk to the cleaner"       at: 3,0  by: ops    ct: 15m               role: "some need a colleague to translate"   # "Quarter of an hour."
-step      redo    "Clean it again"            at: 0,2  by: clean  wait: 1d    ct: 1h    role: "usually the same cleaner"   # "Next evening. That's an hour of somebody's time."
-gate      money   "Money off asked?"          at: 1,2
-step      credit  "Decide on money off"       at: 1,3  by: owner  ct: ~20m              role: "looks back at what they have paid"   # "Twenty minutes, say."
-gate      told    "Anyone tell the client?"   at: 2,2
-end       closed  "Client told it's sorted"   at: 3,2  status: done
-end       unsaid  "Client never hears back"   at: 3,3  status: dropped  role: the job is done, and telling them is nobody's task
+trigger   ask     "Complaint comes in"  role: "email, phone, or told to the cleaner and heard later"
+step      find    "Find who was on site"  by: ops    ct: 10m               role: "longer when shifts have been swapped"   # "Ten minutes, that. More if somebody swapped and didn't tell me."
+step      visit   "Go and look"  by: ops    wait: 2d    ct: 50m   role: "drive included; often nothing left to see"   # "Usually that's two days later" / "Fifty minutes by the time I've gone there, looked, come back."
+step      talk    "Talk to the cleaner"  by: ops    ct: 15m               role: "some need a colleague to translate"   # "Quarter of an hour."
+step      redo    "Clean it again"  by: clean  wait: 1d    ct: 1h    role: "usually the same cleaner"   # "Next evening. That's an hour of somebody's time."
+gate      money   "Money off asked?"
+step      credit  "Decide on money off"  by: owner  ct: ~20m              role: "looks back at what they have paid"   # "Twenty minutes, say."
+gate      told    "Anyone tell the client?"
+end       closed  "Client told it's sorted"  status: done
+end       unsaid  "Client never hears back"  status: dropped  role: the job is done, and telling them is nobody's task
 
 # what they use, under the step that uses it
-store     rota    "Rota spreadsheet"          at: 1,1  icon: table
-knowledge memory  "Owner's memory"            at: 0,3  role: "how long with us, how often they complain"
-knowledge opmem   "Ops manager's memory"      at: 2,3  role: "what actually happened"
+store     rota    "Rota spreadsheet"  icon: table
+knowledge memory  "Owner's memory"  role: "how long with us, how often they complain"
+knowledge opmem   "Ops manager's memory"  role: "what actually happened"
 
 # the way through
 ask starts find

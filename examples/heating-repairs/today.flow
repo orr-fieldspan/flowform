@@ -12,25 +12,25 @@ external  client    "Customer"       initials: C
 external  merchant  "Parts merchant" initials: M
 
 # what happens, in order
-trigger   ring     "Breakdown call"       at: 0,0  role: boiler dead, leak
-step      book     "Book an engineer"     at: 1,0  by: office                ct: ~6.5m      channel: phone   # "six or seven minutes"
-step      visit    "Visit and repair"     at: 2,0  by: eng       wait: ~1d   ct: ~1h 15m   # "Next day, usually." / "About an hour and a quarter."
-gate      fixed    "Fixed first time?"    at: 3,0
-step      order    "Order the part"       at: 4,1  by: office                                               role: engineer rings it in
-step      deliver  "Deliver the part"     at: 5,1  by: merchant  wait: ~2d                                  role: customer rings to ask   # "It's about two days coming" / "They hear from me because they ring me."
-step      again    "Go back and fit it"   at: 6,1  by: eng                   ct: 45m   # "another three quarters of an hour"
+trigger   ring     "Breakdown call"  role: boiler dead, leak
+step      book     "Book an engineer"  by: office                ct: ~6.5m      channel: phone   # "six or seven minutes"
+step      visit    "Visit and repair"  by: eng       wait: ~1d   ct: ~1h 15m   # "Next day, usually." / "About an hour and a quarter."
+gate      fixed    "Fixed first time?"
+step      order    "Order the part"  by: office                                               role: engineer rings it in
+step      deliver  "Deliver the part"  by: merchant  wait: ~2d                                  role: customer rings to ask   # "It's about two days coming" / "They hear from me because they ring me."
+step      again    "Go back and fit it"  by: eng                   ct: 45m   # "another three quarters of an hour"
 
-step      sheet    "Hand in job sheet"    at: 4,0  by: eng       wait: ~5d                                  role: no sheet, no invoice   # "About five days after the work." covers sheet and invoice; "In the evening, or at the end of the week"
-step      invoice  "Make the invoice"     at: 0,2  by: office                ct: 10m   # "Ten minutes."
-step      pay      "Pay the invoice"      at: 1,2  by: client    wait: ~14d   # "Usually about two weeks."
-gate      late     "Needs chasing?"       at: 2,2
-end       paid     "Job paid"             at: 3,2  status: done
-step      chase    "Chase the payment"    at: 3,3  by: owner
+step      sheet    "Hand in job sheet"  by: eng       wait: ~5d                                  role: no sheet, no invoice   # "About five days after the work." covers sheet and invoice; "In the evening, or at the end of the week"
+step      invoice  "Make the invoice"  by: office                ct: 10m   # "Ten minutes."
+step      pay      "Pay the invoice"  by: client    wait: ~14d   # "Usually about two weeks."
+gate      late     "Needs chasing?"
+end       paid     "Job paid"  status: done
+step      chase    "Chase the payment"  by: owner
 
 # what they use, under the step that uses it
-knowledge head     "Dispatcher's memory"  at: 0,1  role: who suits which job
-store     board    "Pad and wall board"   at: 1,1  role: names and days  icon: table
-store     cabinet  "Filing cabinets"      at: 0,3  role: three, all paper  icon: doc
+knowledge head     "Dispatcher's memory"  role: who suits which job
+store     board    "Pad and wall board"  role: names and days  icon: table
+store     cabinet  "Filing cabinets"  role: three, all paper  icon: doc
 
 # the way through
 ring starts book

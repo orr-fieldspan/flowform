@@ -8,7 +8,7 @@ const { guess, share, volume, many, mins, fmt } = tool('time.js');
 const PEOPLE = ['person', 'role', 'external'];
 // words that admit a guess, in a comment behind a number that is not marked as one
 const ADMITS = /\b(guess|guessed|guessing|assum\w*|estimat\w*|made up|not said|nobody said|no idea|placeholder)\b/i;
-const MOST = { things: 18, columns: 7, ways: 6, name: 30, role: 70, arrow: 34 };
+const MOST = { things: 18, ways: 6, name: 30, role: 70, arrow: 34 };
 
 function lint(file) {
   const m = read(file, { tolerant: true }), { g, at, byId, R } = m, out = [], proposed = g.state === 'proposed';
@@ -50,9 +50,6 @@ function lint(file) {
   const made = l => [['step', 'step'], ['gate', 'gate'], ['end', 'end'], ['trigger', 'start']].map(([k, w]) => [l.filter(n => n.kind === k).length, w]).concat([[l.filter(n => !['step', 'gate', 'end', 'trigger'].includes(n.kind)).length, 'tool or person standing on it']]).filter(x => x[0]).map(([n, w]) => `${n} ${n === 1 ? w : w.startsWith('tool') ? 'tools and people standing on it' : w + 's'}`).join(', ');
   const drawn = g.nodes.filter(n => !((performs.has(n.id) || told.has(n.id)) && !touched.has(n.id)));
   if (drawn.length > MOST.things) say('look', 'title:', `${drawn.length} things on one picture is a lot to take in (${made(drawn)}); up to ${MOST.things} read well. Leave out tools that do not matter to the story, join steps that one person does in one go and ends that mean the same, or move the detail of a step into its own map with drill: ./detail.flow`);
-  const spot = n => { const v = String(n.a.at || '').split(',').map(Number); return v.length === 2 && v.every(isFinite) ? v : null; };
-  const placed = drawn.filter(spot), cols = placed.length ? Math.max(...placed.map(n => spot(n)[0])) - Math.min(...placed.map(n => spot(n)[0])) + 1 : 0;
-  if (cols > MOST.columns) say('look', 'title:', `the map is ${+cols.toFixed(1)} columns wide, so on the client's page its words get too small to read. Six read well, seven is the most. Carry on in a second row that starts at column 0 again, best right after a gate (references/layout.md, "Two rows")`);
   if (R.paths.length > MOST.ways) say('look', 'title:', `${R.paths.length} ways through this map, and each gets its own row of times. ${drawn.filter(n => n.kind === 'gate').length > 3 ? 'Keep the two or three gates that change the story; a fourth only where work gets lost that nothing else shows' : 'Join answers that lead to the same place and ends that mean the same'}. A small difference fits inside a step: if one in three needs 5 minutes more, that is 2 minutes on average`);
   for (const n of drawn) {
     if (n.name.length > MOST.name) say('look', n.id, `"${n.name}" is long for a picture; aim for 2 to 4 words and put the rest in role:`);
@@ -60,9 +57,8 @@ function lint(file) {
     if ((n.a.role || '').length > MOST.role) say('look', n.id, `role: on "${n.name}" is ${n.a.role.length} letters; keep it under 60 so that it stays readable`);
   }
   for (const l of g.links) if (l.label.length > MOST.arrow) say('look', keyOf(l), `"${l.label}" is long for an arrow; aim for 1 to 4 words`);
-  placed.forEach((n, i) => { const o = placed.slice(0, i).find(x => spot(x)[0] === spot(n)[0] && Math.abs(spot(x)[1] - spot(n)[1]) < .6 && spot(x)[1] !== spot(n)[1]); if (o) say('look', n.id, `"${n.name}" and "${o.name}" are less than a row apart, so one of them gets moved. Leave a whole row between things in the same column`); });
-  const loose = drawn.filter(n => !n.a.at && touched.has(n.id));
-  if (loose.length && loose.length < drawn.length) say('look', loose[0].id, `some things have at: and ${loose.map(n => `"${n.name}"`).join(', ')} ${loose.length > 1 ? 'do' : 'does'} not. Place all of them, or none`);
+  const placed = drawn.filter(n => n.a.at);
+  if (placed.length) say('look', placed[0].id, `${placed.length === drawn.length ? 'everything has' : `${placed.length} of ${drawn.length} things have`} a fixed place (at:), and one is enough to switch off the arranging for the whole map. Delete every at: and look at the picture again; it is nearly always better`);
 
   // ---- what the client will ask about first ----
   for (const n of drawn) if (n.kind === 'end' && n.a.status === 'dropped' && !n.a.role) say('look', n.id, `"${n.name}" does not say why work gets lost there. Put the reason in role:, in their words, such as role: nothing shows which ones are still open`);

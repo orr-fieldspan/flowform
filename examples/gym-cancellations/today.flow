@@ -10,23 +10,23 @@ role      desk    "Front desk staff"       initials: D  role: whoever is on
 role      lead    "Front desk lead"        initials: L
 
 # what happens, in order
-trigger   ask     "Member asks to cancel"  at: 0,0  role: by email, or at the desk
-step      take    "Take the request"       at: 1,0  by: desk  role: "why is not asked, a freeze is rarely offered"   # "nobody actually asks them"; "we rarely do". A clear email is taken as it is
-gate      mind    "Changes their mind?"    at: 2,0
-end       stays   "Member stays"           at: 3,0  status: aside
+trigger   ask     "Member asks to cancel"  role: by email, or at the desk
+step      take    "Take the request"  by: desk  role: "why is not asked, a freeze is rarely offered"   # "nobody actually asks them"; "we rarely do". A clear email is taken as it is
+gate      mind    "Changes their mind?"
+end       stays   "Member stays"  status: aside
 
-step      proc    "Process the cancellation" at: 0,2  by: lead  wait: until mon  ct: 7m  role: "leaving date counts from hand-in; some argue"   # "Mondays I go through the lot"; "seven minutes a head"
-step      stop    "Stop the payment"       at: 1,2  by: lead  wait: ~26.5d?  role: by hand, when the 30 days' notice ends   # "thirty days' notice" from hand-in, less the days before Monday
-gate      charged "Charged once more?"     at: 2,2
-end       gone    "Membership ends"        at: 3,2  status: done
-step      refund  "Call and refund"        at: 3,3  by: lead  ct: 15m  role: "when the member rings, upset"   # "the call and the refund together, fifteen minutes"
-end       refunded "Refunded, member gone" at: 4,3  status: done
+step      proc    "Process the cancellation"  by: lead  wait: until mon  ct: 7m  role: "leaving date counts from hand-in; some argue"   # "Mondays I go through the lot"; "seven minutes a head"
+step      stop    "Stop the payment"  by: lead  wait: ~26.5d?  role: by hand, when the 30 days' notice ends   # "thirty days' notice" from hand-in, less the days before Monday
+gate      charged "Charged once more?"
+end       gone    "Membership ends"  status: done
+step      refund  "Call and refund"  by: lead  ct: 15m  role: "when the member rings, upset"   # "the call and the refund together, fifteen minutes"
+end       refunded "Refunded, member gone"  status: done
 
 # what they use
-store     tray    "Tray and inbox"         at: 0,1  icon: doc    role: paper forms, emails
-store     list    "Stop list by the till"  at: 1,3  icon: doc    role: on paper, with dates
-system    booking "Booking system"         at: 0,3  icon: laptop
-system    pay     "Payment system"         at: 2,3  icon: cloud  role: not linked to booking
+store     tray    "Tray and inbox"  icon: doc    role: paper forms, emails
+store     list    "Stop list by the till"  icon: doc    role: on paper, with dates
+system    booking "Booking system"  icon: laptop
+system    pay     "Payment system"  icon: cloud  role: not linked to booking
 
 # the way through
 ask starts take

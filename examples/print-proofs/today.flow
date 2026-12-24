@@ -9,19 +9,19 @@ role      prepress "Prepress operator"       initials: P
 external  client   "Customer"                initials: C
 
 # what happens, in order
-trigger   file    "File arrives"             at: 0,0  role: from a customer
-step      check   "Check the file"           at: 1,0  by: prepress  wait: ~4h?  ct: ~12m   # "half a day before I get to it", read as half a working day; "twelve minutes, give or take"
-gate      wrong   "Anything wrong?"          at: 2,0
-gate      kind    "Can it be fixed?"         at: 3,0
-step      askpic  "Ask for a better picture" at: 4,0  by: prepress  channel: email
-step      newpic  "Send a new picture"       at: 3,1  by: client    role: some need chasing   # "some are straight back, some I have to chase"
-step      fix     "Fix the file"             at: 2,1  by: prepress  role: small faults
-step      proof   "Email a proof"            at: 0,2  by: prepress  ct: 8m   # "that's eight minutes"
-step      look    "Look at the proof"        at: 1,2  by: client    wait: ~1.5d   # "about a day and a half, typically"
-end       done    "Goes to the press"        at: 2,2  status: done  role: "2 or 3 a year: wrong after yes, shop reprints"   # "two or three a year, and each costs us a print run"
+trigger   file    "File arrives"  role: from a customer
+step      check   "Check the file"  by: prepress  wait: ~4h?  ct: ~12m   # "half a day before I get to it", read as half a working day; "twelve minutes, give or take"
+gate      wrong   "Anything wrong?"
+gate      kind    "Can it be fixed?"
+step      askpic  "Ask for a better picture"  by: prepress  channel: email
+step      newpic  "Send a new picture"  by: client    role: some need chasing   # "some are straight back, some I have to chase"
+step      fix     "Fix the file"  by: prepress  role: small faults
+step      proof   "Email a proof"  by: prepress  ct: 8m   # "that's eight minutes"
+step      look    "Look at the proof"  by: client    wait: ~1.5d   # "about a day and a half, typically"
+end       done    "Goes to the press"  status: done  role: "2 or 3 a year: wrong after yes, shop reprints"   # "two or three a year, and each costs us a print run"
 
 # what they use
-knowledge eye     "Prepress operator's eye"  at: 1,1  role: what will print badly
+knowledge eye     "Prepress operator's eye"  role: what will print badly
 
 # the way through
 file starts check

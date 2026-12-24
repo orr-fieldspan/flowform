@@ -9,23 +9,23 @@ source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est
 role      prepress "Prepress operator"       initials: P
 external  client   "Customer"                initials: C
 system    checker  "Upload check"            icon: check  mode: deterministic
-system    remind   "One reminder"            icon: clock  mode: deterministic  role: if a proof gets no answer  at: 1,3
+system    remind   "One reminder"            icon: clock  mode: deterministic  role: if a proof gets no answer
 
 # what happens, in order
-trigger   file    "File arrives"             at: 0,0  role: from a customer
-step      upload  "Warn at upload"           at: 0,1  by: checker   role: fix it or send anyway
-step      check   "Check the file"           at: 1,0  by: prepress  wait: ~4h?  ct: ~12m   # "half a day before I get to it", read as half a working day; "twelve minutes, give or take"
-gate      wrong   "Anything wrong?"          at: 2,0
-gate      kind    "Can it be fixed?"         at: 3,0
-step      askpic  "Ask for a better picture" at: 4,0  by: prepress  channel: email
-step      newpic  "Send a new picture"       at: 3,1  by: client    role: some need chasing   # "some are straight back, some I have to chase"
-step      fix     "Fix the file"             at: 2,1  by: prepress  role: small faults
-step      proof   "Email a proof"            at: 0,2  by: prepress  ct: 8m  role: with a tick list   # "that's eight minutes"
-step      look    "Look at the proof"        at: 1,2  by: client    wait: ~1d?    # target; today "about a day and a half"
-end       done    "Goes to the press"        at: 2,2  status: done  role: "2 or 3 a year: wrong after yes, shop reprints"   # "two or three a year, and each costs us a print run"
+trigger   file    "File arrives"  role: from a customer
+step      upload  "Warn at upload"  by: checker   role: fix it or send anyway
+step      check   "Check the file"  by: prepress  wait: ~4h?  ct: ~12m   # "half a day before I get to it", read as half a working day; "twelve minutes, give or take"
+gate      wrong   "Anything wrong?"
+gate      kind    "Can it be fixed?"
+step      askpic  "Ask for a better picture"  by: prepress  channel: email
+step      newpic  "Send a new picture"  by: client    role: some need chasing   # "some are straight back, some I have to chase"
+step      fix     "Fix the file"  by: prepress  role: small faults
+step      proof   "Email a proof"  by: prepress  ct: 8m  role: with a tick list   # "that's eight minutes"
+step      look    "Look at the proof"  by: client    wait: ~1d?    # target; today "about a day and a half"
+end       done    "Goes to the press"  status: done  role: "2 or 3 a year: wrong after yes, shop reprints"   # "two or three a year, and each costs us a print run"
 
 # what they use
-knowledge eye     "Print rules, written down" at: 1,1  role: from the prepress operator's eye
+knowledge eye     "Print rules, written down"  role: from the prepress operator's eye
 
 # the way through
 file starts upload

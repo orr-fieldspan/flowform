@@ -13,28 +13,28 @@ agent     helper   "Reply drafter"         goal: "a price range for every enquir
 system    remind   "Auto reminder"         icon: clock  mode: deterministic
 
 # what happens, in order: the first reply on the top row, from the price on below
-trigger   enq      "Enquiry arrives"       at: 0,0  role: web form to Gmail, or WhatsApp                      # "Mostly the form on the website"; "Some on WhatsApp"
-step      draft    "Draft a price range"   at: 1,0  by: helper
-step      ask      "Send range, questions" at: 2,0  by: office  ct: 5m?   review: human  role: checked on the phone; within the hour?   # "within the hour" is the founder's wish; "I'd like it on my phone"
-step      answer   "Send the details"      at: 3,0  by: client  wait: ~2d                                     # "about two days before people answer"
-step      chase1   "Remind them twice"     at: 4,0  by: remind  role: "if quiet: day 3? and 7?"
-gate      got      "Do they answer?"       at: 5,0
-step      price    "Write menu and price"  at: 0,2  by: owner   wait: ~4d  ct: 1h  role: at night; some ring on day 3; a third want a change   # "call it four days"; "an hour"; "I've had brides ring me on day three"; "A third of them want something changed"; "It's quick, mostly"
-step      chase2   "Follow up the price"   at: 1,2  by: remind  role: "if quiet: day 3? and 7?"
-gate      reply    "What comes back?"      at: 2,2
-step      taste    "Hold a tasting"        at: 3,2  by: owner   ct: 2h    role: for the serious ones          # "Two hours each, with the preparation"
-gate      happy    "Happy to book?"        at: 4,2
-step      deposit  "Send deposit invoice"  at: 5,2  by: office
-end       booked   "Date booked"           at: 6,2  status: done     role: theirs once the deposit is paid
-end       quiet1   "Closed, no answer"     at: 5,1  status: aside    role: after two reminders
-end       quiet2   "Closed after price"    at: 2,3  status: aside    role: after two reminders
-end       no       "Says no"               at: 3,3  status: done     role: too dear, or a friend does food
-end       after    "No booking"            at: 4,3  status: done
+trigger   enq      "Enquiry arrives"  role: web form to Gmail, or WhatsApp                      # "Mostly the form on the website"; "Some on WhatsApp"
+step      draft    "Draft a price range"  by: helper
+step      ask      "Send range, questions"  by: office  ct: 5m?   review: human  role: checked on the phone; within the hour?   # "within the hour" is the founder's wish; "I'd like it on my phone"
+step      answer   "Send the details"  by: client  wait: ~2d                                     # "about two days before people answer"
+step      chase1   "Remind them twice"  by: remind  role: "if quiet: day 3? and 7?"
+gate      got      "Do they answer?"
+step      price    "Write menu and price"  by: owner   wait: ~4d  ct: 1h  role: at night; some ring on day 3; a third want a change   # "call it four days"; "an hour"; "I've had brides ring me on day three"; "A third of them want something changed"; "It's quick, mostly"
+step      chase2   "Follow up the price"  by: remind  role: "if quiet: day 3? and 7?"
+gate      reply    "What comes back?"
+step      taste    "Hold a tasting"  by: owner   ct: 2h    role: for the serious ones          # "Two hours each, with the preparation"
+gate      happy    "Happy to book?"
+step      deposit  "Send deposit invoice"  by: office
+end       booked   "Date booked"  status: done     role: theirs once the deposit is paid
+end       quiet1   "Closed, no answer"  status: aside    role: after two reminders
+end       quiet2   "Closed after price"  status: aside    role: after two reminders
+end       no       "Says no"  status: done     role: too dear, or a friend does food
+end       after    "No booking"  status: done
 
 # what they use, under the step that uses it
-knowledge guide    "Price range list"      at: 1,1   role: written by the founder, by season
-knowledge costs    "Founder's memory"      at: 0,3   role: dish costs, season by season
-store     word     "Old Word quotes"       at: 1,3   icon: doc
+knowledge guide    "Price range list"   role: written by the founder, by season
+knowledge costs    "Founder's memory"   role: dish costs, season by season
+store     word     "Old Word quotes"   icon: doc
 
 # the way through
 enq starts draft

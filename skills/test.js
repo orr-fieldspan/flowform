@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Checks the kit itself: every example map is clean, and every snippet in the instructions can be read.
    node skills/test.js */
-const fs = require('fs'), path = require('path'), os = require('os');
+const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..'), kit = path.join(__dirname, 'flowform', 'scripts', 'kit');
 const { lint } = require(path.join(kit, 'lint.js')), { parse } = require('../tools/parse.js');
 const bad = [], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-'));
@@ -46,6 +46,11 @@ fs.writeFileSync(small, ['title: Fill a free hour', 'state: as-is', 'volume: Dri
 const m = read(small), page = dress('<style></style><main></main>', m), seen = lint(small).out.map(x => x.text).join('\n');
 is('a note is read, and what was said stays apart from it', m.notes.length === 2 && m.notes[0].key === 'offer' && m.at.offer.said === '"five minutes"' && m.asks.length === 1);
 is('the page shows notes with their step, and writes no tags of its own', /<b>Offer the hour\.<\/b> A test coming up goes first\./.test(page) && page.includes('eight &lt;of twelve&gt; are filled') && page.includes('How many do you try?'));
+const real = path.join(tmp, 'page.html'); spawnSync(process.execPath, [path.join(__dirname, '..', 'tools', 'cli.js'), 'book', small, real, '--with', small]);
+const whole = fs.existsSync(real) ? fs.readFileSync(real, 'utf8') : '';
+is('the sections below the picture find their place on the page that the tools write, and the tabs that show them', ['</style>', '</main>', 'id="tabs"', 'data-v="main"', 'data-v="proposed"', 'data-v="changes"'].every(x => whole.includes(x)) && dress(whole, m, m).split('class="more ').length === 3);
+const placed = path.join(tmp, 'placed.flow'); fs.writeFileSync(placed, fs.readFileSync(small, 'utf8').replace('gate taken "Taken?"', 'gate taken "Taken?" at: 2,0'));
+is('look points out a place that was set by hand', /1 of 5 things have a fixed place/.test(lint(placed).out.map(x => x.text).join('\n')));
 is('numbers counts what gets lost by the month', /Hour stays empty, dropped\s+67%, 35 a month/.test(table(m)));
 is('look asks why work gets lost', /"Hour stays empty" does not say why/.test(seen));
 is('the message asks what the author asks', /1\. How many do you try\?/.test(confirm(m)));

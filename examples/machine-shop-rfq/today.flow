@@ -14,21 +14,21 @@ role      office   "Office assistant"     initials: A
 external  supplier "Steel supplier"       initials: S
 
 # what happens, in order
-trigger   ask      "Drawing comes in"      at: 0,0  role: by email, asking for a price                  # "They send a drawing. By email."
-step      save     "Save the drawing"      at: 1,0  by: office    ct: 5m    role: folder with customer and date        # "That's five minutes"
-step      look     "Look at the drawing"   at: 2,0  by: owner     wait: ~4d role: evenings; customers ring to ask      # "Usually about four days before he gets to it"; "people ring me to ask where their price is". Its work is in the 35 minutes below
-gate      special  "What kind of job?"     at: 3,0
-step      steel    "Send the steel price"  at: 3,-1  by: supplier  wait: 2d  channel: email  role: asked with grade and bar size  # "Adds two days. On top."
-step      price    "Work out the price"    at: 4,0  by: owner     ct: ~35m                                             # "Thirty-five minutes. Give or take.", looking and thinking together
-step      offer    "Type up the offer"     at: 0,2  by: office    ct: 10m   channel: email  mark: Offer sent           # "attach, send. Ten minutes."
-gate      reply    "What comes back?"      at: 2,2
-end       won      "Becomes an order"      at: 3,2  status: done
-end       lost     "Customer says no"      at: 3,3  status: done
-end       silent   "Nobody rings them"     at: 2,3  status: dropped  role: they never answer                           # "I don't ring them. I keep meaning to."
+trigger   ask      "Drawing comes in"  role: by email, asking for a price                  # "They send a drawing. By email."
+step      save     "Save the drawing"  by: office    ct: 5m    role: folder with customer and date        # "That's five minutes"
+step      look     "Look at the drawing"  by: owner     wait: ~4d role: evenings; customers ring to ask      # "Usually about four days before he gets to it"; "people ring me to ask where their price is". Its work is in the 35 minutes below
+gate      special  "What kind of job?"
+step      steel    "Send the steel price"  by: supplier  wait: 2d  channel: email  role: asked with grade and bar size  # "Adds two days. On top."
+step      price    "Work out the price"  by: owner     ct: ~35m                                             # "Thirty-five minutes. Give or take.", looking and thinking together
+step      offer    "Type up the offer"  by: office    ct: 10m   channel: email  mark: Offer sent           # "attach, send. Ten minutes."
+gate      reply    "What comes back?"
+end       won      "Becomes an order"  status: done
+end       lost     "Customer says no"  status: done
+end       silent   "Nobody rings them"  status: dropped  role: they never answer                           # "I don't ring them. I keep meaning to."
 
 # what they use, under the step that uses it
-knowledge memory   "Owner's memory"        at: 4,1  role: run times, 26 years, not written down     # "Twenty-six years." "It's not written down anywhere."
-store     emails   "Old emails"            at: 5,1  role: searched by customer for the last price   # "I search by customer and scroll."
+knowledge memory   "Owner's memory"  role: run times, 26 years, not written down     # "Twenty-six years." "It's not written down anywhere."
+store     emails   "Old emails"  role: searched by customer for the last price   # "I search by customer and scroll."
 
 # the way through
 ask starts save

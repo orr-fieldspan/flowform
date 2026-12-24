@@ -16,20 +16,20 @@ agent     writer      "Entry writer"    runtime: script  instructions: setup/age
 agent     translator  "Translator"      runtime: script  instructions: setup/agents/translate.md       goal: "the same entry in French and German"    limits: "leaves names and sizes alone"
 
 # what happens, in order
-trigger   lot         "Lot is in for the sale"     at: 0,0
-step      photo       "Photograph the lot"         at: 1,0  by: porter      ct: ~4m   # "about four minutes a lot"
-step      describe    "Describe the photo"         at: 2,0  by: describer   wait: ~16h  role: all of it in one night run   # "I set it off before I go home. Overnight, it's done in the morning."
-step      write       "Write the entry"            at: 3,0  by: writer      role: never sees the photo   # "You will be given a description and a note"
-step      read        "Read it, set the estimate"  at: 4,0  by: specialist  wait: ~4d  ct: 3m  review: human   # "from landing to me reading it, about four days" / "The reading is three minutes"
-step      copy        "Copy into the catalogue"    at: 5,0  by: office      ct: 1m    # "A minute a lot."
-end       listed      "In the catalogue"           at: 6,0  status: done    role: now and then a seller takes one home
+trigger   lot         "Lot is in for the sale"
+step      photo       "Photograph the lot"  by: porter      ct: ~4m   # "about four minutes a lot"
+step      describe    "Describe the photo"  by: describer   wait: ~16h  role: all of it in one night run   # "I set it off before I go home. Overnight, it's done in the morning."
+step      write       "Write the entry"  by: writer      role: never sees the photo   # "You will be given a description and a note"
+step      read        "Read it, set the estimate"  by: specialist  wait: ~4d  ct: 3m  review: human   # "from landing to me reading it, about four days" / "The reading is three minutes"
+step      copy        "Copy into the catalogue"  by: office      ct: 1m    # "A minute a lot."
+end       listed      "In the catalogue"  status: done    role: now and then a seller takes one home
 
 # side by side with that
-step      note        "Write the note"             at: 1,1  by: specialist  ct: 2m   # "It's short. Two minutes each."
-step      translate   "Translate the entry"        at: 4,1  by: translator  role: nobody reads the result   # "Nobody. Nobody reads them."
+step      note        "Write the note"  by: specialist  ct: 2m   # "It's short. Two minutes each."
+step      translate   "Translate the entry"  by: translator  role: nobody reads the result   # "Nobody. Nobody reads them."
 
 # what they use
-knowledge eye         "Specialist's eye"           at: 1,2  role: wood, age, maker, price   # "she's the one who actually knows what things are"
+knowledge eye         "Specialist's eye"  role: wood, age, maker, price   # "she's the one who actually knows what things are"
 
 # the way through
 lot starts photo

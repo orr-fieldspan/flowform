@@ -11,26 +11,26 @@ external  landlord   "Landlord"                 initials: L
 external  contractor "Contractor"               initials: C
 
 # what happens, in order: across the top, the landlord below
-trigger   report  "Tenant reports a repair"  at: 0,0  role: "WhatsApp, email, phone; emergencies handled apart"
-step      ask     "Ask for details"          at: 1,0  by: coord   ct: ~8m   # "About eight minutes, my end"; looking up the flat is part of it
-step      photo   "Send photo and details"   at: 2,0  by: tenant  wait: 1d  # "I'm waiting a day for them to answer"
-gate      cost    "Over £200?"               at: 3,0
-step      write   "Email the landlord"       at: 3,1  by: coord   channel: email  role: "what it is, photo, likely cost"
+trigger   report  "Tenant reports a repair"  role: "WhatsApp, email, phone; emergencies handled apart"
+step      ask     "Ask for details"  by: coord   ct: ~8m   # "About eight minutes, my end"; looking up the flat is part of it
+step      photo   "Send photo and details"  by: tenant  wait: 1d  # "I'm waiting a day for them to answer"
+gate      cost    "Over £200?"
+step      write   "Email the landlord"  by: coord   channel: email  role: "what it is, photo, likely cost"
 # ask: roughly how long does one email to a landlord take you, reminders included?
-step      approve "Approve the cost"         at: 4,1  by: landlord  wait: ~3d  role: some need two reminders  # "About three days before I've got a yes" / "remind twice"
+step      approve "Approve the cost"  by: landlord  wait: ~3d  role: some need two reminders  # "About three days before I've got a yes" / "remind twice"
 
-step      book    "Book a contractor"        at: 4,0  by: coord   ct: ~15m  # "Fifteen minutes, say, ringing round"
-step      visit   "Visit and repair"         at: 5,0  by: contractor  wait: ~6d  role: "tenants ask for news; invoice follows"  # "Six days, roughly, after I've booked" / "any news?"
+step      book    "Book a contractor"  by: coord   ct: ~15m  # "Fifteen minutes, say, ringing round"
+step      visit   "Visit and repair"  by: contractor  wait: ~6d  role: "tenants ask for news; invoice follows"  # "Six days, roughly, after I've booked" / "any news?"
 
 # second row: how it ends
-gate      again   "Tenant writes again?"     at: 0,2
-end       fixed   "Taken as fixed"           at: 1,2  status: done     role: nobody checks
-end       repeat  "Back as a new repair"     at: 1,3  status: dropped  role: the old one was not fixed
+gate      again   "Tenant writes again?"
+end       fixed   "Taken as fixed"  status: done     role: nobody checks
+end       repeat  "Back as a new repair"  status: dropped  role: the old one was not fixed
 
 # what they use
-store     chat    "Work WhatsApp"            at: 1,1  role: the real history    icon: chat
-knowledge memory  "Coordinator's memory"     at: 4,-1  role: "mostly in my head"
-store     sheet   "Excel sheet"              at: 2,1  role: a line when remembered  icon: table
+store     chat    "Work WhatsApp"  role: the real history    icon: chat
+knowledge memory  "Coordinator's memory"  role: "mostly in my head"
+store     sheet   "Excel sheet"  role: a line when remembered  icon: table
 
 # the way through
 report starts ask

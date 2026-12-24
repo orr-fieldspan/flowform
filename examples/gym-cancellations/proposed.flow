@@ -12,25 +12,25 @@ role      lead    "Front desk lead"        initials: L
 system    timer   "Automatic stop"         icon: clock  mode: deterministic
 
 # what happens, in order
-trigger   ask     "Member asks to cancel"  at: 0,0  role: by email, or at the desk
+trigger   ask     "Member asks to cancel"  role: by email, or at the desk
 # change 1: the form and the reply to an email offer a freeze and ask why, so no talk is needed in a queue
-step      take    "Take the request"       at: 1,0  by: desk  role: "the form now offers a freeze and asks why"
-gate      mind    "Changes their mind?"    at: 2,0
-end       stays   "Member stays"           at: 3,0  status: aside
+step      take    "Take the request"  by: desk  role: "the form now offers a freeze and asks why"
+gate      mind    "Changes their mind?"
+end       stays   "Member stays"  status: aside
 
-step      proc    "Process the cancellation" at: 0,2  by: lead  wait: until mon  ct: 8m?  role: "also sets the date the payment stops"   # 7m today; about a minute more for the date
-step      stop    "Stop the payment"       at: 1,2  by: timer  wait: ~26.5d?  role: on the date set, after 30 days' notice
-gate      charged "Charged once more?"     at: 2,2
-end       gone    "Membership ends"        at: 3,2  status: done
-end       frozen  "Membership frozen"      at: 3,1  status: done   role: the desk sets it up
-step      refund  "Call and refund"        at: 3,3  by: lead  ct: 15m  role: "when the member rings, upset"  # "the call and the refund together, fifteen minutes"
-end       refunded "Refunded, member gone" at: 4,3  status: done
+step      proc    "Process the cancellation"  by: lead  wait: until mon  ct: 8m?  role: "also sets the date the payment stops"   # 7m today; about a minute more for the date
+step      stop    "Stop the payment"  by: timer  wait: ~26.5d?  role: on the date set, after 30 days' notice
+gate      charged "Charged once more?"
+end       gone    "Membership ends"  status: done
+end       frozen  "Membership frozen"  status: done   role: the desk sets it up
+step      refund  "Call and refund"  by: lead  ct: 15m  role: "when the member rings, upset"  # "the call and the refund together, fifteen minutes"
+end       refunded "Refunded, member gone"  status: done
 
 # what they use
-store     tray    "Tray and inbox"         at: 0,1  icon: doc    role: paper forms, emails
-system    reply   "Set email reply"        at: 1,1  icon: bolt   role: freeze offer, and why?   mode: deterministic
-system    booking "Booking system"         at: 0,3  icon: laptop
-system    pay     "Payment system"         at: 2,3  icon: cloud  role: not linked to booking
+store     tray    "Tray and inbox"  icon: doc    role: paper forms, emails
+system    reply   "Set email reply"  icon: bolt   role: freeze offer, and why?   mode: deterministic
+system    booking "Booking system"  icon: laptop
+system    pay     "Payment system"  icon: cloud  role: not linked to booking
 
 # the way through
 ask starts take

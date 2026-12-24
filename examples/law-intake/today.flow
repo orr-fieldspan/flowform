@@ -10,25 +10,25 @@ role      lawyer   "Lawyer"                initials: L  holders: 3   # "we're th
 external  client   "Enquirer"              initials: E
 
 # what happens, in order
-trigger   ask      "Enquiry comes in"      at: 0,0  role: "phone or email; January is the rush"
-step      take     "Take their details"    at: 1,0  by: intake  ct: ~15m  role: "Word form, then into a folder"                  # "about fifteen minutes"
-step      check    "Check for conflicts"   at: 2,0  by: intake  ct: 10m                   # "Ten minutes"; "Every one"
-gate      ours     "One for us?"           at: 3,0  role: "odd ones: ask a partner"
-step      refer    "Pass to another firm"  at: 4,0  by: intake  ct: 5m?  channel: email   # "Quick email, here's who to try"
-end       passed   "Sent elsewhere"        at: 5,0  status: aside
+trigger   ask      "Enquiry comes in"  role: "phone or email; January is the rush"
+step      take     "Take their details"  by: intake  ct: ~15m  role: "Word form, then into a folder"                  # "about fifteen minutes"
+step      check    "Check for conflicts"  by: intake  ct: 10m                   # "Ten minutes"; "Every one"
+gate      ours     "One for us?"  role: "odd ones: ask a partner"
+step      refer    "Pass to another firm"  by: intake  ct: 5m?  channel: email   # "Quick email, here's who to try"
+end       passed   "Sent elsewhere"  status: aside
 
-step      book     "Book the first talk"   at: 0,2  by: intake  channel: email            # "I'm emailing back and forth"
-step      talk     "Hold the first talk"   at: 1,2  by: lawyer  wait: ~4d  ct: 30m        # "About four days, usually" / "Half an hour"
-step      dictate  "Dictate the letter"    at: 2,2  by: lawyer  role: "after pretty much every talk"
-step      type     "Type and send it"      at: 3,2  by: intake  wait: ~2.5d?  ct: ~20m  channel: "email or post"  role: "post if not wanted in the house inbox"   # "sits two or three days" (partner: "It doesn't sit") / "about twenty minutes"
-step      think    "Sign and return"       at: 4,2  by: client
-gate      signed   "Signed?"               at: 5,2
-end       won      "Signed up"             at: 6,2  status: done
-end       silent   "Nobody rings them"     at: 6,3  status: dropped  role: "mostly they just go quiet"
+step      book     "Book the first talk"  by: intake  channel: email            # "I'm emailing back and forth"
+step      talk     "Hold the first talk"  by: lawyer  wait: ~4d  ct: 30m        # "About four days, usually" / "Half an hour"
+step      dictate  "Dictate the letter"  by: lawyer  role: "after pretty much every talk"
+step      type     "Type and send it"  by: intake  wait: ~2.5d?  ct: ~20m  channel: "email or post"  role: "post if not wanted in the house inbox"   # "sits two or three days" (partner: "It doesn't sit") / "about twenty minutes"
+step      think    "Sign and return"  by: client
+gate      signed   "Signed?"
+end       won      "Signed up"  status: done
+end       silent   "Nobody rings them"  status: dropped  role: "mostly they just go quiet"
 
 # what they use, under the step that uses it
-knowledge ear      "Partner's ear"         at: 0,1  role: "which cases are ours; not written down"
-store     list     "Old case list"         at: 2,1  icon: table  role: "Excel; added when a file opens"
+knowledge ear      "Partner's ear"  role: "which cases are ours; not written down"
+store     list     "Old case list"  icon: table  role: "Excel; added when a file opens"
 
 # the way through
 ask starts take

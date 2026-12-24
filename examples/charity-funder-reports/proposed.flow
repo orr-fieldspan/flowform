@@ -13,23 +13,23 @@ system    chaser   "Reminder"                 icon: clock
 agent     drafter  "Report drafter"           goal: "a full draft, every number from the register"  limits: "sends nothing, invents nothing, sees no child's name"
 
 # what happens, in order
-trigger   due      "Report date comes up"     at: 0,0  role: each funder, once a quarter   # "they each want one a quarter"; "March is grim"
-step      ask      "Ask the project leads"    at: 1,0  by: grants    ct: 30m   channel: email   # "Writing it, half an hour"
-step      gather   "Send the stories"         at: 2,0  by: leads    wait: ~6d?  role: numbers already in the register                 # target: half of today's ~12 days
-step      chase    "Chase what is missing"    at: 3,0  by: chaser               role: reminds leads; officer asks if still missing
-step      draft    "Draft the report"         at: 4,0  by: drafter
-step      write    "Finish the report"        at: 5,0  by: grants   ct: 8h?     review: human                                     # target: a day instead of "a day and a half"
+trigger   due      "Report date comes up"  role: each funder, once a quarter   # "they each want one a quarter"; "March is grim"
+step      ask      "Ask the project leads"  by: grants    ct: 30m   channel: email   # "Writing it, half an hour"
+step      gather   "Send the stories"  by: leads    wait: ~6d?  role: numbers already in the register                 # target: half of today's ~12 days
+step      chase    "Chase what is missing"  by: chaser               role: reminds leads; officer asks if still missing
+step      draft    "Draft the report"  by: drafter
+step      write    "Finish the report"  by: grants   ct: 8h?     review: human                                     # target: a day instead of "a day and a half"
 
-step      sign     "Read and sign"            at: 0,2  by: director  wait: ~4d  ct: 45m  review: human  role: true claims, no child identifiable   # "It's about four days it sits there" / "three quarters of an hour" / "not claiming anything we didn't do... no child can be picked out"
-step      send     "Send the report"          at: 1,2  by: grants    role: today, one in seven goes out late
-gate      reply    "Any questions back?"      at: 2,2
-end       done     "Report accepted"          at: 3,2  status: done
-step      answer   "Answer the questions"     at: 2,3  by: grants    ct: ~2h   role: mismatched numbers, budget lines   # "a couple of hours to answer, going back through everything"
+step      sign     "Read and sign"  by: director  wait: ~4d  ct: 45m  review: human  role: true claims, no child identifiable   # "It's about four days it sits there" / "three quarters of an hour" / "not claiming anything we didn't do... no child can be picked out"
+step      send     "Send the report"  by: grants    role: today, one in seven goes out late
+gate      reply    "Any questions back?"
+end       done     "Report accepted"  status: done
+step      answer   "Answer the questions"  by: grants    ct: ~2h   role: mismatched numbers, budget lines   # "a couple of hours to answer, going back through everything"
 
 # what they use
-system    cal      "Team calendar"            at: 1,1  icon: clock   role: report dates in red
-knowledge mind     "What each funder wants"   at: 2,1  role: written down, one page per funder
-store     register "Night register"           at: 4,1  icon: table  role: leads tick who came, on the night   # "ticks who came on the night, and it's just there"
+system    cal      "Team calendar"  icon: clock   role: report dates in red
+knowledge mind     "What each funder wants"  role: written down, one page per funder
+store     register "Night register"  icon: table  role: leads tick who came, on the night   # "ticks who came on the night, and it's just there"
 
 # the way through
 due starts ask

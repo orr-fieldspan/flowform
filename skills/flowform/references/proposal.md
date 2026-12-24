@@ -23,18 +23,18 @@ Leave alone what works, what people enjoy, and what customers come for.
 **Prepare, then sign.** The agent drafts, the person checks in a tenth of the time.
 ```
 agent quoter "Quote drafter"    goal: "a price the owner can stand behind"  limits: "sends nothing by itself"
-step  draft  "Draft the quote"  at: 2,0  by: quoter
-step  price  "Check the price"  at: 3,0  by: owner   wait: 1d?  ct: 10m?  review: human
+step  draft  "Draft the quote"  by: quoter
+step  price  "Check the price"  by: owner   wait: 1d?  ct: 10m?  review: human
 ```
 **Chase, then hand back.** Nobody is forgotten, and a person takes over when it matters.
 ```
 system chaser "Reminder"  icon: clock
-step   chase  "Ask again, twice"  at: 5,1  by: chaser  wait: 1w?  channel: email  role: the same two messages for everyone
+step   chase  "Ask again, twice"  by: chaser  wait: 1w?  channel: email  role: the same two messages for everyone
 ```
 That is a fixed rule, so it is a `system`. It becomes an `agent` when it has to understand the answers.
 **Sort at the door.** The agent reads what comes in, answers the plain ones, and passes on the rest with a summary.
 ```
-gate sorted "Can it answer?"  at: 2,0
+gate sorted "Can it answer?"
 sorted -> answer  "yes"              p: 60%?
 sorted -> person  "no, with a summary"  p: 40%?
 ```
@@ -56,9 +56,8 @@ sorted -> person  "no, with a summary"  p: 40%?
 - **Remove chores, not people.** Everybody who works there today keeps something that is theirs: usually the sign-off, or the cases a machine cannot do. If somebody really has no step left on this map, delete their line, and say when you hand over what they now have time for.
 
 ## Keep the comparison readable
-- Start from a copy of `today.flow`. Same id for the same thing, also when its name, its performer or its place changes: a paper list that becomes a shared sheet is still `list`.
+- Start from a copy of `today.flow`. Same id for the same thing, also when its name or its performer changes: a paper list that becomes a shared sheet is still `list`.
 - One gate more than today at most. A follow-up can do without its own gate; `layout.md`, "A side way that comes back to the main way", shows both shapes.
-- Move `at:` as little as you can. Adding one step in the middle shifts the rest of the row by one column.
 - Delete the `dropped` end only if those runs really get an answer now; lead them to where they go. Silent after a reminder or two is an `aside` end, such as "Closed after two tries". What still is a loss stays `dropped`, only rarer.
 - Following up takes time, so the ways that go through a reminder get longer, and with them the average. `numbers` says so when it happens; repeat it in your own words, because those runs just stopped before.
 - Look at the `-changes.png` that `look` saves. What is new carries a plus, what changed an equals sign, and what goes is struck through. If most of it is marked, you changed too much for one step: keep the two or three changes that answer what hurts most.

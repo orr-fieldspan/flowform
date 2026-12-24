@@ -10,30 +10,30 @@ role      advisor  "Service advisor"        initials: A
 role      mech     "Mechanic"               initials: M  holders: 4   # "Four lads on the tools"
 
 # what happens, in order: up to the answer, then on the second row what follows a yes
-trigger   arrive   "Car is dropped off"     at: 0,0  role: mostly first thing
-step      checkin  "Take in the car"        at: 1,0  by: advisor  ct: 5m                  role: key, fault, phone number    # "Five minutes"
-step      inspect  "Look and photograph"    at: 2,0  by: mech     wait: ~3h   ct: 42m?    role: on the lift or a road test  # the photo is a target of about 2 minutes more
-step      estimate "Write the estimate"     at: 3,0  by: advisor  ct: ~20m                role: parts and prices online     # "Twenty minutes. More if it's something French"
-step      call     "Send photo, get yes"    at: 4,0  by: advisor  wait: 3h?   ct: 7m?     role: ring if no tap, or if asked  channel: "link or phone"   # targets
-gate      reply    "Says yes?"              at: 5,0
-step      refit    "Bolt it back up"        at: 6,0  by: mech
+trigger   arrive   "Car is dropped off"  role: mostly first thing
+step      checkin  "Take in the car"  by: advisor  ct: 5m                  role: key, fault, phone number    # "Five minutes"
+step      inspect  "Look and photograph"  by: mech     wait: ~3h   ct: 42m?    role: on the lift or a road test  # the photo is a target of about 2 minutes more
+step      estimate "Write the estimate"  by: advisor  ct: ~20m                role: parts and prices online     # "Twenty minutes. More if it's something French"
+step      call     "Send photo, get yes"  by: advisor  wait: 3h?   ct: 7m?     role: ring if no tap, or if asked  channel: "link or phone"   # targets
+gate      reply    "Says yes?"
+step      refit    "Bolt it back up"  by: mech
 
-step      order    "Order the parts"        at: 0,2  by: advisor                          # "I order"
-step      repair   "Do the repair"          at: 1,2  by: mech     wait: ~16h  ct: 2h 30m  # "parts come next morning"; "two and a half"
-gate      more     "Finds something else?"  at: 2,2
-step      again    "Send the new photo"     at: 2,3  by: advisor  wait: 3h?   ct: 7m?     role: ring if no tap  channel: "link or phone"   # targets
-step      collect  "Hand the car back"      at: 3,2  by: advisor  ct: 10m                 role: ring or text, bill, key     # "Ten minutes"
-end       done     "Repaired and collected" at: 4,2  status: done
-end       declined "Leaves unrepaired"      at: 6,1  status: done
+step      order    "Order the parts"  by: advisor                          # "I order"
+step      repair   "Do the repair"  by: mech     wait: ~16h  ct: 2h 30m  # "parts come next morning"; "two and a half"
+gate      more     "Finds something else?"
+step      again    "Send the new photo"  by: advisor  wait: 3h?   ct: 7m?     role: ring if no tap  channel: "link or phone"   # targets
+step      collect  "Hand the car back"  by: advisor  ct: 10m                 role: ring or text, bill, key     # "Ten minutes"
+end       done     "Repaired and collected"  status: done
+end       declined "Leaves unrepaired"  status: done
 
 # what they use, under the step that uses it
-store     book     "The book"               at: 1,1  role: cars for whoever is free  icon: doc
-knowledge ear      "Noise list"             at: 2,1  role: the owner's ear, written down
-system    booking  "Booking system"         at: 3,1  icon: table
-store     sheet    "Job sheet"              at: 4,1  role: every yes, with its time   icon: doc
+store     book     "The book"  role: cars for whoever is free  icon: doc
+knowledge ear      "Noise list"  role: the owner's ear, written down
+system    booking  "Booking system"  icon: table
+store     sheet    "Job sheet"  role: every yes, with its time   icon: doc
 
 # new: fixed rules, not AI
-system    link     "Approve button"         at: 4,-1  role: photo and price on their phone  icon: check
+system    link     "Approve button"  role: photo and price on their phone  icon: check
 
 # the way through
 arrive starts checkin

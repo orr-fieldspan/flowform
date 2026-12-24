@@ -10,26 +10,26 @@ role      leads    "Project leads"            initials: L  holders: 5
 role      director "Director"                 initials: D
 
 # what happens, in order
-trigger   due      "Report date comes up"     at: 0,0  role: each funder, once a quarter   # "they each want one a quarter"; "March is grim"
-step      ask      "Ask the project leads"    at: 1,0  by: grants    ct: 30m   channel: email   # "Writing it, half an hour"
+trigger   due      "Report date comes up"  role: each funder, once a quarter   # "they each want one a quarter"; "March is grim"
+step      ask      "Ask the project leads"  by: grants    ct: 30m   channel: email   # "Writing it, half an hour"
 # ask: how many days before the report date do you write to the leads?
-step      gather   "Send numbers and stories" at: 2,0  by: leads     wait: ~12d  role: from memory, months later   # "It's about twelve days before I've got everything" / "trying to remember September in December"
+step      gather   "Send numbers and stories"  by: leads     wait: ~12d  role: from memory, months later   # "It's about twelve days before I've got everything" / "trying to remember September in December"
 # ask: how long does one lead need to find the numbers and write a story for one report?
 # ask: where do the leads keep their numbers until you ask: a register, a notebook, or nowhere?
-step      chase    "Chase what is missing"    at: 3,0  by: grants    ct: ~1h   role: two or three rounds of reminders   # "All in it's about an hour of chasing"; inside the same 12 days: "an hour of me. Twelve days of calendar"
-step      write    "Write the report"         at: 4,0  by: grants    ct: 12h   # "a day and a half" of "Work. Proper heads-down", so 1.5 x 8h
+step      chase    "Chase what is missing"  by: grants    ct: ~1h   role: two or three rounds of reminders   # "All in it's about an hour of chasing"; inside the same 12 days: "an hour of me. Twelve days of calendar"
+step      write    "Write the report"  by: grants    ct: 12h   # "a day and a half" of "Work. Proper heads-down", so 1.5 x 8h
 # ask: over how many days is the day and a half of writing spread?
 
-step      sign     "Read and sign"            at: 0,2  by: director  wait: ~4d  ct: 45m  review: human  role: true claims, no child identifiable   # "It's about four days it sits there" / "three quarters of an hour" / "not claiming anything we didn't do... no child can be picked out"
+step      sign     "Read and sign"  by: director  wait: ~4d  ct: 45m  review: human  role: true claims, no child identifiable   # "It's about four days it sits there" / "three quarters of an hour" / "not claiming anything we didn't do... no child can be picked out"
 # ask: how often does a report go back for a change before it is signed?
-step      send     "Send the report"          at: 1,2  by: grants    role: today, one in seven goes out late   # "One in seven's late. I've got the list"
-gate      reply    "Any questions back?"      at: 2,2
-end       done     "Report accepted"          at: 3,2  status: done
-step      answer   "Answer the questions"     at: 2,3  by: grants    ct: ~2h   role: mismatched numbers, budget lines   # "a couple of hours to answer, going back through everything"
+step      send     "Send the report"  by: grants    role: today, one in seven goes out late   # "One in seven's late. I've got the list"
+gate      reply    "Any questions back?"
+end       done     "Report accepted"  status: done
+step      answer   "Answer the questions"  by: grants    ct: ~2h   role: mismatched numbers, budget lines   # "a couple of hours to answer, going back through everything"
 
 # what they use
-system    cal      "Team calendar"            at: 1,1  icon: clock   role: report dates in red
-knowledge mind     "Grants officer's memory"  at: 2,1  role: what each funder wants to read   # "It's in my head"
+system    cal      "Team calendar"  icon: clock   role: report dates in red
+knowledge mind     "Grants officer's memory"  role: what each funder wants to read   # "It's in my head"
 
 # the way through
 due starts ask

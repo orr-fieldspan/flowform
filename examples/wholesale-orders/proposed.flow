@@ -12,19 +12,19 @@ role      office  "Office manager"       initials: O
 agent     drafter "Order drafter"        goal: "every message is an order the night manager can check"  limits: "flags doubts, never guesses a quantity"
 
 # what happens, in order: the night on the top row, the morning below
-trigger   ask     "Order comes in"       at: 0,0  role: "all evening and night: message, voice note, call"
-step      draft   "Draft the order"      at: 1,0  by: drafter
-step      type    "Check the draft"      at: 2,0  by: night   wait: 4h?  ct: 1m?  review: human  role: swaps as today; still types live calls   # target: about half of today's ~2m
-step      pick    "Pick and load"        at: 3,0  by: lads
-gate      right   "Order right?"         at: 0,1
-end       good    "Order arrives right"  at: 1,1  status: done
-step      fix     "Sort out the mistake" at: 1,2  by: office  ct: 25m  role: van goes back or a credit; owner, driver may help   # "Twenty-five minutes of somebody's morning each time"
-end       fixed   "Mistake put right"    at: 2,2  status: done
+trigger   ask     "Order comes in"  role: "all evening and night: message, voice note, call"
+step      draft   "Draft the order"  by: drafter
+step      type    "Check the draft"  by: night   wait: 4h?  ct: 1m?  review: human  role: swaps as today; still types live calls   # target: about half of today's ~2m
+step      pick    "Pick and load"  by: lads
+gate      right   "Order right?"
+end       good    "Order arrives right"  status: done
+step      fix     "Sort out the mistake"  by: office  ct: 25m  role: van goes back or a credit; owner, driver may help   # "Twenty-five minutes of somebody's morning each time"
+end       fixed   "Mistake put right"  status: done
 
 # what they use
-knowledge usual   "Written usuals"       at: 0.5,-1  role: a short list per customer
-system    orders  "Order system"         at: 2,-1  icon: table  role: its delivery notes feed the invoices
-system    notify  "Swap message"         at: 3,-1  icon: chat  mode: deterministic  role: tells the chef; no reply needed
+knowledge usual   "Written usuals"  role: a short list per customer
+system    orders  "Order system"  icon: table  role: its delivery notes feed the invoices
+system    notify  "Swap message"  icon: chat  mode: deterministic  role: tells the chef; no reply needed
 
 # the way through
 ask starts draft

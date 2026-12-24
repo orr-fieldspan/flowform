@@ -12,24 +12,24 @@ agent     writer    "Reply writer"     runtime: runner  model: claude-opus   ins
 agent     checker   "Reply checker"    runtime: runner  model: gemini-pro    instructions: setup/agents/reply-checker.md  goal: "no wrong fact and no wrong promise goes out"   limits: "says ok or back, never rewrites"
 
 # what happens, in order: what the program answers
-trigger   mail      "Customer email arrives"   at: 0,0
-step      sort      "Sort the email"           at: 1,0  by: sorter
-gate      kind      "Who can answer it?"       at: 2,0  role: "a person: sick, pets, threats, money back, unclear"   # sorter.md: "anyone ill, a pet that ate a plant, a threat, a lawyer, someone asking for money back. Also if you can't tell"
-step      draft     "Draft the answer"         at: 3,0  by: writer
-step      check     "Check the draft"          at: 4,0  by: checker  role: under two lines it is skipped
-gate      verdict   "Did it pass the check?"   at: 5,0
-end       sent      "Answered by the program"  at: 6,0  status: done  wait: 10m?   # "should be out within ten minutes" is the rule; nobody has measured it
-end       unread    "Sent without a check"     at: 6,1  status: done  wait: 10m?  role: the rule says every draft is checked
+trigger   mail      "Customer email arrives"
+step      sort      "Sort the email"  by: sorter
+gate      kind      "Who can answer it?"  role: "a person: sick, pets, threats, money back, unclear"   # sorter.md: "anyone ill, a pet that ate a plant, a threat, a lawyer, someone asking for money back. Also if you can't tell"
+step      draft     "Draft the answer"  by: writer
+step      check     "Check the draft"  by: checker  role: under two lines it is skipped
+gate      verdict   "Did it pass the check?"
+end       sent      "Answered by the program"  status: done  wait: 10m?   # "should be out within ten minutes" is the rule; nobody has measured it
+end       unread    "Sent without a check"  status: done  wait: 10m?  role: the rule says every draft is checked
 
 # second row: what lands with a person
-gate      seen      "Does anyone pick it up?"  at: 3,2  role: "folder for-a-person; nobody has it at weekends"   # "Nobody has that folder at the weekend"
-step      answer    "Answer it by hand"        at: 4,2  by: desk  wait: ~5h  ct: ~6m   # "about five hours before one of us gets to them" / "takes me about six minutes: read, check the order, write"
-end       byhand    "Answered by the desk"     at: 5,2  status: done
-end       never     "Never answered"           at: 3,3  status: dropped  role: each thought the other had the folder
+gate      seen      "Does anyone pick it up?"  role: "folder for-a-person; nobody has it at weekends"   # "Nobody has that folder at the weekend"
+step      answer    "Answer it by hand"  by: desk  wait: ~5h  ct: ~6m   # "about five hours before one of us gets to them" / "takes me about six minutes: read, check the order, write"
+end       byhand    "Answered by the desk"  status: done
+end       never     "Never answered"  status: dropped  role: each thought the other had the folder
 
 # what they use
-system    parcel    "Parcel lookup"            at: 3,1  icon: truck  role: only with an order number   # "No model in here."
-knowledge care      "Plant care pages"         at: 4,1
+system    parcel    "Parcel lookup"  icon: truck  role: only with an order number   # "No model in here."
+knowledge care      "Plant care pages"
 
 # the way through
 mail starts sort

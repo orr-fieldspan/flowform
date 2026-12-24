@@ -72,9 +72,9 @@ Names of people, keys, tokens and addresses in those files stay off the map.
 ## Shapes that work
 **Whoever makes it does not check it.** A checker that has read the reasoning agrees with it. Give the check to another agent that gets only the result, or to a person. The same runtime may do both, the same conversation may not, and another model sees other mistakes.
 ```
-step  fix      "Write the fix"  at: 2,0  by: writer
-step  review   "Review the fix" at: 3,0  by: critic    # gets the change, not the chat that led to it
-step  merge    "Merge it"       at: 4,0  by: lead      review: human
+step  fix      "Write the fix"  by: writer
+step  review   "Review the fix" by: critic    # gets the change, not the chat that led to it
+step  merge    "Merge it"       by: lead      review: human
 
 fix -> review        "change"
 review back fix      "misses a case"  p: 20%?  max: 3

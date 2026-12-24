@@ -13,22 +13,22 @@ agent     drafter  "Offer drafter"           goal: "an offer that needs one yes 
 system    timer    "Hold timer"              icon: clock  mode: deterministic
 
 # what happens, in order: first row up to the offer, second row is what comes after
-trigger   ask      "Group request comes in"  at: 0,0  role: cycling clubs, weddings, choirs
-step      check    "Check the rooms"         at: 1,0  by: office  ct: 10m
-step      draft    "Draft offer and price"   at: 2,0  by: drafter
-step      price    "Approve the price"       at: 3,0  by: owner   wait: 1d?  review: human  role: says yes, or names another   # only a yes is needed; today "One or two days"
-step      offer    "Check and send it"       at: 4,0  by: office  ct: 10m?  mark: "Offer is out"   # today 25m to write it from scratch
-step      think    "Think it over"           at: 0,2  by: group   wait: ~10d
-step      remind   "Send a reminder"         at: 1,2  by: timer   channel: email  role: only if no answer, before the date
-gate      reply    "What comes back?"        at: 2,2
-end       won      "Offer signed"            at: 3,2  status: done     role: mostly by email, then a normal booking   # "Email, mostly" / "a booking like any other"
-end       lost     "Group says no"           at: 3,3  status: done     role: too expensive, or found something else
-step      hold     "End the hold"            at: 1,3  by: timer   role: on the date in the offer   # "The hold should end by itself"
-end       freed    "Rooms free again"        at: 0,3  status: aside    role: if they ring later, we look again   # "Then they ring the next day and we see if we still have it"
+trigger   ask      "Group request comes in"  role: cycling clubs, weddings, choirs
+step      check    "Check the rooms"  by: office  ct: 10m
+step      draft    "Draft offer and price"  by: drafter
+step      price    "Approve the price"  by: owner   wait: 1d?  review: human  role: says yes, or names another   # only a yes is needed; today "One or two days"
+step      offer    "Check and send it"  by: office  ct: 10m?  mark: "Offer is out"   # today 25m to write it from scratch
+step      think    "Think it over"  by: group   wait: ~10d
+step      remind   "Send a reminder"  by: timer   channel: email  role: only if no answer, before the date
+gate      reply    "What comes back?"
+end       won      "Offer signed"  status: done     role: mostly by email, then a normal booking   # "Email, mostly" / "a booking like any other"
+end       lost     "Group says no"  status: done     role: too expensive, or found something else
+step      hold     "End the hold"  by: timer   role: on the date in the offer   # "The hold should end by itself"
+end       freed    "Rooms free again"  status: aside    role: if they ring later, we look again   # "Then they ring the next day and we see if we still have it"
 
 # what they use
-knowledge head     "Price sheet"             at: 2,1  role: weekend, nights, meals, been here before
-system    booking  "Booking system"          at: 1,1
+knowledge head     "Price sheet"  role: weekend, nights, meals, been here before
+system    booking  "Booking system"
 
 # the way through
 ask starts check

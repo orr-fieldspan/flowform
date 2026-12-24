@@ -10,20 +10,20 @@ role      office  "Office manager"      initials: M
 agent     drafter "Quote drafter"       goal: "a price the owner can stand behind"  limits: "sends nothing by itself"
 system    chaser  "Reminder"            icon: clock
 
-trigger   ask     "Request comes in"    at: 0,0  role: phone, web form, WhatsApp
-step      visit   "Visit the garden"    at: 1,0  by: owner   wait: ~5d   ct: 90m
-step      draft   "Draft the quote"     at: 2,0  by: drafter
-step      price   "Check and send"      at: 3,0  by: owner   wait: 4h?   ct: 10m?  review: human  channel: email
-gate      reply   "What comes back?"    at: 4,0
-step      book    "Book a week"         at: 5,0  by: office
-end       won     "Job booked"          at: 6,0  status: done
-end       lost    "Customer says no"    at: 5,-1 status: done
-step      chase   "Ask again, twice"    at: 4,1  by: chaser  wait: 7d?   channel: WhatsApp   role: the same two messages for everyone
-gate      now     "And now?"            at: 5,1
-end       closed  "Closed, no answer"   at: 6,1  status: aside
+trigger   ask     "Request comes in"  role: phone, web form, WhatsApp
+step      visit   "Visit the garden"  by: owner   wait: ~5d   ct: 90m
+step      draft   "Draft the quote"  by: drafter
+step      price   "Check and send"  by: owner   wait: 4h?   ct: 10m?  review: human  channel: email
+gate      reply   "What comes back?"
+step      book    "Book a week"  by: office
+end       won     "Job booked"  status: done
+end       lost    "Customer says no" status: done
+step      chase   "Ask again, twice"  by: chaser  wait: 7d?   channel: WhatsApp   role: the same two messages for everyone
+gate      now     "And now?"
+end       closed  "Closed, no answer"  status: aside
 
-knowledge memory  "Past jobs"           at: 2,1  role: each job, its price and what it really cost
-store     sheet   "Quote spreadsheet"   at: 3,1  icon: table
+knowledge memory  "Past jobs"  role: each job, its price and what it really cost
+store     sheet   "Quote spreadsheet"  icon: table
 
 ask starts visit
 visit -> draft        "sizes, photos"

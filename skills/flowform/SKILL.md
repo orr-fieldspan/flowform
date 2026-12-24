@@ -65,25 +65,25 @@ volume: Landscaper, 2 crews. ~40 requests a month
 unit: request
 source: call with the owner and the office manager, 3 Dec 2026
 
-# who does the work. No at: here, they are drawn on their steps
+# who does the work. They are drawn on their steps
 role      owner   "Owner"               initials: O
 role      office  "Office manager"      initials: M
 external  client  "Homeowner"           initials: H
 
 # what happens, in order
-trigger   ask     "Request comes in"    at: 0,0  role: phone, web form, WhatsApp
-step      visit   "Visit the garden"    at: 1,0  by: owner   wait: 5d  ct: 90m   # "usually within the week" / "an hour and a half, with the measuring"
-step      price   "Price the job"       at: 2,0  by: owner   wait: 3d  ct: 45m   # "it sits till Sunday, then three quarters of an hour each"
-step      send    "Send the quote"      at: 3,0  by: office  ct: 5m?   channel: email
-step      think   "Think it over"       at: 4,0  by: client  wait: 4d?
-gate      reply   "What comes back?"    at: 5,0
-end       won     "Job booked"          at: 6,0  status: done
-end       lost    "Client says no"      at: 6,1  status: done
-end       silent  "Nobody follows up"   at: 5,1  status: dropped  role: nothing shows who has not answered
+trigger   ask     "Request comes in"    role: phone, web form, WhatsApp
+step      visit   "Visit the garden"    by: owner   wait: 5d  ct: 90m   # "usually within the week" / "an hour and a half, with the measuring"
+step      price   "Price the job"       by: owner   wait: 3d  ct: 45m   # "it sits till Sunday, then three quarters of an hour each"
+step      send    "Send the quote"      by: office  ct: 5m?   channel: email
+step      think   "Think it over"       by: client  wait: 4d?
+gate      reply   "What comes back?"
+end       won     "Job booked"          status: done
+end       lost    "Client says no"      status: done
+end       silent  "Nobody follows up"   status: dropped  role: nothing shows who has not answered
 
-# what they use, under the step that uses it
-knowledge memory  "Owner's memory"      at: 2,1  role: what jobs like this really cost
-store     sheet   "Quote spreadsheet"   at: 3,1  icon: table
+# what they use
+knowledge memory  "Owner's memory"      role: what jobs like this really cost
+store     sheet   "Quote spreadsheet"   icon: table
 
 # the way through
 ask starts visit
@@ -170,25 +170,16 @@ agent   checker  "Quote checker"  runtime: claude_code  model: Gemini 3 Pro  goa
 
 `goal:` is what is true when the job is done, `limits:` what it never does alone. What runs it and which model it uses are facts about it: `runtime:`, `model:`. Leave them out while nobody has decided. Whoever makes something does not check it. More in `references/agents.md`.
 
-## Where things stand
+## The picture arranges itself
 
-`at: column,row`. The main way runs along row 0, one column each. The other ways out of a gate go below: row 1 under the gate or to its right, then row 2. Tools and stores go in row 1 under the step that uses them. Use whole rows. Give `at:` to everything on the picture, or to nothing: a process with no gates looks fine without it.
+Write what happens, in the order in which it happens, and the picture follows: one road from the start to the good ending, a number on each step, a card on the road that fills in as the work goes along, the other ways out below it, and each tool beside the step that uses it. A long road winds: the second row runs back from right to left. **Place nothing yourself.** A single `at:` switches the arranging off for the whole map.
 
-**Six columns read well, seven is the most,** because the page shrinks a wider map until nobody can read it. Most processes need more, so carry on below. Start again at column 0, best right after a gate, so that the second row is "what happens after the yes":
-
-```
-row 0:  ask 0,0    visit 1,0   price 2,0    send 3,0    reply 4,0   lost 5,0
-row 1:             photos 1,1  memory 2,1               silent 4,1
-row 2:  book 0,2   plant 1,2   invoice 2,2  paid 3,2
-```
-
-That and other patterns are in `references/layout.md`.
+So when a picture is hard to read, change the words or the map: fewer things, shorter names, one gate less. `references/layout.md` says what helps against what.
 
 **Before you show it,** open the picture and check:
 - **Tell the story from the picture alone,** like somebody who never heard the call: what comes in, what it becomes, who has it, where it waits, how it ends. If you can start another agent, give it nothing but the picture and ask for that story. What it gets wrong, the client will too.
-- Does any line run through a thing, or words sit on words? Move things until not.
-- Is anything floating with no line? Is there a big empty area?
-- Can you read the grey words without zooming in? If not, use a second row.
+- Do words sit on words, or does a road run through them? Shorten them, or put their second half in `role:` or a `note:`.
+- Is anything floating with no line?
 - More than 18 things drawn (steps, gates, ends and tools together), or more than 6 ways through? Drop a gate, or take a step's detail into its own map with `drill:`.
 - Would the owner recognise the words?
 
@@ -196,7 +187,7 @@ That and other patterns are in `references/layout.md`.
 
 Copy `today.flow` to `proposed.flow`, set `state: proposed` and add `baseline: ./today.flow`. **Keep the id of everything that stays,** even when its name changes, or the comparison shows it as removed and added.
 
-- **Change two or three things and leave the rest alone.** Same order, same names, same places, and at most one gate more than today. If the owner has to learn a new process to read it, they say no. Start from what hurts and what gets dropped, not from what AI can do.
+- **Change two or three things and leave the rest alone.** Same order, same names, and at most one gate more than today. If the owner has to learn a new process to read it, they say no. Start from what hurts and what gets dropped, not from what AI can do.
 - Every `agent` is one job with a `goal:` and `limits:` in plain words, short enough to read on the picture.
 - Where a mistake costs money, trust or safety, a person signs off: `review: human` on that person's step.
 - If an agent does something, show where the cases go that it cannot do. They still happen. Everybody who works there today keeps something that is theirs, usually the sign-off or the exceptions.

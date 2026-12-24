@@ -8,25 +8,25 @@ source: call with the care coordinator and the manager, 19 Nov 2026 (made up)
 role      coord    "Care coordinator"          initials: C
 
 # what happens, in order
-trigger   sick     "Carer rings in sick"       at: 0,0  role: the on-call phone, mostly before 7am          # "Mostly before seven, aye"
-step      call     "Take the call, check rota" at: 1,0  by: coord  ct: 8m    role: tablet and insulin visits filled first   # "That's three minutes" + "Five minutes, that"; "those get filled first"
-step      ring     "Ring round for cover"      at: 2,0  by: coord  ct: ~35m  role: about nine calls, one after another      # "About nine before I've got it all filled", "Call it thirty-five minutes"
-gate      found    "Anyone found in time?"     at: 3,0
+trigger   sick     "Carer rings in sick"  role: the on-call phone, mostly before 7am          # "Mostly before seven, aye"
+step      call     "Take the call, check rota"  by: coord  ct: 8m    role: tablet and insulin visits filled first   # "That's three minutes" + "Five minutes, that"; "those get filled first"
+step      ring     "Ring round for cover"  by: coord  ct: ~35m  role: about nine calls, one after another      # "About nine before I've got it all filled", "Call it thirty-five minutes"
+gate      found    "Anyone found in time?"
 
-step      swap     "Change rota, ring client"  at: 4,0  by: coord  ct: 10m                                  # "That's ten minutes, the pair of them"
-end       covered  "Visits covered"            at: 5,0  status: done
+step      swap     "Change rota, ring client"  by: coord  ct: 10m                                  # "That's ten minutes, the pair of them"
+end       covered  "Visits covered"  status: done
 
 # second row: when nobody says yes in time
-gate      safe     "Safe to miss?"             at: 0,2                                                      # "one that can safely go without"
-step      family   "Ring the family"           at: 1,3  by: coord                                           # no time given: "it's missed, and I ring the family"
-step      drive    "Drive to the client"       at: 1,2  by: coord  role: if the car is there that day       # no time given: "Then I go", "Depends if I've got the car"
-end       drove    "Coordinator covers it"     at: 2,2  status: done
-end       missed   "Visit missed, family told" at: 2,3  status: dropped  role: talked over at the weekly meeting   # "At the weekly meeting", "Not unless a family rings me direct"
+gate      safe     "Safe to miss?"                                                      # "one that can safely go without"
+step      family   "Ring the family"  by: coord                                           # no time given: "it's missed, and I ring the family"
+step      drive    "Drive to the client"  by: coord  role: if the car is there that day       # no time given: "Then I go", "Depends if I've got the car"
+end       drove    "Coordinator covers it"  status: done
+end       missed   "Visit missed, family told"  status: dropped  role: talked over at the weekly meeting   # "At the weekly meeting", "Not unless a family rings me direct"
 
 
 # what they use
-store     book     "Rota"                      at: 1,-1  icon: table  role: on the laptop    # "Then I get the laptop open and look at the rota"
-knowledge memory   "Coordinator's memory"      at: 2,-1  role: who says yes, who pairs well, who needs a known face   # "It's in here", "Some of it's in the care notes"
+store     book     "Rota"  icon: table  role: on the laptop    # "Then I get the laptop open and look at the rota"
+knowledge memory   "Coordinator's memory"  role: who says yes, who pairs well, who needs a known face   # "It's in here", "Some of it's in the care notes"
 
 # the way through
 sick starts call

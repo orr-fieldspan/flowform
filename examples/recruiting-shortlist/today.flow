@@ -16,24 +16,24 @@ role      recruiter  "Recruiter"           initials: R
 external  people     "Applicants"          initials: A
 
 # what happens, in order. Top row: getting the CVs
-trigger   ask     "Client asks for people" at: 0,0  role: by email                                             # "the email says 'drivers'"
-step      call    "Ring the client"        at: 1,0  by: owner      ct: 30m                                    # "Half an hour on the phone, that."
-step      ad      "Write the ad"           at: 2,0  by: recruiter  ct: 45m                                    # "Three quarters of an hour."
-step      apply   "Send in CVs"            at: 3,0  by: people     wait: ~5d  channel: job site or WhatsApp   # "About five days before I've got enough CVs"
-step      read    "Read the CVs"           at: 4,0  by: recruiter  ct: 3m  times: 60  role: half have no licence   # "Three minutes each", "Sixty or so"; "half of them have no licence at all"
+trigger   ask     "Client asks for people"  role: by email                                             # "the email says 'drivers'"
+step      call    "Ring the client"  by: owner      ct: 30m                                    # "Half an hour on the phone, that."
+step      ad      "Write the ad"  by: recruiter  ct: 45m                                    # "Three quarters of an hour."
+step      apply   "Send in CVs"  by: people     wait: ~5d  channel: job site or WhatsApp   # "About five days before I've got enough CVs"
+step      read    "Read the CVs"  by: recruiter  ct: 3m  times: 60  role: half have no licence   # "Three minutes each", "Sixty or so"; "half of them have no licence at all"
 
 # second row: finding the five
-gate      wanted  "Still wanted?"          at: 0,1
-step      ring    "Ring twelve people"     at: 1,1  by: recruiter  wait: ~4d  ct: 3h   role: nobody picks up; client asks for news   # "spread over about four days"; "quarter of an hour" x "I pick twelve"; client: "Any news?"
-step      write   "Write up the five"      at: 2,1  by: recruiter  ct: 50m                                    # "ten minutes apiece" x "Five go on the list"
-step      send    "Read again and send"    at: 3,1  by: recruiter  wait: ~1d  channel: email                  # "Usually the next day." How long the reading takes was not said
-end       sent    "Five names sent"        at: 4,1  status: done
-end       cancel  "Client cancels"         at: 0,2  status: aside  role: can come at any point                # "Whenever. No pattern I've noticed"
+gate      wanted  "Still wanted?"
+step      ring    "Ring twelve people"  by: recruiter  wait: ~4d  ct: 3h   role: nobody picks up; client asks for news   # "spread over about four days"; "quarter of an hour" x "I pick twelve"; client: "Any news?"
+step      write   "Write up the five"  by: recruiter  ct: 50m                                    # "ten minutes apiece" x "Five go on the list"
+step      send    "Read again and send"  by: recruiter  wait: ~1d  channel: email                  # "Usually the next day." How long the reading takes was not said
+end       sent    "Five names sent"  status: done
+end       cancel  "Client cancels"  status: aside  role: can come at any point                # "Whenever. No pattern I've noticed"
 
 # what they use, under the step that uses it
-store     cvs     "Folder per client"      at: 4,-1 role: CVs from the inbox and WhatsApp  icon: table   # "I drag them into a folder per client"
-knowledge ear     "Recruiter's ear"        at: 1,2  role: hears who will turn up                              # "I hear it on the phone. Can't explain it."
-store     list    "Call list in Excel"     at: 2,2  role: green yes, orange ring again  icon: table   # "Green for yes, orange for ring again."
+store     cvs     "Folder per client" role: CVs from the inbox and WhatsApp  icon: table   # "I drag them into a folder per client"
+knowledge ear     "Recruiter's ear"  role: hears who will turn up                              # "I hear it on the phone. Can't explain it."
+store     list    "Call list in Excel"  role: green yes, orange ring again  icon: table   # "Green for yes, orange for ring again."
 
 # the way through
 ask starts call
