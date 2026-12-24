@@ -30,7 +30,7 @@ function createTeam(app) {
   }
   // everybody in a group lights up on the map
   function light(k, key) {
-    const g = shares(jobs, k).find(g => g.key === key); if (!g) return; const id = `team:${k}:${key}`; if (S.beat === id) { S.beat = null; app.marks(); show(); return; } if (S.sel) app.select(null, { quiet: true });
+    const g = shares(jobs, k).find(g => g.key === key); if (!g) return; const id = `team:${k}:${key}`; if (S.beat === id) { S.beat = null; app.marks(); show(); return; } by = k; if (S.sel) app.select(null, { quiet: true });
     const seen = [...new Set(g.jobs.flatMap(j => j.nodes))].filter(n => stage.spot(n)); if (!seen.length) return; S.beat = id; S.lit = { nodes: seen, dim: true }; if (!wide() && S.sheet !== 'half') app.sheet('half'); app.marks(); stage.reveal(seen, { force: true, near: .4, far: 1, ms: 650 }); if (S.tab === 'team') show();
   }
   el.addEventListener('click', e => { const b = pressed(e, 'by'), g = pressed(e, 'group'), j = pressed(e, 'job'); if (b) { by = b; if (S.beat) { S.beat = null; app.marks(); } show(); } else if (g != null) light(by, g); else if (j) app.select({ node: j }); });
