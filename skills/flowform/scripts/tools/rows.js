@@ -1,9 +1,9 @@
-// One time row for each way through the map, drawn on the clock: the longest chain of steps as one bar, what is done beside it in
-// lanes below, and what is done again as one pale piece behind the steps that it repeats. Under the bar stand the steps with the
-// times that their tiles have. With a run from before the change every row has two bars, before and after.
-const { byId, linkKey } = require('./parse.js'), { fmt, labour, pct, many } = require('./time.js'), { n1, contrast } = require('./solid.js');
+// One time row for each way through the map: the road of the map pulled straight, as long as its time. Whoever works stands where
+// that time falls, the empty stretches are waiting, what is done at the same time runs on roads of its own below, and what is done
+// again is one pale piece behind the steps that it repeats. With a run from before the change every row has two roads.
+const { byId, linkKey } = require('./parse.js'), { fmt, labour, pct, many } = require('./time.js'), { n1, contrast, mix } = require('./solid.js');
 const { piece } = require('./pieces.js'), { text, width, wrap } = require('./type.js'), { rows: named, spot } = require('./diff.js');
-const { face, hue, plank, pill, pillW, hatch, badge, bead, beadW, glyph, show, often, span, MARKED } = require('./nodes.js');
+const { face, hue, pill, pillW, hatch, glyph, show, MARKED } = require('./nodes.js');
 const EDGE = 32, mute = 'var(--mute)', narrow = W => W < 700; // a narrow page puts below each other what a wide one puts side by side
 const beside = p => p.work > p.total - p.wait + .5; // more work than fits on the clock, because some of it is done side by side
 const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '');
@@ -50,20 +50,20 @@ function rounds(way, by, run) {
   let out = [];
   for (const b of way ? way.backs : []) {
     const near = (id, a, z) => { const seen = new Set([id]); for (const x of seen) for (const s of way.segments) if (s[a] === x) seen.add(s[z]); return seen; }, behind = near(b.from, 'to', 'from');
-    const r = { on: new Set([...near(b.to, 'from', 'to')].filter(x => behind.has(x))), odds: [odds(b)].filter(Boolean) }, same = out.filter(o => [...o.on].some(x => r.on.has(x)));
-    out = [...out.filter(o => !same.includes(o)), { on: new Set([...same.flatMap(o => [...o.on]), ...r.on]), odds: [...same.flatMap(o => o.odds), ...r.odds] }];
+    const r = { on: new Set([...near(b.to, 'from', 'to')].filter(x => behind.has(x))), backs: [{ to: b.to, odds: odds(b) }] }, same = out.filter(o => [...o.on].some(x => r.on.has(x)));
+    out = [...out.filter(o => !same.includes(o)), { on: new Set([...same.flatMap(o => [...o.on]), ...r.on]), backs: [...same.flatMap(o => o.backs), ...r.backs] }];
   }
   return out;
 }
 // { list: one entry for each step, main: its pieces in one chain, lanes: what is done meanwhile, total }. A piece is { r, v: minutes,
-// at: minutes after the start, wait }, or for what is done again { again: the steps, v, at }.
+// full: before a lane was cut at the end, at: minutes after the start, wait }, or for what is done again { again: the steps, v, at }.
 function clock(p, loops) {
   const list = named(p).map(([id, q]) => {
     // work has waits of its own inside a map that stands behind a step; what the step itself waits comes before it
     const loop = loops.find(o => o.on.has(spot(q))), once = n => (!loop ? 1 : n > 1 ? 1 / n : n < 1 ? 0 : 1), inside = q.inside > 0 && q.inside < q.wait - 1e-6 ? q.inside * once(q.turns) : 0, wait = q.wait * once(q.turns) - inside, ct = q.ct * once(q.times);
     return { id, q, loop, wait, ct, inside, long: wait + ct + inside, more: q.wait + q.ct - wait - ct - inside };
   }), chain = list.filter(r => !r.q.meanwhile), main = [], lanes = []; let t = 0;
-  const lay = (to, r, at) => { for (const [v, wait] of r.q.waitAfter ? [[r.ct], [r.wait, 1]] : [[r.wait, 1], [r.ct], [r.inside, 1]]) if (v > 1e-9) { to.push({ r, v, at, wait }); at += v; } return at; };
+  const lay = (to, r, at) => { for (const [v, wait] of r.q.waitAfter ? [[r.ct], [r.wait, 1]] : [[r.wait, 1], [r.ct], [r.inside, 1]]) if (v > 1e-9) { to.push({ r, v, full: v, at, wait }); at += v; } return at; };
   chain.forEach((r, i) => {
     r.at = t; t = lay(main, r, t); if (!r.loop || chain.slice(i + 1).some(o => o.loop === r.loop)) return;
     const again = chain.filter(o => o.loop === r.loop && o.more > 1e-9), v = again.reduce((s, o) => s + o.more, 0); if (v > 1e-9) { r.loop.last = r; r.loop.v = v; main.push({ again, loop: r.loop, v, at: t }); t += v; }
@@ -80,117 +80,134 @@ function clock(p, loops) {
 // piece has to be, `most` how wide all may be together. Returns { at: minute -> x, w, wider: some pieces had to grow }.
 function scale(c, px, most, least) {
   const all = [...c.main, ...c.lanes.flat()], r6 = v => Math.round(v * 1e6) / 1e6, cuts = [...new Set([0, c.total, ...all.flatMap(a => [a.at, a.at + a.v])].map(r6))].sort((a, b) => a - b), steps = cuts.slice(1).map((v, i) => v - cuts[i]);
-  const some = Math.min(1, most * .5 / (all.reduce((t, a) => t + least(a), 0) || 1)), need = steps.map((d, i) => Math.max(0, ...all.filter(a => a.at < cuts[i] + d / 2 && a.at + a.v > cuts[i] + d / 2).map(a => least(a) * some * d / a.v)));
+  const some = Math.min(1, most * .6 / (all.reduce((t, a) => t + least(a), 0) || 1)), need = steps.map((d, i) => Math.max(0, ...all.filter(a => a.at < cuts[i] + d / 2 && a.at + a.v > cuts[i] + d / 2).map(a => least(a) * some * d / a.v)));
   let w = steps.map((d, i) => Math.max(d * px, need[i])); const sum = l => l.reduce((t, v) => t + v, 0), over = sum(w) - most, slack = w.map((v, i) => v - need[i]);
   if (over > 0) w = sum(slack) >= over ? w.map((v, i) => v - slack[i] * over / sum(slack)) : w.map(v => v * most / sum(w));
   const at = m => { let x = 0; m = r6(m); for (let i = 0; i < w.length; i++) { if (m >= cuts[i + 1]) x += w[i]; else return x + w[i] * Math.max(0, m - cuts[i]) / steps[i]; } return x; };
   return { at, w: sum(w), wider: steps.some((d, i) => need[i] > d * px + 1) };
 }
 
-const MINI = { person: .29, role: .29, external: .29, agent: .27, supervisor: .27, system: .25, store: .3, knowledge: .3, model: .25, item: .27 };
-const HIGH = 15, LANE = 18; // a bar, and from one bar to the lane below it
-function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, on = {}, status: S = {}, way, old }, was) {
+// how large whoever stands on the road is drawn, and how much of them lies in front of their foot
+const MINI = { person: [.35, 5], role: [.35, 5], external: [.35, 5], agent: [.33, 0], supervisor: [.33, 0], system: [.3, 4], store: [.36, 5], knowledge: [.36, 7], model: [.3, 7], item: [.33, 2] };
+const HIGH = 16, SIDE = 3.6, UP = 30; // the road, the edge of it that the reader sees, and how far whoever stands on it stands out above it
+function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, on = {}, status: S = {}, quiet = () => false, way, old }, was) {
   const one = unit || 'run', name = title || `Time for one ${one}`;
   if (![R, was].some(r => r && r.paths.some(p => p.steps.length))) return { svg: text(EDGE, 32, `${name}: no times yet`, 14, { w: 700, c: mute }), h: 50 };
   // ---- which ways: the same way before and after stands together, few enough to read ----
   const fold = [R, was].some(r => r && r.paths.length > 5), after = ways(R, fold), before = ways(was, fold); pair(before, after); const rows = alike([...new Set([...Object.keys(after), ...Object.keys(before)])].map(k => ({ now: after[k], was: before[k], end: (after[k] || before[k]).end })));
   const size = r => Math.max(r.now ? r.now.mass : 0, r.was ? r.was.mass : 0), first = r => !!r.now && r.now.p === R.main; rows.sort((a, b) => first(b) - first(a) || size(b) - size(a));
-  const merged = together(rows), shown = merged.slice(0, merged.length > 6 ? 5 : 6), rest = merged.slice(shown.length).flatMap(r => r.ends), wide = rows.length > 1, same = r => !!(r.now && r.was) && told(r.now.p) === told(r.was.p), two = !!was && !shown.every(same), slim = narrow(W), x0 = EDGE + (wide && !slim ? 236 : 0) + (two ? 54 : 0), room = W - x0 - EDGE;
+  const merged = together(rows), shown = merged.slice(0, merged.length > 6 ? 5 : 6), rest = merged.slice(shown.length).flatMap(r => r.ends), wide = rows.length > 1, same = r => !!(r.now && r.was) && told(r.now.p) === told(r.was.p), two = !!was && !shown.every(same), slim = narrow(W);
+  // a wide page has the ending on the left and the total behind the road, a narrow one has both above it
+  const x0 = EDGE + (slim ? 0 : (wide ? 236 : 0) + (two ? 54 : 0)), room = W - x0 - EDGE, z = slim ? .84 : 1;
   const loops = [rounds(way, by, R), rounds(was ? old : null, by, was)], times = new Map(), onClock = (p, now) => { if (!times.has(p)) times.set(p, clock(p, loops[now || !was ? 0 : 1].map(o => ({ ...o })))); return times.get(p); };
   // ---- heading ----
   let s = text(EDGE, 32, name, 16, { w: 800 }), y = 58, wider = false; const guess = R.guessed || (was && was.guessed); let hx = EDGE + width(name, 16, 800) + 14;
   if (guess) { const t = 'Includes estimates to confirm', w = pillW(t); s += pill(hx + w / 2, 18, t, { ink: mute }); hx += w + 14; }
   const [from] = shown[0].now && !was && !wide ? shown[0].now.p.items : [], begin = from && by[from.from || from.to], ends = begin && shown[0].end, tale = ends && `from “${begin.name}” to “${ends.name}”`; if (tale && hx + width(tale, 13) < W - EDGE) s += text(hx - 4, 32, tale, 13, { c: mute });
   for (const t of was ? wrap(two ? shift(R, was, one) : 'The change does not touch the times.', 13, W - 2 * EDGE, 500) : []) { s += text(EDGE, y - 2, t, 13, { c: mute }); y += 18; }
-  // ---- one way, one run: the bar and its steps ----
-  // A step has the number and the colour that it has on the map. In a picture of a change the colour says what became of it.
-  const noOf = q => { const i = spot(q); return (i === q.from ? on[q.key] || at[i] : at[i] || on[q.key]) || ''; }, whoOf = q => crew[spot(q)] || crew[q.doer];
+  // ---- one way, one run ----
+  // A step has the number and the colour that it has on the map. In a picture of a change the colour says what became of its time.
+  const noOf = q => { const i = spot(q); return (i === q.from ? on[q.key] || at[i] : at[i] || on[q.key]) || ''; }, whoOf = q => crew[spot(q)] || crew[q.doer], become = (r, now) => (!was ? '' : !now && S['n:' + spot(r.q)] === 'removed' ? 'removed' : hl[r.id] || '');
   const colour = (q, st) => (was ? MARKED[st] || MARKED.same : by[q.doer] ? (by[q.doer].kind === 'step' ? '#4a5062' : hue(by[q.doer], whoOf(q))) : hue({ kind: q.kind }));
-  const said = p => (!p.work ? (p.wait ? 'all of it waiting' : '') : !(p.wait || beside(p)) ? '' : beside(p) ? `${labour(p.work)} of work in all` : `${labour(p.work)} of it work`);
-  const tail = Math.max(slim ? 90 : 120, ...shown.flatMap(r => [r.now, r.was]).filter(q => q && q.p.total).map(({ p }) => 20 + width(fmt(p.total), 16, 800) + width(said(p), 12, 500))), longest = Math.max(1e-9, ...shown.flatMap(r => [r.now, r.was]).filter(Boolean).map(q => q.p.total));
-  function bar(p, x, y, now) {
-    if (!p.total) return { svg: text(x, y + 11, p.steps.length || !p.items.length ? 'no time' : 'no times yet', 12, { c: mute }), h: HIGH };
-    const c = onClock(p, now), label = a => (now && a.r && !a.wait ? noOf(a.r.q) : ''), z = scale(c, (room - tail) * p.total / longest / (c.total || 1), room - tail, a => (a.wait ? 6 : a.again ? 17 : label(a) ? Math.max(14, width(label(a), 10.5, 800) + 6) : 6)); let out = ''; wider ||= z.wider;
-    for (const [i, lane] of [c.main, ...c.lanes].entries()) for (const a of lane) {
-      const l = x + z.at(a.at), w = z.at(a.at + a.v) - z.at(a.at), b = [n1(l), y + i * LANE, n1(Math.max(.8, w - (w > 5 ? 1.5 : .4))), HIGH], box = (f, [bx, by_, bw, bh] = b) => `<rect x="${bx}" y="${by_}" width="${bw}" height="${bh}" rx="${n1(Math.min(3.5, bw / 2))}" ${f}/>`, mid = l + b[2] / 2;
-      if (a.wait) {
-        const t = `waits ${fmt(a.v)}`, tw = width(t, 10.5, 600); out += box('fill="var(--card)"') + box(`fill="${hatch(k)}" stroke="var(--wait)" stroke-opacity=".55" stroke-width=".8"`);
-        if (w > tw + 26) out += box('fill="var(--card)"', [n1(mid - tw / 2 - 7), b[1] + 1.5, n1(tw + 14), HIGH - 3]) + text(mid, b[1] + 11.2, t, 10.5, { w: 600, c: mute, a: 'middle' });
-      } else if (a.again) {
-        // in the colours of the steps that are done again
-        out += box('fill="var(--card)"'); let q = l; for (const r of a.again) { const v = b[2] * r.more / a.v; out += `<rect x="${n1(q)}" y="${b[1]}" width="${n1(v)}" height="${HIGH}" fill="${colour(r.q, now && hl[r.id])}" fill-opacity=".3"/>`; q += v; }
-        if (w > 14) out += glyph('again', mid, b[1] + HIGH / 2, 11, 'var(--ink)', 2);
-      } else {
-        const f = colour(a.r.q, now && hl[a.r.id]), no = label(a); out += box(`fill="${f}"`);
-        if (no && w > width(no, 10.5, 800) + 4) out += text(mid, b[1] + 11.4, no, 10.5, { w: 800, c: contrast(f, '#ffffff') > 2.9 ? '#ffffff' : '#16171d', a: 'middle' });
+  const all = shown.flatMap(r => [r.now, r.was]).filter(Boolean).map(q => q.p), lost = p => p.end && p.end.status === 'dropped', total = p => (lost(p) ? 'after ' : '') + near(p.total, was ? [was.main.total, R.main.total] : []), said = p => (!p.work ? (p.wait ? 'all of it waiting' : '') : !(p.wait || beside(p)) || !(wide || was) ? '' : lost(p) ? `${labour(p.work)} of work` : beside(p) ? `${labour(p.work)} of work in all` : `${labour(p.work)} of it work`);
+  // a step that only some runs need is as long as its share of the time that it takes them
+  const some = r => (!r.loop && r.q.times < .955 ? r.q.times : 1), takes = a => (a.again ? `+${fmt(a.v < 1 ? a.v : Math.round(a.v))}` : fmt(a.full / some(a.r)));
+  const longest = Math.max(1e-9, ...all.map(p => p.total)), tail = slim ? 0 : Math.max(0, ...all.filter(p => p.total).map(p => 26 + width(total(p), 16, 800) + width(said(p), 12, 500)));
+  const least = a => (a.again || !a.wait ? Math.max(27 * z, width(takes(a), 11.4, 700) + 5) : 9);
+  function straight(p, x, y, now) {
+    if (!p.total) return { svg: text(x, y + 11, p.steps.length || !p.items.length ? 'no time' : 'no times yet', 12, { c: mute }), h: HIGH, line: 0 };
+    const c = onClock(p, now), scaled = scale(c, (room - tail) * p.total / longest / (c.total || 1), room - tail, least), X = m => x + scaled.at(m), up = now ? UP * z : 0, tall = now ? HIGH : 11; let back = '', edges = '', tops = '', words = '', people = '', top = y; wider ||= scaled.wider;
+    for (const [i, lane] of [c.main, ...c.lanes].entries()) {
+      const y0 = top + up * (i ? .92 : 1), taken = [], ink = now ? 'var(--ink)' : mute; let deep = 0;
+      // words under a piece go one line lower when others are in their way
+      const under = (t, m, o) => { const w = width(t, 11.4, 700) + (o.icon ? 13 : 0), l = Math.max(x - 4, Math.min(W - EDGE + 4 - w, m - w / 2)); let row = 0; while (taken.some(q => q[0] === row && l < q[2] + 5 && l + w > q[1] - 5)) row++; taken.push([row, l, l + w]); deep = Math.max(deep, row + 1); const at = n1(y0 + tall + SIDE + 11.6 + row * 12.6); words += (o.icon ? glyph(o.icon, l + 5, at - 4, 10.5, o.c, 2) : '') + text(l + (o.icon ? 13 : 0), at, t, 11.4, { w: 700, c: o.c }); };
+      for (const [j, a] of lane.entries()) {
+        const l = X(a.at), r = X(a.at + a.v), prev = lane[j - 1], next = lane[j + 1], open = !prev || a.at - prev.at - prev.v > 1e-6, shut = !next || next.at - a.at - a.v > 1e-6, w = Math.max(.8, r - l - (shut ? 0 : 1)), m = l + w / 2, [ra, rb] = [open, shut].map(q => (q ? Math.min(4, w / 2) : 0));
+        const face_ = (dy, f, more = '') => `<path d="M${n1(l + ra)},${n1(y0 + dy)}H${n1(l + w - rb)}q${rb},0 ${rb},${rb}V${n1(y0 + dy + tall - rb)}q0,${rb} ${-rb},${rb}H${n1(l + ra)}q${-ra},0 ${-ra},${-ra}V${n1(y0 + dy + ra)}q0,${-ra} ${ra},${-ra}Z" fill="${f}"${more}/>`;
+        if (open) { let end = j; while (lane[end + 1] && lane[end + 1].at - lane[end].at - lane[end].v < 1e-6) end++; back += `<rect x="${n1(l + 2)}" y="${n1(y0 + 5)}" width="${n1(X(lane[end].at + lane[end].v) - l)}" height="${tall + 2}" rx="4" fill="var(--shade)" fill-opacity=".1"/>`; }
+        if (a.wait) {
+          const t = `waits ${takes(a)}`, tw = width(t, 10.5, 600), dim = now ? '' : ' opacity=".75"';
+          edges += face_(SIDE, 'var(--side2)', dim); tops += face_(0, 'var(--card)') + face_(0, hatch(k), ` stroke="var(--wait)" stroke-opacity=".45" stroke-width=".8"${dim}`);
+          if (w > tw + 18) tops += `<rect x="${n1(m - tw / 2 - 5)}" y="${n1(y0 + 1.5)}" width="${n1(tw + 10)}" height="${tall - 3}" fill="var(--card)"/>` + text(m, y0 + tall / 2 + 3.8, t, 10.5, { w: 600, c: mute, a: 'middle' });
+          else under(takes(a), m, { c: mute, icon: 'clock' });
+        } else if (a.again) {
+          // in the colours of the steps that are done again
+          edges += face_(SIDE, 'var(--side2)'); tops += face_(0, 'var(--card)'); let q = l; for (const o of a.again) { const v = w * o.more / a.v; tops += `<rect x="${n1(q)}" y="${n1(y0)}" width="${n1(v)}" height="${tall}" fill="${colour(o.q, become(o, now))}" fill-opacity=".3"/>`; q += v; }
+          if (w > 13) tops += glyph('again', m, y0 + tall / 2, now ? 11 : 9, 'var(--ink)', 2); under(takes(a), m, { c: mute });
+        } else {
+          const st = become(a.r, now), f = colour(a.r.q, st), no = now ? noOf(a.r.q) : '', pale = !now && ' fill-opacity=".5"';
+          edges += face_(SIDE, mix(f, '#10131f', .3), pale || ''); tops += (pale ? face_(0, 'var(--card)') : '') + face_(0, f, pale || '');
+          if (no && w > width(no, 10.5, 800) + 3) tops += text(m, y0 + 12, no, 10.8, { w: 800, c: contrast(f, '#ffffff') > 2.9 ? '#ffffff' : '#16171d', a: 'middle' });
+          if (now) { const d = by[a.r.q.doer], kind = d ? d.kind : a.r.q.kind, who = d && whoOf(a.r.q), [size, front] = MINI[kind] || [.3, 3], it = k.stamp(`mini${d ? d.id : kind}${who && who.hat ? who.hat.job : ''}`, () => piece(k, kind, d && face(d, who), { ...(d ? d.a : {}), holders: 1 }), m, y0 + 3 - front * z, size * z); people += was && !st ? `<g opacity=".5">${it}</g>` : it; }
+          const t = takes(a), new_ = st === 'added' ? 'var(--added)' : st === 'changed' && now && ((S['o:' + spot(a.r.q)] || {}).work != null) ? 'var(--changed)' : ink;
+          // the last on a road of its own has room behind it
+          if (i && j === lane.length - 1 && r + 8 + width(t, 11.4, 700) < W - EDGE) words += text(r + 7, y0 + tall / 2 + 4.6, t, 11.4, { w: 700, c: new_ }); else under(t, m, { c: new_ });
+          if (some(a.r) < 1) under(`in ${pct(some(a.r))}`, m, { c: mute });
+        }
       }
+      if (!i) { const t = total(p), end = x + scaled.w + 10; if (!slim) words += text(end, y0 + tall / 2 + 5.6, t, 16, { w: 800, c: now ? 'var(--ink)' : mute }) + (said(p) ? text(end + 6 + width(t, 16, 800), y0 + tall / 2 + 5, said(p), 12, { c: mute }) : ''); }
+      top = y0 + tall + SIDE + 4 + deep * 12.6 + (i ? 3 : 2);
     }
-    const t = fmt(p.total), end = x + z.w + 8; return { svg: out + text(end, y + 13, t, 16, { w: 800 }) + (said(p) ? text(end + 6 + width(t, 16, 800), y + 12.6, said(p), 12, { c: mute }) : ''), h: HIGH + c.lanes.length * LANE };
-  }
-  function steps(p, x, y, now) {
-    const c = onClock(p, now), all = []; let cx = x, cy = y, deep = 1, out = '', till = 0;
-    // a step that is only there for what is done again is told with it
-    for (const [i, r] of c.list.entries()) { if (r.long > 1e-9) all.push({ r }); if (r.loop && r.loop.v && !c.list.slice(i + 1).some(o => o.loop === r.loop)) all.push({ again: r.loop, on: c.list.filter(o => o.loop === r.loop && o.more > 1e-9) }); }
-    for (const [i, { r, again, on: rs }] of all.entries()) {
-      const q = r && r.q, st = !now ? '' : r ? hl[r.id] || '' : (rs.map(o => hl[o.id]).find(Boolean) || ''), no = q && now ? noOf(q) : '', nw = no ? 2 * beadW(no, .62) + 6 : 0, a = q ? { ...(by[spot(q)] || {}).a, ...(now ? null : (S['o:' + spot(q)] || {}).raw) } : {}, some = r && !r.loop && q.times < .955 ? q.times : 1, wt = r && r.wait ? `waits ${fmt(r.wait / some)}` : '', ct = r ? (r.ct ? fmt(r.ct / some) : '') : `+${fmt(again.v < 1 ? again.v : Math.round(again.v))}`;
-      const ww = wt ? pillW(wt, 1, 'clock') : 0, cw = ct ? width(ct, 12.4, 700) + (r ? 39 : 34) : 0, w = ww + cw + (ww && cw ? 4 : 0), nos = again ? rs.map(o => now && noOf(o.q)).filter(Boolean) : [];
-      const nm = r ? [...wrap(q.name, 11.6, Math.max(w, 114) - nw, 500, 2), ...(some < 1 ? [`in ${pct(some)} of ${many(one)}`] : []), ...often(a, 1), ...(r.inside ? [`waits ${fmt(r.inside / some)} inside`] : [])] : [`${list(again.odds.map(show)) || 'some'} redone`, ...(nos.length ? [`${span(nos)} again`] : [])], full = Math.max(w, ...nm.map(t => nw + width(t, 11.6, 500)));
-      // one after the other, or at the same time as what stands before it
-      const along = i && r && q.begin < till - 1e-6; till = r ? Math.max(along ? till : 0, q.over) : till;
-      if (i) { if (cx + 14 + full > x + room) { cx = x; cy += Math.max(54, 38 + deep * 13.6); deep = 1; out += along ? text(cx - 12, cy + 15.5, '+', 14, { w: 700, c: 'var(--flow3)' }) : ''; } else { out += along ? text(cx + 1, cy + 15.5, '+', 14, { w: 700, c: 'var(--flow3)' }) : `<path d="M${n1(cx + 2)},${n1(cy + 6)}l5,5l-5,5" fill="none" stroke="var(--flow3)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`; cx += 15; } }
-      if (wt) out += pill(cx + ww / 2 + (q.waitAfter ? cw + 4 : 0), cy + 1.5, wt, { icon: 'clock', line: 'var(--wait)', over: hatch(k) });
-      if (ct && r) {
-        const l = cx + (ww && !q.waitAfter ? ww + 4 : 0), d = by[q.doer], kind = d ? d.kind : q.kind, who = d && whoOf(q);
-        out += plank(l, cy + 1, cw, 24, 6, `fill="${k.linear([[0, 'var(--side)'], [1, 'var(--side2)']])}"`) + plank(l, cy - 1, cw, 23, 6, 'fill="var(--card)" stroke="var(--edge)" stroke-width=".8"') +
-          k.stamp(`mini${d ? d.id : kind}${who && who.hat ? who.hat.job : ''}`, () => piece(k, kind, d && face(d, who), { ...(d ? d.a : {}), holders: 1 }), l + 15, cy + 17, MINI[kind] || .26) + text(l + 31, cy + 14.8, ct, 12.4, { w: 700 });
-      } else if (ct) out += plank(cx, cy - 1, cw, 24, 6, 'fill="var(--card)" fill-opacity=".55" stroke="var(--flow3)" stroke-opacity=".7" stroke-width=".9" stroke-dasharray="3.5 3"') + glyph('again', cx + 14, cy + 11, 13, 'var(--mute)', 2) + text(cx + 25, cy + 15, ct, 12.4, { w: 700, c: mute });
-      if (st) out += badge(cx + w - 1, cy + 1, st, 6.5);
-      if (no) out += bead(cx + nw / 2 - 3, cy + 34.4, no, !was ? colour(q) : S['n:' + spot(q)] ? `var(--${S['n:' + spot(q)]})` : S['l:' + q.key] === 'added' && on[q.key] ? 'var(--added)' : 'var(--same)', .62);
-      nm.forEach((t, j) => { out += text(cx + 1 + nw, cy + 38 + j * 13.6, t, 11.6, { c: mute }); }); deep = Math.max(deep, nm.length); cx += full + 10;
-    }
-    return { svg: out, h: cy - y + Math.max(46, 30 + deep * 13.6) };
+    return { svg: back + edges + tops + people + words, h: top - y, line: up + tall / 2 };
   }
   for (const [i, r] of shown.entries()) {
     let tall = 0; const y0 = y, of = q => (q.share == null ? (q.atMost < .995 ? `share unknown, at most ${pct(q.atMost, q.digits)}` : 'share unknown') : `${pct(q.share, q.digits)} of ${many(one)}`);
     if (i) { s += `<path d="M${EDGE},${n1(y - 13)}H${W - EDGE}" stroke="var(--line)" stroke-width="1"/>`; }
+    const sum = (p, y) => (p.total ? text(W - EDGE, y, total(p), 15, { w: 800, a: 'end' }) : '');
     if (wide) {
-      const several = r.ends.length > 1, room = slim ? W - 2 * EDGE - 40 : 188; let h = 0;
-      for (const e of r.ends) {
-        const st = e.end ? e.end.status : 'done', a = e.now && of(e.now), b = e.was && of(e.was), said = !was ? a : !e.now ? `${b} before, none now` : !e.was ? `${a}, new` : a === b ? a : `${a}, was ${e.was.share == null ? 'unknown' : pct(e.was.share, e.was.digits)}`, nm = wrap(e.name, 13.5, room, 700, 2);
-        s += k.stamp(`end${st}`, () => piece(k, e.end ? 'end' : 'trigger', null, { status: st }), EDGE + 14, y + h + (several ? 20 : 26), several ? .36 : .46) + nm.map((t, j) => text(EDGE + 38, y + h + 12 + j * 16, t, 13.5, { w: 700 })).join('') + text(EDGE + 38, y + h + 12 + nm.length * 16, said, 12, { c: mute });
+      const several = r.ends.length > 1, room = slim ? W - 2 * EDGE - 100 : 188, names = r.ends.map(e => wrap(e.name, 13.5, room, 700, 2)), high = names.reduce((t, nm) => t + nm.length * 16 + (several ? 26 : 24), 0); let h = !slim && r.now && r.now.p.total && (!was || same(r)) ? Math.max(0, UP * z + HIGH / 2 - high / 2 + 2) : 0;
+      for (const [i, e] of r.ends.entries()) {
+        const st = e.end ? e.end.status : 'done', low = !!e.end && quiet(e.end.id), a = e.now && of(e.now), b = e.was && of(e.was), said = !was ? a : !e.now ? `${b} before, none now` : !e.was ? `${a}, new` : a === b ? a : `${a}, was ${e.was.share == null ? 'unknown' : pct(e.was.share, e.was.digits)}`, nm = names[i];
+        s += k.stamp(`end${st}${low ? 'low' : ''}`, () => piece(k, e.end ? 'end' : 'trigger', null, { status: st, quiet: low }), EDGE + 14, y + h + (several ? 20 : 26), several ? .36 : .46) + nm.map((t, j) => text(EDGE + 38, y + h + 12 + j * 16, t, 13.5, { w: 700 })).join('') + text(EDGE + 38, y + h + 12 + nm.length * 16, said, 12, { c: mute });
         h += nm.length * 16 + (several ? 26 : 24);
       }
+      if (slim && r.now && (!was || same(r))) s += sum(r.now.p, y + 12);
       tall = h; if (slim) y += h;
-    }
+    } else if (slim && r.now && !two) s += guess ? '' : sum(r.now.p, 32);
     for (const [q, tag] of !was || same(r) ? [[r.now, two ? 'Same' : '']] : [[r.was, 'Before'], [r.now, 'After']]) {
-      if (tag) s += text(x0 - 54, y + 11.6, tag, 12, { w: 700, c: tag === 'After' ? 'var(--ink)' : mute });
-      if (!q) { s += text(x0, y + 11.6, tag === 'Before' ? 'did not exist' : 'does not happen any more', 12.4, { c: mute }); y += 26; continue; }
-      const p = q.p, b = bar(p, x0, y, tag !== 'Before'); s += b.svg; y += b.h + 11;
-      if (p.steps.length) { const t = steps(p, x0, y, tag !== 'Before'); s += t.svg; y += t.h; }
-      if (p.marks.length) { s += text(x0, y + 11, p.marks.map(q => `${q.name} after ${fmt(q.at)}`).join(' · '), 12, { w: 700, c: 'var(--ink)' }); y += 22; }
+      const name = (y, more = '') => (tag ? text(slim ? EDGE : x0 - 54, y, tag + more, 12, { w: 700, c: tag === 'After' ? 'var(--ink)' : mute }) : '');
+      if (!q) { s += name(y + 11.6) + text(slim ? EDGE + 54 : x0, y + 11.6, tag === 'Before' ? 'did not exist' : 'does not happen any more', 12.4, { c: mute }); y += 26; continue; }
+      const p = q.p; if (slim && tag && tag !== 'Same') { s += name(y + 11.6) + sum(p, y + 11.6); y += 19; }
+      const b = straight(p, x0, y, tag !== 'Before'); s += b.svg + (slim ? '' : name(y + b.line + 4.2)); y += b.h + (tag === 'Before' ? 2 : 6);
+      if (p.marks.length) { s += text(x0, y + 9, p.marks.map(q => `${q.name} after ${fmt(q.at)}`).join(' · '), 12, { w: 700, c: 'var(--ink)' }); y += 20; }
       const more = q.more.filter(w => w.total && fmt(w.total) !== fmt(p.total)); if (more.length) { const lo = fmt(Math.min(...more.map(w => w.total))), hi = fmt(Math.max(...more.map(w => w.total))), n = more.length; s += text(x0, y + 8, `The most common way is shown. ${n === 1 ? 'Another one takes' : `${n} others take`} ${lo === hi ? lo : `${lo} to ${hi}`}.`, 12, { c: mute }); y += 19; }
-      y += 4;
     }
-    y = Math.max(y, y0 + (slim ? 0 : tall + 4)) + 20;
+    y = Math.max(y, y0 + (slim ? 0 : tall + 4)) + 22;
   }
   // ---- what the rows leave out, and how to read them ----
-  const all = shown.flatMap(r => [r.now, r.was]).filter(Boolean).map(q => q.p), pieces = [...times.values()].flatMap(c => c.main), bars = shown.reduce((t, r) => t + (!was || same(r) ? 1 : [r.now, r.was].filter(Boolean).length), 0), notes = [`${bars > 1 ? 'all bars have one scale, and hatched' : 'hatched'} is waiting`], share = rest.reduce((t, r) => t + (r.now ? r.now.mass : 0), 0);
-  if (!all.some(p => p.wait)) notes[0] = bars > 1 ? 'all bars have one scale' : '';
+  const clocks = [...times.values()], roads = shown.reduce((t, r) => t + (!was || same(r) ? 1 : [r.now, r.was].filter(Boolean).length), 0), notes = [all.some(p => p.wait) && 'hatched is waiting'], share = rest.reduce((t, r) => t + (r.now ? r.now.mass : 0), 0);
   if (rest.length) notes.unshift(`${rest.length} more ${fold ? 'endings' : 'ways'}, ${pct(share, R.digits)} together: ${rest.map(r => r.name).join(', ')}`);
-  if (pieces.some(a => a.again)) notes.push('pale is what is done again, on average');
-  if ([...times.values()].some(c => c.lanes.length)) notes.push('what stands below a bar is done at the same time');
-  if (wider) notes.push('very short pieces are drawn wider than they are');
+  const again = [...times].filter(([p]) => !was || R.paths.includes(p)).flatMap(([, c]) => c.main).filter(a => a.again), backs = [...new Set(again.flatMap(a => a.loop.backs).map(b => `${b.odds ? show(b.odds) : 'some'} ${at[b.to] ? `to step ${at[b.to]}` : `to “${by[b.to].name}”`}`))];
+  if (clocks.some(c => c.main.some(a => a.again))) notes.push(`pale is what is done again, on average${backs.length ? `: ${list(backs).replace(/ to /, ' go back to ')}, as often as it takes` : ''}`);
+  if (clocks.some(c => c.lanes.length)) notes.push('what stands below the road is done at the same time');
+  if (roads > 1) notes.push(`all rows have one scale${wider ? ', only very short pieces are drawn wider' : ''}`); else if (wider) notes.push('very short pieces are drawn wider than they are');
   const gaps = [...new Set(R.paths.flatMap(p => p.untimed))]; if (gaps.length) notes.push(`no time yet for ${list(gaps)}`);
   if (notes.some(Boolean)) for (const t of wrap(notes.filter(Boolean).map(t => t[0].toUpperCase() + t.slice(1)).join('. ') + '.', 12, W - 2 * EDGE - 16, 500)) { s += text(EDGE, y + 4, t, 12, { c: mute }); y += 16.5; }
   return { svg: s, h: y + 12 };
 }
-// In a picture of a change the average can move the other way than the usual run does, so it comes with its reason: the ending
-// that moved it most, by how often it happens or by how long it takes.
-function shift(R, was, one) {
-  if (!R.average || !was.average || fmt(R.average.total) === fmt(was.average.total)) return '';
-  const before = ways(was, true), after = ways(R, true), mean = q => [q.p, ...q.more].reduce((t, p) => t + p.total * p.share, 0) / (q.share || 1), up = Math.sign(R.average.total - was.average.total), ends = [...new Set([...Object.keys(before), ...Object.keys(after)])].map(k => { const a = before[k], b = after[k], s = [a ? a.share : 0, b ? b.share : 0], t = [mean(a || b), mean(b || a)]; return { a, b, t, often: (s[1] - s[0]) * (t[0] + t[1]) / 2, long: (t[1] - t[0]) * (s[0] + s[1]) / 2 }; });
-  const [q] = ends.filter(e => !(e.b || e.a).end || (e.b || e.a).end.status === 'done').sort((x, y) => up * (y.often + y.long) - up * (x.often + x.long)), end = q && (q.b || q.a).end, name = `“${end ? end.name : 'Runs to the end'}”`;
-  const why = !q || up * (q.often + q.long) <= 0 ? '' : !q.a ? `${name} is new and takes ${fmt(q.t[1])}` : !q.b ? `${name} is gone, which took ${fmt(q.t[0])}` : up * q.often > up * q.long ? `${pct(q.b.share, q.b.digits)} of ${many(one)} now end in ${name}, was ${pct(q.a.share, q.a.digits)}` : `${name} takes ${fmt(q.t[1])}, was ${fmt(q.t[0])}`;
-  return `On average ${fmt(was.average.total)} before, ${fmt(R.average.total)} after.${why ? ` The main reason: ${why}.` : ''}`;
+// A total beside others: 27h and not 1d 3h where one of them is shorter than a day, so that they compare at a glance
+const near = (v, all) => { const t = all.filter(Boolean); return t.some(x => x < 1440) && Math.max(...t, v) < 5760 && v >= 1440 ? `${Math.round(v / 60)}h` : fmt(v); };
+// What every step adds to the average run, once and by being done again: { id: { name, wait, ct, more, often: how often a run comes
+// by, long: { wait, ct } when it does } }
+function adds(r) {
+  const out = byId();
+  for (const p of r.paths) for (const [, q] of named(p)) if (!q.meanwhile) {
+    const part = p.share ?? 1, o = out[spot(q)] ??= { name: q.name, wait: 0, ct: 0, more: 0, often: 0, long: {} }, once = (v, n) => (n > 1 ? v / n : v), wait = once(q.wait, q.turns), ct = once(q.ct, q.times);
+    o.wait += part * wait; o.ct += part * ct; o.more += part * (q.wait + q.ct - wait - ct); o.often += part * Math.min(1, q.times || q.turns || 1);
+    o.long = { wait: Math.max(o.long.wait || 0, wait / Math.min(1, q.turns || 1)), ct: Math.max(o.long.ct || 0, ct / Math.min(1, q.times || 1)) };
+  }
+  return out;
 }
-module.exports = { timeBlock, shift, beside, narrow, EDGE };
+// What a change does to the average run, with the one or two steps that did most of it
+function shift(R, was, one) {
+  const mean = r => r.average || (r.paths.length === 1 ? { total: r.main.total } : null), a = mean(was), b = mean(R), single = !was.average && !R.average; if (!a || !b || fmt(a.total) === fmt(b.total)) return '';
+  const A = adds(was), B = adds(R), up = Math.sign(b.total - a.total), why = [], add = (by, say) => { if (up * by > 1e-6) why.push([up * by, say]); }, again = x => Object.values(x).reduce((t, o) => t + o.more, 0);
+  for (const id of new Set([...Object.keys(A), ...Object.keys(B)])) {
+    const a = A[id], b = B[id], name = `“${(b || a).name}”`; if (!a || !b) { const o = a || b, t = o.long.wait + o.long.ct; if (t) add((b ? 1 : -1) * (o.wait + o.ct), b ? `${name} is new and takes ${fmt(t)}` : `${name} is gone, which took ${fmt(t)}`); continue; }
+    for (const [k, verb] of [['wait', 'waits'], ['ct', 'takes']]) { const x = a.long[k], y = b.long[k]; add(b[k] - a[k], fmt(x) === fmt(y) ? `${pct(b.often, R.digits)} of ${many(one)} come to ${name}, was ${pct(a.often, was.digits)}` : !y ? `${name} no longer ${verb} ${fmt(x)}` : !x ? `${name} now ${verb} ${fmt(y)}` : `${name} ${verb} ${fmt(y)}, was ${fmt(x)}`); }
+  }
+  const [x, y] = [again(A), again(B)]; add(y - x, y < .5 ? `nothing is done again, which took ${fmt(x)}` : x < .5 ? `what is done again takes ${fmt(y)}` : `what is done again takes ${fmt(y)}, was ${fmt(x)}`);
+  const most = why.sort((a, b) => b[0] - a[0]).filter((w, i, all) => i < 2 && w[0] > all[0][0] * .5).map(w => w[1]), reason = most.length ? `The main reason${most.length > 1 ? 's' : ''}: ${most.join('; ')}.` : '';
+  return single ? reason : `On average ${near(a.total, [a.total, b.total])} before, ${near(b.total, [a.total, b.total])} after.${reason && ' ' + reason}`;
+}
+module.exports = { timeBlock, shift, beside, narrow, near, EDGE };

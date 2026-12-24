@@ -51,7 +51,7 @@ jobs:
           ![after](${u}/after.png?raw=true)
           </details>
 
-          <sub>green, + new · = changed · grey, struck through: removed · [full page](${u}/diff.html)</sub>"
+          <sub>green, + new · blue, pencil: changed · red: look at this first · grey, struck through: gone · [full page](${u}/diff.html)</sub>"
           body="$(printf '%s' "$body" | sed 's/^          //')"
           id=$(gh api "repos/${{ github.repository }}/issues/${{ github.event.number }}/comments" --jq '[.[]|select(.body|startswith("<!-- flowform -->"))][0].id // empty')
           if [ -n "$id" ]; then gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" >/dev/null

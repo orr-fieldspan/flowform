@@ -42,12 +42,12 @@ function trail(c, { cut = 0, gaps = [], r: R = 17, q: Q = .577 } = {}) {
   return d;
 }
 // the same with what others need to know about it: straight parts with their lengths, whole length, both ends
-function finish(raw, r = R) {
+function finish(raw, r = R, q = Q) {
   const c = raw.filter((p, i, q) => !i || i === q.length - 1 || !((q[i - 1][0] === p[0] && p[0] === q[i + 1][0]) || (q[i - 1][1] === p[1] && p[1] === q[i + 1][1])));
   const seg = c.slice(1).map((b, i) => [...c[i], ...b, Math.hypot(b[0] - c[i][0], b[1] - c[i][1])]);
   // a round corner is shorter than a square one
-  const len = seg.reduce((s, g) => s + g[4], 0) - c.reduce((s, p, i) => { const [x, y] = bends(c, i, r, Q); return s + (x + y - Math.PI / 4 * (3 * (x + y) - Math.sqrt((3 * x + y) * (x + 3 * y)))); }, 0);
-  return { d: trail(c, { r }), pts: c, seg, len, s: c[0], e: c[c.length - 1], from: c[c.length - 2] };
+  const len = seg.reduce((s, g) => s + g[4], 0) - c.reduce((s, p, i) => { const [x, y] = bends(c, i, r, q); return s + (x + y - Math.PI / 4 * (3 * (x + y) - Math.sqrt((3 * x + y) * (x + 3 * y)))); }, 0);
+  return { d: trail(c, { r, q }), pts: c, seg, len, s: c[0], e: c[c.length - 1], from: c[c.length - 2] };
 }
 
 // links: [{ from, to, rank, road, trunk, join, turn }]. Ways with the same `trunk` begin as one, and those with the same `join` end as
@@ -201,16 +201,18 @@ function commons(routes) {
 // tags: [{ i: route, head: { w, h }, meta: { w, h }, card, half, early, late, spare }]. Finds where the words of a line go: the head
 // above it and the facts below. On a road the work itself stands as a card, or as a row of them (card: [w, h], its row: [w, h] is how
 // much longer that is), and the words stand under it; half: how far the road reaches to either side, across and along the page.
-// Early ones stand near the beginning, late ones near the end, all others in the middle, and spare ones only where there is room.
-// all: every tag of the picture, for how wide the roads are. Returns for each tag { card: [x, y of its foot], flat, head: [x, y of the
-// top, anchor], meta: same, boxes, hit, over, left } with nothing covering anything else; over: a line runs under the words, so they
-// need a ground of their own; left: it is left out.
-function placeTags(tags, routes, blocked, frame, rims = [], all = tags) {
+// rise: how much taller the work is that comes by than the card that stands there. Early ones stand near the beginning, late ones near
+// the end, all others in the middle, and spare ones only where there is room.
+// all: every tag of the picture, for how wide the roads are; others: words that would read on in one line with those of a tag beside
+// them. Returns for each tag { card: [x, y of its foot], flat, head: [x, y of the top, anchor], meta: same, boxes, hit, over, left } with
+// nothing covering anything else; over: a line runs under the words, so they need a ground of their own; left: it is left out.
+function placeTags(tags, routes, blocked, frame, rims = [], all = tags, others = []) {
   const taken = [], out = [], half = all.reduce((o, t) => { if (t.half) o[t.i] = t.half; return o; }, {});
   const lines = routes.flatMap((r, k) => (r.own || r).seg.map(s => { const [v, h] = half[k] ? half[k].map(q => q + 4) : [3, 3], flat = s[1] === s[3]; return { k, b: [Math.min(s[0], s[2]) - (flat ? 3 : h), Math.min(s[1], s[3]) - (flat ? v : 3), Math.max(s[0], s[2]) + (flat ? 3 : h), Math.max(s[1], s[3]) + (flat ? v : 3)] }; }));
   const tips = routes.map((r, k) => { const [x, y] = r.e; return half[k] ? null : [x - 13, y - 9, x + 13, y + 9]; }).filter(Boolean);
   for (const [t, nth] of tags.map((t, n) => [t, n]).sort(([a], [b]) => routes[a.i].len - routes[b.i].len)) {
-    const r = routes[t.i], w = Math.max(t.head.w, t.meta.w), h = t.head.h + t.meta.h, [v, u] = t.half || [0, 0], gap = Math.max(6, v + 6), [, sw, sh] = t.sign || [0, 0, 0], wide = Math.max(u, t.card ? t.card[0] / 2 : 0, sw / 2), [rx, ry] = (t.card && t.card.row) || [0, 0]; let best = null, run = 0;
+    // words beside a road that runs down stand close to the work, and keep off its sign only when they reach as high
+    const r = routes[t.i], w = Math.max(t.head.w, t.meta.w), h = t.head.h + t.meta.h, [v, u] = t.half || [0, 0], gap = Math.max(6, v + 6), [, sw, sh] = t.sign || [0, 0, 0], [rx, ry] = (t.card && t.card.row) || [0, 0], wide = Math.max(u, t.card ? t.card[0] / 2 : 0, t.card && h / 2 > ry / 2 + t.card[1] * .55 ? sw / 2 : 0); let best = null, run = 0;
     // an answer that has no room beside the work that waits behind it stands where its road still runs with others
     const row = t.early && r.fork ? Math.max(0, ...all.filter(q => q.i === t.i && q.card && q.card.row[0]).map(q => q.card[0] + q.card.row[0])) : 0, tight = row && r.len - (r.under || 0) - r.fork < w + row + 24;
     for (const [x1, y1, x2, y2, L] of r.seg) {
@@ -220,9 +222,9 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags) {
       for (const g of t.late ? [.5, .58, .66, .74, .8, .86, .92, .97, .34] : t.early ? [.5, .42, .58, .34, .66, .26, .74, .2, .15, .1, .05, .85] : [.5, .42, .58, .34, .66, .26, .74, .15, .85]) {
         const f = lo + (hi - lo) * g, cx = x1 + (x2 - x1) * f, cy = y1 + (y2 - y1) * f, spots = [], end = before + L * f;
         // a row of cards is longer than one card, along the road
-        const foot = t.card && (flat ? [cx, cy + 2] : [cx, cy + t.card[1] * .42]), deep = flat ? 0 : ry / 2, side = flat ? rx / 2 : 0, top = foot ? foot[1] - deep - t.card[1] - sh : 0;
+        const foot = t.card && (flat ? [cx, cy + 2] : [cx, cy + t.card[1] * .42]), deep = flat ? 0 : ry / 2, side = flat ? rx / 2 : 0, top = foot ? foot[1] - deep - t.card[1] - sh : 0, up = top - 5 - (t.rise || 0);
         if (!w) spots.push([null, null, 0]);
-        else if (flat && t.card) spots.push([[cx, cy + gap, 'middle'], [cx, cy + gap + t.head.h, 'middle'], 0], [[cx, top - 5 - h, 'middle'], [cx, top - 5 - t.meta.h, 'middle'], 6], [[cx, top - 5 - t.head.h, 'middle'], [cx, cy + gap, 'middle'], 5]);
+        else if (flat && t.card) spots.push([[cx, cy + gap, 'middle'], [cx, cy + gap + t.head.h, 'middle'], 0], [[cx, up - h, 'middle'], [cx, up - t.meta.h, 'middle'], 6], [[cx, up - t.head.h, 'middle'], [cx, cy + gap, 'middle'], 5]);
         else if (flat) {
           const above = (q, dy) => [cx, cy - gap - q - dy, 'middle'], below = dy => [cx, cy + gap + dy, 'middle'];
           spots.push([above(t.head.h, 0), below(1), 0], [above(h, 0), [cx, cy - gap - t.meta.h, 'middle'], 7], [below(1), below(1 + t.head.h), 9]);
@@ -240,7 +242,7 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags) {
             if (b[0] < frame[0] || b[1] < frame[1] || b[2] > frame[2] || b[3] > frame[3]) hit += 400;
             for (const o of lines) { if (work.includes(b) && o.k === t.i) continue; if (overlap(o.b, b, 0) > 0) { c += o.k === t.i ? 40 : 75; over = work.includes(b) ? over : 1; } }
             for (const o of tips) if (overlap(b, o) > 0) c += 60;
-            if (!work.includes(b)) for (const o of rims) if (overlap(b, o) > 0) c += 14;
+            if (!work.includes(b)) { for (const o of rims) if (overlap(b, o) > 0) c += 14; for (const o of others) if (b[0] < o[2] + 34 && b[2] > o[0] - 34 && b[1] < o[3] && b[3] > o[1]) c += 16; }
           }
           c += (hit ? 260 + hit * 2 : 0) + Math.min(40, near * .2);
           if (!best || c < best.c) best = { c, hit, over, flat, card: foot, top, sign: cx + lean, line: [x1, y1, x2, y2], at: L * f, open, head, meta, boxes, firm: work.length };

@@ -171,15 +171,16 @@ const slip = (k, band, paper, ink, edge) => { const W = 24, H = 30, cut = 7.4, q
 // The work itself: a form with one line for every step of the usual way. Each step fills in the next one, in its own colour, so the
 // card shows how far the work has come and who has had it. fills: the colours so far; all: how many lines there are. Its foot is at
 // the origin.
-function card(k, fills, all) {
+function card(k, fills, all, blank) {
   const n = Math.max(1, fills.length, Math.min(24, all)), cols = n > 12 ? 3 : n > 6 ? 2 : 1, rows = Math.max(4, Math.ceil(n / cols)), W = 29, H = 38, cut = cols > 1 ? 5.5 : 8, q = 2.8, x0 = 4, y0 = cols > 1 ? 7 : 5, w = W - 2 * x0, h = H - y0 - 4.5, step = h / rows, bar = Math.min(4.6, step * .68), cell = (w - (cols - 1) * 2) / cols;
   const o = `M${q},0H${W - cut}L${W},${cut}V${H - q}a${q},${q} 0 0 1 ${-q},${q}H${q}a${q},${q} 0 0 1 ${-q},${-q}V${q}a${q},${q} 0 0 1 ${q},${-q}Z`;
   const line = i => { const c = Math.floor(i / rows), r = i % rows, x = x0 + c * (cell + 2), y = y0 + r * step, long = cols < 2 && y < cut + 1 ? cell - Math.max(0, cut - y) - .5 : cell; return `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(long)}" height="${n1(bar)}" rx="${n1(bar / 2)}" fill="${fills[i] || '#d5dae6'}"/>`; };
-  return k.foot(1, -1, 13) + plate(k, W, H, 4, q, ['#3f4763', '#6d7694', '#8891ad', '#a7b0c9', '#cfd5e4'], () => `<path d="${o}" fill="#ffffff"/><path d="M${W - cut},0V${cut - 1.6}a1.6,1.6 0 0 0 1.6,1.6H${W}Z" fill="#c9d0e0"/>${Array.from({ length: n }, (_, i) => line(i)).join('')}<path d="${o}" fill="none" stroke="#56607f" stroke-width=".9"/>`, cut);
+  return k.foot(1, -1, 13) + plate(k, W, H, 4, q, blank ? ['#8891ad', '#a7b0c9', '#bcc4d6', '#cfd5e4', '#e3e7f0'] : ['#3f4763', '#6d7694', '#8891ad', '#a7b0c9', '#cfd5e4'], () => `<path d="${o}" fill="${blank ? '#eef0f6' : '#ffffff'}"/>${blank ? '' : `<path d="M${W - cut},0V${cut - 1.6}a1.6,1.6 0 0 0 1.6,1.6H${W}Z" fill="#c9d0e0"/>${Array.from({ length: n }, (_, i) => line(i)).join('')}`}<path d="${o}" fill="none" stroke="${blank ? '#a7b0c9' : '#56607f'}" stroke-width=".9"/>`, cut);
 }
-// Work that waits stands in a row, one card behind the other: n of them around the origin, across the page or along it.
+// Work that waits stands in a row, one card behind the other: n of them around the origin, across the page or along it. It is one piece
+// of work, so only the first has something on it and the others are its echo.
 const PITCH = [8, 7];
-const cards = (k, fills, all, n, flat, x, y, size = 1) => Array.from({ length: n }, (_, i) => { const at = flat ? (n - 1) / 2 - i : i - (n - 1) / 2; return k.stamp(`card${fills}/${all}`, () => card(k, fills, all), x + (flat ? at * PITCH[0] * size : 0), y + (flat ? 0 : at * PITCH[1] * size), size); }).join('');
+const cards = (k, fills, all, n, flat, x, y, size = 1) => Array.from({ length: n }, (_, i) => { const at = flat ? (n - 1) / 2 - i : i - (n - 1) / 2; const last = i === n - 1; return k.stamp(last ? `card${fills}/${all}` : `blank${all > 6}`, () => card(k, fills, all, !last), x + (flat ? at * PITCH[0] * size : 0), y + (flat ? 0 : at * PITCH[1] * size), size); }).join('');
 // data on its way to or from a store, drawn around its middle
 const record = k => `<g transform="translate(0,8) scale(.58)">${k.foot(1, -1, 11)}${slip(k, '#985d06', '#ffedc4', '#985d06', ['#6d4205', '#985d06', '#c98a1e', '#e2ad4f', '#ffe3a8'])}</g>`;
 // Once it is over the same thing lies flat, with a mark in the colour of its outcome, and those that ended alike lie on one pile:
@@ -211,15 +212,16 @@ function gate(k, m) {
   return k.shade(1, -2, 20, .85, .6) + stand(k, face, 8, k.linear([[0, '#565c72'], [.4, '#30343f'], [1, '#191b23']], .2, 0, .8, 1), ['#c9cfe0', '#7b829b', '#3a3e4c'],
     m ? emblem(k, m, 0, y, 25, r[1], UP) : `<g transform="translate(0,${y}) scale(1,.9)"><path d="M-7.8,-7C-7.8,-17.4 9.2,-17.8 9.2,-7.2C9.2,-.2 .6,-1 .6,6.6" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round"/><circle cx=".6" cy="15.4" r="3.4" fill="#fff"/></g>`);
 }
-// Three ways to end, told apart by outline: a round tick, an eight-sided stop, and a road sign that points elsewhere.
+// Three ways to end, told apart by outline: a round tick, an eight-sided stop, and a road sign that points elsewhere. Where one of
+// several good ends is what the whole thing is for, the others are ticked off as well, but in a low voice.
 const ENDS = {
   done: { c: 'ok', y: -23, d: 'M-11,.4l7.6,7.4l14,-15', shape: y => round(28, y) },
   dropped: { c: 'risk', y: -23, d: 'M-8.6,-8.4l17.2,16.8M8.6,-8.4l-17.2,16.8', shape: y => { const a = 27, b = 11.2; return poly([[-b, -a], [b, -a], [a, -b], [a, b], [b, a], [-b, a], [-a, b], [-a, -b]].map(([u, v]) => [u, y + v * UP]), 3, y); } },
   aside: { c: 'aside', y: -21, d: 'M-17,0h23M-2,-7.6l8,7.6l-8,7.6', shape: y => poly([[-30, y - 17], [12, y - 17], [32, y], [12, y + 17], [-30, y + 17]], 4, y) },
 };
-function end(k, m, status) {
-  const e = ENDS[status] || ENDS.done, r = C[e.c];
-  return k.shade(1, -2, 23, .85, .55) + stand(k, e.shape(e.y), 8, k.linear([[0, r[3]], [.45, r[2]], [1, r[1]]], .15, 0, .8, 1), [r[4], r[3], r[0]], `<path d="${e.d}" transform="translate(0,${e.y}) scale(1,.9)" fill="none" stroke="#fff" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+function end(k, m, status, quiet) {
+  const e = ENDS[status] || ENDS.done, r = C[e.c], low = quiet && e === ENDS.done;
+  return k.shade(1, -2, 23, .85, .55) + stand(k, e.shape(e.y), 8, k.linear(low ? [[0, '#fafffb'], [1, '#d9efe1']] : [[0, r[3]], [.45, r[2]], [1, r[1]]], .15, 0, .8, 1), low ? ['#ffffff', '#b5dcc4', '#4f9a6b'] : [r[4], r[3], r[0]], `<path d="${e.d}" transform="translate(0,${e.y}) scale(1,.9)" fill="none" stroke="${low ? r[1] : '#fff'}" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>`);
 }
 const step = k => k.shade(0, 0, 32) + k.solid(diamond(29, 4), 0, 0, 28, C.paper, { hi: .95, lo: .8 });
 
@@ -240,7 +242,7 @@ function piece(k, kind, m, a = {}) {
     case 'pool': return pool(k);
     case 'trigger': return trigger(k, a.sign);
     case 'gate': return gate(k, m);
-    case 'end': return end(k, m, a.status);
+    case 'end': return end(k, m, a.status, a.quiet);
     default: return step(k);
   }
 }

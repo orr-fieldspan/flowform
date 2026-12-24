@@ -5,7 +5,7 @@
 const { parse, linkKey, facts, byId, FLOW } = require('./parse.js');
 const { run, starts, mins, fmt } = require('./time.js');
 const { drawn, cells } = require('./layout.js'), { path } = require('./path.js');
-const ff = require('./flowform.js'), text = require('./text.js');
+const ff = require('./flowform.js'), text = require('./text.js'), { risks: told } = require('./page.js');
 
 // ---- load ----
 const dir = f => f.replace(/[^/]*$/, '');
@@ -129,7 +129,7 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '', shared = 
   if (!drawn(level.g).length) return { g: { ...level.g, nodes: [], links: [], zones: [] }, at: {}, on: {}, status: {}, children: {}, frames: [], moved: {}, layout: { P: {}, W: 0, H: 0 }, entry: null, exits: [], self: () => null, rect: [0, 0, 0, 0], room: { l: 0, r: 0, t: 0, b: 0 } };
   const { g } = level, F = facts(g), way = wayOf(level), { at, on } = way, status = level.status || {}, by = byId(g.nodes), seats = new Set(drawn(g).map(n => n.id)), names = byId([...Object.keys(shared).map(id => ({ id, full: shared[id] })), ...g.nodes.filter(n => ['system', 'model'].includes(n.kind)).map(n => ({ id: n.id, full: pre + n.id }))], q => q.full);
   // a picture that borrows its places from another one does not look for its own
-  const kids = byId(), flat = f => byId([...seats].map(id => ({ id })), f), L = opt.borrowed ? { P: flat(() => [0, 0]), S: flat(() => ({ l: 0, r: 0, t: 0, b: 0 })), W: 0, H: 0 } : ff.layout(g, seating(opt.memory, pre, g, { ...opt, ribbons: undefined, run: level.R, children: level.children, status })); // each map by its own main way
+  const kids = byId(), flat = f => byId([...seats].map(id => ({ id })), f), L = opt.borrowed ? { P: flat(() => [0, 0]), S: flat(() => ({ l: 0, r: 0, t: 0, b: 0 })), W: 0, H: 0 } : ff.layout(g, seating(opt.memory, pre, g, { ...opt, ribbons: undefined, run: level.R, children: level.children, status: level.status })); // each map by its own main way
   for (const id of seats) if (level.inside[id] && level.inside[id].g.nodes.length && opened.has(pre + id)) {
     // somebody who does several things has a number on each of them, and none on the tile; a conductor has none at all
     const no = at[id] || Object.keys(on).filter(k => k.startsWith(id + '|')).map(k => on[k])[0]; kids[id] = open(level.inside[id], opened, opt, pre + id + '/', no && num != null ? `${num}${no}.` : null, names);
@@ -144,7 +144,7 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '', shared = 
     // the map of somebody with several steps opens here, but its time belongs to none of them
     else if (level.inside[n.id] && !F[n.id].drill) a.drill = `${pre}inside ${n.id}`;
     out.g.nodes.push({ ...n, id: pre + n.id, a });
-    for (const t of ['n:', 'd:', 'o:']) if (status[t + n.id]) out.status[t + pre + n.id] = status[t + n.id];
+    for (const t of ['n:', 'd:', 'o:', 'r:']) if (status[t + n.id]) out.status[t + pre + n.id] = status[t + n.id];
     if (!k) { if (at[n.id] && num != null) out.at[pre + n.id] = num + at[n.id]; continue; }
     for (const f of ['nodes', 'links', 'zones', 'hidden']) out.g[f].push(...(k.g[f] || []));
     for (const f of ['at', 'on', 'status', 'children', 'moved']) Object.assign(out[f], k[f]);
@@ -169,13 +169,15 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '', shared = 
   }
   for (const l of g.links) {
     if (skip.has(linkKey(l))) continue;
-    const to = FLOW.includes(l.type) || l.type === 'rework' ? into(l.to) : self(l.to), st = status['l:' + linkKey(l)], no = num != null && on[linkKey(l)];
+    // the work waits before an opened step as it does before a closed one, so its wait stands on the way in
+    const to = FLOW.includes(l.type) || l.type === 'rework' ? into(l.to) : self(l.to), st = status['l:' + linkKey(l)], no = num != null && on[linkKey(l)], due = kids[l.to] && FLOW.includes(l.type) && l.type !== 'calls' && by[l.to].a.wait;
     from(l).forEach((f, i) => {
-      const m = { ...l, from: f, to, a: l.a.via ? { ...l.a, via: self(l.a.via) } : l.a }, key = linkKey(m), what = status['w:' + linkKey(l)];
+      const m = { ...l, from: f, to, a: { ...(due ? { wait: due } : {}), ...l.a, ...(l.a.via ? { via: self(l.a.via) } : {}) } }, key = linkKey(m), what = status['w:' + linkKey(l)], risk = status['r:' + linkKey(l)];
       out.g.links.push(m);
       if (no) out.on[key] = num + no;
       if (st) out.status['l:' + key] = st;
       if (what) out.status['w:' + key] = what;
+      if (risk) out.status['r:' + key] = risk;
       if (!i) out.moved[under(pre, linkKey(l))] = key;
     });
   }
@@ -226,6 +228,8 @@ function draw(level, { opened, like, ...opt } = {}) {
   return { svg, report, opened: o };
 }
 
+// What to look at twice in a change, in this map and in those inside it
+const risks = d => [...told(d.g, drawn(d.g), d.status || {}), ...Object.values(d.inside).flatMap(risks)].filter((t, i, all) => all.indexOf(t) === i);
 // What changed, in Markdown, for a pull request or a message
 function summary(d, notes = []) {
   const line = R => { const m = R.main; return `${fmt(m.total)} (${fmt(m.work)} work, ${fmt(m.wait)} waiting)`; }, dl = d.R.main.total - d.before.main.total;
@@ -233,7 +237,8 @@ function summary(d, notes = []) {
   const time = d.before.main.total || d.R.main.total ? `**${way}:** ${line(d.before)} → ${line(d.R)}, ${Math.abs(dl) < .5 ? 'no change' : (dl < 0 ? '−' : '+') + fmt(Math.abs(dl))}\n\n` : '';
   const cnt = k => d.changes.filter(c => c.mark === k).length, list = d.changes.map(c => `- **${c.mark}** ${[...c.path, c.text].join(' › ')}`).join('\n'), head = `**${cnt('+')} added · ${cnt('−')} removed · ${cnt('~')} changed**`;
   const found = notes.length ? `\n\n<details><summary>Map check: ${notes.length} to look at</summary>\n\n${notes.map(x => `- ${x.text}`).join('\n')}\n</details>` : '';
-  return time + (!d.changes.length ? '_No change to the process map._' : d.changes.length > 10 ? `${head}\n\n<details><summary>All changes</summary>\n\n${list}\n</details>` : `${head}\n\n${list}`) + found;
+  const risk = risks(d).join(' · ');
+  return time + (risk && `**Risk:** ${risk}\n\n`) + (!d.changes.length ? '_No change to the process map._' : d.changes.length > 10 ? `${head}\n\n<details><summary>All changes</summary>\n\n${list}\n</details>` : `${head}\n\n${list}`) + found;
 }
 
-module.exports = { load, join, collect, reach, pack, levels, find, openable, compare, changedInside, under, open, draw, summary, mins };
+module.exports = { load, join, collect, reach, pack, levels, find, openable, compare, changedInside, under, open, draw, risks, summary, mins };

@@ -27,6 +27,7 @@ function numbers(text) {
   const add = (kind, of, i, to, more) => { out.push({ kind, of: [].concat(of), from: k[i].at, to: k[to - 1].end, ...more }); return to; };
   // the number that starts here, in digits or in words: [value, next place]
   const number = i => {
+    if (/^0\d/.test(w(i)) || (/^\d/.test(w(i)) && k[i].at && /\p{L}/u.test(text[k[i].at - 1]))) return null; // 06-10, S11
     if (/^\d/.test(w(i))) { const v = digits(w(i)); return v == null ? null : w(i + 1) === 'k' && k[i + 1].at === k[i].end ? [v * 1000, i + 2] : [v, i + 1]; }
     if (w(i) === 'half' && w(i + 1) === 'a' && w(i + 2) === 'dozen') return [6, i + 3];
     let j = i, cur = null, sum = 0, last = '';
@@ -86,11 +87,13 @@ function numbers(text) {
 // Who said what, line by line: "**Marit (sales):** ...", "Marit: ...", "[00:12] Marit: ...", "<v Marit>...", or a name with a time on a line of its own.
 // Whoever asks most of the questions leads the call. What they say in a question is a fact only once somebody agrees.
 function turns(text) {
-  const TIME = /\[?\(?\b\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?(?:\s?[ap]m)?\b\)?\]?/gi, NAME = "([\\p{L}][\\p{L}\\d.'’&-]*(?: [\\p{L}\\d(][\\p{L}\\d.'’&()-]*){0,4}?)", count = {}, all = [];
+  const TIME = /\[?\(?\b\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?(?:\s?[ap]m)?\b\)?\]?/gi, NAME = "([\\p{L}][\\p{L}\\d.'’&-]*(?: [\\p{L}\\d(][\\p{L}\\d.'’&()-]*){0,4}?)", count = {}, all = [], table = [];
   const TALK = new RegExp(`^\\*{0,2}${NAME}\\*{0,2}\\s*:\\*{0,2}(?:\\s+(.*))?$`, 'u'), ALONE = new RegExp(`^\\*{0,2}${NAME}\\*{0,2}[\\s,·-]*$`, 'u');
   text.split('\n').forEach((raw, i, lines) => {
-    if (/^\s*(WEBVTT|NOTE\b.*|\d+)?\s*$/.test(raw) || /-->/.test(raw)) return;
-    const t = raw.replace(/^\s*(?:[-*>]\s+)?/, '').trim(), bare = t.replace(TIME, ' ').replace(/\s+/g, ' ').trim();
+    if (/^\s*(WEBVTT|NOTE\b.*|\d+)?\s*$/.test(raw) || /-->/.test(raw) || /^\s*#{1,6}\s/.test(raw)) return;
+    // of a table only the cells with words in them; its numbers are for adding up
+    const row = /^\s*\|.*\|\s*$/.test(raw), cells = row && raw.split('|').map(c => c.trim()).filter(c => (c.match(/\p{L}{2,}/gu) || []).length > 2); if (row) { table.push(i + 1); if (!cells.length) return; }
+    const t = row ? cells.join('. ') : raw.replace(/^\s*(?:(?:[-*>•]|\d+[.)])\s+)?/, '').trim(), bare = t.replace(TIME, ' ').replace(/\s+/g, ' ').trim();
     const v = t.match(/^<v ([^>]+)>(.*?)(?:<\/v>)?$/), m = v || bare.match(TALK) || (bare !== t ? bare.match(ALONE) : null), who = m && m[1].replace(/\s*\(.*$/, '').trim().toLowerCase();
     if (who) count[who] = (count[who] || 0) + 1;
     // on: only the rest of the line before it, as in a text with broken lines
@@ -104,14 +107,20 @@ function turns(text) {
   }
   for (const x of talk) { const s = by[x.who] ??= { n: 0, q: 0 }; s.n++; if (/\?/.test(x.text)) s.q++; }
   const [a, b] = Object.entries(by).filter(x => x[0]).sort((x, y) => y[1].q - x[1].q), host = a && a[1].q > 2 && a[1].q >= 1.5 * (b ? b[1].q : 0) ? a[0] : null;
-  return { talk, host };
+  return { talk, host, table };
 }
 
 const STOP = new Set('that this with have from they them then than what when where which while would could should about there their your yours just like well yeah really because very much more most some into over after before been were was are the and but for not you she her him his has had did does doing done going gone goes come comes came know knows think thinks said says tell tells told want wants need needs make makes made take takes took give gives gave look looks looking thing things something anything everything everybody somebody nobody anybody nothing always never only till until unless again first every still also even back here down onto upon being okay sorry please hello yes nice right maybe perhaps mean means sort kind quite little whole same other another such thank thanks'.split(' '));
+const ASKS = /\b(how (long|many|much|often|far|big|old)|who|whose|what (happens|if|does|do|did|would|is|goes|becomes)|when|which)\b/i;
 const RULE = /\b(nobody|no one|never|nowhere|no idea|forg[eo]t\w*|always|unless|except|until|till|only|first|supposed to|meant to|has to|have to|must\w*|by hand|in (his|her|my|their|our) head|can't|cannot|couldn't|doesn't|won't|isn't|without|instead|whoever|if|twice|wrong|again|late|lost|missing)\b/gi;
+// a list, a rule or a program that is there and that nobody goes by
+const UNUSED = /\b((do|does|did)(n't| not)|never|nobody|no one|hardly( ever)?|stopped) (really |ever |even )?(go(es)? by|us(e|es|ing)|look(s|ing)? at|check(s|ing)?|read(s|ing)?|open(s|ing)?|trust(s)?|follow(s)?|count(s|ing)?|charg(e|es|ing)|bill(s|ing)?|ask(s|ing)?|r[iu]ng(s|ing)?|work(s|ing)?|happen(s)?)\b/i;
+// something that worked once
+const STOPPED = /\b(stopped|used to|no longer|not any ?more|(don't|doesn't|isn't|won't)( \w+){0,3} any ?more|broke|broken|gave up|given up|(turned|switched) (it )?off|ran out|(nobody|no one) (noticed|knows|knew|told|has|had))\b/i;
 const YES = /^\W*(yes|yeah|yep|yup|right|exactly|correct|true|sure|about|roughly|more or less|that's (it|right|about))\b/i;
+const NUMBER = new Set([...SMALL.slice(2), ...TENS, 'hundred', 'thousand', 'dozen', 'half', 'quarter', 'quarters']);
 const words = t => t.toLowerCase().replace(/’/g, "'").match(/[\p{L}\d']+/gu) || [], flat = t => ` ${words(t).join(' ')} `, sentences = t => t.split(/(?<=[.!?…])\s+/);
-const stem = w => w.replace(/'(s|re|ve|ll|d|t|m)$/, '').replace(/(ing|ed|es|s)$/, ''), heavy = t => words(t).filter(w => (w.length > 3 || /[^\p{Script=Latin}\d']/u.test(w)) && !STOP.has(w)).map(stem);
+const stem = w => w.replace(/'(s|re|ve|ll|d|t|m)$/, '').replace(/(ing|ed|es|s)$/, ''), heavy = t => words(t).filter(w => (w.length > 3 || /[^\p{Script=Latin}\d']/u.test(w)) && !STOP.has(w) && !NUMBER.has(w)).map(stem);
 const spelled = w => /\d/.test(w) || SMALL.indexOf(w) > 3 || TENS.includes(w), close = (a, b) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * .021);
 
 // what one line of the map holds: its words, and its numbers by kind
@@ -126,19 +135,24 @@ const has = (h, n) => (n.kind === 'time' ? n.of.some(v => h.time.some(x => close
 const around = (t, n) => { const a = Math.max(0, n.from - 60), b = Math.min(t.length, n.to + 50), end = t.lastIndexOf(' ', b); return t.slice(a ? t.indexOf(' ', a) + 1 : 0, b === t.length ? b : end > n.to ? end : b).replace(/\*\*/g, ''); };
 
 // maps: what kit/read.js gives, one or several (today and the proposal); text: the call
-function missed(maps, text) {
-  const files = maps.flatMap(function inner(m) { return [m, ...Object.values(m.maps || {}).flatMap(inner)]; }).filter((m, i, a) => a.findIndex(x => x.text === m.text) === i), { talk, host } = turns(text);
+function missed(maps, text, others = []) {
+  const files = maps.flatMap(function inner(m) { return [m, ...Object.values(m.maps || {}).flatMap(inner)]; }).filter((m, i, a) => a.findIndex(x => x.text === m.text) === i), { talk, host, table } = turns(text);
   const lines = files.flatMap(m => m.text.split('\n').filter(l => l.trim() && !/^\s*(source|state|baseline):/.test(l)).map(holds));
   // the call in pieces: a question, and some forty words of the answer at a time
-  const bits = []; let ask = '', bit = null;
+  const bits = []; let ask = '', asked = '', bit = null;
   for (const t of talk) {
-    if (host && t.who === host) { const s = sentences(t.text); ask = s.filter(x => /\?/.test(x)).pop() || s.pop(); bit = null; continue; }
+    if (host && t.who === host) { const s = sentences(t.text); ask = asked = s.filter(x => /\?/.test(x)).pop() || s.pop(); bit = null; continue; }
     if (!host && !t.on) bit = null;
-    for (const s of sentences(t.text)) { if (!bit || bit.n > 30) { bits.push(bit = { no: t.no, ask, text: '', n: 0, parts: [] }); ask = ''; } bit.text += (bit.text && ' ') + s; bit.n += words(s).length; bit.parts.push({ no: t.no, text: s }); }
+    for (const s of sentences(t.text)) { if (!bit || bit.n > 30) { bits.push(bit = { no: t.no, ask, asked, text: '', n: 0, parts: [] }); ask = ''; } bit.text += (bit.text && ' ') + s; bit.n += words(s).length; bit.parts.push({ no: t.no, text: s }); }
   }
   const df = {}, out = [];
   for (const b of bits) { b.set = [...new Set(heavy(b.text + (b.n < 9 ? ' ' + b.ask : '')))]; b.set.forEach(w => (df[w] = (df[w] || 0) + 1)); if (b.n < 9 && YES.test(b.text) && /\d|\w/.test(b.ask)) b.parts.unshift({ no: b.no, text: b.ask.replace(/\?\s*$/, '') }); }
-  const weight = l => l.reduce((a, w) => a + Math.log(1 + bits.length / df[w]), 0);
+  const weight = l => l.reduce((a, w) => a + Math.log(1 + bits.length / df[w]), 0), all = new Set(lines.flatMap(l => [...l.set]));
+  // how much an answer looks like a fact of this process: what was asked, times and shares in it, words of a rule, and words that the map has too
+  const worth = (b, nums) => {
+    const near = b.set.length ? weight(b.set.filter(w => all.has(w))) / weight(b.set) : 0, asked = (ASKS.test(b.asked) ? 2 : b.asked ? 1 : 0) * (b.ask ? 1 : .5);
+    return 1.5 * asked + 1.5 * Math.min(3, nums.reduce((a, n) => a + (n.kind === 'count' && n.of.every(v => v < 20) ? .5 : 1), 0)) + .5 * Math.min(3, (b.text.match(RULE) || []).length) + (UNUSED.test(b.text) ? 1.5 : 0) + (STOPPED.test(b.text) ? 1.5 : 0) + 4 * near;
+  };
   for (const b of bits) {
     const ws = words(b.text), three = ws.slice(2).map((_, i) => ws.slice(i, i + 3)).filter(g => heavy(g.join(' ')).length || g.some(spelled)).map(g => ` ${g.join(' ')} `), enough = Math.min(7, .5 * weight(b.set));
     // on the map: three words of it, a quote from it, how many there are in a week, or enough of its words in one line
@@ -147,38 +161,45 @@ function missed(maps, text) {
     for (const p of b.parts) if (!/\?\s*$/.test(p.text)) for (const n of numbers(p.text)) {
       // small numbers stand on every map: such a number is on this one only where the line quotes it, or speaks of the same thing
       const here = lines.filter(l => has(l, n)), own = words(p.text.slice(Math.max(0, n.from - 24), n.to + 24)), twos = own.slice(1).map((w, i) => [own[i], w]).filter(g => g.some(spelled) || heavy(g.join(' ')).length).map(g => ` ${g.join(' ')} `);
-      if (n.kind === 'time' || (n.kind === 'count' && n.of.every(v => v < 20)) ? !here.some(l => twos.some(g => l.flat.includes(g)) || weight(b.set.filter(w => l.set.has(w))) >= Math.min(3, .5 * weight(b.set))) : !here.length) if (!left.some(x => x.no === p.no && x.number.toLowerCase() === p.text.slice(n.from, n.to).toLowerCase())) left.push({ no: p.no, number: p.text.slice(n.from, n.to), text: around(p.text, n) });
+      if (n.kind === 'time' || (n.kind === 'count' && n.of.every(v => v < 20)) ? !here.some(l => twos.some(g => l.flat.includes(g)) || weight(b.set.filter(w => l.set.has(w))) >= Math.min(3, .5 * weight(b.set))) : !here.length) if (!left.some(x => x.no === p.no && x.number.toLowerCase() === p.text.slice(n.from, n.to).toLowerCase())) left.push({ no: p.no, kind: n.kind, of: n.of, number: p.text.slice(n.from, n.to), text: around(p.text, n) });
     }
     const rules = (b.text.match(RULE) || []).length;
-    if (kept || (b.set.length < 2 && !left.length && !rules)) left.forEach(n => out.push({ line: n.no, kind: 'number', text: n.text, numbers: [n.number], weight: 3 }));
-    else out.push({ line: b.no, kind: 'answer', ...(b.ask ? { ask: b.ask } : {}), text: b.text, numbers: left.map(n => n.number), weight: 2 * left.length + Math.min(rules, 4) + Math.min(b.set.length, 12) / 4 });
+    if (kept || (b.set.length < 2 && !left.length && !rules)) left.forEach(n => out.push({ line: n.no, kind: 'number', text: n.text, numbers: [n.number], weight: worth({ ...b, text: n.text }, [n]) }));
+    else out.push({ line: b.no, kind: 'answer', ...(b.ask ? { ask: b.ask } : {}), text: b.text, numbers: left.map(n => n.number), weight: worth(b, left) });
   }
   const { BRANDS } = tool('brands.js'), map = files.map(m => m.text).join('\n'), programs = [];
   for (const name of new Set(Object.values(BRANDS).flatMap(b => b[1].split('|')).map(n => n.replace(/^=/, '')).filter(n => n.length > 2))) {
     const re = new RegExp(`(?<=[\\p{L}\\d,] )${name.split(' ').map(w => `[${w[0].toUpperCase()}]${w.slice(1).replace(/[^\p{L}\d]/gu, '.')}`).join(' ')}(?![\\p{L}\\d])`, 'iu'), t = talk.find(x => { const y = x.text.match(re); return y && /\p{Lu}/u.test(y[0]); });
     if (t && !new RegExp(`(?<![\\p{L}\\d])${name.replace(/[^\p{L}\d ]/gu, '.')}(?![\\p{L}\\d])`, 'iu').test(map)) programs.push({ line: t.no, name: t.text.match(re)[0] });
   }
-  const said = flat(text), bags = talk.map(t => new Set(words(t.text))), like = q => { const l = words(q); return bags.some(b => l.filter(w => b.has(w)).length >= .85 * l.length); };
+  const said = flat([text, ...others].join('\n')), bags = [talk, ...others.map(t => turns(t).talk)].flat().map(t => new Set(words(t.text))), like = q => { const l = words(q); return bags.some(b => l.filter(w => b.has(w)).length >= .85 * l.length); };
   const quoted = files.flatMap(m => m.text.split('\n').flatMap((line, i) => { const c = line.replace(/^(?:"[^"]*"|[^"#])*/, ''); return c.startsWith('#') ? quotes(c).filter(q => words(q).length > 2).map(q => ({ map: m.file, line: i + 1, text: q })) : []; }));
   const strange = quoted.filter(q => !q.text.split(/\.\.\.|…/).every(p => said.includes(flat(p)) || like(p))), left = out.filter(x => x.kind === 'answer').length;
   // another call, or a map in another language: then every line would be on the list, and the list says nothing
   const other = bits.length > 9 && left > .9 * bits.length && strange.length > .7 * quoted.length;
-  return { answers: bits.length, onTheMap: bits.length - left, ...(other ? { other } : {}), missed: out, programs: programs.filter(p => !programs.some(q => q !== p && q.name.toLowerCase().includes(p.name.toLowerCase()))), quotes: strange };
+  return { answers: bits.length, onTheMap: bits.length - left, ...(other ? { other } : {}), ...(table.length > 3 ? { table: [table[0], table[table.length - 1]] } : {}), missed: out, programs: programs.filter(p => !programs.some(q => q !== p && q.name.toLowerCase().includes(p.name.toLowerCase()))), quotes: strange };
 }
 
-// The lists in words. Small talk weighs little and stays out unless `all` asks for it.
-const LEAST = 1.5, MOST = 60, short = (t, n) => { const s = t.replace(/\*\*/g, '').trim(); return s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n)) + ' ...'; };
-function tell(r, map, call, all) {
-  if (r.other) return `${map} held against ${call}: next to nothing in this text is on the map, and hardly a quote on the map is in this text. Is it the right call, and are both in the same language?`;
-  const least = r.missed.filter(x => x.weight >= LEAST).map(x => x.weight).sort((a, b) => b - a)[MOST - 1] || LEAST, heavy = r.missed.filter(x => all || x.weight >= least), rest = r.missed.length - heavy.length, no = n => `  line ${String(n).padEnd(5)}`;
-  const answers = heavy.filter(x => x.kind === 'answer'), numbers = heavy.filter(x => x.kind === 'number'), out = [];
-  if (answers.length) out.push('', `Said, and nothing of it is on the map or in a comment of it:`, ...answers.map(x => `${no(x.line)}${x.ask ? `"${short(x.ask, 90)}"  ` : ''}${short(x.text, 210)}`));
-  if (numbers.length) out.push('', 'Numbers that are missing on a map that has the rest of the answer:', ...numbers.map(x => `${no(x.line)}${x.numbers[0]}:  ${x.text}`));
-  if (rest) out.push('', `${rest} more ${rest === 1 ? 'looks' : 'look'} like small talk; --all prints ${rest === 1 ? 'it' : 'them'} too.`);
-  if (r.programs.length) out.push('', `Named, and nowhere on the map: ${r.programs.map(p => `${p.name} (line ${p.line})`).join(', ')}`);
-  if (r.quotes.length) out.push('', 'In quotes on the map, and nobody said it like that. Take the words from the call, or take the quotes off:', ...r.quotes.map(q => `  ${q.map} line ${q.line}  "${q.text}"`));
-  const head = `${map} held against ${call}: of ${r.answers} pieces of the answers, ${r.onTheMap} left something on the map`;
-  return out.length ? [head, ...out, '', 'Much of this is talk, or belongs to another process: leave that out. Look for a rule they decide by, an exception, something that stopped working, what happens when', 'somebody is away, who looks at the result, and give each of those a place: on the map, in the role: of its step, or in a comment as # note: or # ask:'].join('\n') : `${head}. Nothing got lost.`;
+// The lists in words, for one text or several: what is most like a fact of this work comes first, the rest in short. Small talk stays out unless `all` asks for it.
+const LEAST = 2, short = (t, n) => { const s = t.replace(/\*\*/g, '').trim(); return s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n)) + ' ...'; };
+function tell(list, map, all) {
+  const say = r => {
+    if (r.other) return `${r.call}: next to nothing in this text is on the map, and hardly a quote on the map is in this text. Is it the right call, and are both in the same language?`;
+    const by = r.missed.filter(x => all || x.weight >= LEAST).sort((a, b) => b.weight - a.weight), n = Math.min(16, Math.max(10, Math.round(by.length / 6))), first = by.slice(0, by.length < n + 6 ? by.length : n), shown = by.slice(first.length, all ? undefined : 60), left = r.missed.length - first.length - shown.length;
+    const line = (x, long) => `  line ${String(x.line).padEnd(5)}${x.kind === 'number' ? `${x.numbers[0]}:  ${x.text}` : `${x.ask ? `"${short(x.ask, long ? 90 : 50)}"  ` : ''}${short(x.text, long ? 260 : 100)}`}`, rows = (l, long) => l.sort((a, b) => a.line - b.line).map(x => line(x, long));
+    const out = [`${r.call}: of ${r.answers} pieces of the answers, ${r.onTheMap} left something on the map.${r.missed.length ? '' : ' Nothing got lost.'}`];
+    if (first.length) out.push('Said, and nowhere on the map or in a comment of it:', ...rows(first, true));
+    if (shown.length) out.push('These too, in short. More of it is talk:', ...rows(shown));
+    if (left) out.push(`${left} more ${left === 1 ? 'looks' : 'look'} like small talk; --all prints ${left === 1 ? 'it' : 'them'} too.`);
+    if (r.table) out.push(`The table in lines ${r.table.join(' to ')} was not compared, only the notes in it. Count it, and put the sums on the map.`);
+    if (r.programs.length) out.push(`Named, and nowhere on the map: ${r.programs.map(p => `${p.name} (line ${p.line})`).join(', ')}`);
+    return out.join('\n').replace(/\n(?=\S)/g, '\n\n');
+  };
+  const quotes = list[0].quotes, out = [`${map}, held against what was said`, ...list.map(say)];
+  if (quotes.length && !list.every(r => r.other)) out.push(['In quotes on the map, and nobody said it like that. Take the words from the call, or take the quotes off:', ...quotes.map(q => `  ${q.map} line ${q.line}  "${q.text}"`)].join('\n'));
+  if (list.some(r => r.missed.length && !r.other)) out.push(`Take ${list.length > 1 ? 'these' : 'the first list'} one by one: is it on the map in other words? Does it belong to another process, or is it talk? If neither, give it a place: on the map, in the role: of its step,
+or in a comment behind that step as # note: or # ask:. Look for a work time, a rule they decide by, something that stopped working or that nobody uses, what happens when somebody is away, who looks at the result.`);
+  return out.join('\n\n');
 }
 
 module.exports = { numbers, turns, missed, tell };

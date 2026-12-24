@@ -229,7 +229,7 @@ A `zone` line says where things run, and `on:` puts a participant there.
 | `mode` | system, step, gate, model, agent, supervisor | how it decides: deterministic, reasoning or human |
 | `status` | end, step | on an end: done, dropped or aside. On a step: live, partial, experiment or absent |
 | `drill` | who and what, step | a more detailed map of it, ./child.flow |
-| `orchestrator` | who and what | true: it conducts the others, and stands in the middle of the picture |
+| `orchestrator` | who and what | true: it conducts the others, and stands at the head of their stage in the picture |
 | `via` | arrow | who carries it: the short name of an actor |
 | `channel` | step, arrow | how it travels, such as email |
 | `data` | system, external, store, knowledge, item, arrow | what kind of data it holds or carries: personal, health, payment, secret, or a word of your own |
@@ -304,12 +304,17 @@ BPMN 2.0 (steps, gateways, lanes), CMMN (procedures without fixed order), ArchiM
 
 ## 10. Visual notation
 The Flowform visual language ([docs/notation.html](docs/notation.html)) is the reference notation (SHOULD for tools; MUST only for tools that claim "Flowform Viewer").
-- Shape says what kind of thing it is; the badge says which one. Agents look alike, and each wears the sign of its job. What runs it and which model it uses are small marks, the same on every agent that shares them.
-- The look of a line follows its verb, never its actor, so the same line always means the same thing. A read points from the store to the reader.
+- A picture follows one piece of work from the moment it comes in until it is over. Everything on its way stands on one road, in order and with a number. Between two steps stands the work itself, named after what it is by then. Whatever the steps read, use or ask stands beside the road and is smaller. Whoever has seen the picture can retell the way of the work, not only who is connected to whom.
+- Shape says what kind of thing it is. Agents look alike, and each wears the sign of its job and a colour of its own, which comes back on its number, on its line on the work and in the time row. What runs it and which model it uses are small marks, the same on every agent that shares them.
+- A road is as wide as the share of the work that takes it, also one that leads back.
+- The look of every other line follows its verb, never its actor, so the same line always means the same thing. A read points from the store to the reader.
 - Numbers show run order. After a gate they split (4a, 4b) and resume where the ways meet.
-- Every picture has a title, a legend of the symbols it uses, and one time row per way through the gates.
-- Guessed numbers are marked. Dropped work is shown.
-- Logins (`as:`) are hidden unless the reader asks for the security view, and always shown in a diff.
+- Work that waits looks different from work that is done, on the road and in the time row, and says how long it waits.
+- Every picture has a title, a legend of the symbols it uses, and one time row per way through the gates, all of them on one scale.
+- Guessed numbers are marked, and a sum with a gap in it says so. Dropped work is shown.
+- A picture of a change keeps what was beside what is now. New, changed and gone each have a sign and not only a colour. What makes the process less safe comes first and is red: a sign-off or a limit that is gone, or a new use of a person's login.
+- Logins (`as:`) are hidden unless the reader asks for the security view. A picture of a change shows those that are new or changed.
+- Nothing is said only by colour or by motion, and the picture carries its story in words for people who listen to it and for agents.
 
 ## 11. Governance
 Neutral steering group from day one; seats for platform vendors (max one per company, max 40% of seats combined), buyers, consultants and independents. Proposals (FEPs) as pull requests with a sponsor. Target: Linux Foundation AAIF, alongside MCP and A2A, once two independent implementations pass the suite.

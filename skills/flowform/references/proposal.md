@@ -3,6 +3,8 @@
 The proposal is today's map with a few things changed. The owner should see their own business, better, not somebody else's software. Follow the same piece of work along the same path: they should be able to say where it moves faster now, and who has it at each point.
 
 ## Where to look, in this order
+Begin with what they wished for on the call, in their words, and with what they have tried already. What they tried without effect ("we text them all, nobody answers") comes back only if you can say what is different this time.
+
 1. **What is dropped.** Runs that just stop are money already paid for and lost. Following up is cheap and rarely argued with.
 2. **What lies waiting for one person.** A long `wait` before a short `ct` means the work is small and the queue is the problem. Let someone or something prepare it, so that the busy person only decides.
 3. **What is typed twice.** Copying between tools is a `system` job.
@@ -57,6 +59,7 @@ sorted -> person  "no, with a summary"  p: 40%?
 - **Remove chores, not people.** Everybody who works there today keeps something that is theirs: usually the sign-off, or the cases a machine cannot do. If somebody really has no step left on this map, delete their line, and say when you hand over what they now have time for.
 
 ## Keep the comparison readable
+- What stays keeps its words: a `how:` that you only rephrase shows as a changed agent. Add your points behind the old ones. A fixed day stays a fixed day too: `until tue, thu` today and `wait: 3d` in the proposal differ on the picture though nothing has changed.
 - Start from a copy of `today.flow`. Same id for the same thing, also when its name or its performer changes: a paper list that becomes a shared sheet is still `list`.
 - One gate more than today at most. A follow-up can do without its own gate; `layout.md`, "A side way that comes back to the main way", shows both shapes.
 - Delete the `dropped` end only if those runs really get an answer now; lead them to where they go. Silent after a reminder or two is an `aside` end, such as "Closed after two tries". What still is a loss stays `dropped`, only rarer.

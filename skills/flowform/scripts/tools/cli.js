@@ -45,10 +45,10 @@ function compare(A, B, opt = {}) {
   const d = ff.diff(A.g, B.g), base = { children: { ...A.children, ...B.children }, status: d.status, security: true, ...LOOK, ...opt, motion: false, ribbons: [{ R: A.R }, { R: B.R, hl: marks(A.R, B.R) }] }, D = N.compare(level(A), level(B)), opened = N.changedInside(D);
   if (opened.length) {
     const { children, status, ...look } = base, both = N.draw(D, { ...look, opened }), side = lv => N.draw(lv, { ...look, ribbons: [{ R: lv.R }], opened: opened.filter(p => N.openable(lv).includes(p)), like: both.opened }).svg;
-    return { ...d, wide: both.opened.layout.W, svg: both.svg, before: side(D.from), after: side(D.to), changes: D.changes.map(c => [c.mark, [...c.path, c.text].join(' \u203a ')]) };
+    return { ...d, risks: N.risks(D), wide: both.opened.layout.W, svg: both.svg, before: side(D.from), after: side(D.to), changes: D.changes.map(c => [c.mark, [...c.path, c.text].join(' \u203a ')]) };
   }
   const L = ff.layout(d.union, base), side = m => ff.render(m.g, { ...base, status: undefined, layout: L, ribbons: [{ R: m.R }] });
-  return { ...d, wide: L.W, svg: ff.render(d.union, { ...base, layout: L }), get before() { return side(A); }, get after() { return side(B); } };
+  return { ...d, risks: N.risks(D), wide: L.W, svg: ff.render(d.union, { ...base, layout: L }), get before() { return side(A); }, get after() { return side(B); } };
 }
 
 // Reads flowcharts in Mermaid as maps, one version after the other: a box that only says something else in the next one stays the same box.
@@ -67,6 +67,7 @@ const look = m => {
   const placed = m.g.nodes.some(n => n.a.at), how = placed ? ', or leave out at: on every line' : '';
   if (rep.crossings) out.push({ level: 'warn', text: `a line crosses a node${placed ? '; give a node more room with at: column,row, or leave out at: on every line' : ''}` });
   for (const l of m.g.links.filter(l => rep.covered.includes(linkKey(l)))) out.push({ level: 'warn', line: l.line, text: `the words on the arrow from ${called(m, l.from)} to ${called(m, l.to)} lie on top of something else on the picture; write fewer of them${how}` });
+  for (const [id, what] of rep.cut) out.push({ level: 'warn', line: m.g.nodes.find(n => n.id === id).line, text: `the ${what.includes('limits') ? 'limits' : 'words'} on ${called(m, id)} are too long for the picture, which ends them with “…”; say it in fewer words` });
   return out;
 };
 
@@ -138,9 +139,9 @@ const DO = {
       fs.writeFileSync(path.join(out, `size-${n}.txt`), s.match(/viewBox="0 0 (\d+) (\d+)"/).slice(1).join(' '));
     }
     // the same words as on the picture, and what it says on top
-    const WORD = { '+': ['New', 'added'], '~': ['Changed', 'changed'], '−': ['Removed', 'removed'] }, same = 'No change to the process map.', count = Object.entries(WORD).map(([k, [w]]) => [d.changes.filter(c => c[0] === k).length, w.toLowerCase()]).filter(c => c[0]).map(c => c.join(' ')).join(' · ');
-    const said = numbers(B.g, B.R, first ? null : A.R), why = first ? 'The first map of this process' : shift(B.R, A.R, B.g.unit || 'run'), list = d.changes.map(([k, t]) => `<li><b class="${WORD[k][1]}">${WORD[k][0]}</b> ${ff.esc(t)}</li>`).join('') || `<li>${same}</li>`;
-    fs.writeFileSync(path.join(out, 'diff.html'), page(`body{margin:0;background:var(--floor2);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink)}main{max-width:${d.wide + 200}px;margin:auto;padding:24px}h1{font-size:23px;margin:0 0 2px}p{margin:0 0 14px;color:var(--mute)}svg{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line)}ul{list-style:none;padding:0;margin:0 0 18px;columns:2 420px;column-gap:32px}li{margin:0 0 7px;break-inside:avoid}li b{display:inline-block;font-size:12.5px;color:var(--card);background:var(--changed);border-radius:99px;padding:1px 9px;margin-right:4px}li .removed{color:var(--removed);background:none;box-shadow:inset 0 0 0 1.2px var(--removed)}`,
+    const WORD = { '+': ['New', 'added'], '~': ['Changed', 'changed'], '−': ['Gone', 'removed'] }, same = 'No change to the process map.', count = Object.entries(WORD).map(([k, [w]]) => [d.changes.filter(c => c[0] === k).length, w.toLowerCase()]).filter(c => c[0]).map(c => c.join(' ')).join(' · ');
+    const said = numbers(B.g, B.R, first ? null : A.R), why = first ? 'The first map of this process' : shift(B.R, A.R, B.g.unit || 'run'), risks = first ? [] : d.risks, list = [...risks.map(t => `<li><b class="risk">Risk</b> ${ff.esc(t)}</li>`), ...d.changes.map(([k, t]) => `<li><b class="${WORD[k][1]}">${WORD[k][0]}</b> ${ff.esc(t)}</li>`)].join('') || `<li>${same}</li>`;
+    fs.writeFileSync(path.join(out, 'diff.html'), page(`body{margin:0;background:var(--floor2);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink)}main{max-width:${d.wide + 200}px;margin:auto;padding:24px}h1{font-size:23px;margin:0 0 2px}p{margin:0 0 14px;color:var(--mute)}svg{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line)}ul{list-style:none;padding:0;margin:0 0 18px;columns:2 420px;column-gap:32px}li{margin:0 0 7px;break-inside:avoid}li b{display:inline-block;font-size:12.5px;color:var(--card);background:var(--changed);border-radius:99px;padding:1px 9px;margin-right:4px}li .removed{color:var(--removed);background:none;box-shadow:inset 0 0 0 1.2px var(--removed)}li .added{background:var(--added)}li .risk{background:var(--lost)}`,
       `<main><h1>${ff.esc(title)}</h1><p>${ff.esc([!first && count, why].filter(Boolean).join('. ') || same)}</p><ul>${list}</ul>${d.svg}</main>`));
     const found = B.text ? check({ ...B, base: null }, { icons }) : [], wrong = found.filter(x => x.level === 'error').length, lines = d.changes.map(([k, t]) => `**${WORD[k][0]}** ${t}`), more = (head, rows, open) => `<details${open ? ' open' : ''}><summary>${head}</summary>\n\n${rows.map(t => `- ${t}`).join('\n')}\n</details>`;
     // a still picture cannot be tapped, so what stands behind each agent is told here
@@ -149,7 +150,7 @@ const DO = {
       const say = [f.uses && `can use ${plain(using(f.uses).join(', '))}`, way && way.map((p, i) => `${way.length > 1 ? `${i + 1}. ` : ''}${plain(p.text)}`).join(' '), links.length && links.map(l => online(l, at)).map(l => `${l.skill ? 'skill' : 'instructions'} ${l.href ? `[${plain(l.name)}](${l.href.replace(/[()]/g, c => (c === '(' ? '%28' : '%29'))})` : plain(l.file || l.name)}`).join(', ')].filter(Boolean);
       return say.length && `**${plain(n.name)}**: ${say.join('<br>')}`;
     }).filter(Boolean);
-    fs.writeFileSync(path.join(out, 'summary.md'), [said.map(([v, l]) => `**${v}** ${l}`).join(' · '), why, count && !first && `**${count}**`, !lines.length ? `_${same}_` : lines.length > 10 ? more('All changes', lines) : lines.map(t => `- ${t}`).join('\n'),
+    fs.writeFileSync(path.join(out, 'summary.md'), [said.map(([v, l]) => `**${v}** ${l}`).join(' · '), why, risks.length && `**Risk:** ${risks.map(plain).join(' · ')}`, count && !first && `**${count}**`, !lines.length ? `_${same}_` : lines.length > 10 ? more('All changes', lines) : lines.map(t => `- ${t}`).join('\n'),
       ways.length ? more('How the agents do their jobs', ways) : '',
       found.length ? more(`Map check: ${wrong ? `${wrong} mistake${wrong > 1 ? 's' : ''}, ` : ''}${found.length} to look at`, found.map(x => `${x.line ? `line ${x.line}: ` : ''}${x.text}`), wrong) : ''].filter(Boolean).join('\n\n') + '\n');
     console.log(d.changes.length + ' changes');

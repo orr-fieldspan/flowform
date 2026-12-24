@@ -2,7 +2,7 @@
 // on it has it beside them, and when it goes on it has one more line. Where work waits the cards stand in a row before the step, and
 // in the end they lie on the pile of their outcome. As many of them take each way as its share says. All of it repeats after `loop`
 // seconds, so an SVG plays by itself, without a script.
-const { card, record, flat, PITCH } = require('./pieces.js'), { DATA, byId, linkKey } = require('./parse.js'), { WITHIN, QUIET, share } = require('./walk.js'), { finish } = require('./route.js'), { TURN } = require('./lines.js'), { n1 } = require('./solid.js');
+const { card, record, flat, PITCH } = require('./pieces.js'), { DATA, byId, linkKey } = require('./parse.js'), { WITHIN, QUIET, share } = require('./walk.js'), { finish } = require('./route.js'), { TURN, LIE } = require('./lines.js'), { n1 } = require('./solid.js');
 
 // minutes -> seconds on screen: a week takes longer than an hour, but not 168 times as long
 const WORK = m => (m ? .6 + .35 * Math.log(1 + m / 5) : .5), PATIENCE = m => 1.5 * m ** .42; // working on one; until somebody looks at a row again
@@ -22,7 +22,7 @@ function pen() {
 }
 const turned = r => finish(r.pts.slice().reverse());
 // a road as the card takes it. a, b: how much of its beginning and its end, which lie under a tile, the card leaves out
-const along = (r, a, b) => { const p = r.pts.map(q => q.slice()), n = p.length - 1, short = (i, j, by) => { const L = dist(p[i], p[j]) || 1, f = Math.min(.95, by / L); p[i] = [0, 1].map(k => p[i][k] + (p[j][k] - p[i][k]) * f); }; if (a) short(0, 1, a); if (b) short(n, n - 1, b); return finish(p, TURN); };
+const along = (r, a, b) => { const p = r.pts.map(q => q.slice()), n = p.length - 1, short = (i, j, by) => { const L = dist(p[i], p[j]) || 1, f = Math.min(.95, by / L); p[i] = [0, 1].map(k => p[i][k] + (p[j][k] - p[i][k]) * f); }; if (a) short(0, 1, a); if (b) short(n, n - 1, b); return finish(p, TURN, LIE); };
 const place = (way, v) => { let i = 1; while (i < way.length - 1 && way[i][0] < v) i++; const a = way[i - 1], b = way[i] || a, f = b[0] > a[0] ? Math.min(1, Math.max(0, (v - a[0]) / (b[0] - a[0]))) : 1; return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
 
 // links: [{ key, l, from, to, road }] and routes, their paths; art: { id: { x, y, mid, desk, piece } }; words: rectangles with text.
@@ -153,7 +153,8 @@ function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 })
     else if (s.hold) { if (s.id) e.work.push([s.id, e.t - .1, e.t + s.hold]); (s.data || []).forEach((key, i) => e.data.push([key, e.t + .1 + i * 1.1])); e.t += s.hold; note(0); }
     else {
       const r = rows[s.row], a = e.t, at = r.phase + Math.ceil((a + 1 - r.phase) / r.every) * r.every, start = Math.max(at, r.free), ahead = r.taken.filter(v => v > a);
-      let i = Math.min(ahead.length, MOST - 1); e.row ??= a; e.keys[e.keys.length - 1][1] = e.d - i * s.gap; // it stops behind those that are there already
+      const [, since] = e.keys[e.keys.length - 2] || e.keys[0], room = Math.max(0, Math.floor((e.d - since) / s.gap));
+      let i = Math.min(ahead.length, MOST - 1, room); e.row ??= a; e.keys[e.keys.length - 1][1] = e.d - i * s.gap; // it stops behind those that are there already, as far as the road is long enough
       for (const [j, v] of ahead.entries()) { const left = ahead.length - 1 - j; if (left < i) { note(0, v + .15, e.d - i * s.gap); i = left; note(1, v + .5, e.d - i * s.gap); } }
       const work = e.q.stages.slice(e.i).find(x => x.hold); r.taken.push(start); r.free = start + .9 + (work ? work.hold : 0); e.t = start; note(0);
     }

@@ -13,7 +13,7 @@ You write what happens, and the picture arranges itself. So it gets better by ch
 ## What helps against what
 | You see | Change this |
 |---|---|
-| Small grey words, a page full of things | More than 18 things is too many. Leave out tools that do not matter to the story, two or three are enough. Join what one person does in one go. Or give one stretch a map of its own, see below |
+| Small grey words, a page full of things | More than 18 things is too many, or about 21 when 12 to 14 of them are steps. Leave out tools that do not matter to the story, two or three are enough. Join what one person does in one go. Or give one stretch a map of its own, see below |
 | Roads that wander or cross | Usually a gate too many, or two ends that mean the same. Join answers that lead to the same place |
 | More than six rows of bars | Two gates in a row multiply. Ask the second question only where it matters, or put a small difference into the step's average |
 | Words on words, or a road through words | One to three words on an arrow, two to four in a name. The rest goes into `role:`, or behind the line as a `note:` |
@@ -43,7 +43,7 @@ chase -> now    "their answer"
 now -> book     "yes"            p: 5%?
 now -> closed   "still nothing"  p: 95%?
 ```
-Is there another gate on the map already? Then keep this one out: put the reminder on the main way in front of "What comes back?", with `role: only if no answer, day 3 and day 7`. Leave its `wait:` out, because everybody passes there, also those who answered at once. The gate stays as it was, and "no answer" now leads to "Closed after two tries".
+Is there another gate on the map already? Then keep this one out: put the reminder on the main way in front of "What comes back?", with `role: only if no answer, day 3 and day 7`. Everybody passes there on the picture, also those who answered at once, so give it no time, or the average when the reminding takes weeks: one in four needs eight weeks more is `wait: 2w?`. The gate stays as it was, and "no answer" now leads to "Closed after two tries".
 
 ## Sent back to be done again
 No gate. The step that finds the fault points back, and a dashed line shows it.

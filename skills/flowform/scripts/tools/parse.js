@@ -36,7 +36,7 @@ const KEYS = {
   mode: ['system step gate model agent', 'how it decides: deterministic, reasoning or human'],
   status: ['end step', 'on an end: done, dropped or aside. On a step: live, partial, experiment or absent'],
   drill: ['actor step', 'a more detailed map of it, ./child.flow'],
-  orchestrator: ['actor', 'true: it conducts the others, and stands in the middle of the picture'],
+  orchestrator: ['actor', 'true: it conducts the others, and stands at the head of their stage in the picture'],
   via: ['arrow', 'who carries it: the short name of an actor'],
   channel: ['step arrow', 'how it travels, such as email'],
   data: ['system external store knowledge item arrow', 'what kind of data it holds or carries: personal, health, payment, secret, or a word of your own'],

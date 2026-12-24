@@ -8,7 +8,7 @@ OpenAPI describes what an API is. Flowform describes what an agentic business pr
 
 The same file is a shared language between everyone with a stake in a process: the vendor who builds the agent, the operator who runs it, the consultant who improves it, the staff who work beside it, the auditor who checks it, and the customer it serves. Every change reaches all of them as a before/after process picture, reviewed like a pull request.
 
-![What a pull request changes in the process that dubs an episode: what is new is green, what is gone is grey and struck through, and one run now takes 11h 33m instead of 1d 3h](docs/img/diff.svg)
+![What a pull request changes in the process that dubs an episode: what is new is green, what changed is blue, what is gone is grey and struck through, and what needs a second look comes first, in red. One episode now takes 11h 33m instead of 27h](docs/img/diff.svg)
 
 > Status: **v0.0.2**, a public draft. Everything is at stability level *development*. Expect breaking changes before 0.1.0.
 
