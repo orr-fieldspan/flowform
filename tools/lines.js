@@ -1,7 +1,7 @@
 // The grammar of lines. Work moves in ink, the wider the more of it passes; instructions are blue and data is brown.
 // Every other difference is one of shape, so that it survives a grey printer and eyes that see no colour.
 const { share } = require('./time.js'), { n1 } = require('./solid.js'), { trail } = require('./route.js');
-const { text, width, wrap } = require('./type.js'), { pill, pillW, show, hatch, badge, REVIEW } = require('./nodes.js');
+const { text, width, wrap } = require('./type.js'), { pill, pillW, show, effort, price, hatch, badge, REVIEW } = require('./nodes.js');
 
 const LINE = {
   hand: { name: 'work moves on', col: 'flow', w: 3.4, head: 1, flow: 1 },
@@ -82,10 +82,11 @@ function linkText(l, z = 1, { st, what } = {}) {
   const fold = (t, size, w) => wrap(t, size * z, z > 1 ? Math.max(88, ...String(t).split(' ').map(q => Math.min(126, width(q, size * z, w) + 1))) : 108, w);
   const line = (t, size, w, c, strike) => (t ? fold(t, size, w).map(s => ({ t: s, size: size * z, w, c, strike, h: 14.6 * z, width: width(s, size * z, w) })) : []), tag = (t, icon, more) => (t ? [{ pill: t, icon, more, h: 22 * z, width: pillW(t, z, icon) }] : []);
   const block = t => ({ t, w: Math.max(0, ...t.map(q => q.width + (q.mark ? 17 : 0))), h: t.reduce((s, q) => s + q.h, 0) });
-  const p = l.a.p ? (share(l.a.p) == null ? 'share unknown' : show(l.a.p)) : '', again = l.a.rework && !String(l.label).includes(l.a.rework) ? `${show(l.a.rework)} redone` : '', rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)';
+  // on a line that goes back, the share is how often that happens
+  const back = l.type === 'rework', odds = back ? l.a.p ?? l.a.rework : l.a.p, unknown = odds && share(odds) == null, p = odds && !back ? (unknown ? 'share unknown' : show(odds)) : '', again = !back ? '' : [unknown ? 'how often is unknown' : odds && !String(l.label).includes(odds) && `${show(odds)} redone`, l.a.max && `at most ${show(l.a.max)} times`].filter(Boolean).join(', '), rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)';
   const verb = line([l.label, l.a.channel && `by ${l.a.channel}`].filter(Boolean).join(', '), big, 700, name, gone);
   if (verb.length && st === 'added') verb[0].mark = st;
-  return { head: block(verb), meta: block([...line(p, big, 700, gone ? dim : 'var(--ink)'), ...line(again, small, 700, dim), ...line(l.a.ct && show(l.a.ct), small, 500, dim), ...(gone ? line(l.a.wait && `waits ${show(l.a.wait)}`, small, 500, dim) : tag(l.a.wait && `waits ${show(l.a.wait)}`, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
+  return { head: block(verb), meta: block([...line(p, big, 700, gone ? dim : 'var(--ink)'), ...line(again, small, 700, dim), ...line(effort(l.a).replace(' work', ''), small, 500, dim), ...line(price(l.a), small, 500, dim), ...(gone ? line(l.a.wait && `waits ${show(l.a.wait)}`, small, 500, dim) : tag(l.a.wait && `waits ${show(l.a.wait)}`, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
 }
 // draws a block of such words; at: [x, y of its top, anchor]
 function put(k, b, at, z = 1) {

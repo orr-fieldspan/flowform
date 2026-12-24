@@ -145,4 +145,10 @@ function find(name) {
   const r = RULES.find(({ n, only }) => { const q = clean(n); return t === q || (!only && ` ${t} `.includes(` ${q} `)); }) || (Object.hasOwn(BRANDS, t) ? { id: t } : null);
   return r && { id: r.id, c: '#' + BRANDS[r.id][0], d: BRANDS[r.id][2] };
 }
-module.exports = { BRANDS, find };
+// what a name says besides the product: "Claude Code reviewer" -> "reviewer", "Gemini" -> ""
+function rest(name) {
+  const t = clean(name), b = find(name); if (!b) return t;
+  const r = RULES.find(({ id, n }) => id === b.id && ` ${t} `.includes(` ${clean(n)} `)); return (r ? ` ${t} `.replace(` ${clean(r.n)} `, ' ') : '').replace(/\b(ai|agent|assistant|bot|cli|app)\b/g, '').trim();
+}
+const names = [...new Set([...Object.keys(BRANDS), ...RULES.map(r => r.n)])];
+module.exports = { BRANDS, names, find, rest };

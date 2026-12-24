@@ -1,8 +1,8 @@
 // Maps inside maps: load them, open them in place, and compare two versions at every level. Runs in Node and in a browser.
-// A level is one map: { file, g, R, children, maps, missing, inside }. inside[<node id>] is the level of the map in that node.
+// A level is one map: { file, text, g, R, children, maps, missing, errors, inside }. inside[<node id>] is the level of the map in that node.
 // Opening a node seats its map where the node stood: links into the node reach the inner start, links out leave from the
 // inner end, and the rest of the picture makes room. Inner ids and numbers carry the outer ones: manager/supplier, 3b.2.
-const { parse, linkKey, FLOW } = require('./parse.js');
+const { parse, linkKey, facts, FLOW } = require('./parse.js');
 const { run, starts, mins, fmt } = require('./time.js');
 const { drawn, cells } = require('./layout.js');
 const ff = require('./flowform.js'), text = require('./text.js');
@@ -14,9 +14,17 @@ const join = (from, f) => {
   for (const p of (f.startsWith('/') ? f : from + f).split('/')) { if (p === '..' && out.length && out[out.length - 1] !== '..') out.pop(); else if (p && p !== '.') out.push(p); }
   return (f.startsWith('/') || from.startsWith('/') ? '/' : '') + out.join('/');
 };
-// read(name) returns the text of a file, or null when there is none. With `errors`, trouble is listed there as { file, line, text }.
+// Which piece of the picture opens which map. A step opens its own, or that of the agent that does it; an agent that is drawn only
+// on several steps opens on the first of them.
+function doors(g) {
+  const F = facts(g), here = new Set(drawn(g).map(n => n.id)), out = {};
+  for (const n of g.nodes) if (here.has(n.id) && F[n.id].drill) out[n.id] = F[n.id].drill;
+  for (const n of g.nodes) if (n.a.drill && !here.has(n.id) && !Object.values(out).includes(n.a.drill)) { const s = g.nodes.find(s => s.kind === 'step' && s.a.by === n.id && !out[s.id]); if (s) out[s.id] = n.a.drill; }
+  return out;
+}
+// read(name) returns the text of a file, or null when there is none. With `errors`, trouble is listed there as { file, line, text, fix }.
 function load(read, file, { errors, seen = [] } = {}) {
-  const bad = errors && [], g = parse(read(file) || '', bad), children = {}, maps = {}, inside = {}, missing = [];
+  const bad = errors && [], text = read(file) || '', g = parse(text, bad), children = {}, maps = {}, inside = {}, missing = [], door = doors(g);
   if (errors) for (const e of bad) if (!errors.some(x => x.file === file && x.line === e.line && x.text === e.text)) errors.push({ file, ...e });
   for (const n of g.nodes) if (n.a.drill) {
     const f = join(dir(file), n.a.drill), way = [...seen, file];
@@ -27,9 +35,10 @@ function load(read, file, { errors, seen = [] } = {}) {
     }
     if (read(f) == null) { missing.push(n.a.drill); continue; }
     const m = maps[n.a.drill] = maps[n.a.drill] || load(read, f, { errors, seen: way });
-    children[n.a.drill] = m.R; inside[n.id] = m;
+    children[n.a.drill] = m.R;
   }
-  return { file, g, R: run(g, children), children, maps, missing, inside };
+  for (const n of g.nodes) if (maps[door[n.id]]) inside[n.id] = maps[door[n.id]];
+  return { file, text, g, R: run(g, children), children, maps, missing, errors: bad || [], inside };
 }
 
 // ---- versions: { files: { name: text }, main } ----
@@ -72,7 +81,7 @@ function openable(level, pre = '') {
 // The same step in two versions: its status, and what changed inside it. A child map that moved to another file is still the same map.
 const paint = (level, st) => ({ ...level, status: Object.fromEntries([...level.g.nodes.map(n => ['n:' + n.id, st]), ...level.g.links.map(l => ['l:' + linkKey(l), st])]), changes: [], inside: Object.fromEntries(Object.entries(level.inside).map(([k, m]) => [k, paint(m, st)])) });
 function compare(A, B) {
-  const twin = { ...A.g, nodes: A.g.nodes.map(n => (A.inside[n.id] && B.inside[n.id] ? { ...n, a: { ...n.a, drill: B.g.nodes.find(m => m.id === n.id).a.drill } } : n)) };
+  const to = Object.fromEntries(B.g.nodes.map(n => [n.id, n.a.drill])), twin = { ...A.g, nodes: A.g.nodes.map(n => (A.maps[n.a.drill] && B.maps[to[n.id]] ? { ...n, a: { ...n.a, drill: to[n.id] } } : n)) };
   const d = ff.diff(twin, B.g), inside = {}, status = d.status, changes = d.changes.map(([mark, text, at]) => ({ mark, text, at, path: [] }));
   for (const n of d.union.nodes) {
     const a = A.inside[n.id], b = B.inside[n.id], st = status['n:' + n.id];
@@ -109,7 +118,7 @@ function seating(memory, pre, g, opt) {
 // opened: a Set of paths. Returns { g, order, status, children, frames, layout, moved } for render().
 function open(level, opened = new Set(), opt = {}, pre = '', num = '') {
   if (!drawn(level.g).length) return { g: { ...level.g, nodes: [], links: [], zones: [] }, order: {}, status: {}, children: {}, frames: [], moved: {}, layout: { P: {}, W: 0, H: 0 }, entry: null, exits: [], self: () => null, rect: [0, 0, 0, 0], room: { l: 0, r: 0, u: 0, d: 0 } };
-  const { g } = level, order = level.order || level.R.order, status = level.status || {}, by = Object.fromEntries(g.nodes.map(n => [n.id, n])), seats = new Set(drawn(g).map(n => n.id));
+  const { g } = level, F = facts(g), order = level.order || level.R.order, status = level.status || {}, by = Object.fromEntries(g.nodes.map(n => [n.id, n])), seats = new Set(drawn(g).map(n => n.id));
   // a picture that borrows its places from another one does not look for its own
   const kids = {}, L = opt.borrowed ? { P: Object.fromEntries([...seats].map(id => [id, [0, 0]])), W: 0, H: 0 } : ff.layout(g, seating(opt.memory, pre, g, { ...opt, children: level.children, status }));
   for (const id of seats) if (level.inside[id] && level.inside[id].g.nodes.length && opened.has(pre + id)) {
@@ -122,6 +131,8 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '') {
     if (a.by) a.by = pre + a.by;
     if (a.on) a.on = pre + a.on;
     if (a.drill) { const f = pre + a.drill; if (level.children[a.drill]) out.children[f] = level.children[a.drill]; a.drill = f; }
+    // the map of somebody with several steps opens here, but its time belongs to none of them
+    else if (level.inside[n.id] && !F[n.id].drill) a.drill = `${pre}inside ${n.id}`;
     out.g.nodes.push({ ...n, id: pre + n.id, a });
     for (const t of ['n:', 'd:']) if (status[t + n.id]) out.status[t + pre + n.id] = status[t + n.id];
     if (!k) continue;
@@ -216,4 +227,4 @@ function summary(d, notes = []) {
   return time + (!d.changes.length ? '_No change to the process map._' : d.changes.length > 10 ? `${head}\n\n<details><summary>All changes</summary>\n\n${list}\n</details>` : `${head}\n\n${list}`) + found;
 }
 
-module.exports = { load, join, collect, reach, pack, levels, find, openable, compare, changedInside, open, draw, trace, summary, mins };
+module.exports = { load, join, collect, reach, pack, levels, find, openable, compare, changedInside, under, open, draw, trace, summary, mins };

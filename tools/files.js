@@ -1,18 +1,33 @@
-// Reads a map from disk together with the maps inside it (`drill: ./child.flow`).
+// Reads a map from disk together with the maps inside it (`drill: ./child.flow`). The file name - reads it from standard input.
+// Strict by default: a missing file, or a line that cannot be read, stops it. With `tolerant` it goes on and lists what it could
+// not read in `errors`, and with `optional` a map that is not there is an empty one (one side of a diff).
 const fs = require('fs'), path = require('path');
 const { parse } = require('./parse.js'), { run } = require('./time.js');
-function load(file, seen = []) {
-  const full = path.resolve(file);
-  if (seen.includes(full)) throw new Error('flowform: drill loop: ' + [...seen, full].map(f => path.basename(f)).join(' > '));
-  const text = fs.existsSync(file) && !fs.statSync(file).isDirectory() ? fs.readFileSync(file, 'utf8') : '';
-  const g = parse(text), children = {}, maps = {}, missing = [];
-  for (const n of g.nodes) if (n.a.drill) {
-    const f = path.join(path.dirname(file), n.a.drill);
-    if (!fs.existsSync(f)) { missing.push(n.a.drill); continue; }
-    maps[n.a.drill] = load(f, [...seen, full]); children[n.a.drill] = maps[n.a.drill].R;
+
+const there = f => { try { return !fs.statSync(f).isDirectory(); } catch { return false; } };
+// A map can come from a stranger, and an error message quotes the line it cannot read. So only .flow files are opened.
+const isMap = f => /\.flow$/i.test(f) && /\.flow$/i.test(fs.realpathSync(f));
+
+function load(file, opt = {}, seen = [], known = new Map()) {
+  const full = file === '-' ? file : path.resolve(file), name = path.basename(file); if (known.has(full)) return known.get(full);
+  if (file !== '-' && !there(file) && !opt.optional) throw new Error(`flowform: there is no map at ${file}`);
+  const text = file === '-' ? fs.readFileSync(0, 'utf8') : there(file) ? fs.readFileSync(file, 'utf8') : '', errors = [], g = parse(text, errors);
+  if (errors.length && !opt.tolerant) throw new Error(`flowform: ${name} line ${errors[0].line}: ${errors[0].text}`);
+  const m = { file, text, g, errors, children: {}, maps: {}, missing: [], lost: [] }, dir = file === '-' ? '.' : path.dirname(file);
+  const stop = t => { if (!opt.tolerant) throw new Error('flowform: ' + t); };
+  for (const n of g.nodes) {
+    const d = n.a.drill, f = d && path.join(dir, d), at = { line: n.line, key: 'drill', name: d };
+    if (n.a.instructions && /^\.{0,2}\/|^[\w-]+(\/[\w.-]+)*\.(md|txt|ya?ml|json)$/i.test(n.a.instructions) && !there(path.join(dir, n.a.instructions))) m.lost.push({ line: n.line, key: 'instructions', name: n.a.instructions });
+    if (!d || m.maps[d]) continue;
+    if (!there(f)) m.missing.push(d);
+    else if (!isMap(f)) { stop(`drill: ${d} is not a .flow file`); m.lost.push({ ...at, why: 'is not a .flow file' }); }
+    else if ([...seen, full].includes(path.resolve(f))) { const round = [...seen, full, path.resolve(f)].map(x => path.basename(x)).join(' > '); stop(`drill loop: ${round}`); m.lost.push({ ...at, why: `contains this map itself: ${round}` }); }
+    else { m.maps[d] = load(f, { tolerant: opt.tolerant }, [...seen, full], known); m.children[d] = m.maps[d].R; }
   }
-  return { file, g, R: run(g, children), children, maps, missing };
+  m.R = run(g, m.children); known.set(full, m); return m;
 }
+// The map this one is compared with, `baseline: ./today.flow`: null when there is none, and undefined when the file is not there.
+const baseline = (m, opt) => { if (!m.g.baseline) return null; const f = path.join(path.dirname(m.file), m.g.baseline); return there(f) && isMap(f) ? load(f, opt) : undefined; };
 // the typeface as a CSS rule with the font inside it, for a file that has to look right anywhere
 const face = () => `@font-face{font-family:"Hanken Grotesk";font-weight:400 800;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'font/hanken-grotesk-latin.woff2'), 'base64')}) format("woff2")}`;
-module.exports = { load, face };
+module.exports = { load, baseline, face };

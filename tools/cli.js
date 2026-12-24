@@ -2,95 +2,120 @@
 /* usage:
   flowform render in.flow out.svg [--security] [--changes]   draw a map; --security shows whose login each actor uses, --changes marks what differs from its baseline:
                   [--theme light|dark|auto] [--portrait]     auto follows the reader's screen; portrait runs downwards with larger type, for phones
-                  [--still] [--no-font]                      without motion; without the typeface inside (46 KB)
-  flowform check in.flow ...                                 find gaps: shares that miss 100%, lost time, dead ends, child maps that disagree
+                  [--still] [--no-font]                      without motion; without the typeface inside (30 KB)
+  flowform check in.flow ... [--fix] [--json]                find mistakes and gaps, each with its line and what to write instead; - reads a map from standard input
+                  --fix makes the repairs that leave no doubt; --json prints [{ file, line, level, text, fix }]
+  flowform read in.flow [--for translator] [--json]          the map in words or as data, for agents: who does what, what they share, times, ends; --for gives one of them its brief
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
-                [--json]                                     the changes as JSON instead, with file, line and the times of both; no outdir needed
-  flowform play in.flow [out.html]                           the live page, where a map is changed by hand, in text or by an agent. With out.html it is
-                                                             one file to open or send (only out.html: the editor with the examples). Without, it is
-                                                             served on this computer and linked to the files:
-                                                             whoever changes one, a person on the page or an agent in the folder, the other sees it
+                [--json]                                     the changes as data instead, each with its file and line, and the times of both; no outdir needed
+  flowform play in.flow [out.html]                           the live page, where people and agents change a map together. With out.html it is one file to open or
+                                                             send (only out.html: the editor with the examples). Without, it is served on this computer and linked
+                                                             to the files: whoever changes one, a person on the page or an agent in the folder, the other sees it
                 [--with before.flow] [--since main]          compare with another file, or with the same file in git
                 [--ask "Build this?"]                        wait until a person keeps or discards the change, then print the answer as JSON
                 [--open] [--port 4173]                       open the browser; use another port
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow) */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, face } = require('./files.js'), { check } = require('./check.js'), { marks } = require('./diff.js');
+const { load, baseline, face: typeface } = require('./files.js'), { check, mend } = require('./check.js'), { marks } = require('./diff.js'), { numbers, shift } = require('./page.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
-const valued = ['notes', 'with', 'theme', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
+const valued = ['notes', 'with', 'theme', 'for', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
-const FONT = '<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">';
 
-const theme = value('theme') || 'light'; if (!['light', 'dark', 'auto'].includes(theme)) { console.error('flowform: --theme is light, dark or auto'); process.exit(2); }
-const LOOK = { theme, portrait: flag('portrait'), motion: !flag('still') };
+const stop = t => { throw new Error('flowform: ' + t); }, icons = ff.icons;
+const theme = value('theme') || 'light', LOOK = { theme, portrait: flag('portrait'), motion: !flag('still') };
 const one = (m, opt = {}) => ff.render(m.g, { order: m.R.order, children: m.children, ribbons: [{ R: m.R }], security: flag('security'), ...LOOK, ...opt });
 // A file has to look right in programs that know neither CSS variables nor the typeface, so both go inside.
-const file = svg => ff.flat(svg, theme).replace('<style>', '<style>' + (flag('no-font') ? '' : face()));
+const face = () => (flag('no-font') ? '' : typeface());
+const file = svg => ff.flat(svg, theme).replace('<style>', '<style>' + face());
 // What a change did, in one picture. It does not move: a reviewer compares, and nothing should catch the eye except the change.
 function compare(A, B, opt = {}) {
   const d = ff.diff(A.g, B.g), base = { children: { ...A.children, ...B.children }, status: d.status, security: true, ...LOOK, ...opt, motion: false }, L = ff.layout(d.union, base);
   return { ...d, L, base, svg: ff.render(d.union, { ...base, layout: L, order: B.R.order, ribbons: [{ R: A.R }, { R: B.R, hl: marks(A.R, B.R) }] }) };
 }
 
-if (cmd === 'render' && a.length === 2) {
-  const m = load(a[0]);
-  let svg;
-  if (flag('changes')) {
-    if (!m.g.baseline) { console.error('flowform: --changes needs a baseline: line in ' + a[0]); process.exit(2); }
-    svg = compare(load(path.join(path.dirname(a[0]), m.g.baseline)), m).svg;
-  } else svg = one(m);
-  fs.mkdirSync(path.dirname(path.resolve(a[1])), { recursive: true });
-  fs.writeFileSync(a[1], file(svg));
-} else if (cmd === 'check' && a.length) {
-  let bad = 0;
-  for (const f of a) {
-    const m = load(f), out = check(m), rep = {};
-    one(m, { report: rep });
-    if (rep.crossings) out.push({ level: 'warn', text: 'a line crosses a node; give a node more room with at: column,row' });
-    if (rep.covered.length) out.push({ level: 'warn', text: 'words overlap at: ' + rep.covered.join(', ') });
-    const e = out.filter(x => x.level === 'error').length; bad += e;
-    console.log(`${e ? 'FAIL' : 'ok  '} ${f}`); out.forEach(x => console.log(`     ${x.level}: ${x.text}`));
-  }
-  process.exitCode = bad ? 1 : 0;
-} else if (cmd === 'book' && a.length === 2) {
-  const { book } = require('./book.js'), m = load(a[0]), w = value('with'), n = value('notes');
-  const p = w && load(w);
-  fs.writeFileSync(a[1], book({ main: m, proposed: p, changes: p && compare(m, p, { security: false }).svg, notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, draw: one, font: FONT }));
-} else if (cmd === 'play' && (a.length === 1 || a.length === 2)) {
-  const { write, serve } = require('./play.js'), opt = { before: value('with'), since: value('since') }, fail = e => { console.error(e.message.replace(/^(?!flowform: )/, 'flowform: ')); process.exit(2); };
-  if (/\.html?$/i.test(a[a.length - 1])) try { write(a.length > 1 ? a[0] : null, a[a.length - 1], opt); console.log(`Wrote ${a[a.length - 1]}`); } catch (e) { fail(e); }
-  else {
-    const ask = flag('ask') ? value('ask') || 'Keep this change?' : null, say = ask == null ? console.log : console.error; let s; // with --ask only the answer goes to the output
-    try { s = serve(a[0], { ...opt, ask, port: +value('port') || undefined, log: (t, more) => say(flag('json') ? JSON.stringify(more) : t) }); } catch (e) { fail(e); }
+// A map to draw: when a line cannot be read, say all of them and stop.
+function open(name, opt) {
+  const m = load(name, { ...opt, tolerant: true }), bad = Object.values(m.maps).concat(m).filter(x => x.errors.length); if (!bad.length) return m;
+  return stop(bad.flatMap(x => x.errors.map(e => `${x.file} line ${e.line}: ${e.text}`)).join('\n'));
+}
+const look = m => {
+  const out = check({ ...m, base: baseline(m, { tolerant: true }) }, { icons }), rep = {};
+  if (m.errors.length || !m.g.nodes.length) return out; // the picture of half a map says nothing
+  one(m, { report: rep });
+  if (rep.crossings) out.push({ level: 'warn', text: 'a line crosses a node; give a node more room with at: column,row' });
+  if (rep.covered.length) out.push({ level: 'warn', text: 'words overlap at: ' + rep.covered.join(', ') });
+  return out;
+};
+
+const DO = {
+  render: [2, (from, to) => {
+    const m = open(from), was = flag('changes') ? baseline(m) : null; if (flag('changes') && !was) stop(was === null ? `--changes needs a baseline: line in ${from}` : `there is no map at ${m.g.baseline}, the baseline: of ${from}`);
+    fs.mkdirSync(path.dirname(path.resolve(to)), { recursive: true });
+    fs.writeFileSync(to, file(was ? compare(was, m).svg : one(m)));
+  }],
+  check: [Infinity, (...files) => {
+    const all = [];
+    for (const f of files) {
+      let m, out, made = [];
+      try { m = load(f, { tolerant: true }); out = look(m); } catch (e) { out = [{ level: 'error', text: e.message.replace(/^flowform: /, '') }]; }
+      // one repair can bring up the next, such as a name that can be found once its own line can be read
+      for (let i = 0; m && f !== '-' && flag('fix') && i < 9 && out.some(x => x.fix); i++) {
+        const text = mend(m.text, out); if (text === m.text) break;
+        made.push(...out.filter(x => x.fix)); fs.writeFileSync(f, text); m = load(f, { tolerant: true }); out = look(m);
+      }
+      all.push(...out.map(({ level, line, text, fix }) => ({ file: f, line, level, text, fix })));
+      if (flag('json')) continue;
+      console.log(`${out.some(x => x.level === 'error') ? 'FAIL' : 'ok  '} ${f}`);
+      made.forEach(({ fix: x }) => console.log(`     repaired line ${x.line || x.after + 1}: ${x.old ? `${x.old.trim()}   =>   ` : ''}${x.new || (x.old ? '(left out)' : '')}`));
+      out.forEach(x => console.log(`     ${x.level}${x.line ? ` line ${x.line}` : ''}: ${x.text}`));
+    }
+    if (flag('json')) console.log(JSON.stringify(all, null, 1));
+    process.exitCode = all.some(x => x.level === 'error') ? 1 : 0;
+  }],
+  read: [1, f => {
+    const { read, tell, brief } = require('./read.js'), o = read(open(f)), me = value('for') && brief(o, value('for'));
+    if (flag('json')) { if (me) delete me.text; console.log(JSON.stringify(me || o, null, 1)); } else console.log(me ? me.text : tell(o));
+  }],
+  book: [2, (from, to) => {
+    const { book } = require('./book.js'), m = open(from), w = value('with'), n = value('notes'), p = w && open(w);
+    fs.writeFileSync(to, book({ main: m, proposed: p, changes: p && (o => compare(m, p, { security: false, ...o }).svg), notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, draw: one, face: face(), theme }));
+  }],
+  play: [[1, 2], (...files) => {
+    const { write, serve } = require('./play.js'), opt = { before: value('with'), since: value('since') }, out = /\.html?$/i.test(files[files.length - 1]) && files.pop();
+    if (out) { write(files[0], out, opt); console.log(`Wrote ${out}`); return; } if (files.length > 1) stop('play takes one map, and out.html as the second name; to compare two maps write --with before.flow');
+    const ask = flag('ask') ? value('ask') || 'Keep this change?' : null, say = ask == null ? console.log : console.error; // with --ask only the answer goes to the output
+    const s = serve(files[0], { ...opt, ask, port: +value('port') || undefined, log: (t, more) => say(flag('json') ? JSON.stringify(more) : t) });
     s.ready.then(url => {
       say(`Live page: ${url}\n${ask == null ? `Linked to ${s.files.join(', ')}. Change a file and the map follows. Ctrl+C stops it.` : 'Waiting for a person to keep or discard the change.'}`);
       if (flag('open')) { const [c, ...x] = { darwin: ['open'], win32: ['cmd', '/c', 'start', ''] }[process.platform] || ['xdg-open']; require('child_process').spawn(c, [...x, url], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); }
-    }, fail);
-    s.answer.then(r => { console.log(JSON.stringify(r)); process.exitCode = r.answer === 'kept' ? 0 : 1; });
-  }
-} else if (cmd === 'diff' && flag('json') && (a.length === 2 || a.length === 3)) {
-  const { versions } = require('./play.js'), [A, B] = a.map(f => versions(f).after), api = require('./api.js'); console.log(JSON.stringify({ ...api.changes(A, B), check: api.findings(B) }, null, 2));
-} else if (cmd === 'diff' && a.length === 3) {
-  const A = load(a[0]), B = load(a[1]), out = a[2], d = compare(A, B);
-  fs.mkdirSync(out, { recursive: true });
-  const side = (m, title) => ff.render(m.g, { children: d.base.children, security: true, ...LOOK, layout: d.L, order: m.R.order, ribbons: [{ R: m.R, title }] });
-  const before = side(A, 'Before'), after = side(B, 'After');
-  const size = s => s.match(/viewBox="0 0 (\d+) (\d+)"/).slice(1).join(' ');
-  const line = R => { const m = R.main; return `${ff.fmt(m.total)} (${ff.fmt(m.work)} work, ${ff.fmt(m.wait)} waiting)`; }, dl = B.R.main.total - A.R.main.total;
-  const way = B.R.paths.length > 1 || A.R.paths.length > 1 ? 'Time on the main way' : 'Time for one run';
-  const timeLine = A.R.main.total || B.R.main.total ? `**${way}:** ${line(A.R)} → ${line(B.R)}, ${Math.abs(dl) < .5 ? 'no change' : (dl < 0 ? '−' : '+') + ff.fmt(Math.abs(dl))}\n\n` : '';
-  for (const [n, s] of [['before', before], ['after', after], ['diff', d.svg]]) {
-    fs.writeFileSync(path.join(out, n + '.svg'), file(s));
-    fs.writeFileSync(path.join(out, n + '-pic.html'), `<!DOCTYPE html><html><head><meta charset="utf-8">${FONT}<style>body{margin:0}svg{display:block}</style></head><body>${s}</body></html>`);
-    fs.writeFileSync(path.join(out, `size-${n}.txt`), size(s));
-  }
-  const col = { '+': ff.ST.added, '−': ff.ST.removed, '~': ff.ST.changed }, width = +size(d.svg).split(' ')[0];
-  const list = d.changes.map(([k, t]) => `<li><b style="background:${col[k]}">${k}</b>${ff.esc(t)}</li>`).join('') || '<li>No change to the process map.</li>';
-  fs.writeFileSync(path.join(out, 'diff.html'), `<!DOCTYPE html><html><head><meta charset="utf-8">${FONT}<style>body{margin:0;background:#f6f6f3;font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;color:#151514;padding:22px;max-width:${width}px}h1{font-size:22px;margin:0 0 10px}.f{background:#fff;border:1px solid #e3e2dd;border-radius:18px;overflow:hidden;margin-bottom:14px}.f svg{display:block;width:100%;height:auto}ul{list-style:none;padding:0;margin:0 0 14px;columns:2}li{margin:0 0 6px;break-inside:avoid}li b{display:inline-block;width:20px;height:20px;border-radius:10px;color:#fff;text-align:center;line-height:20px;margin-right:8px}</style></head><body><h1>${ff.esc(B.g.title || 'Process map')}: what this PR changes</h1><ul>${list}</ul><div class="f">${d.svg}</div></body></html>`);
-  const cnt = k => d.changes.filter(c => c[0] === k).length, lst = d.changes.map(([k, t]) => `- **${k}** ${t}`).join('\n'), head = `**${cnt('+')} added · ${cnt('−')} removed · ${cnt('~')} changed**`;
-  const found = check(B), notes = found.length ? `\n\n<details><summary>Map check: ${found.length} to look at</summary>\n\n${found.map(x => `- ${x.text}`).join('\n')}\n</details>` : '';
-  fs.writeFileSync(path.join(out, 'summary.md'), timeLine + (!d.changes.length ? '_No change to the process map._' : d.changes.length > 10 ? `${head}\n\n<details><summary>All changes</summary>\n\n${lst}\n</details>` : `${head}\n\n${lst}`) + notes);
-  console.log(d.changes.length + ' changes');
-} else {
-  console.error(fs.readFileSync(__filename, 'utf8').match(/\/\* ([\s\S]*?) \*\//)[1]); process.exit(2);
-}
+    }, e => { console.error(`flowform: ${e.message}`); process.exitCode = 1; });
+    s.answer.then(r => { console.log(JSON.stringify(r)); process.exitCode = r.answer === 'kept' ? 0 : 3; });
+  }],
+  diff: [flag('json') ? [2, 3] : 3, (base, head, out) => {
+    if (flag('json')) { const { versions } = require('./play.js'), [A, B] = [base, head].map(f => versions(f, { optional: true }).after), api = require('./api.js'); console.log(JSON.stringify({ ...api.changes(A, B), check: api.findings(B) }, null, 1)); return; }
+    // A map that is new has nothing on the other side, and one with a mistake in it is still worth a picture. Where there was no
+    // map yet, everything would be new, so the first one is shown as it is.
+    const A = load(base, { tolerant: true, optional: true }), B = load(head, { tolerant: true, optional: true }), first = !A.g.nodes.length, d = compare(A, B); if (first) d.svg = one(B, { security: true, motion: false });
+    fs.mkdirSync(out, { recursive: true });
+    const side = m => ff.render(m.g, { ...d.base, status: undefined, layout: d.L, order: m.R.order, ribbons: [{ R: m.R }] }), title = `${B.g.title || A.g.title || 'Process map'}: what changes`;
+    const page = (style, body) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${ff.esc(title)}</title><style>${face()}${ff.css(theme, ':root')}${style}</style></head><body>${body}</body></html>`;
+    for (const [n, s] of [['before', side(A)], ['after', side(B)], ['diff', d.svg]]) {
+      fs.writeFileSync(path.join(out, n + '.svg'), file(s));
+      fs.writeFileSync(path.join(out, n + '-pic.html'), page('body{margin:0}svg{display:block}', s));
+      fs.writeFileSync(path.join(out, `size-${n}.txt`), s.match(/viewBox="0 0 (\d+) (\d+)"/).slice(1).join(' '));
+    }
+    // the same words as on the picture, and what it says on top
+    const WORD = { '+': ['New', 'added'], '~': ['Changed', 'changed'], '−': ['Removed', 'removed'] }, same = 'No change to the process map.', count = Object.entries(WORD).map(([k, [w]]) => [d.changes.filter(c => c[0] === k).length, w.toLowerCase()]).filter(c => c[0]).map(c => c.join(' ')).join(' · ');
+    const said = numbers(B.g, B.R, first ? null : A.R), why = first ? 'The first map of this process' : shift(B.R, A.R, B.g.unit || 'run'), list = d.changes.map(([k, t]) => `<li><b class="${WORD[k][1]}">${WORD[k][0]}</b> ${ff.esc(t)}</li>`).join('') || `<li>${same}</li>`;
+    fs.writeFileSync(path.join(out, 'diff.html'), page(`body{margin:0;background:var(--floor2);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink)}main{max-width:${d.L.W + 200}px;margin:auto;padding:24px}h1{font-size:23px;margin:0 0 2px}p{margin:0 0 14px;color:var(--mute)}svg{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line)}ul{list-style:none;padding:0;margin:0 0 18px;columns:2 420px;column-gap:32px}li{margin:0 0 7px;break-inside:avoid}li b{display:inline-block;font-size:12.5px;color:var(--card);background:var(--changed);border-radius:99px;padding:1px 9px;margin-right:4px}li .removed{color:var(--removed);background:none;box-shadow:inset 0 0 0 1.2px var(--removed)}`,
+      `<main><h1>${ff.esc(title)}</h1><p>${ff.esc([!first && count, why].filter(Boolean).join('. ') || same)}</p><ul>${list}</ul>${d.svg}</main>`));
+    const found = B.text ? check({ ...B, base: null }, { icons }) : [], wrong = found.filter(x => x.level === 'error').length, lines = d.changes.map(([k, t]) => `**${WORD[k][0]}** ${t}`), more = (head, rows, open) => `<details${open ? ' open' : ''}><summary>${head}</summary>\n\n${rows.map(t => `- ${t}`).join('\n')}\n</details>`;
+    fs.writeFileSync(path.join(out, 'summary.md'), [said.map(([v, l]) => `**${v}** ${l}`).join(' · '), why, count && !first && `**${count}**`, !lines.length ? `_${same}_` : lines.length > 10 ? more('All changes', lines) : lines.map(t => `- ${t}`).join('\n'),
+      found.length ? more(`Map check: ${wrong ? `${wrong} mistake${wrong > 1 ? 's' : ''}, ` : ''}${found.length} to look at`, found.map(x => `${x.line ? `line ${x.line}: ` : ''}${x.text}`), wrong) : ''].filter(Boolean).join('\n\n') + '\n');
+    console.log(d.changes.length + ' changes');
+  }],
+};
+
+const [takes, act] = (Object.hasOwn(DO, cmd || '') && DO[cmd]) || [], fits = takes === Infinity ? a.length : [].concat(takes).includes(a.length);
+if (!act || !fits) { console.error(fs.readFileSync(__filename, 'utf8').match(/\/\* ([\s\S]*?) \*\//)[1]); process.exitCode = 2; }
+else try { if (!['light', 'dark', 'auto'].includes(theme)) stop('--theme is light, dark or auto'); act(...a); } catch (e) { if (!/^flowform: /.test(e.message)) throw e; console.error(e.message); process.exitCode = 1; }
