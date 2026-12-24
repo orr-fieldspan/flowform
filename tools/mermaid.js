@@ -61,7 +61,7 @@ function read(text) {
 // ---- the boxes and arrows ----
 const HEAD = /^\s*(?:flowchart|graph)(?:-elk)?(?:[ \t]+(?:TB|TD|BT|RL|LR))?[ \t]*(?:;|\n|$)/i;
 const bare = text => String(text).replace(/\r\n?/g, '\n').replace(/^\s*---\n[\s\S]*?\n---[ \t]*\n/, '').replace(/^\s*%%.*$/gm, '').trimStart();
-const isFlowchart = text => HEAD.test(bare(text));
+const isFlowchart = text => HEAD.test(bare(text)) && !OWN.test(text), OWN = new RegExp(`^\\s*(?:${KINDS.join('|')}|zone)\\s+\\w+\\s+"`, 'm'); // a map can have such a line on top by mistake
 // the signs around the text of each shape, the longer ones first
 const SHAPES = [['(((', ')))', 'round'], ['((', '))', 'round'], ['([', '])', 'round'], ['[(', ')]', 'store'], ['[[', ']]', 'part'], ['{{', '}}'],
   ['[/', '/]'], ['[/', '\\]'], ['[\\', '\\]'], ['[\\', '/]'], ['[', ']'], ['(', ')'], ['{', '}', 'gate'], ['>', ']']];
@@ -130,8 +130,11 @@ const shared = l => { const m = l.match(/^(.*?)[\s,:(]*(~?)(\d+(?:\.\d+)?%|\d+\/
 const took = x => { const m = x.match(/^(~|about\s+|ca\.?\s+)?(.*?)(\??)$/i), d = duration(m[2]); return d && `${m[1] ? '~' : ''}${d}${m[3]}`; };
 
 // The map as text, or null when this is no flowchart. freshId(used, name) makes a short name that is still free.
-function fromMermaid(text, freshId) {
-  if (!isFlowchart(text)) return null;
+const fromMermaid = (text, freshId) => (isFlowchart(text) ? convert(text, freshId, []).text : null);
+// The versions of a flowchart, the oldest first, as maps. A box that only says something else now keeps its short name, so that a comparison shows one change.
+function versions(texts, freshId) { let old = []; return texts.map(t => { if (!isFlowchart(t)) return t; const m = convert(t, freshId, old); old = m.names; return m.text; }); }
+// old: how the version before was read, as names. Each has the id of a box, its short name on the map and its text.
+function convert(text, freshId, old) {
   const { nodes, edges, groups } = chart(text), at = new Map(nodes.map(n => [n.id, n])), used = new Set();
   // beside the way stand the stores, and boxes with nothing but a dotted line to a step that goes on elsewhere: something it uses
   const tool = n => { const own = edges.filter(e => e.a === n.id || e.b === n.id); return (n.shape === 'part' || (!n.shape && !works(n.name))) && own.length && own.every(e => e.dotted && (e.a === n.id ? edges.some(x => !x.dotted && x.b === e.b) : edges.some(x => !x.dotted && x.a === e.a))); };
@@ -163,10 +166,16 @@ function fromMermaid(text, freshId) {
   for (const n of nodes) { let g = groups.get(n.group); const near = g; while (g && !somebody(g.name)) g = groups.get(g.group); if (g) n.who ??= g.name; if (near && near !== g) n.part = near.name; }
 
   const GENERIC = /^(?:node|step|box|task|item|proc|process|decision|start|end)$/, taken = w => used.has(w) || KINDS.includes(w) || VERBS[w] || HEADERS.includes(w) || w === 'zone';
-  const short = (id, name) => { const w = id.toLowerCase(), to = /^[a-z]{3,}(?:_[a-z]+)*$/.test(w) && !GENERIC.test(w) && !taken(w) ? w : freshId(used, name); used.add(to); return to; };
+  const names = [], low = t => t.toLowerCase(), now = new Set(nodes.map(n => low(n.name))), before = new Set(old.map(o => o.to));
+  const kept = (id, name) => { const free = old.filter(o => !used.has(o.to)), same = free.filter(o => low(o.name) === low(name)); return same.find(o => o.id === id) || same[0] || free.find(o => id && o.id === id && !now.has(low(o.name))); };
+  const short = (id, name, word = name) => {
+    const w = low(id), o = kept(id, name), to = o ? o.to : /^[a-z]{3,}(?:_[a-z]+)*$/.test(w) && !GENERIC.test(w) && !taken(w) && !before.has(w) ? w : freshId(new Set([...used, ...before]), word); used.add(to); names.push({ id, to, name }); return to;
+  };
   const people = new Map(), lines = [], links = [], link = (from, ...bits) => links.push([from, line(from, ...bits)]), all = nodes.filter(n => n.kind !== 'alone'); let part = '';
-  for (const n of all) if (n.who && ['step', 'gate'].includes(n.kind)) { const k = n.who.toLowerCase(); if (!people.has(k)) people.set(k, { id: short('', n.who), kind: kindOf(n.who), name: n.who }); n.by = people.get(k).id; }
-  for (const n of all) n.to = short(n.id, n.kind === 'end' && /^(?:end|stop|finish)$/i.test(n.name) ? 'finished' : n.name);
+  // "Order bot" is order_bot where the work is about orders
+  const about = new Set(all.flatMap(n => low(n.name).split(/[^a-z]+/))), call = who => (about.has(freshId(new Set(), who)) ? low(who).replace(/[^a-z]+/g, '_') : '');
+  for (const n of all) if (n.who && ['step', 'gate'].includes(n.kind)) { const k = low(n.who); if (!people.has(k)) people.set(k, { id: short(call(n.who), n.who), kind: kindOf(n.who), name: n.who }); n.by = people.get(k).id; }
+  for (const n of all) n.to = short(n.id, n.name, n.kind === 'end' && /^(?:end|stop|finish)$/i.test(n.name) ? 'finished' : n.name);
   for (const n of all) {
     const time = n.more.map(took).find(Boolean), rest = n.more.filter(x => !took(x)), out = outs(n.id), on = out.filter(e => !back.has(e));
     if (n.part && n.part !== part) lines.push(`# ${n.part}`); part = n.part;
@@ -178,8 +187,8 @@ function fromMermaid(text, freshId) {
   }
   // what sets it off and how it ends, when the flowchart leaves that out
   const steps = all.filter(n => ['step', 'gate', 'end'].includes(n.kind)), heads = steps.filter(n => !ins(n.id).length), tails = steps.filter(n => n.kind !== 'end' && !outs(n.id).length);
-  if (steps.length && !all.some(n => n.kind === 'trigger')) { const id = short('', 'begin'); lines.unshift(`trigger ${id} "Start"`); for (const n of heads.length ? heads : steps.slice(0, 1)) link(id, 'starts', n.to); }
-  if (tails.length) { const id = short('', 'finished'); lines.push(`end ${id} "Finished"`); for (const n of tails) link(n.to, '->', id); }
+  if (steps.length && !all.some(n => n.kind === 'trigger')) { const id = short('', 'Start', 'begin'); lines.unshift(`trigger ${id} "Start"`); for (const n of heads.length ? heads : steps.slice(0, 1)) link(id, 'starts', n.to); }
+  if (tails.length) { const id = short('', 'Finished'); lines.push(`end ${id} "Finished"`); for (const n of tails) link(n.to, '->', id); }
 
   for (const e of [...edges, ...handed]) {
     const [a, b] = [at.get(e.a), at.get(e.b)], [x, thing] = aside(a) ? [b, a] : [a, b]; if (a === b || a.kind === 'alone' || b.kind === 'alone' || aside(x)) continue;
@@ -189,8 +198,9 @@ function fromMermaid(text, freshId) {
   }
   const nth = new Map(lines.map((l, i) => [l.split(' ')[1], i])), sorted = [...new Set(links.sort((p, q) => nth.get(p[0]) - nth.get(q[0])).map(l => l[1]))];
   const said = [/^\s*---\n[\s\S]*?^title:\s*(.+?)\s*$/m, /^\s*accTitle:\s*(.+?)\s*$/m, /^\s*%%\s+(\p{Lu}[^{}]{3,70}?)\s*$/mu].map(r => (String(text).match(r) || [])[1]).find(Boolean), start = all.find(n => n.kind === 'trigger');
-  return [`title: ${said ? clean(said) : start && start.name.includes(' ') ? start.name : 'From a flowchart'}`, '# read from a Mermaid flowchart', ...nodes.filter(n => n.kind === 'alone').map(n => `# left out, because no arrow leads there: ${n.name}`), '',
+  const out = [`title: ${said ? clean(said) : start && start.name.includes(' ') ? start.name : 'From a flowchart'}`, '# read from a Mermaid flowchart', ...nodes.filter(n => n.kind === 'alone').map(n => `# left out, because no arrow leads there: ${n.name}`), '',
     ...[...people.values()].map(p => `${p.kind} ${p.id} ${quoted(p.name)}`), ...(people.size ? [''] : []), ...lines, '', ...sorted, ''].join('\n');
+  return { text: out, names };
 }
 
 // ---- a map as a flowchart ----
@@ -212,4 +222,4 @@ function toMermaid(g) {
   return [...(g.title ? ['---', `title: ${JSON.stringify(g.title)}`, '---'] : []), 'flowchart TD', ...boxes, ...links.map(l => l.text), ...(boxes.some(b => b.endsWith(':::ai')) ? ['  classDef ai fill:#f1ecff,stroke:#7a5af8,color:#1f1147'] : []), ''].join('\n');
 }
 
-module.exports = { isFlowchart, fromMermaid, toMermaid };
+module.exports = { isFlowchart, fromMermaid, versions, toMermaid };

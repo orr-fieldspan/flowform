@@ -1,6 +1,6 @@
 // Working on .flow text itself, for editors and chats: colour it, suggest what comes next, change one value and leave the
 // rest of the line alone, say in plain words why a line cannot be read, and find the maps in a pasted chat answer.
-const { parse, facts, fits, KINDS, VERBS, HEADERS, KEYS, VALUES, AGENTS } = require('./parse.js'), { duration, portion } = require('./words.js'), { isFlowchart, fromMermaid } = require('./mermaid.js');
+const { parse, facts, fits, KINDS, VERBS, HEADERS, KEYS, VALUES, AGENTS } = require('./parse.js'), { duration, portion } = require('./words.js'), { isFlowchart, versions } = require('./mermaid.js');
 
 // a few words each, short enough for a button on a phone; the full meaning stands in language.js and parse.js
 const WHAT = {
@@ -259,7 +259,7 @@ function unpack(pasted) {
     }
   }
   const bare = !Object.keys(files).length && !charts.length && charted(lines); if (bare) charts.push(bare);
-  const chart = !Object.keys(files).length && charts.length > 0; if (chart) for (const c of charts) files[free('map.flow')] = fromMermaid(c, freshId) || '';
+  const chart = !Object.keys(files).length && charts.length > 0; if (chart) for (const m of asMaps(charts)) files[free('map.flow')] = m;
   if (!Object.keys(files).length) {
     // no blocks: keep the paragraphs that are mostly map, and the lines of the map in the others
     let name = '', body = [], para = []; const flush = () => { if (body.some(sure)) save(name, body); body = []; name = ''; };
@@ -280,4 +280,7 @@ function unpack(pasted) {
   return { files, main: (old && now) || tops[0] || names[0], before: old || null, ...(chart && { chart }) };
 }
 
-module.exports = { WHAT, keysOf, named, scan, setAttr, append, setName, setKind, setVerb, setLabel, setEnd, setId, setHeader, squeeze, freshId, suggest, explain, faults, duration, portion, gershayim, merge, unpack };
+// Maps as text, the older version first. A flowchart in Mermaid becomes a map, and a map stays as it is.
+const asMaps = texts => versions(texts, freshId);
+
+module.exports = { asMaps, WHAT, keysOf, named, scan, setAttr, append, setName, setKind, setVerb, setLabel, setEnd, setId, setHeader, squeeze, freshId, suggest, explain, faults, duration, portion, gershayim, merge, unpack };

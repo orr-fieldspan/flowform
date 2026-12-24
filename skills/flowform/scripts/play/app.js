@@ -267,7 +267,7 @@ function toast(t, act, fn, on) { const e = $('#toast'); (on || document.body).ap
 
 // ---- the parts ----
 const app = { S, data, stage, N, T, P, Time, Story, get M() { return M; }, now, was, cur, side, pair, linked, locked, refuse, words, look, levels, fileLevel, locate, locateLink, pictureKey, moved, ends, prefix, changed, refresh, draw, head, edit, lines, undo, suggest, decide, follow, rebase, rename, setView, cut, rolling, toggle, select, aside, marks, spotlight, panel, show, sheet, inset, blank, copy, toast, open, asText: m => maps.asText(m) };
-const panels = app.panels = createPanels(app), how = app.how = createHow(app), form = app.form = createForm(app), flow = app.flow = createFlow(app), team = app.team = createTeam(app), trip = app.trip = createTrip(app), run = app.run = createRun(app), tour = app.tour = createTour(app), maps = app.maps = createMaps(app), talk = app.talk = createTalk(app); app.ask = talk.ask; let live = null;
+const panels = app.panels = createPanels(app), how = app.how = createHow(app), form = app.form = createForm(app), gaps = app.gaps = createGaps(app), flow = app.flow = createFlow(app), team = app.team = createTeam(app), trip = app.trip = createTrip(app), run = app.run = createRun(app), tour = app.tour = createTour(app), maps = app.maps = createMaps(app), talk = app.talk = createTalk(app); app.ask = talk.ask; let live = null;
 
 // ---- opening a map, and keeping it ----
 const slim = m => m && { files: Object.fromEntries(Object.entries(m.files).map(([f, t]) => [f, T.squeeze(t)])), main: m.main };

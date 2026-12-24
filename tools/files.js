@@ -1,6 +1,7 @@
 // Reads a map from disk together with the maps inside it (`drill: ./child.flow`). The file name - reads it from standard input.
 // Strict by default: a missing file, or a line that cannot be read, stops it. With `tolerant` it goes on and lists what it could
-// not read in `errors`, and with `optional` a map that is not there is an empty one (one side of a diff).
+// not read in `errors`, and with `optional` a map that is not there is an empty one (one side of a diff). `as` can make a map of a text
+// in another language.
 const fs = require('fs'), path = require('path');
 const { parse, address, items } = require('./parse.js'), { run } = require('./time.js');
 
@@ -12,7 +13,7 @@ const isMap = f => /\.flow$/i.test(f) && /\.flow$/i.test(fs.realpathSync(f));
 function load(file, opt = {}, seen = [], known = new Map(), outer = []) {
   const full = file === '-' ? file : path.resolve(file), name = path.basename(file); if (known.has(full)) return known.get(full);
   if (file !== '-' && !there(file) && !opt.optional) throw new Error(`flowform: there is no map at ${file}`);
-  const text = file === '-' ? fs.readFileSync(0, 'utf8') : there(file) ? fs.readFileSync(file, 'utf8') : '', errors = [], g = Object.assign(parse(text, errors), { outer });
+  const text = (opt.as || String)(file === '-' ? fs.readFileSync(0, 'utf8') : there(file) ? fs.readFileSync(file, 'utf8') : ''), errors = [], g = Object.assign(parse(text, errors), { outer });
   if (errors.length && !opt.tolerant) throw new Error(`flowform: ${name} line ${errors[0].line}: ${errors[0].text}`);
   const m = { file, text, g, errors, children: {}, maps: {}, missing: [], lost: [] }, dir = file === '-' ? '.' : path.dirname(file);
   const stop = t => { if (!opt.tolerant) throw new Error('flowform: ' + t); };

@@ -1,7 +1,7 @@
 // What an agent can ask of a map, as data: what it says, what is wrong with it, what changed. The page hands these out as
 // functions and as WebMCP tools, and the command line prints them with --json, so an agent meets the same words everywhere.
 // A version is { files: { name: text }, main }.
-const N = require('./nest.js'), T = require('./text.js'), { fromMermaid } = require('./mermaid.js'), Story = require('./story.js'), { check, mend, due } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), { using } = require('./words.js'), Read = require('./read.js'), Jobs = require('./jobs.js');
+const N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), { check, mend, due } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), { using } = require('./words.js'), Read = require('./read.js'), Jobs = require('./jobs.js');
 
 const load = m => { const errors = []; return { lv: N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors }), errors }; };
 const round = n => Math.round(n * 10) / 10, time = w => ({ minutes: round(w.total), work: round(w.work), waiting: round(w.wait) });
@@ -85,7 +85,7 @@ function changes(before, after) {
 function revise(m, { files, edits, main } = {}) {
   const out = { ...m.files }, wrong = [], clean = f => N.join('', String(f).trim()) || m.main;
   if (typeof files === 'string') { const u = T.unpack(files), k = Object.keys(u.files); files = k.length === 1 ? { [m.main]: u.files[k[0]] } : u.files; }
-  for (const [f, t] of Object.entries(files || {})) { if (typeof t !== 'string') wrong.push(`${f}: give the whole text of the file as a string`); else out[clean(f)] = fromMermaid(t, T.freshId) || t; }
+  for (const [f, t] of Object.entries(files || {})) { if (typeof t !== 'string') wrong.push(`${f}: give the whole text of the file as a string`); else out[clean(f)] = T.asMaps([t])[0]; }
   for (const [i, e] of (Array.isArray(edits) ? edits : []).entries()) {
     const f = e && e.file ? clean(e.file) : m.main, t = out[f], old = e && e.old_text, n = t == null || !old ? 0 : t.split(old).length - 1, say = `edit ${i + 1}, ${f}: `;
     if (t == null) wrong.push(`${say}there is no such file; the files are ${Object.keys(m.files).join(', ')}`);

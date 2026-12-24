@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // usage: node tools/test-mermaid.js    checks that a Mermaid flowchart becomes the map it means, and a map a flowchart
 const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
-const { fromMermaid, toMermaid, isFlowchart } = require('./mermaid.js'), T = require('./text.js'), { parse } = require('./parse.js'), { findings } = require('./api.js');
+const { fromMermaid, toMermaid, isFlowchart } = require('./mermaid.js'), T = require('./text.js'), { parse } = require('./parse.js'), { findings } = require('./api.js'), { diff } = require('./diff.js');
 // the lines of the map without its head, and every one of them can be read
 const lines = chart => { const text = fromMermaid(chart, T.freshId), errors = []; parse(text, errors); assert.deepEqual(errors, [], text); return text.split('\n').filter(l => l && !/^(title:|# read from)/.test(l)); };
 const is = (chart, want) => assert.deepEqual(lines(chart), want.trim().split('\n').map(l => l.trim()).filter(Boolean));
@@ -39,14 +39,14 @@ const tests = {
       g -->|no| f
       h --> i[Done]`, `
       role baker "Baker"
-      role price "Price finder"
+      role price_finder "Price finder"
       role shop "Shop team"
       role bookkeeper "Bookkeeper"
       role drivers "Drivers"
       system billing "Billing system"
       trigger order "New order"
       step check "Check the oven and mix the dough" by: baker
-      step look "Look up the price" by: price
+      step look "Look up the price" by: price_finder
       step pack "Pack it" by: shop ct: ~5m
       step send "Send the bill" by: bookkeeper
       step load "Load the van" by: drivers
@@ -171,8 +171,18 @@ the plants\`"]:::x --> C[fa:fa-check Plants are "happy"]
     assert.deepEqual(files(`Today:\n\`\`\`mermaid\n${c}\n\`\`\`\nThen:\n\`\`\`mermaid\n${c.replace('Read it', 'Mail reader sorts it')}\n\`\`\``).slice(0, 4), [2, 'map2.flow', 'map.flow', true]);
     // next to a map, a flowchart is only a picture of it
     assert.deepEqual(files(`\`\`\`\ntitle: Mail\nstep read "Read it"\n\`\`\`\n\`\`\`mermaid\n${c}\n\`\`\``), [1, 'map.flow', null, false, 'title: Mail']);
+    assert.ok(!T.unpack('flowchart LR\ntitle: Mail\nstep read "Read it"\nread -> sent').chart);
     for (const t of ['The graph went up.', 'graph of sales', 'title: Mail\nstep a "Graph TD"', 'sequenceDiagram\nA->>B: Hi']) assert.ok(!isFlowchart(t) && !T.unpack(t).chart, t);
     const errors = []; parse(c, errors); assert.equal(errors.length, 1); assert.match(errors[0].text, /Mermaid flowchart.*flowform mermaid/);
+  },
+  'a box that only says something else in the next version is still the same box'() {
+    const a = 'flowchart TD\nA([New order]) --> B[Clerk checks the order] --> C{In stock?}\nC -->|yes| D[Clerk packs it] --> E((Sent))\nC -->|no| F((Told no))', said = b => { const [x, y] = T.asMaps([a, b]).map(t => parse(t, [])); return diff(x, y).changes.map(c => c.slice(0, 2).join(' ')); };
+    assert.deepEqual(said(a), []);
+    assert.deepEqual(said(a.replace('Clerk checks', 'Order bot checks').replace('In stock?', 'Is it in stock?')), ['+ Order bot (AI agent)', '~ Check the order: done by Clerk \u2192 Order bot', '~ Is it in stock?: was called "In stock?"']);
+    // a new box in the middle moves all the letters behind it on by one: the words say what is still the same
+    assert.deepEqual(said('flowchart TD\nA([New order]) --> B[Clerk checks the order] --> C[Clerk checks the address] --> D{In stock?}\nD -->|yes| E[Clerk packs it] --> F((Sent))\nD -->|no| G((Told no))').filter(t => !t.includes(' hands to ')), ['+ Check the address (step)']);
+    // a map stays as it is, and the same words can stand on two boxes
+    assert.deepEqual(T.asMaps(['title: X', a])[0], 'title: X'); assert.deepEqual(said(a.replace('F((Told no))', 'F[Clerk packs it] --> G((Told no))')).filter(t => /^. (Pack|Told)/.test(t) && !t.includes(' hands to ')), ['+ Pack it (step)']);
   },
   'every example goes into a flowchart and comes back with the same steps, done by the same'() {
     const dir = path.join(__dirname, '../examples'); let n = 0;
@@ -192,6 +202,11 @@ the plants\`"]:::x --> C[fa:fa-check Plants are "happy"]
     fs.writeFileSync(at('chart.mmd'), 'flowchart TD\nA[New mail] --> B[Read it] --> C[Closed]');
     let r = run('mermaid', at('chart.mmd'), at('map.flow')); assert.equal(r.status, 0, r.stderr); assert.match(r.stderr, /flowform check .*map\.flow/); assert.match(run('check', at('map.flow')).stdout, /"Read it" has no performer/);
     r = run('mermaid', at('map.flow')); assert.equal(r.status, 0); assert.match(r.stdout, /^---\ntitle: "New mail"\n---\nflowchart TD\n {2}mail\(\["New mail"\]\)/); r = run('mermaid', at('nothing.flow')); assert.equal(r.status, 1); assert.match(r.stderr, /there is no map at/);
+    fs.writeFileSync(at('next.mmd'), 'flowchart TD\nA[New mail] --> B[Mail bot reads it] --> C[Closed]');
+    // two flowcharts can be compared as they are, and one can be drawn; the page needs a map, because it changes it
+    r = run('diff', at('chart.mmd'), at('next.mmd'), at('out')); assert.equal(r.status, 0, r.stderr); assert.match(fs.readFileSync(at('out/summary.md'), 'utf8'), /\*\*Changed\*\* Read it: .*Mail bot/); assert.deepEqual(JSON.parse(run('diff', at('chart.mmd'), at('next.mmd'), '--json').stdout).changes.map(c => [c.change, c.id]), [['added', 'mail_bot'], ['changed', 'read']]);
+    r = run('render', at('chart.mmd'), at('chart.svg')); assert.equal(r.status, 0, r.stderr); assert.match(fs.readFileSync(at('chart.svg'), 'utf8'), /^<svg/);
+    r = run('play', at('chart.mmd'), at('page.html')); assert.equal(r.status, 1); assert.match(r.stderr, /chart\.mmd is a Mermaid flowchart.*flowform mermaid/); r = run('check', at('chart.mmd')); assert.equal(r.status, 1); assert.equal(r.stdout.trim().split('\n').length, 2, r.stdout);
     fs.writeFileSync(at('bad.flow'), 'title: X\nstp a "B"'); r = run('mermaid', at('bad.flow')); assert.equal(r.status, 1); assert.match(r.stderr, /bad\.flow line 2: cannot read line/); fs.rmSync(dir, { recursive: true });
   },
   'broken flowcharts never stop anything, and every line that comes out can be read'() {

@@ -212,11 +212,11 @@ function blocks(rows, { repair, thing, kind }) {
 }
 function parse(text, errors) {
   const g = { title: '', zones: [], nodes: [], links: [] }, rows = (text || '').split('\n'), found = [], lost = [];
-  const fail = (line, e) => found.push({ line, text: e.message.replace(/^flowform: /, ''), ...(e.lost ? { lost: true } : {}), ...(e.fix ? { fix: { line, ...e.fix } } : {}) });
+  const fail = (line, e) => found.push({ line, text: e.message.replace(/^flowform: /, ''), ...(e.lost ? { lost: true } : {}), ...(e.whole ? { whole: true } : {}), ...(e.fix ? { fix: { line, ...e.fix } } : {}) });
   // a whole flowchart in Mermaid: one thing to say about it, not one for each line
   const chart = rows.findIndex(l => CHART.test(l));
-  if (chart >= 0 && !rows.slice(0, chart).some(l => reads(uncomment(l)) && !HEAD.test(l))) {
-    fail(chart + 1, new Error('this is a Mermaid flowchart and not a map yet; flowform mermaid chart.mmd map.flow makes a map of it')); if (errors) errors.push(...found); else throw new Error(`flowform: line ${chart + 1}: ${found[0].text}`); return g;
+  if (chart >= 0 && !rows.some(l => reads(uncomment(l)) && !HEAD.test(l))) {
+    fail(chart + 1, Object.assign(new Error('this is a Mermaid flowchart and not a map yet; flowform mermaid chart.mmd map.flow makes a map of it'), { whole: true })); if (errors) errors.push(...found); else throw new Error(`flowform: line ${chart + 1}: ${found[0].text}`); return g;
   }
   const read = (raw, no) => {
     let line = uncomment(raw); const soft = e => fail(no, e), other = line.match(/^((?:[^"]|"[^"]*")*?\S)\s+\/\/(\s.*)?$/);
