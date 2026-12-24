@@ -81,7 +81,7 @@ const NUM = '\\d+(?:\\.\\d+)?', ONLY_NUM = new RegExp(`^${NUM}$`);
 function value(v, one, wrong) {
   const s = String(v ?? '').trim(), t = s.replace(/^~\s*/, '').replace(/\s*\?$/, '').trim(), out = { guess: guess(s) };
   if (/^unknown$/i.test(t)) return { ...out, unknown: true };
-  const no = hint => (/^\d/.test(hint) ? { bad: `write ${hint}`, to: s.replace(t, hint) } : { bad: hint }); // the value itself, or a sentence
+  const no = hint => (/^(~?\d|unknown$)/.test(hint) ? { bad: `write ${hint}`, to: s.replace(t, hint) } : { bad: hint }); // the value itself, or a sentence
   if (/\d,\d{1,2}(?!\d)/.test(t)) return no(t.replace(/(\d),(\d)/, '$1.$2'));
   const parts = t.split(/\s*\.\.\s*/);
   if (parts.length > 2) return no(wrong(t));
@@ -113,7 +113,7 @@ const slot = t => {
 };
 const readTime = v => value(v, (t, next) => slot(t) || span(t, next), t =>
   ONLY_NUM.test(t) ? `add a unit: ${t}m, ${t}h or ${t}d` : /^p(t|\d)/i.test(t) ? iso(t) || 'write it as 2d, 3h 30m, 15m or 40s' : /\d[a-z\s]*(-|–|to)\s*\d/i.test(t) ? t.replace(/\s*(-|–|to)\s*(?=\d)/i, '..')
-    : /^until/i.test(t) ? 'name days of the week: until tue, thu' : 'write it as 2d, 3h 30m, 15m or 40s');
+    : /^until/i.test(t) ? 'name days of the week: until tue, thu' : W.told(t, W.duration) || 'write it as 2d, 3h 30m, 15m or 40s');
 // PT1H30M -> 1h 30m
 const iso = t => { const m = t.match(/^p(?:(\d+)w)?(?:(\d+)d)?(?:t(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?)?$/i); return m && ['w', 'd', 'h', 'm', 's'].map((u, i) => m[i + 1] && m[i + 1] + u).filter(Boolean).join(' '); };
 // "40%", "12/40" or "unknown"
@@ -121,10 +121,10 @@ const readShare = v => {
   const r = value(v, (t, next) => {
     const m = t.match(new RegExp(`^(${NUM})\\s*%$`)), f = t.match(/^(\d+)\s*\/\s*(\d+)$/), x = m ? m[1] / 100 : f && +f[2] ? f[1] / f[2] : next && ONLY_NUM.test(t) ? t / 100 : null;
     return x == null ? null : { v: x };
-  }, t => (/^0?\.\d+$/.test(t) || (ONLY_NUM.test(t) && t < 1 && t > 0) ? `${+(t * 100).toFixed(2)}%` : ONLY_NUM.test(t) ? `${t}%` : /\d\s*%?\s*(-|–|to)\s*\d/.test(t) ? t.replace(/\s*(-|–|to)\s*(?=\d)/, '..') : 'write a share such as 40%, 12/40 or unknown'));
+  }, t => (/^0?\.\d+$/.test(t) || (ONLY_NUM.test(t) && t < 1 && t > 0) ? `${+(t * 100).toFixed(2)}%` : ONLY_NUM.test(t) ? `${t}%` : /\d\s*%?\s*(-|–|to)\s*\d/.test(t) ? t.replace(/\s*(-|–|to)\s*(?=\d)/, '..') : W.told(t, W.portion) || 'write a share such as 40%, 12/40 or unknown'));
   return r.v > 1.00001 ? { bad: 'a share is at most 100%' } : r;
 };
-const readCount = v => { const r = value(v, t => (ONLY_NUM.test(t) ? { v: +t } : null), () => 'write a number such as 4, ~4 or 3..5'); return r.v === 0 ? { bad: 'write a number above 0' } : r; };
+const readCount = v => { const r = value(v, t => (ONLY_NUM.test(t) ? { v: +t } : null), t => (t.match(/^(\d+)\s*(?:x|times|people|persons|rounds)$/i) || [])[1] || 'write a number such as 4, ~4 or 3..5'); return r.v === 0 ? { bad: 'write a number above 0' } : r; };
 // "0.30 USD" each time, or "90 ILS/h" for every hour of work
 const SIGN = { $: 'USD', '€': 'EUR', '£': 'GBP', '₪': 'ILS', nis: 'ILS' };
 const readMoney = v => {
@@ -144,6 +144,7 @@ const oops = (text, more) => Object.assign(new Error('flowform: ' + text), more)
 const edit = (raw, old, to) => (old && raw.indexOf(old) >= 0 && raw.indexOf(old) === raw.lastIndexOf(old) ? { old, new: to } : undefined);
 // an edit of the text at raw[i]: as much of the line as it takes to stand there only once
 const spot = (raw, i, old, to) => { let a = i, b = i + old.length; const twice = () => raw.indexOf(raw.slice(a, b)) !== raw.lastIndexOf(raw.slice(a, b)); while (a > 0 && twice()) a--; while (b < raw.length && twice()) b++; return { old: raw.slice(a, b), new: raw.slice(a, i) + to + raw.slice(i + old.length, b) }; };
+const TEXTS = ['goal', 'how', 'tools', 'limits', 'role', 'source', 'instructions']; // values that are sentences
 // key: value pairs. A value is "quoted" or runs until the next key.
 function attrs(s, raw, soft = e => { throw e; }) {
   const o = {};
@@ -156,7 +157,9 @@ function attrs(s, raw, soft = e => { throw e; }) {
     const next = s.match(/^([A-Za-z]\w*):(?:\s|$)/), v = s.match(/^"([^"]*)"\s*/) || (next && (Object.hasOwn(READ, next[1]) || ['by', 'on'].includes(next[1])) ? ['', ''] : s.match(/^(.*?)(?:\s+(?=[A-Za-z][\w.-]*:(?:\s|$))|$)/)); let t = v[1].trim();
     if (!t) { soft(oops(`"${k[1]}:" has no value (quote values that contain a colon) in: ${raw.trim()}`)); s = s.slice(v[0].length).trim(); continue; }
     if (!v[0].startsWith('"')) {
+      if (/^\[.*\]$/.test(t)) { const to = W.joined(k[1], t.slice(1, -1)); soft(oops(`"${k[1]}: ${t}" stands in square brackets; write ${k[1]}: ${to}`, { fix: edit(raw, t, to) })); t = to.replace(/^"(.*)"$/, '$1'); }
       if (/[,;]$/.test(t)) { const to = t.replace(/[\s,;]+$/, ''); soft(oops(`"${k[1]}: ${t}" ends in a ${t.endsWith(',') ? 'comma' : 'semicolon'}; keys are separated by spaces`, { fix: edit(raw, `${k[0]}${t}`, `${k[1]}: ${to}`) })); t = to; }
+      const open = t.match(/\s(ct|wait|p|max|times|parallel|people|batch|cost|income)\s+(?=[~$€£₪]?\d)/); if (open && !TEXTS.includes(k[1])) { const to = t.replace(open[0], ` ${open[1]}: `); soft(oops(`"${open[1]}" needs a colon after it; now it is part of ${k[1]}:, in: ${raw.trim()}`, { fix: edit(raw, t, to) })); s = `${k[1]}: ${to} ${s.slice(v[0].length)}`.trim(); continue; }
       const glued = t.match(/\s([A-Za-z]\w*):(?=[^\s/])/); if (glued && Object.hasOwn(KEYS, glued[1])) soft(oops(`"${glued[1]}:" needs a space after it; now it is part of ${k[1]}:, in: ${raw.trim()}`, { fix: edit(raw, `${glued[1]}:`, `${glued[1]}: `) }));
     }
     if (Object.hasOwn(o, k[1])) soft(oops(`"${k[1]}:" is written twice in: ${raw.trim()}`)); else o[k[1]] = t;
@@ -177,11 +180,41 @@ const HEAD = /^(\w+):\s*(.+)$/, ZONE = /^zone\s+(\w+)\s+"([^"]+)"\s*(.*)$/, NODE
 const PLACE = /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/;
 // Can this line be read, whatever its values are worth?
 const reads = s => { const n = s.match(NODE), m = s.match(ZONE) || (n && KINDS.includes(n[1]) && n) || s.match(LINK); if (!m) { const h = s.match(HEAD); return !!h && HEADERS.includes(h[1]); } try { const a = attrs(m[m.length - 1], s, () => {}); return !ZONE.test(s) || Object.keys(a).every(k => !Object.hasOwn(KEYS, k) || fits(k, {})); } catch { return false; } };
+// Keys on lines of their own, in the way of YAML: `by: dana` under `step decide "Decide"`, or `tools:` with a list below it. They
+// belong to the thing above them. For each row of such a block: { from, to, one }, where `one` says all of it on one line.
+function blocks(rows, { repair, thing, kind }) {
+  const out = [], deep = i => rows[i].search(/\S/), bare = i => uncomment(rows[i] || '').replace(/^(?:[-*•]|\d+[.)])\s+(?!>)/, ''), all = Object.keys(KEYS), known = v => v.split(/\s*(?:,|&|\band\b)\s*/).every(x => thing(x.replace(/^"(.*)"$/, '$1')));
+  const isItem = i => /^\s*(?:[-*•]|\d+[.)])\s+\S/.test(rows[i] || '') && !reads(bare(i));
+  // the value as it stands on one line: quotes around words, and one text for a list
+  const worth = (key, v) => {
+    const k = W.near(key, all, W.KEY) || key, t = v.replace(/[,;]$/, '').trim(); if (/^\[.*\]$/.test(t)) return W.joined(k, t.slice(1, -1));
+    return !/^"[^"]*"$/.test(t) && /\s/.test(t) && (TEXTS.includes(k) || ['runtime', 'model'].includes(k) || /:\s|"/.test(t)) ? `"${t.replace(/^'(.*)'$/, '$1').replace(/"/g, "'")}"` : t;
+  };
+  for (let i = 0; i < rows.length; i++) {
+    const head = bare(i).replace(/\s*[{:=]+$/, ''); if (!head || HEAD.test(head) || !(rows[i + 1] || '').trim()) continue;
+    const is = head.match(/^(\w+)\s+(\w+)\b/), gate = is && (is[1] === 'gate' || kind(is[2]) === 'gate'), parts = [], notes = []; let j = i + 1;
+    for (; j < rows.length; j++) {
+      const t = bare(j); if (/^[}\])]+[,;]?$/.test(t)) continue; const m = t.match(/^"?([A-Za-z_][\w-]*)"?\s*[:=]\s*(.*)$/); if (!m) break;
+      const [, key, v] = m, deeper = deep(j) > deep(i), points = known(v) && (W.pointer(key) || gate);
+      // at the left edge, `source: ...` speaks about the whole map and `agent: Checker` is a thing of its own
+      if (!Object.hasOwn(KEYS, key) && !points && !deeper && (W.isKind(key) || !W.near(key, all, W.KEY))) break;
+      if (HEADERS.includes(key.toLowerCase()) && !deeper) break;
+      let value = v; const l = [];
+      if (/^[[|>]?-?$/.test(v)) { while (isItem(j + 1) || (rows[j + 1] || '').trim() && deep(j + 1) > deep(j) && !/^[\w-]+\s*:/.test(bare(j + 1)) && !reads(bare(j + 1))) l.push(bare(++j).replace(/[,;]$/, '')); value = v === '|' || v === '>' ? l.join(' ') : W.joined(W.near(key, all, W.KEY) || key, l.join(', ')); if (!l.length) { if (!deeper) break; continue; } }
+      if (points || Object.hasOwn(KEYS, key) || /^(name|label|title|text)$/i.test(key) || W.near(key, all, W.KEY)) parts.push(`${key}: ${worth(key, value)}`); else notes.push(`  # ${key}: ${value}`);
+    }
+    if (!parts.length) continue;
+    const say = [head, ...parts].join('  '), line = reads(say) ? say : repair(say); if (!line || line.includes('\n')) continue;
+    const block = { from: i, to: j, one: [line, ...notes].join('\n') }; for (let k = i; k < j; k++) out[k] = block; i = j - 1;
+  }
+  return out;
+}
 function parse(text, errors) {
   const g = { title: '', zones: [], nodes: [], links: [] }, rows = (text || '').split('\n'), found = [], lost = [];
   const fail = (line, e) => found.push({ line, text: e.message.replace(/^flowform: /, ''), ...(e.lost ? { lost: true } : {}), ...(e.fix ? { fix: { line, ...e.fix } } : {}) });
   const read = (raw, no) => {
-    const line = uncomment(raw), soft = e => fail(no, e);
+    let line = uncomment(raw); const soft = e => fail(no, e), other = line.match(/^((?:[^"]|"[^"]*")*?\S)\s+\/\/(\s.*)?$/);
+    if (other) { line = other[1]; soft(oops('a comment starts with #', { fix: spot(raw, raw.indexOf('//', other[1].length), '//', '#') })); }
     // numbers are read once here, so that a wrong one is found on the line it stands on and never counts as zero
     const keys = s => {
       const a = attrs(s, raw, soft);
@@ -211,14 +244,19 @@ function parse(text, errors) {
   };
   rows.forEach((raw, i) => { try { read(raw, i + 1); } catch (e) { if (e.rest) lost.push([i + 1, raw, e]); else fail(i + 1, Object.assign(e, { lost: true })); } });
   // what to write instead of a line that cannot be read, now that all names are known
-  const ids = g.nodes.map(n => n.id), find = name => (g.nodes.find(n => same(n.name) === same(name)) || {}).id;
+  const ids = g.nodes.map(n => n.id), names = new Map(g.nodes.map(n => [same(n.name), n.id]).reverse()), find = name => names.get(same(name)), kind = id => (g.nodes.find(n => n.id === id) || {}).kind, all = Object.keys(KEYS);
+  const repair = line => W.repair(line, { kinds: KINDS, verbs, keys: all, reads, find, kind, untitled: !g.title }), told = new Set(), inside = lost.length ? blocks(rows, { repair, thing: x => (ids.includes(x) ? x : find(x)), kind }) : [];
   for (const [no, raw, e] of lost) {
     const line = uncomment(raw), w = line.split(/\s+/), say = (t, fix) => fail(no, oops(`${e.message.replace(/^flowform: /, '')}${t}`, { fix, lost: true })), out = { old: raw, new: '' };
-    const better = W.repair(line, { kinds: KINDS, verbs, keys: Object.keys(KEYS), reads, find });
+    const block = inside[no - 1], better = block ? null : repair(line);
     if (/^(\/\/|--(?!>)|%%|<!--)/.test(line)) say('. A comment starts with #', { old: raw, new: '# ' + line.replace(/^(\/\/|--|%%|<!--)\s*/, '').replace(/\s*-->$/, '') });
     else if (/^(```|~~~)/.test(line) || W.NEEDLESS.test(line)) say('. Leave this line out', out);
     // ready to use only when it joins something that is on the map
-    else if (better) { const l = better.match(LINK); say(`. Write: ${better}`, !l || ids.includes(l[1]) || ids.includes(l[3]) ? edit(raw, line, better) : undefined); }
+    else if (block) { // told once for all of its lines
+      if (told.has(block)) continue; told.add(block); const more = block.to - no;
+      fail(no, oops(block.from === no - 1 ? `${e.message.replace(/^flowform: /, '')}. Write: ${block.one}` : more ? `${line} and the ${more > 1 ? `${more} lines` : 'line'} below it belong on the line of what they are about: ${block.one}` : `${line} belongs on the line of what it is about: ${block.one}`, { lost: true, fix: { line: block.from + 1, old: rows.slice(block.from, block.to).join('\n'), new: block.one } }));
+    }
+    else if (better) { const l = better.split('\n'); say(l.length > 1 ? `. Write one arrow on each line: ${W.list(l, 'and')}` : `. Write: ${better}`, l.map(x => x.match(LINK)).every(x => !x || ids.includes(x[1]) || ids.includes(x[3])) ? edit(raw, line, better) : undefined); }
     else if ((line.match(/(-+>|=>|→)/g) || []).length > 1) say('. Write one arrow on each line');
     else if (/-+>|=>|→/.test(line) && /[[({]/.test(line)) say('. Give each thing a line of its own first, such as: step draft "Draft it" by: writer, and join them by their short names: draft -> send');
     else if (/^[\w ]+:\s/.test(line)) say(`. There is no ${line.split(':')[0]}: line; use ${W.list(HEADERS)}, or start it with # to keep it as a comment`, edit(raw, line, '# ' + line));
@@ -238,7 +276,14 @@ function parse(text, errors) {
   };
   const able = g.nodes.filter(n => ACTORS.includes(n.kind)).map(n => n.id); // whoever can do a step
   g.links = g.links.filter(l => [known(l.from, 'link', l), known(l.to, 'link', l), known(l.a.via, 'via:', l)].every(Boolean));
-  for (const n of g.nodes) if (n.a.by !== 'nobody' && !known(n.a.by, `by: on "${n.id}"`, n, able)) delete n.a.by;
+  for (const n of g.nodes) {
+    const all = (n.a.by || '').split(/\s*(?:,|\/|&|\+|\band\b)\s*/).map(x => (able.includes(x) ? x : find(x))); // two names after by:
+    if (all.length > 1 && all.every(x => able.includes(x))) {
+      const row = rows[n.line - 1], at = row.match(new RegExp(`\\bby:\\s*"?${n.a.by.replace(/[^\w\s]/g, '\\$&')}"?`)), team = all.every(x => ['person', 'role'].includes(g.nodes.find(q => q.id === x).kind)) && !n.a.people;
+      fail(n.line, oops(`by: on "${n.id}" names ${all.length}, and a step is done by one. ${team ? `When they do it together, write by: ${all[0]} people: ${all.length}. When one goes on where the other stops, give each a step` : `Give each a step of their own, such as one that does it and one that looks over it`}`, { fix: team && at ? edit(row, at[0], `by: ${all[0]} people: ${all.length}`) : undefined })); n.a.by = all[0]; continue;
+    }
+    if (n.a.by !== 'nobody' && !known(n.a.by, `by: on "${n.id}"`, n, able)) delete n.a.by;
+  }
   found.sort((a, b) => a.line - b.line);
   if (errors) errors.push(...found); else if (found.length) throw new Error(`flowform: line ${found[0].line}: ${found[0].text}`);
   return g;
@@ -259,7 +304,7 @@ function plain(g) {
 
 // ---- how a job is done ----
 // Something a map says in a list, "web browser, mail (read, send)": the commas inside brackets belong to the words before them.
-const items = v => String(v || '').split(/,(?![^(]*\))/).map(s => s.trim()).filter(Boolean);
+const items = v => String(v || '').split(/(?:,|;(?=\s))(?![^(]*\))/).map(s => s.trim()).filter(Boolean);
 // the points of `how:`, in order: [{ text: 'Is there a source?', question: true }, { text: 'mark what is wrong' }]
 const points = v => String(v || '').split(/\s*;\s*|(?<=[?\u061f\uff1f])\s+/).map(s => s.trim()).filter(Boolean).map(text => ({ text, ...(/[?\u061f\uff1f]$/.test(text) ? { question: true } : {}) }));
 // Where instructions stand: { name, href } for an address, { name, file } for a file beside the map, { name } for anything else.

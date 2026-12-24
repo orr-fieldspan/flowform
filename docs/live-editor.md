@@ -22,7 +22,7 @@ A map can also travel in the address of a page that stands on a server: **Copy a
 - **See how an agent does its job.** Every step shows what the agent goes through, what it can use, such as a web browser or your mail, and a link to its skill.
 - **Compare.** Today, the changes and the proposal are one picture. **What changes** walks through them one by one, and **Race them** sends one piece of work through both versions. A change to an agent shows as a change to its job: each new or dropped tool, question or skill has its own mark.
 - **See the team.** Every agent is a job. The page shows which jobs share a program or a model, and who can use what: who has a browser, who reads the mail, who works only with what it is given. A box called "Claude Code" becomes its separate jobs with one press.
-- **Change it.** Tap a step to edit it or to add what comes next, or write the text. **Fix all** makes every repair the check offers. Everything can be undone.
+- **Change it.** Tap a step to edit it or to add what comes next, or write the text. **Fix all** makes every repair the check offers, also for a map that somebody pasted in the manner of YAML, JSON or plain lines. Everything can be undone.
 
 ## For agents
 Pick the way that fits where you run.

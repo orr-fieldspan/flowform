@@ -226,6 +226,16 @@ const tests = {
     assert.equal(r.files['map.flow'], ORDER); assert.equal(r.made.length, 5); assert.notEqual(m.files['map.flow'], ORDER, 'what was handed in stays as it was'); assert.deepEqual(A.repair(map(ORDER)).made, []);
     assert.match(A.repair(map(ORDER.replace('role clerk "Clerk"\n', ''))).files['map.flow'], /role clerk "Clerk"/, 'somebody who is nowhere gets a line');
   },
+  'a map pasted in another way of writing stays whole, says one thing about each block, and one press repairs it'() {
+    const yaml = `title: Refund a customer\n\nagent checker "Refund checker"\n  runtime: Claude Code\n  model: Claude Opus\n  tools:\n    - web browser\n    - files\n  how: Is it paid? Is it within 30 days?\n  limits: never pays\nperson dana "Dana"\n\nstep look "Look it up"\n  by: checker\n  ct: 4m\n  next: ok\n\ngate ok "Refund it?"\n  yes: pay\n  no: told\n\nstep pay "Send the money"\n  by: dana\n  ct: 5m\n  next: done\n\nend done "Money is back"\nend told "Told why not"\ntrigger ask "A customer asks"\nask -> look\n`;
+    const lines = `Agents:\n- agent: Refund checker (Claude Code, Claude Opus)\n- person: Dana\n\nSteps:\n1. trigger: A customer asks\n2. step: Look it up by: Refund checker ct: 4 min\n3. gate: Refund it?\n4. step: Send the money by: Dana ct: 5 min\n5. end: Money is back\n6. end: Told why not\n\nFlow:\nA customer asks -> Look it up -> Refund it?\nRefund it? -> Send the money: yes (70%)\nRefund it? -> Told why not: no (30%)\nSend the money -> Money is back\n`;
+    for (const text of [yaml, lines]) {
+      const u = T.unpack(`Sure, here is the map you asked for.\n\n${text}\nI guessed: the times are not from you.`), m = { files: u.files, main: u.main }, all = text.split('\n').filter(l => l.trim() && !/^\w+:$/.test(l)); assert.deepEqual(Object.keys(u.files).length, 1); assert.deepEqual(all.filter(l => !u.files[u.main].includes(l.trim())), []); assert.doesNotMatch(u.files[u.main], /Sure, here|I guessed/);
+      const r = A.repair(m), next = { files: r.files, main: u.main }, { lv } = A.load(next); assert.deepEqual(A.findings(next).filter(x => x.level === 'error'), [], r.files[u.main]);
+      assert.deepEqual([lv.g.nodes.map(n => n.name).sort(), lv.g.links.length, lv.g.nodes.find(n => n.kind === 'agent').a.runtime, lv.R.main.end.name], [['A customer asks', 'Dana', 'Look it up', 'Money is back', 'Refund checker', 'Refund it?', 'Send the money', 'Told why not'], 5, 'Claude Code', 'Money is back'], r.files[u.main]);
+    }
+    assert.deepEqual(A.unreadable(map(yaml)).map(x => [x.line, x.text]), [[4, 'These 7 lines belong to “Refund checker” above. All of it goes on one line.'], [14, 'These 3 lines belong to “Look it up” above. All of it goes on one line.'], [19, 'These 2 lines belong to “Refund it?” above. All of it goes on one line.'], [23, 'These 3 lines belong to “Send the money” above. All of it goes on one line.']]);
+  },
   'what changed is given as data, with the time before and after'() {
     const c = A.changes(map(ORDER), map(ORDER.replace('ct: 10m wait: 1h', 'ct: 10m'))); assert.equal(c.changes.length, 1); assert.deepEqual([c.changes[0].change, c.changes[0].id, c.changes[0].line], ['changed', 'pack', 8]); assert(c.before.one_run.minutes - c.after.one_run.minutes > 60);
   },
