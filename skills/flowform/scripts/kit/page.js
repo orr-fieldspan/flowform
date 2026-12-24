@@ -40,7 +40,7 @@ function gains(today, next) {
   // how the hours fall on each person is for the consultant to tell, face to face
   const body = rows.slice(1).filter(r => !/^ {4}/.test(r[0])).map(r => (r.length === 1 ? `<tr><th colspan="3" scope="rowgroup">${esc(r[0])}</th></tr>` : `<tr><td>${esc(cap(r[0].trim()))}</td><td>${cell(r[1])}</td><td>${cell(r[2])}</td></tr>`)).join('');
   const all = rows.map(r => r.join(' ')).join(' '), missing = [...new Set(two.flatMap(a => a.untimed))];
-  const small = [/ est\./.test(all) && 'est. = rests on an estimate. New numbers are targets until somebody has measured them.', v && `A month = ${v.about ? 'about ' : ''}${count(+v.month.toFixed(1), unit)}.`, / \+/.test(all) && missing.length && `+ = there is more to it: nobody has timed ${missing.join('; ')} yet.`].filter(Boolean).join(' ');
+  const small = [/ est\./.test(all) && 'est. = rests on an estimate. New numbers are targets until somebody has measured them.', / the usual way /.test(all) && 'The usual way is the time at the top of the picture; the average counts the slow ways too.', v && `A month = ${v.about ? 'about ' : ''}${count(+v.month.toFixed(1), unit)}.`, / \+/.test(all) && missing.length && `+ = there is more to it: nobody has timed ${missing.join('; ')} yet.`].filter(Boolean).join(' ');
   return `<div class="sums"><h2>What it should bring</h2><table><thead><tr><td></td><th scope="col">Today</th><th scope="col">Proposed</th></tr></thead><tbody>${body}</tbody></table><p>${esc(small)}</p></div>`;
 }
 

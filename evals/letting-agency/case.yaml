@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: letting-agency
+expected_outcome: |
+  One ChatGPT does two jobs: it says who fits, and it writes to those who do. Between the two, 22 of 60 are put aside and nobody looks at them
+  again. A second round of papers takes three days, not nine. Feelings ("all the time") lose against counts (eight of fifty). Nobody tells the
+  others that they did not get the flat, because each thinks the other one does. What was said in confidence appears nowhere.
+context:
+  scaffold_script: place-files.sh

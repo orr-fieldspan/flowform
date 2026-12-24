@@ -62,6 +62,6 @@ send -> sent
 | the skill | `skills/flowform/SKILL.md`, `references/`, `scripts/flowform.js`, `scripts/kit/` | the example in `docs/any-chat.md` |
 | an example | `examples/<name>/` and its entry in `examples/library.json` | `skills/flowform/scripts/library.json`, the tables in `examples/README.md` |
 
-- After a change to the skill, let an agent try it on a call it has never seen: [`evals/`](evals/README.md) holds five, with questions that pass or fail.
+- After a change to the skill, let an agent try it on a call it has never seen: [`evals/`](evals/README.md) holds six, with questions that pass or fail.
 - Keep the id of a thing when its name changes, so that a comparison shows one change and not two.
 - [CONTRIBUTING.md](CONTRIBUTING.md) says how changes are reviewed.

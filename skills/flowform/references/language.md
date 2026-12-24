@@ -50,7 +50,7 @@ In doubt, ask: would the owner call it a loss? Then it is `dropped`, also when s
 - `mark: "Patient has it"` on a step gives the moment it is reached a name, and `numbers` and the picture show the time until then.
 - The number at the top of the picture is the time to the first `end` with `status: done` in the file. So write the ending that people hope for, or that most of them reach, before the others.
 - `numbers` counts people's work. A time on a `system` or an `agent` counts as time the run takes; leave it out unless it is long enough to matter.
-- `income: ~1800 EUR` on the `end` where it comes in is what one of them is worth, and `cost: 40 EUR` is what something costs each time. `numbers` shows both, for one and for a month.
+- `income: ~1800 EUR` on the `end` where it comes in is what one of them is worth, and `cost: 40 EUR` is what something costs each time. `numbers` shows both, for one and for a month. Nobody said the currency? Take that of their country. If you do not know that either, keep the sum in a `# note:` and ask.
 
 ## Zones, logins and people's data
 
