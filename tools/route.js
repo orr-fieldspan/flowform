@@ -100,7 +100,7 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
     const h = i => hx[i % W] + hy[(i / W) | 0];
     now++; open.clear();
     A.forEach((p, k) => { const c = fits(l, p, 0) ? cell(p) : -1; if (c < 0) return; const s = c * 4 + D(p.dx, p.dy), g = toll(l, p) + (p.out || 0) + busy(l.from, k) + (wall[c] ? 200 : 0); if (age[s] === now && G[s] <= g) return; age[s] = now; G[s] = g; from[s] = -1 - k; open.push(g + h(c), s); });
-    const seeds = []; for (const r of kin) for (let at = (r.skip || 0) + FORK; at < (r.stop ?? r.cells.length) - 4; at++) {
+    const seeds = []; for (const r of kin) for (let at = (r.skip || 0) + FORK; at < (r.stop ?? r.cells.length) - 3; at++) {
       const c = r.cells[at], s = c * 4 + way(c - r.cells[at - 1]), g = stem(r, at);
       if (age[s] === now && G[s] <= g) continue; age[s] = now; G[s] = g; from[s] = -SEED - seeds.length; seeds.push({ r, at }); open.push(g + h(c), s);
     }

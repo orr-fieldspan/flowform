@@ -194,7 +194,7 @@ const pool = k => k.shade(0, 3, 40, .8) + k.solid(block(92, 62, 16), 0, 0, 8, C.
 // ---- the marks along the way ----
 const BOLT = 'M4.6,-22L-10.4,3.2H-1.2L-5,22L11.4,-5.2H1.6Z';
 // what sets a run off, when its words say so: a letter, a call, the clock, a message. Otherwise a spark.
-const SETS_OFF = [['mail', /\be-?mails?\b|\bmailbox\b|\binbox\b|\bletter\b|\bpost\b/i], ['phone', /\b(phone|calls?|called|rings?)\b/i], ['chat', /\b(whatsapp|chat|sms|texts?|messages?|slack|dm)\b/i],
+const SETS_OFF = [['mail', /\b(?:e-?)?mails?\b|\bmailbox\b|\binbox\b|\bletter\b|\bpost\b/i], ['phone', /\b(phone|calls?|called|rings?)\b/i], ['chat', /\b(whatsapp|chat|sms|texts?|messages?|slack|dm)\b/i],
   ['clock', /\b(every|each|daily|nightly|weekly|monthly|yearly|hourly|schedule|deadline|monday|tuesday|wednesday|thursday|friday|month end|end of (the )?(day|week|month|year)|\d{1,2}(:\d\d)? ?(am|pm))\b/i], ['form', /\b(form|website|web shop|online|portal|app)\b/i]];
 const setsOff = n => (n.a.icon && SETS_OFF.some(s => s[0] === n.a.icon) ? n.a.icon : (SETS_OFF.find(s => s[1].test(`${n.name} ${n.a.role || ''}`)) || ['spark'])[0]);
 const SIGN = {

@@ -146,7 +146,7 @@ function floorOf(head, on) {
 function render(g, opt = {}) {
   g = plain(g);
   const ctx = context(g, opt), { by, R, way, status: S, z, known } = ctx, L = opt.layout || layout(g, opt), P = L.P, spot = byId(g.nodes.filter(n => P[n.id]), n => P[n.id]), slim = !!L.wide, turn = slim ? byId() : turns(g, way, spot, [60, 60]), lean = ctx.lean = slim ? byId(g.nodes, n => (L.wide[n.id] ? 0 : 1)) : leaning(g, way, spot, by, turn, opt.leans), all = drawn(g), nodes = slim ? all.filter(n => P[n.id]).sort((a, b) => P[a.id][1] - P[b.id][1]) : all.filter(n => P[n.id]), rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
-  const k = studio(`f${opt.uid ?? hash(JSON.stringify([g, S, P, way.at, way.on, opt.theme, opt.portrait, opt.bare, opt.motion, opt.security, rows.length]))}-`);
+  const k = opt.store || studio(`f${opt.uid ?? hash(JSON.stringify([g, S, P, way.at, way.on, opt.theme, opt.portrait, opt.bare, opt.motion, opt.security, rows.length]))}-`);
   ctx.tall = L.tall; if (slim) Object.assign(ctx, hosts(g, ctx), { wide: L.wide, across: L.across, round: L.round, seen: new Set(), few: s => !L.wide[s.to] }); // few: on a phone a road to the side is short
   const snap = v => Math.round(v / U) * U, spare = opt.spare || 0, W = Math.max(L.W + spare, opt.minW ?? (opt.portrait ? 540 : 1120)), dx = snap((W - L.W - spare) / 2), big = opt.portrait ? 1.35 : 1, page = W / big, header_ = opt.bare ? { svg: '', h: 0 } : header(g, R, page, was, opt.status && gist(g, drawn(g), ctx)), top = Math.ceil(header_.h * big / U) * U, H = L.H;
   // ---- who stands where ----
@@ -246,6 +246,8 @@ function render(g, opt = {}) {
     const [l, r] = [far - Math.min(far, ...sides.map(b => b[0] - dx)), Math.max(0, ...sides.map(b => b[2] - dx + far - L.W))].map(v => Math.ceil(v / U) * U);
     return render(g, { ...opt, wider: 1, layout: { ...L, W: L.W + l + r, P: byId(Object.entries(P).map(([id, p]) => ({ id, p })), ({ p }) => [p[0] + l, p[1]]) }, frames: (opt.frames || []).map(f => ({ ...f, x0: f.x0 + l, x1: f.x1 + l })) });
   }
+  // the smallest box around all of it, for a page that has no room to spare
+  const ink = bounds([...hits, ...soft, ...boxes, ...routes.flatMap((r, i) => (r.own || r).pts.map(([x, y]) => { const e = (links[i].w || 2) / 2 + LIFT; return [x - e, y - e, x + e, y + e]; }))]).map(Math.round);
   // what a card tells has its line on the card itself
   const roads_ = links.length; for (const { q, v, line, on, x, y, again, id } of told) if (line) { links.push({ l: q.l, key: q.key, v, told: true, from: line[1][0] < line[0][0] ? q.o.id : on, to: line[1][0] < line[0][0] ? on : q.o.id }); routes.push(finish(line.map(p => [p[0] + x, p[1] + y]))); }
   const M = opt.motion === false ? null : play({ g, R, links, routes, art: { ...byId(Object.keys(told_).map(id => ({ id })), ({ id }) => ({ x: told_[id].x, y: told_[id].y, mid: [0, 0], piece: told_[id].glyph })), ...art }, k, words: boxes, fills: q => ctx.lines(q.s), all: ctx.stops, size: SIZE(z) });
@@ -286,20 +288,22 @@ function render(g, opt = {}) {
     const b = id && box[id].all, { o } = q; body += id ? `<g class="ff-node" data-id="${id}" data-name="${esc(o.name)}" data-kind="${o.kind}"><g transform="translate(${x},${n1(y)})">${picture(k, 0)}</g><rect class="ff-hit" x="${n1(b[0] - 2)}" y="${n1(b[1] - 2)}" width="${n1(b[2] - b[0] + 4)}" height="${n1(b[3] - b[1] + 4)}" rx="16" fill="none" pointer-events="all"/></g>` : `<g class="ff-echo" data-id="${o.id}" transform="translate(${x},${n1(y)})">${picture(k, 0)}</g>`;
     said += `<g class="ff-words" data-key="${esc(q.key)}"><g transform="translate(${x},${n1(y)})">${say(k, 0)}</g></g>`;
   }
-  const w = Math.ceil(W), id = `ff${k.id}`, report = { w, crossings: routes.reduce((s, q) => s + (q.hits ? 1 : 0), 0), bridges: over.length, covered: words.filter(t => spots.get(t).hit > 0).map(t => links[t.i].key), over: words.filter(t => spots.get(t).over).map(t => links[t.i].key), cut: nodes.filter(n => art[n.id].cut.length).map(n => [n.id, [...new Set(art[n.id].cut)]]), box, loop: M ? M.loop : 0 };
+  const w = Math.ceil(W), id = `ff${opt.store ? `${opt.uid}-` : k.id}`, report = { w, ink, crossings: routes.reduce((s, q) => s + (q.hits ? 1 : 0), 0), bridges: over.length, covered: words.filter(t => spots.get(t).hit > 0).map(t => links[t.i].key), over: words.filter(t => spots.get(t).over).map(t => links[t.i].key), cut: nodes.filter(n => art[n.id].cut.length).map(n => [n.id, [...new Set(art[n.id].cut)]]), box, loop: M ? M.loop : 0 };
   const open = h => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="ff ${id}" role="img" aria-labelledby="${id}t" aria-describedby="${id}d"><title id="${id}t">${esc(g.title || 'Process map')}</title><desc id="${id}d">${esc(describe(g, all, ctx))}</desc><style>${opt.theme === 'page' ? '' : theme.css(opt.theme || 'light', '.' + id)}${STYLE}${M ? moving('.' + id) : ''}</style>`;
   const others = slim && L.line != null ? text(L.margin + dx + 4, top + L.line, 'Also involved', n1(15 * z), { w: 700 }) : '';
   const scene = `${ground}${lines}${roads}${signs}${others}${tiles}${inner}${M ? `<g class="anim" aria-hidden="true">${M.parcels}</g>` : ''}${body}<g pointer-events="none">${said}</g>`;
-  // only the picture: a page that shows the title, legend and times itself
+  // two runs are the same map before and after: one block that sets them side by side
+  const times = wide => (was ? [timeBlock(k, rows[rows.length - 1], wide, g.unit, ctx, was)] : rows.map(r => timeBlock(k, r, wide, g.unit, ctx)));
+  // Only the picture: for a page that shows the title and the legend itself. foot: how wide it wants the time rows and the agents one by
+  // one. store: a studio that several pictures of one page share, so that the page writes down once what they have in common
   if (opt.bare) {
     const h = Math.ceil(top + H);
-    if (opt.report) Object.assign(opt.report, report, { h, legend: legend(g, all, links, ctx, opt.legendW || W, k, { said: slim ? 9 : asides.length, signs: true }) });
-    return `${open(h)}${scene}${k.defs()}</svg>`;
+    if (opt.report) Object.assign(opt.report, report, { h, legend: legend(g, all, links, ctx, opt.legendW || W, k, { said: slim ? 9 : asides.length, signs: true }) }, opt.foot && { times: times(opt.foot), cast: cast(k, all, ctx, opt.foot) });
+    return `${open(h)}${scene}${opt.store ? '' : k.defs()}</svg>`;
   }
   let y = top + H, foot = ''; const zoom = big === 1 ? '' : ` scale(${big})`, add = t => { foot += `<g transform="translate(0,${n1(y)})${zoom}">${t.svg}</g>`; y += t.h * big; };
   add(legend(g, all, links, ctx, page, k, { said: slim ? 9 : asides.length }));
-  // two runs are the same map before and after: one block that sets them side by side
-  if (was) add(timeBlock(k, rows[rows.length - 1], page, g.unit, ctx, was)); else for (const r of rows) add(timeBlock(k, r, page, g.unit, ctx));
+  times(page).forEach(add);
   if (!opt.status) add(cast(k, all, ctx, page));
   if (g.source) { const t = wrap('Source: ' + g.source, 12, page - 64, 500, 3); add({ svg: t.map((s, i) => text(32, 8 + i * 16, s, 12, { c: 'var(--mute)' })).join(''), h: 6 + t.length * 16 }); }
   const h = Math.ceil(y + 8), floor = `<rect width="${w}" height="${h}" fill="${k.linear([[0, 'var(--floor)'], [.55, 'var(--floor2)'], [1, 'var(--floor3)']], 0, 0, .8, 1)}"/><rect width="${w}" height="${h}" fill="${k.radial([[0, 'var(--glow)', .95], [1, 'var(--glow)', 0]], .4, .22, .6)}"/>`;
