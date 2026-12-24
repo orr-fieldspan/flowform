@@ -2,6 +2,8 @@
 
 Finished maps to learn from and to start from. All of these businesses are invented, and so are their numbers.
 
+To look through them, run `npm run gallery` and open `out/gallery/index.html`: one page with every map, a search by trade, and for each business the page that its client gets, the call and the message.
+
 `node skills/flowform/scripts/flowform.js examples garage` finds the ones for a trade or a kind of work, and `examples garage-approvals` prints one in full.
 
 ## Small businesses: from a call to a proposal

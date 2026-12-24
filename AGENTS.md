@@ -16,6 +16,7 @@ Everything runs with plain Node.js 18 or newer: nothing to install, nothing goes
 | let people click through a map, or change it together with them | `node tools/cli.js play map.flow live.html` makes one file to open or send. Without `live.html` the page is served on this computer and linked to the file: they change one, you change the other. `--ask "Keep this?"` waits until a person decides, and prints the answer with what they wrote to you |
 | put that picture on every pull request of a repository | [`templates/pr-diff/`](templates/pr-diff) |
 | find a finished map to learn from | `node skills/flowform/scripts/flowform.js examples <trade or kind of work>`, or the list in [`examples/`](examples/README.md) |
+| show somebody all of them | `npm run gallery`, then open `out/gallery/index.html` |
 | change this repository | the end of this page |
 
 No shell where you are? [`docs/any-chat.md`](docs/any-chat.md) holds the method and the language in one text.
