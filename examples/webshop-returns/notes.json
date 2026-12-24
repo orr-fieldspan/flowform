@@ -1,0 +1,11 @@
+{
+  "main": {
+    "check":  { "k": "written", "loop": "partial", "knows": "Which returns have come in; soles, creases and smell", "lives": "A clipboard list, and mostly the inbox", "learns": "The web shop only shows a return once the refund is typed" },
+    "decide": { "k": "head", "loop": "broken", "knows": "A crease from trying on is fine, a crease from a wedding is not", "lives": "With the founder: it is a feel for the shoe", "learns": "Not written down, though it has been asked for" }
+  },
+  "proposed": {
+    "label":  { "k": "written", "loop": "partial", "knows": "The order, and that another size can be offered", "lives": "The web shop and the reply with the label", "learns": "Exchanges can be counted by size" },
+    "check":  { "k": "written", "loop": "partial", "knows": "Which boxes are in", "lives": "A shared returns list", "learns": "The customer is told when the box is in" },
+    "decide": { "k": "written", "loop": "closed", "knows": "Photos of fine and of worn pairs", "lives": "A wear guide; the founder still decides the unclear ones", "learns": "Each unclear case can add a photo to the guide" }
+  }
+}

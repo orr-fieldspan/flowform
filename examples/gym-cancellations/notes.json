@@ -1,0 +1,11 @@
+{ "main": {
+    "take": { "k": "lost", "loop": "broken", "knows": "Why the member is leaving, and whether a freeze would suit them", "lives": "The form has a line for the reason; some fill it in", "learns": "Nobody asks why, and a freeze is rarely offered" },
+    "proc": { "k": "head", "loop": "partial", "knows": "The leaving date: 30 days' notice from the day it was handed in", "lives": "With the front desk lead, who works it out on Mondays", "learns": "The date still gets argued about" },
+    "stop": { "k": "written", "loop": "partial", "knows": "Which payment to stop, and on what day", "lives": "A dated paper list by the till", "learns": "A missed one shows when the member rings; the way of doing it stays the same" }
+  },
+  "proposed": {
+    "take": { "k": "written", "loop": "partial", "knows": "Why the member is leaving, and that they can freeze", "lives": "The form and the set email reply", "learns": "Reasons can be read and freezes counted, if somebody looks" },
+    "proc": { "k": "head", "loop": "partial", "knows": "The leaving date, now also given to the payment system", "lives": "With the front desk lead, then in the payment system", "learns": "The date still gets argued about" },
+    "stop": { "k": "written", "loop": "partial", "knows": "The day each payment stops", "lives": "A stop date in the payment system, if it can take one", "learns": "A date typed wrong still shows only when the member rings" }
+  }
+}

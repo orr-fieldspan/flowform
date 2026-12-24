@@ -1,0 +1,52 @@
+title: Answer a customer email
+state: proposed
+baseline: ./today.flow
+volume: Online house plant shop, 2 at the service desk. 912 emails a month (November 2026)
+unit: email
+source: our proposal from the same folder (invented example). Numbers marked est. are targets
+
+# who does the work. The same three AI jobs. What was missing is two fixed rules, not a fourth agent
+role      desk      "Service desk"     initials: SD  holders: 2
+system    runner    "deskrunner"
+agent     sorter    "Email sorter"     runtime: runner  model: gemini-flash  instructions: setup/agents/sorter.md         goal: "each email is order, care, replace or person"  limits: "never writes to the customer"
+agent     writer    "Reply writer"     runtime: runner  model: claude-opus   instructions: setup/agents/reply-writer.md   goal: "an answer like someone at the counter"         limits: "no money back, no dates; a new plant up to 30 euros"
+agent     checker   "Reply checker"    runtime: runner  model: gemini-pro    instructions: setup/agents/reply-checker.md  goal: "no wrong fact and no wrong promise goes out"   limits: "says ok or back, never rewrites"
+
+# what happens, in order: what the program answers
+trigger   mail      "Customer email arrives"
+step      sort      "Sort the email"  by: sorter
+gate      kind      "Who can answer it?"  role: "a person: sick, pets, threats, money back, unclear"
+step      draft     "Draft the answer"  by: writer   role: no order number? It asks for it
+step      check     "Check the draft"  by: checker  role: every draft, short ones too
+gate      verdict   "Did it pass the check?"
+end       sent      "Answered by the program"  status: done  wait: 10m?
+
+# second row: what lands with a person
+step      ping      "Tell whoever has the folder"  by: runner  role: "sick people and pets at once, the rest after a day"
+gate      seen      "Does anyone pick it up?"  role: "one name for every day, weekends too"
+step      answer    "Answer it by hand"  by: desk  wait: ~5h  ct: ~6m
+end       byhand    "Answered by the desk"  status: done
+end       never     "Never answered"  status: dropped  role: told, but nobody opened the folder
+
+# what they use
+system    parcel    "Parcel lookup"  icon: truck  role: only with an order number
+knowledge care      "Plant care pages"
+
+# the way through
+mail starts sort
+sort -> kind            "sorted email"
+kind -> draft           "the program"    p: 72%?
+kind -> ping            "a person"       p: 28%?
+draft calls parcel      "parcel status"
+draft reads care        "plant facts"
+draft -> check          "draft"
+check calls parcel      "parcel status"
+check reads care        "plant facts"
+check back draft        "what is wrong"  p: 20%?  max: 1
+check -> verdict        "draft, verdict"
+verdict -> sent         "yes"            p: 88%?
+verdict -> ping         "no, twice"      p: 12%?
+ping -> seen            "email, with a name on it"
+seen -> answer          "yes"            p: 98%?
+seen -> never           "no"             p: 2%?
+answer -> byhand        "answer"

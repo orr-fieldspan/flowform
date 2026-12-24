@@ -1,0 +1,12 @@
+{
+  "main": {
+    "price":  { "k": "head", "loop": "broken", "knows": "What a job like this was charged last time", "lives": "In the owner's head: \"I'm tapping my head, you can't see me\"", "learns": "Nobody compares the price with what the job cost in the end" },
+    "send":   { "k": "written", "loop": "broken", "knows": "Name, amount and date of every quote", "lives": "The office manager's spreadsheet", "learns": "It shows who never answered, but nobody looks" },
+    "silent": { "k": "lost", "loop": "broken", "knows": "Eighteen of forty requests end here", "lives": "Only as rows in the spreadsheet", "learns": "Nobody has asked for them to be called" }
+  },
+  "proposed": {
+    "draft":  { "k": "written", "loop": "closed", "knows": "Past jobs like this one, with price and real cost", "lives": "A list the owner fills by talking through ten old jobs", "learns": "Each finished job adds what it really cost" },
+    "price":  { "k": "head", "loop": "closed", "knows": "What is special about this garden", "lives": "The owner still decides", "learns": "Each correction is kept with the draft" },
+    "chase":  { "k": "written", "loop": "partial", "knows": "Who has not answered, and for how long", "lives": "The same spreadsheet", "learns": "After three months the sheet shows how many answer the second message" }
+  }
+}

@@ -1,0 +1,57 @@
+title: Fix a breakdown and get paid
+state: proposed
+baseline: ./today.flow
+volume: Heating and plumbing firm, 6 engineers. ~130 breakdowns a month
+unit: breakdown
+source: our proposal after the call of 19 Nov 2026 (invented example). Numbers marked est. are targets
+
+# who does the work
+role      office    "Dispatcher"     initials: D
+role      eng       "Engineer"       initials: E  holders: 6   # "Six."
+role      owner     "Owner"          initials: O
+external  client    "Customer"       initials: C
+external  merchant  "Parts merchant" initials: M
+
+# what happens, in order
+trigger   ring     "Breakdown call"  role: boiler dead, leak
+step      book     "Book an engineer"  by: office                ct: ~8m?       channel: phone  role: asks make and noise
+step      visit    "Visit and repair"  by: eng       wait: ~1d   ct: ~1h 15m                    role: brings the likely part
+gate      fixed    "Fixed first time?"
+step      order    "Order the part"  by: office                                               role: engineer rings it in
+step      deliver  "Deliver the part"  by: merchant  wait: ~2d                                  role: customer has had a text
+step      again    "Go back and fit it"  by: eng                   ct: 45m   # "another three quarters of an hour"
+
+step      sheet    "Hand in job sheet"  by: eng       wait: 1d?                                  role: on the phone, that day
+step      invoice  "Make the invoice"  by: office                ct: 10m   # "Ten minutes."
+step      pay      "Pay the invoice"  by: client    wait: ~14d   # "Usually about two weeks."
+gate      late     "Needs chasing?"
+end       paid     "Job paid"  status: done
+step      chase    "Chase the payment"  by: owner
+
+# what they use, under the step that uses it
+knowledge head     "Dispatcher's memory"  role: who suits which job
+store     board    "Pad and wall board"  role: names and days  icon: table
+store     cabinet  "Job records"  role: from phone job sheets  icon: table
+knowledge parts    "Fault and parts list"  role: make, noise, bring this
+system    texts    "Text to customer"  icon: chat  mode: deterministic  role: part ordered, visit to follow
+
+# the way through
+ring starts book
+book reads head        "who to send"
+book reads parts       "likely part"
+book writes board      "job"
+book -> visit          "job, likely part"
+visit -> fixed         "first try"
+fixed -> sheet         "yes"   p: 80%?
+fixed -> order         "no"    p: 20%?
+order calls texts
+order -> deliver       "order"
+deliver -> again       "part"
+again -> sheet         "heating works"
+sheet -> invoice       "on screen"
+invoice writes cabinet
+invoice -> pay         "invoice"
+pay -> late            "payment"
+late -> paid           "no"    p: 90%   # the other nine in ten
+late -> chase          "yes"   p: 10%   # "One in ten needs chasing."
+chase -> paid

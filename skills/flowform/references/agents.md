@@ -1,0 +1,112 @@
+# AI agents: one job each
+
+- [Start from the work](#start-from-the-work) · [A job, not a product](#a-job-not-a-product) · [Finding the jobs](#finding-the-jobs) · [Where the facts are](#where-the-facts-are) · [Shapes that work](#shapes-that-work) · [What it costs](#what-it-costs) · [When not to split](#when-not-to-split) · [Reading your own job off a map](#reading-your-own-job-off-a-map)
+
+## Start from the work
+A team of agents is mostly described as a list: this one does this, that one does that, and here is what they are connected to. Do not draw the list. It shows a dozen boxes with lines between them, and nobody can tell from it what happens to a bug between the report and the fix.
+
+Take **one thing that goes through**, such as one bug, one mail or one clip, and follow it: what is it when it comes in, who has it first, what do they turn it into, who gets that, where does it wait for a person, where is it sent back, how does it end? "Report, then cause, then change, then remarks, then merged change" is the spine of the map, written on the arrows from step to step. The agents come second, as the ones who do the steps, and their tools and models last.
+
+## A job, not a product
+Three things get mixed up when people talk about AI:
+
+| | Such as | On the map |
+|---|---|---|
+| the job | writes the fix, checks the fix, drafts the reply | the `agent`, named after it. In the picture it wears the hat of that job |
+| what runs it | Claude Code, a help-desk product, a script on a server | `runtime:` on the agent |
+| the model it uses | Gemini, Claude, GPT | `model:` on the agent, or on its runtime |
+
+One Claude Code can do six jobs in a process, and one Gemini can sit behind six sub-agents. So "Claude Code" or "Gemini" as a single worker on the map hides exactly what the reader needs: which job is weak, who checks it, and what it may do alone. "We use Claude for everything" is where the work starts. Ask, or read, what "everything" is.
+
+```
+zone   laptop      "Lead's laptop"  kind: local
+system claude_code "Claude Code"    on: laptop  as: lead  model: Claude Opus
+agent  finder  "Bug finder"    runtime: claude_code  goal: "the cause, with the line it is on"  limits: "reads only"
+agent  writer  "Fix writer"    runtime: claude_code  goal: "the smallest change that passes the tests"  limits: "a branch, never main"
+agent  critic  "Fix reviewer"  runtime: claude_code  model: Gemini 3 Pro  goal: "nothing merged that breaks something else"  limits: "comments only"
+```
+Whatever several agents share is said once, on the line of the runtime: where it runs (`on:`), whose login it uses (`as:`), the model. An agent's own line wins over that. Nobody needs a `system` line for it, though: `runtime: Claude Code` with the plain name is enough.
+
+| Key on an agent | Write |
+|---|---|
+| `goal` | what is true when the job is done, not what it does: "every invoice matched or explained" |
+| `limits` | what it never does alone, in under 50 letters. The picture shows it on each of its steps |
+| `runtime`, `model` | the name, or the short name of a `system` or `model` line |
+| `instructions` | the file or address where its prompt stands: `agents/fix-writer.md` |
+| `icon` | another hat, if the one it gets does not fit: pen, search, check, mail, calendar, calc, shield, globe, chat, headset, helmet, captain |
+
+Its tools are the arrows of its steps: `reads`, `writes`, `calls`.
+
+## Finding the jobs
+Go through every place where AI does something and answer five questions. When two places differ in **any** of the last three, they are two jobs.
+
+1. What sets it off, and what does it get to see?
+2. What does it hand over, and to whom?
+3. What may it never do alone?
+4. Who checks it, and against what?
+5. What happens with a case it cannot do?
+
+Name the job as you would name a seat: a thing and what happens to it. "Bug finder", "Fix writer", "Fix reviewer", "Reply drafter". Not "Agent 2", "Claude", "AI assistant" or "Sub-agent".
+
+One person who does it all in a single chat window is the usual case. The jobs are still there: look for the moments where that person says "and now check that" or "now write it for the customer".
+
+## Where the facts are
+A team of agents can be mapped without a call, because it is written down. Treat these files as you would treat a transcript: they say what should happen. Logs, tickets and the person who runs it say what does.
+
+| Look at | It tells you |
+|---|---|
+| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, a system prompt | the job of the main agent, and rules for all of them |
+| one file per sub-agent, such as `.claude/agents/*.md` | usually one job per file: its name, what it may use, what it must return |
+| code that calls a model | one job per prompt with an aim of its own, not one per call. The same prompt run on 20 items is one job |
+| a workflow in n8n, Zapier or Make | the AI blocks are jobs; the other blocks are fixed rules, so `system` |
+| tool lists, permissions, "never" and "ask before" | `limits:` |
+| evals, thresholds, retries, "if confidence is below" | gates, and `back` arrows with their `p:` and `max:` |
+| logs, bills, dashboards | `ct`, `wait`, `p`, `cost`, and how many a month |
+
+Put the file or the line behind each fact, as you would a quote: `limits: "opens a pull request, never merges"  # agents/fix-writer.md, "do not merge"`. A number nobody measured gets a `?`. A file that nothing starts any more is not on the map; mention it when you hand over.
+
+What you find in the logs belongs on the map where it happens: as the share on an arrow (`p: 4/26  # stopped before the end`), or in the `role:` of a step ("3 sources empty for 15 weeks"). A whole night run that takes 50 minutes gets one `wait: 50m`, on its first step, with `role: the whole run`; what the single agents need is only worth a number when somebody waits for it. A run can stop at any of its steps: see "At any time" in `hard-cases.md`.
+
+Names of people, keys, tokens and addresses in those files stay off the map.
+
+## Shapes that work
+**Whoever makes it does not check it.** A checker that has read the reasoning agrees with it. Give the check to another agent that gets only the result, or to a person. The same runtime may do both, the same conversation may not, and another model sees other mistakes.
+```
+step  fix      "Write the fix"  by: writer
+step  review   "Review the fix" by: critic    # gets the change, not the chat that led to it
+step  merge    "Merge it"       by: lead      review: human
+
+fix -> review        "change"
+review back fix      "misses a case"  p: 20%?  max: 3
+review -> merge      "change, remarks"
+```
+**Sort first, cheaply.** One agent only sorts, on a small model. What it is unsure of goes to a person, and the way there is on the map with its share.
+
+**Someone conducts.** When one agent decides who works next, that is a job too: "Shift planner". Give it the step where it decides, and let the work move on from there:
+```
+step  plan  "Pick the next bug"  by: planner
+plan -> find   "one bug"
+find -> fix    "cause"
+fix -> review  "change"
+```
+`planner runs find` says that the planner starts that step and stays in charge. The picture then puts the planner in the middle and the others around it, which shows who commands whom and not how a bug moves. Keep it for the rare map where that is the question.
+
+**Many at a time.** Five copies that each read one contract are one job: one agent, one step, with `times: 5  parallel: 5`.
+
+**A rule stays a rule.** "Send after three days", "refuse above 200 euros", "format as JSON" need no judgement. That is a `system`, also when a language model happens to run it. So is a fixed reply that goes out by itself, such as the emergency number at night: a step of its own by the `system`, or a few words in the `role:` of the step where it happens.
+
+## What it costs
+`cost: 0.04 USD` on the `model` line, or on the agent, counts each time a step uses it. Take it from the bill: what a month cost, divided by the runs. `numbers` then shows what one run and one month cost.
+
+## When not to split
+Draft, reread and tidy up in one go, with one limit and one reader, is one job and one step. Tools, prompts and retries are not jobs. If the reader would not miss it, leave it out: six agents on a map is a lot, and most small businesses need one or two.
+
+## Reading your own job off a map
+The map also works the other way round. An agent that is about to work in a process can ask it what its job is:
+
+```bash
+node "$KIT" read proposed.flow                # the whole process in words: who takes part, the steps, the ends
+node "$KIT" read proposed.flow --for critic   # the brief of one of them: goal, limits, what reaches it, where its result goes
+```
+
+Give each agent only its own brief. If it leaves something open, such as what to do with a case the agent cannot handle, the map has a gap: close it on the map, not in the prompt, so that the people who read the map know it too. When the prompt of an agent changes, change the map in the same pull request; `node "$KIT" diff` shows the difference as a picture.

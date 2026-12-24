@@ -1,0 +1,26 @@
+{
+  "main": {
+    "ticket":  { "k": "head", "loop": "broken",
+                 "knows": "What to ask a school: which booking, which parent, phone or computer",
+                 "lives": "With the lead developer, who sees days later that something is missing",
+                 "learns": "Customer support never hears that a ticket is stuck" },
+    "verdict": { "k": "lost", "loop": "broken",
+                 "knows": "Whether the fix answers what the school wrote",
+                 "lives": "In the chat that wrote the fix. Asked to be harsh, it said \"fine\" every time",
+                 "learns": "Six of thirty come back, and the next chat knows nothing of them" },
+    "tell":    { "k": "head", "loop": "partial",
+                 "knows": "Which school reported which bug",
+                 "lives": "In the ticket, and in the memory of customer support",
+                 "learns": "Schools that hear nothing may have stopped using the screen" }
+  },
+  "proposed": {
+    "gaps":    { "k": "written", "loop": "partial",
+                 "knows": "What a ticket has to say before anyone can repeat the bug",
+                 "lives": "One page by the lead developer",
+                 "learns": "Each ticket that still gets stuck adds a question to the page" },
+    "verdict": { "k": "written", "loop": "closed",
+                 "knows": "What the school did and saw, from the ticket alone",
+                 "lives": "The ticket and the change. It never sees the chat that wrote the fix",
+                 "learns": "A bug that comes back is given to it as an example of what it missed" }
+  }
+}

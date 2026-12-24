@@ -1,0 +1,36 @@
+title: Quote a garden job
+state: as-is
+volume: Landscaper, 2 crews. ~40 requests a month
+unit: request
+source: call with the owner and the office manager, 14 Oct 2026 (invented example)
+
+# who does the work. No at: here, they are drawn on their steps
+role      owner   "Owner"               initials: O
+role      office  "Office manager"      initials: M
+
+# what happens, in order
+trigger   ask     "Request comes in"  role: phone, web form, WhatsApp
+step      visit   "Visit the garden"  by: owner   wait: ~5d   ct: 90m   # "Usually within the week" / "An hour and a half, with the measuring"
+step      price   "Price the job"  by: owner   wait: until sun  ct: 45m   # "It sits till Sunday" / "three quarters of an hour each"
+step      send    "Send the quote"  by: office  channel: email        # nobody gave a time: "Depends if I can hear him over the radio"
+gate      reply   "What comes back?"
+step      book    "Book a week"  by: office
+end       won     "Job booked"  status: done
+end       lost    "Customer says no"  status: done
+end       silent  "Nobody follows up"  status: dropped  role: nothing shows who has not answered   # "honestly I just forget about them"
+
+# what they use, under the step that uses it
+knowledge memory  "Owner's memory"  role: what jobs like this one were charged
+store     sheet   "Quote spreadsheet"  icon: table
+
+# the way through
+ask starts visit
+visit -> price        "sizes, photos"
+price reads memory    "a job like it"
+price -> send         "voice note"
+send writes sheet     "amount, date"
+send -> reply         "quote"
+reply -> book         "yes"         p: 30%   # "Maybe twelve" of the forty
+reply -> lost         "no"          p: 25%   # "Ten say no, too expensive usually"
+reply -> silent       "no answer"   p: 45%   # the other eighteen: "Never hear a thing"
+book -> won           "which week"

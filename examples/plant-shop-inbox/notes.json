@@ -1,0 +1,26 @@
+{
+  "main": {
+    "sort":    { "k": "written", "loop": "broken",
+                 "knows": "Which emails need a person: sick people, chewed pets, threats, lawyers, money back",
+                 "lives": "A short page of instructions, with one word as the answer",
+                 "learns": "Nobody looks at what it sorted, so a wrong word shows up nowhere" },
+    "check":   { "k": "written", "loop": "partial",
+                 "knows": "Plant facts, tone and what the shop never promises",
+                 "lives": "Its own page, on another model than the one that wrote the draft",
+                 "learns": "One line repairs that draft. It never sees the parcel status, so a wrong one gets past it" },
+    "seen":    { "k": "lost", "loop": "broken",
+                 "knows": "Who has the folder today",
+                 "lives": "Nobody has it at the weekend; each of the two thought the other did",
+                 "learns": "The 40 were found when somebody counted at the end of the month" }
+  },
+  "proposed": {
+    "check":   { "k": "written", "loop": "closed",
+                 "knows": "The same rules, the parcel status as well, and every draft, however short",
+                 "lives": "The same page. The two-line rule in the program goes",
+                 "learns": "Its remarks of the month, sorted by reason, show what to add to the writer's page" },
+    "seen":    { "k": "written", "loop": "closed",
+                 "knows": "Who has the folder today, and how old the oldest email in it is",
+                 "lives": "A list with one name for every day of the week",
+                 "learns": "Every ping counts one that lay too long; the monthly count shows if it gets fewer" }
+  }
+}

@@ -1,0 +1,10 @@
+{ "main": {
+  "check": { "k": "written", "loop": "partial", "knows": "Who the firm has acted for: both names, maiden names, spellings", "lives": "A big Excel sheet going back years", "learns": "Names are added when a file opens" },
+  "ours": { "k": "head", "loop": "broken", "knows": "Which cases the firm wants", "lives": "A partner's judgement: \"you just hear it\"", "learns": "Not written down" },
+  "dictate": { "k": "head", "loop": "partial", "knows": "Scope, fees, what the firm will and will not do", "lives": "With the lawyer who held the talk", "learns": "Those who go quiet are not asked why" }
+ },
+ "proposed": {
+  "check": { "k": "written", "loop": "partial", "knows": "Unchanged: a person checks every enquiry, before any booking link", "lives": "The same Excel sheet", "learns": "Open question: add people who had a talk but did not sign?" },
+  "chase": { "k": "written", "loop": "partial", "knows": "Who has not signed, and which contact is safe", "lives": "A dated reminder on the enquiry", "learns": "Shows how many come back, not why the others stop" },
+  "dictate": { "k": "head", "loop": "partial", "knows": "Unchanged: the lawyer decides what the letter says", "lives": "With the lawyer", "learns": "Those who go quiet are still not asked why" }
+ } }

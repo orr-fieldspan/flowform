@@ -1,0 +1,47 @@
+title: Get a pair of glasses made
+state: as-is
+# "About a hundred and thirty. That's both shops together"
+volume: Optician, 2 shops. ~130 orders a month
+unit: order
+source: call with the shop manager and an assistant, 3 Nov 2026 (invented example)
+
+# who does the work
+role      assistant "Shop assistant"    initials: A
+external  lab       "Lens lab"          initials: L
+
+# what happens, in order
+trigger   picked    "Frame is picked"  role: after the eye test
+step      measure   "Measure and take money"  by: assistant  role: paid in full or a deposit
+step      order     "Type the order twice"  by: assistant  ct: 12m  role: walk-ins interrupt    # "Twelve minutes, the whole lot. If nobody walks in."
+step      make      "Make the lenses"  by: lab        wait: ~8d  role: customers ring; courier varies  # "Eight days, about" / "rings on day three"
+step      check     "Check the lenses"  by: assistant  ct: 6m   role: whoever is free  # "Six minutes a pair"
+step      call      "Ring the customer"  by: assistant  ct: 4m   channel: phone  role: often takes two tries  # "Four minutes, by the time you've tried twice and left a message"
+gate      reach     "Get hold of them?"
+step      fit       "Fit the glasses"  by: assistant  wait: ~4d  ct: 15m  role: varifocals can take longer  # "About four days after, they come in" / "Fifteen minutes. Longer for varifocals"
+end       done      "Glasses collected"  status: done
+# "always about fifteen pairs sitting in there" / "Who chases those?" "nobody, really"
+end       drawer    "Left in the drawer"  status: dropped  role: about 15 pairs at any time, chased if remembered
+
+# what they use
+system    labsite   "Lab's website"   icon: cloud
+store     ours      "Shop system"   icon: table
+# "If I'm in and I see the prescription, I can tell when something's funny"
+knowledge eye       "Manager's eye"  role: spots odd prescriptions, only if in
+
+# the way through
+picked starts measure
+measure -> order     "both eyes' numbers"
+order writes labsite "1st"
+order writes ours    "2nd"
+order reads eye
+order -> make        "lens order"
+make -> check        "lenses"
+check back make      "wrong"   p: 7%    # "Seven in a hundred aren't... it's another eight days"
+check -> call        "right lenses"
+call -> reach        "call or message"
+reach -> fit     "yes"  p: unknown
+reach -> drawer  "no"   p: unknown   # a pile, not a share
+fit -> done
+
+# ask: how many new pairs end up in the drawer in a month?
+# ask: how long do the measuring and the payment take?

@@ -1,0 +1,6 @@
+{ "main": {
+    "inspect": { "k": "head", "loop": "partial", "knows": "Which fault a noise points to", "lives": "Mostly in the owner's head", "learns": "Others go and ask the owner, who may be on the phone" },
+    "call":    { "k": "written", "loop": "broken", "knows": "Whether and when the customer said yes", "lives": "A time on the job sheet, mostly", "learns": "A yes given in person does not always get written down" } },
+  "proposed": {
+    "inspect": { "k": "written", "loop": "partial", "knows": "Common noises and what they turned out to be", "lives": "A short list, started from what the owner says", "learns": "Add a line when a new noise is solved" },
+    "call":    { "k": "written", "loop": "closed", "knows": "What was sent, what was answered and when", "lives": "A tap is recorded; a spoken yes goes on the job sheet", "learns": "Every yes has a time against it" } } }

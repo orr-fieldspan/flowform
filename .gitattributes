@@ -1,0 +1,3 @@
+# copies made by "npm run pack"; review the originals in tools/ and examples/
+skills/flowform/scripts/tools/** linguist-generated
+skills/flowform/scripts/library.json linguist-generated

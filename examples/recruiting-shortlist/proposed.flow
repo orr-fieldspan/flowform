@@ -1,0 +1,57 @@
+title: Send a shortlist of five
+state: proposed
+baseline: ./today.flow
+volume: Recruitment agency, warehouse staff and drivers. ~9 orders a month
+unit: order
+source: our proposal after the call of 3 Nov 2026 (invented example). Numbers marked est. are targets
+
+# Three changes: the job site asks for the licence, people pick a time for their call, the write-ups are drafted.
+# The first two follow fixed rules, so they are systems, not AI. Only the drafting needs AI.
+# Left alone: the client call, the ad, the twelve calls and the recruiter's ear.
+
+# who does the work
+role      owner      "Owner"               initials: O
+role      recruiter  "Recruiter"           initials: R
+external  people     "Applicants"          initials: A
+system    booking    "Booking tool"        icon: clock
+agent     drafter    "Write-up drafter"    goal: "five write-ups that need only a read"  limits: "facts from CV and call notes only; sends nothing"
+
+# what happens, in order. Top row: getting the CVs
+trigger   ask     "Client asks for people"  role: by email
+step      call    "Ring the client"  by: owner      ct: 30m
+step      ad      "Write the ad"  by: recruiter  ct: 45m
+step      apply   "Send in CVs"  by: people     wait: ~5d  channel: job site or WhatsApp
+step      read    "Read the CVs"  by: recruiter  ct: 2h?    role: fewer without a licence   # 90m if every order needs a licence; more for WhatsApp ones and orders that need none
+
+# second row: finding the five
+gate      wanted  "Still wanted?"
+step      book    "Offer call times"  by: booking    channel: text  mode: deterministic  role: says who is ringing   # "they think I'm selling broadband"
+step      ring    "Ring twelve people"  by: recruiter  wait: 2d?  ct: 3h   role: no time picked? rung as today
+step      write   "Write up the five"  by: drafter
+step      send    "Read again and send"  by: recruiter  wait: 4h?  ct: 20m?  channel: email  review: human   # target: 4m to check each of the five, same day
+end       sent    "Five names sent"  status: done
+end       cancel  "Client cancels"  status: aside  role: can come at any point
+
+# what they use, under the step that uses it
+store     cvs     "Folder per client" role: CVs from the inbox and WhatsApp  icon: table   # "I drag them into a folder per client"
+knowledge ear     "Recruiter's ear"  role: hears who will turn up
+store     list    "Call list in Excel"  role: green, orange and a few words  icon: table
+system    jobsite "Job site question"  role: no licence, not sent on   icon: form
+
+# the way through
+ask starts call
+call -> ad            "what they want"
+ad -> apply           "ad"
+apply calls jobsite
+apply -> read         "about 30?"
+read reads cvs
+read -> wanted        "twelve to ring"
+wanted -> book        "yes"   p: 83%
+wanted -> cancel      "no"    p: 17%
+book -> ring          "they pick"
+ring reads ear
+ring writes list
+ring -> write         "five of them"
+write reads list      "call notes"
+write -> send         "drafts"
+send -> sent

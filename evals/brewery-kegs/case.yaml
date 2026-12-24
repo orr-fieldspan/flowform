@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: brewery-kegs
+expected_outcome: |
+  Times are told for a whole van and a whole day, and belong to one order: 5 hours for 18 bars are 17 minutes. Lost orders are counted by the
+  month, orders by the week. Empties, brewing and invoices run at their own rhythm and stay out.
+context:
+  scaffold_script: place-files.sh

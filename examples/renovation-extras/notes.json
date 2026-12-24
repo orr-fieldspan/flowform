@@ -1,0 +1,9 @@
+{ "main": {
+   "agree":   {"k":"head","loop":"broken","knows":"What is on the job sheet and what can be done","lives":"The site manager, on site","learns":"A yes is given with no price, so nothing comes back to it"},
+   "price":   {"k":"head","loop":"partial","knows":"What each extra costs","lives":"The owner's memory; the old price list is out of date","learns":"Arguments reach the owner, but no list is updated"},
+   "invoice": {"k":"written","loop":"broken","knows":"Which extras belong to which job","lives":"Paper slips, then the accounts package","learns":"Extras with no slip are never billed"} },
+ "proposed": {
+   "agree":   {"k":"written","loop":"partial","knows":"The price of common extras","lives":"A short list on the site manager's phone","learns":"Odd ones that keep coming up are added to the list"},
+   "price":   {"k":"head","loop":"partial","knows":"What an unusual extra costs","lives":"The owner's memory","learns":"Each price given is kept in the log"},
+   "approve": {"k":"written","loop":"closed","knows":"What the customer said yes to, and at what price","lives":"The extras log","learns":"An argument can be checked against the yes"},
+   "invoice": {"k":"written","loop":"partial","knows":"Every agreed extra and its price","lives":"The extras log","learns":"A walk round the finished job shows what was not logged"} } }

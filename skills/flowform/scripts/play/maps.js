@@ -1,0 +1,105 @@
+// Where maps come from and go to: the person's own maps, the examples, pasted text and files, copies and pictures.
+function createMaps(app) {
+  const { S, N, T, P, Story, data } = app, d = $('#menu'), KEY = 'flowform-maps', OLD = 'flowform-draft' + (data.start ? '-' + data.start.id : ''); let saver = null, all = false;
+  const kept = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return null; } };
+
+  // ---- the person's own maps, on this device ----
+  const mine = () => (kept(KEY) || []).filter(m => m && m.id && m.after && m.after.files);
+  const titleOf = m => { const v = m && (m.after || m), t = v && has(v.files, v.main); return (t && P.parse(t, []).title) || (m && m.title) || 'Map without a name'; };
+  function keep(state) {
+    const list = mine().filter(m => m.id !== state.id); list.unshift({ ...state, title: titleOf(state), at: Date.now() });
+    while (list.length && !kept(KEY, list.slice(0, 40)) && list.length > 1) list.pop(); // full: the oldest goes first
+  }
+  const ago = t => { const m = (Date.now() - t) / 60000; return m < 1.5 ? 'just now' : m < 60 ? `${Math.round(m)} minutes ago` : m < 1440 ? `${Math.round(m / 60)} hour${m < 90 ? '' : 's'} ago` : m < 2880 ? 'yesterday' : `${Math.round(m / 1440)} days ago`; };
+
+  // ---- one text for a map and everything in it ----
+  const block = m => { const names = [m.main, ...Object.keys(m.files).filter(f => f !== m.main)]; return names.length > 1 ? names.map(f => `${f}\n\`\`\`\n${m.files[f].trim()}\n\`\`\``).join('\n\n') + '\n' : m.files[m.main]; };
+  const asText = m => block(N.pack(m));
+  const bothText = () => block(N.pack(app.now(), app.pair() && (S.before || S.pending) ? app.was() : null));
+
+  // ---- the menu ----
+  const head = (t, back) => `<header>${back ? `<button type="button" class="ib" data-a="home" aria-label="Back" title="Back" style="margin-left:-12px">${icon('back')}</button>` : ''}<h2 style="margin-right:auto">${t}</h2><button type="button" class="ib" data-a="close" aria-label="Close" title="Close">${icon('close')}</button></header>`;
+  const card = e => `<button type="button" data-ex="${esc(e.id)}"><strong>${esc(e.title)}</strong>${e.was && e.now ? `<em>${esc(e.was)} → ${esc(e.now)}</em>` : ''}<small>${esc([e.industry, e.summary].filter(Boolean).join('. '))}</small></button>`;
+  const cards = q => { const w = (q || '').toLowerCase().split(/\s+/).filter(Boolean), hit = data.examples.filter(e => w.every(x => `${e.title} ${e.industry} ${e.summary}`.toLowerCase().includes(x))), few = !all && !w.length && hit.length > 7 ? hit.slice(0, 6) : hit; return (few.map(card).join('') || '<p class="muted">No example has these words.</p>') + (few.length < hit.length ? `<button type="button" class="btn" data-a="all">Show all ${hit.length}</button>` : ''); };
+  const act = (a, i, t) => `<button type="button" class="btn" data-a="${a}">${icon(i)}<span>${t}</span></button>`;
+  const PAGES = {
+    home() {
+      const own = mine().filter(m => m.id !== S.id), some = app.M.B.g.nodes.length;
+      return `${head('Maps')}<div class="acts">${act('blank', 'new', 'New map')}${act('paste', 'open', 'Paste or open a map')}</div>
+        <h3>This map</h3><label class="f"><span>Name</span><input id="named" dir="auto" value="${esc(app.M.B.g.title || '')}" placeholder="Pay a supplier bill" autocomplete="off"></label>
+        ${some ? `<div class="acts">${act('picture', 'save', 'Save the picture')}${act('copy', 'copy', 'Copy it as text')}${act('agents', 'talk', 'Work with an AI agent')}${act('help', 'key', 'How to read a map')}</div>` : `<div class="acts">${act('help', 'key', 'How to read a map')}</div>`}
+        ${own.length ? `<h3>Your maps on this device</h3><ul class="cards">${own.map(m => `<li><button type="button" data-mine="${esc(m.id)}"><strong>${bdi(m.title)}</strong><small>Changed ${ago(m.at)}</small></button><button type="button" class="ib" data-drop="${esc(m.id)}" aria-label="Delete ${esc(m.title)}" title="Delete">${icon('bin')}</button></li>`).join('')}</ul>` : ''}
+        ${data.examples.length ? `<h3>Examples, all made up</h3>${data.examples.length > 7 ? `<label class="f"><span class="sr">Find an example</span><input id="find" type="search" placeholder="Find an example: invoices, clinic, returns" autocomplete="off"></label>` : ''}<div class="cards" id="cards">${cards()}</div>` : ''}`;
+    },
+    // three ways to an agent, by where it lives; whatever it suggests arrives as a change to keep or to discard
+    agents: () => { const way = (t, say, more) => `<section class="wayin"><h3>${t}</h3><p>${say}</p>${more}</section>`, two = (...b) => `<div class="btns">${b.join('')}</div>`, live = data.live && esc(data.live.main); return `${head('Work with an AI agent', true)}<p class="muted">Whatever an agent suggests is drawn on the map as a change. You keep it or discard it.</p>
+      ${way('In a chat', 'Any AI chat, on a phone too. Paste the brief, say what you want, then bring the whole answer back.', two(act('brief', 'copy', 'Copy the brief'), act('paste', 'open', 'Paste the answer')))}
+      ${way('In your browser', 'An agent that can use this page reads the map, checks it and suggests changes by itself.', two(act('tell', 'copy', 'Copy what to tell it')))}
+      ${way('In a project folder', live ? `This page is linked to <code>${live}</code>. Let Claude Code, Codex or Gemini CLI edit that file, and the map follows.` : 'Claude Code, Codex or Gemini CLI edit the file, and the map follows while they work.', live ? '' : `<pre><code>flowform play map.flow</code></pre>${two(act('cmd', 'copy', 'Copy the command'))}`)}`; },
+    paste: () => `${head('Paste or open a map', true)}<p class="muted">Paste a map or a whole chat answer. An answer about the map on the page becomes a suggestion; a map of today and a proposal become before and after.</p><textarea class="big wide" id="paste" aria-label="The map as text" placeholder="title: Pay a supplier bill" spellcheck="false" autocapitalize="off"></textarea><div class="btns"><button type="button" class="btn main" data-a="take">Show the map</button><button type="button" class="btn" data-a="files">${icon('open')}Open files</button></div><input type="file" id="pick" multiple accept=".flow,.txt,.md,text/plain" hidden>`,
+    help() {
+      const { art } = app.form, sign = m => mark(m), row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`, small = (kind, a = {}) => `<span style="display:block;width:52px">${art({ kind, a }).replace('class="gl"', 'class="gl" width="52" height="48"')}</span>`;
+      return `${head('How to read a map', true)}<dl class="read">${row(small('role'), 'people')}${row(small('agent'), 'an AI agent. Each one is one job; the small coin on it is what runs it')}${row(small('system'), 'software')}${row(small('store'), 'a place data lives')}${row(small('gate'), 'a decision: the work goes one way or the other')}${row(small('end'), 'where the work ends')}
+        ${row(icon('plus'), 'there is a map inside. Tap it to open, tap the minus to close')}${row('<span class="no">1</span> <span class="no">2</span>', 'the order in which the work gets there')}${row('est.', 'a guess that somebody still has to confirm')}${row(sign('added'), 'new')}${row(sign('changed'), 'changed')}${row(sign('removed'), 'gone')}</dl>
+        <h3>Writing one</h3><p class="muted">First who takes part, then the steps, then how the work moves from step to step.</p><dl class="read code">${[['agent reader "Bill reader" runtime: claude', 'an AI job, and what runs it'], ['role clerk "Bookkeeper"', 'a person or a team'], ['step read "Read the bill" by: reader ct: 2m', 'a step, who does it, and how long it takes'], ['read -> pay "bill as data"', 'where the work goes next, and what it is by then'], ['right -> pay "yes" p: 80%', 'out of a decision: the answer, and how often'], ['right back read "no" p: 20%', 'the work goes back'], ['wait: 2h?', 'waiting time. The ? marks a guess'], ['drill: ./pay.flow', 'the map inside this step']].map(([a, b]) => `<dt><code>${esc(a)}</code></dt><dd>${esc(b)}</dd>`).join('')}</dl>`;
+    },
+  };
+  function menu(page = 'home') { all = page === 'home' ? all : false; d.innerHTML = `<div class="dlg">${PAGES[page]()}</div>`; if (!d.open) d.showModal(); d.scrollTop = 0; if (page === 'paste' && wide()) $('#paste').focus(); }
+  const DO = {
+    close: () => d.close(), home: () => menu(), paste: () => menu('paste'), help: () => menu('help'), agents: () => menu('agents'), files: () => $('#pick').click(), all: () => { all = true; $('#cards').innerHTML = cards(); },
+    take: () => { const t = $('#paste').value; if (t.trim()) { d.close(); openText(t); } else $('#paste').focus(); }, blank: () => { d.close(); fresh(); },
+    copy: () => { d.close(); app.copy(bothText(), S.before || S.pending ? 'Both versions copied' : 'Map copied'); }, picture: () => { d.close(); picture(); },
+    brief: () => { d.close(); app.copy(app.ask.prompt('Read the map above, then ask me what I want to change.', { now: app.now(), was: S.before && !S.pending ? S.before : null }), 'Copied. Paste it into your AI chat'); },
+  };
+  DO.tell = () => { d.close(); app.copy(`The page "${document.title}" in my browser shows a process map. Run await flowform.help() in that page to see its functions. Read the map with flowform.read_map() and put your changes in front of me with flowform.propose_change(). I keep or discard them.`, 'Copied. Paste it to your agent'); };
+  DO.cmd = () => app.copy('flowform play map.flow', 'Copied', d);
+  $('#menu-open').onclick = () => { all = false; menu(); };
+  d.addEventListener('click', e => {
+    if (e.target === d) return d.close(); const x = pressed(e, 'ex'), m = pressed(e, 'mine'), k = pressed(e, 'drop'), a = pressed(e, 'a');
+    if (x) { d.close(); return example(x); } if (m) { d.close(); return open(mine().find(q => q.id === m)); }
+    if (k) { const list = mine(), gone = list.find(q => q.id === k); kept(KEY, list.filter(q => q.id !== k)); menu(); return app.toast(`${iso(gone.title)} deleted`, 'Undo', () => { kept(KEY, [gone, ...mine()].sort((p, q) => q.at - p.at)); if (d.open) menu(); }, d); }
+    if (a) DO[a]();
+  });
+  d.addEventListener('input', e => { if (e.target.id === 'find') $('#cards').innerHTML = cards(e.target.value); });
+  d.addEventListener('change', e => { if (e.target.id === 'pick') { const F = [...e.target.files]; d.close(); openFiles(F); } if (e.target.id === 'named') app.rename(e.target.value); });
+  d.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'named') { e.preventDefault(); app.rename(e.target.value); d.close(); } });
+
+  // ---- opening ----
+  // a second look at the same map is no reason to lose the first: what was changed is kept under "Your maps"
+  const example = id => app.open(data.examples.find(e => e.id === id) || data.examples[0]);
+  const open = m => m && app.open(m, { opened: m.opened || [], view: m.view });
+  const fresh = () => app.open({ id: null, title: '', after: { files: { 'map.flow': '' }, main: 'map.flow' } });
+  async function openFiles(F) { const files = {}; for (const f of F.slice(0, 40)) if (f.size < 400000) files[f.name] = await f.text(); const n = Object.keys(files); if (n.length) openText(n.length > 1 ? n.map(f => `${/\.flow$/.test(f) ? f : f.replace(/\.\w+$/, '') + '.flow'}\n\`\`\`\n${files[f]}\n\`\`\``).join('\n\n') : files[n[0]], n.length === 1 && /\.flow$/.test(n[0]) ? n[0] : ''); }
+  function openText(t, name) {
+    const u = T.unpack(t); if (name && Object.keys(u.files).length === 1) { u.files = { [name]: u.files[u.main] }; u.main = name; }
+    const maps = Object.values(u.files).map(f => P.parse(f, [])), parts = maps.flatMap(g => g.nodes), here = new Map((app.M ? N.levels(app.M.B) : []).flatMap(l => l.g.nodes.map(n => [n.id, n.name])));
+    if (!parts.length) { app.toast('There is no map in this text'); if (!$('#paste') || !d.open) { menu('paste'); $('#paste').value = t; } return; }
+    // An answer about the map on the page is a suggestion, not another map. "paid" is a short name in many maps, so the full
+    // names have to be the same too, or the title.
+    const titled = !!app.M && maps.some(g => g.title && P.same(g.title) === P.same(app.M.B.g.title)), known = parts.filter(n => here.has(n.id) && (titled || P.same(n.name) === P.same(here.get(n.id))));
+    if (!name && !u.before && !S.pending && here.size && known.length >= parts.length / 2) { const { say, next } = app.ask.read(t, app.now()); if (!next) return app.toast('This is the map on the page'); app.talk.propose(next, say || 'Here is the map you pasted, compared with the one on the page.', 'Pasted from a chat'); return; }
+    // each version gets its own files, so a change to one never reaches the other
+    const part = f => ({ files: N.reach(u.files, f), main: f }), after = part(u.main), before = u.before && part(u.before), rest = Object.keys(u.files).filter(f => !(f in after.files) && !(before && f in before.files));
+    app.open({ id: null, own: true, title: '', after, before }); const wrong = app.look('after').errors.length, inner = Object.keys(after.files).length - 1;
+    if (wrong) app.show('check'); app.toast([before ? 'Before and after' : 'One map', inner ? `${inner} map${inner > 1 ? 's' : ''} inside` : '', wrong ? `${wrong} line${wrong > 1 ? 's need' : ' needs'} a look` : '', rest.length ? `left out: ${rest.map(iso).join(', ')}` : ''].filter(Boolean).join(', '));
+  }
+  for (const t of ['dragover', 'drop']) document.addEventListener(t, e => { if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); if (t === 'drop') openFiles([...e.dataTransfer.files]); });
+
+  // ---- the picture, as PNG for slides and chats ----
+  async function png(svg) {
+    const font = $$('style').map(x => (x.textContent.match(/@font-face\{[^}]*\}/) || [''])[0]).find(Boolean) || '', [, w, h] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/), k = Math.min(2, Math.sqrt(16e6 / (w * h)), 8000 / Math.max(w, h)), img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<style>', `<style>${font}`)); await img.decode(); if (font) await new Promise(ok => setTimeout(ok, 60)); // Safari reads the font a moment later
+    const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return new Promise((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('empty'))), 'image/png'));
+  }
+  async function picture() {
+    const M = app.M, two = app.pair() && S.view === 'changes', lv = two ? M.D : app.side(), ribbons = two ? [{ R: M.A.R }, { R: M.B.R, hl: FF('diff').marks(M.A.R, M.B.R) }] : [{ R: lv.R }];
+    const flat = FF('flowform').flat(N.draw(lv, { opened: S.opened, ribbons, motion: false, theme: 'light' }).svg, 'light'), name = (titleOf(app.now()) || 'map').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'map';
+    let blob = null, ext = 'png'; try { blob = await png(flat); } catch { blob = new Blob([flat], { type: 'image/svg+xml' }); ext = 'svg'; }
+    if (saver) try { await saver.save({ filename: `${name}.${ext}`, data: blob }); return app.toast('Picture saved'); } catch (e) { if (e && e.code === 'dismissed') return; }
+    if (window.claude) return app.copy(flat, 'Saving is blocked here, so the picture was copied as SVG');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); app.toast('Picture saved');
+  }
+
+  return { menu, example, fresh, openText, keep, mine, kept, asText, OLD, png, set saver(x) { saver = x; } };
+}

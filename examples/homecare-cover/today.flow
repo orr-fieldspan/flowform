@@ -1,0 +1,50 @@
+title: Cover a sick carer's visits
+state: as-is
+volume: Home care, 60 carers. ~40 sick calls a month, more in winter   # "We've sixty carers", "About forty times a month. More in winter"
+unit: sick call
+source: call with the care coordinator and the manager, 19 Nov 2026 (invented example)
+
+# who does the work. "There's an on-call phone and the on-call phone is me"
+role      coord    "Care coordinator"          initials: C
+
+# what happens, in order
+trigger   sick     "Carer rings in sick"  role: the on-call phone, mostly before 7am          # "Mostly before seven, aye"
+step      call     "Take the call, check rota"  by: coord  ct: 8m    role: tablet and insulin visits filled first   # "That's three minutes" + "Five minutes, that"; "those get filled first"
+step      ring     "Ring round for cover"  by: coord  ct: ~35m  role: about nine calls, one after another      # "About nine before I've got it all filled", "Call it thirty-five minutes"
+gate      found    "Anyone found in time?"
+
+step      swap     "Change rota, ring client"  by: coord  ct: 10m                                  # "That's ten minutes, the pair of them"
+end       covered  "Visits covered"  status: done
+
+# second row: when nobody says yes in time
+gate      safe     "Safe to miss?"                                                      # "one that can safely go without"
+step      family   "Ring the family"  by: coord                                           # no time given: "it's missed, and I ring the family"
+step      drive    "Drive to the client"  by: coord  role: if the car is there that day       # no time given: "Then I go", "Depends if I've got the car"
+end       drove    "Coordinator covers it"  status: done
+end       missed   "Visit missed, family told"  status: dropped  role: talked over at the weekly meeting   # "At the weekly meeting", "Not unless a family rings me direct"
+
+
+# what they use
+store     book     "Rota"  icon: table  role: on the laptop    # "Then I get the laptop open and look at the rota"
+knowledge memory   "Coordinator's memory"  role: who says yes, who pairs well, who needs a known face   # "It's in here", "Some of it's in the care notes"
+
+# the way through
+sick starts call
+call reads book        "which visits"
+call -> ring           "visits to fill"
+ring reads memory      "who to ask"
+ring -> found          "carers' answers"
+found -> swap          "yes"                 p: ~90%      # the other thirty-six of the forty
+found -> safe          "no"                  p: ~10%      # "In time? Maybe four out of the forty"
+swap -> covered
+safe -> drive          "no"                  p: unknown   # "Oh, I couldn't tell you. Depends on the day"
+safe -> family         "yes, like shopping"  p: unknown   # "one that can safely go without, a shopping call, say"
+drive -> drove
+family -> missed
+
+# ask: Of the four or so a month with nobody in time, how many do you drive to and how many are missed?
+# ask: When you drive out yourself, how long are you gone?
+# ask: If a medicine visit has nobody and you have no car that morning, who goes?
+# ask: About how many of the forty sick calls include a medicine visit?
+# ask: Which program is the rota in, and can it send one message to several carers?
+# ask: When a carer is off more than a day, how often do you only find out that morning?

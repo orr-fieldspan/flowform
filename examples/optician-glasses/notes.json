@@ -1,0 +1,9 @@
+{ "main": {
+    "order": { "k": "head", "loop": "broken", "knows": "When a prescription looks odd: a big jump from last time, or two eyes that do not make sense together", "lives": "With the manager, only when in", "learns": "Slips such as plus for minus or right for left can get through" },
+    "check": { "k": "written", "loop": "partial", "knows": "What was ordered", "lives": "The order", "learns": "Wrong lenses go back; the call mentions no record of why" },
+    "call":  { "k": "lost", "loop": "broken", "knows": "Who still has to collect", "lives": "The drawer, and whoever remembers", "learns": "Pairs stay there, some for a while" } },
+  "proposed": {
+    "order": { "k": "written", "loop": "partial", "knows": "The manager's warning signs, as simple rules", "lives": "Written down and checked as the order is typed, if the system allows", "learns": "A wrong pair adds or tightens a rule" },
+    "look":  { "k": "head", "loop": "partial", "knows": "Whether a warning is a real problem", "lives": "With the manager", "learns": "False alarms show which rules to loosen" },
+    "call":  { "k": "written", "loop": "closed", "knows": "Whose glasses are ready and not collected", "lives": "A list in the shop system", "learns": "Each pickup takes a name off the list" },
+    "chase": { "k": "written", "loop": "closed", "knows": "Who to ring, and whether they paid in full or a deposit", "lives": "The same list", "learns": "What is still there gets looked at, not forgotten" } } }
