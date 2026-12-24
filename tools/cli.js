@@ -18,14 +18,14 @@ const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.include
 
 const stop = t => { throw new Error('flowform: ' + t); }, icons = ff.icons;
 const theme = value('theme') || 'light', LOOK = { theme, portrait: flag('portrait'), motion: !flag('still') };
-const one = (m, opt = {}) => ff.render(m.g, { order: m.R.order, children: m.children, ribbons: [{ R: m.R }], security: flag('security'), ...LOOK, ...opt });
+const one = (m, opt = {}) => ff.render(m.g, { children: m.children, ribbons: [{ R: m.R }], security: flag('security'), ...LOOK, ...opt });
 // A file has to look right in programs that know neither CSS variables nor the typeface, so both go inside.
 const face = () => (flag('no-font') ? '' : `@font-face{font-family:"Hanken Grotesk";font-weight:400 800;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'font/hanken-grotesk-latin.woff2'), 'base64')}) format("woff2")}`);
 const file = svg => ff.flat(svg, theme).replace('<style>', '<style>' + face());
 // What a change did, in one picture. It does not move: a reviewer compares, and nothing should catch the eye except the change.
 function compare(A, B, opt = {}) {
-  const d = ff.diff(A.g, B.g), base = { children: { ...A.children, ...B.children }, status: d.status, security: true, ...LOOK, ...opt, motion: false }, L = ff.layout(d.union, base);
-  return { ...d, L, base, svg: ff.render(d.union, { ...base, layout: L, order: B.R.order, ribbons: [{ R: A.R }, { R: B.R, hl: marks(A.R, B.R) }] }) };
+  const d = ff.diff(A.g, B.g), base = { children: { ...A.children, ...B.children }, status: d.status, security: true, ...LOOK, ...opt, motion: false, ribbons: [{ R: A.R }, { R: B.R, hl: marks(A.R, B.R) }] }, L = ff.layout(d.union, base);
+  return { ...d, L, base, svg: ff.render(d.union, { ...base, layout: L }) };
 }
 
 // A map to draw: when a line cannot be read, say all of them and stop.
@@ -83,7 +83,7 @@ const DO = {
     // map yet, everything would be new, so the first one is shown as it is.
     const A = load(base, { tolerant: true, optional: true }), B = load(head, { tolerant: true, optional: true }), first = !A.g.nodes.length, d = compare(A, B); if (first) d.svg = one(B, { security: true, motion: false });
     fs.mkdirSync(out, { recursive: true });
-    const side = m => ff.render(m.g, { ...d.base, status: undefined, layout: d.L, order: m.R.order, ribbons: [{ R: m.R }] }), title = `${B.g.title || A.g.title || 'Process map'}: what changes`;
+    const side = m => ff.render(m.g, { ...d.base, status: undefined, layout: d.L, ribbons: [{ R: m.R }] }), title = `${B.g.title || A.g.title || 'Process map'}: what changes`;
     const page = (style, body) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${ff.esc(title)}</title><style>${face()}${ff.css(theme, ':root')}${style}</style></head><body>${body}</body></html>`;
     for (const [n, s] of [['before', side(A)], ['after', side(B)], ['diff', d.svg]]) {
       fs.writeFileSync(path.join(out, n + '.svg'), file(s));

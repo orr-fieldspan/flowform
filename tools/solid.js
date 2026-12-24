@@ -64,8 +64,9 @@ function studio(id = '') {
   const linear = (list, x1 = 0, y1 = 0, x2 = 1, y2 = 0) => `url(#${keep(`l${x1},${y1},${x2},${y2}${list}`, i => `<linearGradient id="${i}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops(list)}</linearGradient>`)})`;
   const radial = (list, cx = .5, cy = .5, r = .5, fx = cx, fy = cy) => `url(#${keep(`r${cx},${cy},${r},${fx},${fy}${list}`, i => `<radialGradient id="${i}" cx="${cx}" cy="${cy}" r="${r}" fx="${fx}" fy="${fy}">${stops(list)}</radialGradient>`)})`;
   const clip = d => `url(#${keep('c' + d, i => `<clipPath id="${i}"><path d="${d}"/></clipPath>`)})`;
-  // a drawing at the origin that is used more than once
-  const stamp = (key, draw, x, y, s = 1) => `<use href="#${keep('u' + key, i => `<g id="${i}">${draw()}</g>`)}" transform="translate(${n1(x)},${n1(y)})${s === 1 ? '' : ` scale(${+s.toFixed(3)})`}"/>`;
+  // a drawing at the origin that is used more than once: its id, and one use of it
+  const mould = (key, draw) => keep('u' + key, i => `<g id="${i}">${draw()}</g>`);
+  const stamp = (key, draw, x, y, s = 1) => `<use href="#${mould(key, draw)}" transform="translate(${n1(x)},${n1(y)})${s === 1 ? '' : ` scale(${+s.toFixed(3)})`}"/>`;
   function side(f, r, gloss) {
     const pts = []; let lo = 1e9, hi = -1e9;
     for (const c of front(f)) for (let i = 0, n = Math.max(2, Math.ceil((c[4] - c[3]) / 22)); i <= n; i++) { const a = c[3] + (c[4] - c[3]) * i / n, x = c[0] + c[2] * cos(a); pts.push([x, lit(cos(a), sin(a), gloss)]); lo = Math.min(lo, x); hi = Math.max(hi, x); }
@@ -93,6 +94,6 @@ function studio(id = '') {
     const list = ink(FADE.map(([o, v]) => [o, +(v * a).toFixed(3)])), r = n1(2 * b), X = x + w - b, Y = y + h - b, box = (x, y, w, h, f) => `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}" fill="${f}"/>`;
     return box(X, y + b, r, h - 2 * b, linear(list)) + box(x + r, Y, w - 3 * b, r, linear(list, 0, 0, 0, 1)) + box(X, Y, r, r, radial(list, 0, 0, 1)) + box(x, Y, r, r, radial(list, 1, 0, 1)) + box(X, y - b, r, r, radial(list, 0, 1, 1));
   }
-  return { id, linear, radial, clip, stamp, solid, side, shade, foot, cast, keep, defs: () => `<defs>${[...parts.values()].map(p => p.svg).join('')}</defs>` };
+  return { id, linear, radial, clip, mould, stamp, solid, side, shade, foot, cast, keep, defs: () => `<defs>${[...parts.values()].map(p => p.svg).join('')}</defs>` };
 }
 module.exports = { Q, mix, turn, apart, luminance, contrast, ramp, tone, rgb, disc, diamond, block, outline, front, run, wall, lit, studio, n1 };
