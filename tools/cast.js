@@ -23,7 +23,7 @@ function cast(k, nodes, ctx, W) {
     // what runs it, and what it thinks with
     x = LEFT; for (const q of runs) { const t = wrap(q.name, 12, LEFT + room - x - 16, 500, 1)[0]; if (!t) break; s += coin(k, q.mark, x + 6.5, y + 14.5, 6.5) + text(x + 17, y + 18.6, t, 12, { c: mute }); x += 17 + width(t, 12, 500) + 14; }
     if (!runs.length) s += text(LEFT, y + 18.6, wrap(p.a.role || KIND[p.kind], 12, room, 500, 1)[0], 12, { c: mute });
-    y += 45;
+    y += 49;
     const row = (name, draw) => { s += text(16, y, name, 11.6, { c: mute, w: 600 }); y = draw(y) + GAP; }, lines = (t, y, x = LEFT, o = {}) => { for (const q of wrap(t, 12.4, LEFT + room - x, 500, 4)) { s += text(x, y, q, 12.4, o); y += LINE; } return y; };
     if (f.uses) row('Can use', y => {
       const u = f.uses, open = u.said === 'unknown'; let x = LEFT;
@@ -39,7 +39,7 @@ function cast(k, nodes, ctx, W) {
     if (f.links) row(f.links.every(l => l.skill) ? (f.links.length > 1 ? 'Skills' : 'Skill') : 'Follows', y => { for (const l of f.links) { const t = wrap(l.name, 12.4, room - 22, 600, 1)[0], body = text(LEFT + 21, y, t, 12.4, { w: 600, c: 'var(--ask)' }); s += token(k, { as: 'skill', sign: { icon: 'book' } }, LEFT + 8, y - 4.2, 8.4) + (l.href ? `<a href="${esc(l.href)}">${body}</a>` : body); y += 20; } return y; });
     if (f.limits) row('Limits', y => { s += token(k, { as: 'skill', sign: { icon: 'shield' } }, LEFT + 8, y - 4.2, 8.4); return lines(f.limits, y, LEFT + 21) + 2; });
     const at = [p.kind, face(p, who)];
-    return { h: y - 5, draw: (x, top, h) => `<g transform="translate(${n1(x)},${n1(top)})">${slab(k, 0, 0, w, h, { lip: 5, r: 14, shade: .1 })}<g transform="translate(36,56) scale(.46)">${piece(k, at[0], at[1], { ...p.a, copies: 1, holders: 1 })}</g>${s}</g>` };
+    return { h: y - 5, draw: (x, top, h) => `<g transform="translate(${n1(x)},${n1(top)})">${slab(k, 0, 0, w, h, { lip: 5, r: 14, shade: .1 })}<g transform="translate(36,53) scale(.45)">${piece(k, at[0], at[1], { ...p.a, copies: 1, holders: 1 })}</g>${s}</g>` };
   };
   for (let i = 0; i < all.length; i += cols) { const line = all.slice(i, i + cols).map(card), h = Math.max(...line.map(c => c.h)); line.forEach((c, j) => { svg += c.draw(EDGE + j * (w + 20), y, h); }); y += h + 24; }
   return { svg, h: y + 8 };

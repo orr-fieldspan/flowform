@@ -34,6 +34,13 @@ function alike(rows) {
   return all.map(r => ({ ...r, name: (!one(r) && r.said.join(', ')) || (r.end ? r.end.name : 'Runs to the end') }));
 }
 
+// Ways to different ends that take the same steps and the same time are one row too, with a sign for each end.
+function together(rows) {
+  const key = r => JSON.stringify([r.was, r.now].map(q => q && [told(q.p), q.p.marks, q.more.map(p => fmt(p.total))])), out = [];
+  for (const r of rows) { const o = r.now && r.now.p.total && out.find(o => o.key === key(r)); if (o) o.ends.push(r); else out.push({ ...r, key: key(r), ends: [r] }); }
+  return out;
+}
+
 // ---- one way on the clock ----
 // What is done again: for every way back the steps of its round, and how often that happens. Ways back that share a step are one round.
 function rounds(way, by) {
@@ -87,7 +94,7 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
   // ---- which ways: the same way before and after stands together, few enough to read ----
   const fold = [R, was].some(r => r && r.paths.length > 5), after = ways(R, fold), before = ways(was, fold); pair(before, after); const rows = alike([...new Set([...Object.keys(after), ...Object.keys(before)])].map(k => ({ now: after[k], was: before[k], end: (after[k] || before[k]).end })));
   const size = r => Math.max(r.now ? r.now.mass : 0, r.was ? r.was.mass : 0), first = r => !!r.now && r.now.p === R.main; rows.sort((a, b) => first(b) - first(a) || size(b) - size(a));
-  const shown = rows.slice(0, rows.length > 6 ? 5 : 6), rest = rows.slice(shown.length), wide = rows.length > 1, same = r => !!(r.now && r.was) && told(r.now.p) === told(r.was.p), two = !!was && !shown.every(same), slim = narrow(W), x0 = EDGE + (wide && !slim ? 236 : 0) + (two ? 54 : 0), room = W - x0 - EDGE;
+  const merged = together(rows), shown = merged.slice(0, merged.length > 6 ? 5 : 6), rest = merged.slice(shown.length).flatMap(r => r.ends), wide = rows.length > 1, same = r => !!(r.now && r.was) && told(r.now.p) === told(r.was.p), two = !!was && !shown.every(same), slim = narrow(W), x0 = EDGE + (wide && !slim ? 236 : 0) + (two ? 54 : 0), room = W - x0 - EDGE;
   const loops = [rounds(way, by), rounds(was ? old : null, by)], times = new Map(), onClock = (p, now) => { if (!times.has(p)) times.set(p, clock(p, loops[now || !was ? 0 : 1].map(o => ({ ...o })))); return times.get(p); };
   // ---- heading ----
   let s = text(EDGE, 32, name, 16, { w: 800 }), y = 58, wider = false; const guess = R.guessed || (was && was.guessed); let hx = EDGE + width(name, 16, 800) + 14;
@@ -129,7 +136,7 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
       const nm = r ? [...wrap(q.name, 11.6, Math.max(w, 114) - nw, 500, 2), ...(some < 1 ? [`in ${pct(some)} of ${many(one)}`] : []), ...often(a, 1), ...(r.inside ? [`waits ${fmt(r.inside / some)} inside`] : [])] : [`${list(again.odds.map(show)) || 'some'} redone`, ...(nos.length ? [`${span(nos)} again`] : [])], full = Math.max(w, ...nm.map(t => nw + width(t, 11.6, 500)));
       // one after the other, or at the same time as what stands before it
       const along = i && r && q.begin < till - 1e-6; till = r ? Math.max(along ? till : 0, q.over) : till;
-      if (i) { if (cx + 14 + full > x + room) { cx = x; cy += Math.max(48, 32 + deep * 13.6); deep = 1; out += along ? text(cx - 12, cy + 15.5, '+', 14, { w: 700, c: 'var(--flow3)' }) : ''; } else { out += along ? text(cx + 1, cy + 15.5, '+', 14, { w: 700, c: 'var(--flow3)' }) : `<path d="M${n1(cx + 2)},${n1(cy + 6)}l5,5l-5,5" fill="none" stroke="var(--flow3)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`; cx += 15; } }
+      if (i) { if (cx + 14 + full > x + room) { cx = x; cy += Math.max(54, 38 + deep * 13.6); deep = 1; out += along ? text(cx - 12, cy + 15.5, '+', 14, { w: 700, c: 'var(--flow3)' }) : ''; } else { out += along ? text(cx + 1, cy + 15.5, '+', 14, { w: 700, c: 'var(--flow3)' }) : `<path d="M${n1(cx + 2)},${n1(cy + 6)}l5,5l-5,5" fill="none" stroke="var(--flow3)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`; cx += 15; } }
       if (wt) out += pill(cx + ww / 2 + (q.waitAfter ? cw + 4 : 0), cy + 1.5, wt, { icon: 'clock', line: 'var(--wait)', over: hatch(k) });
       if (ct && r) {
         const l = cx + (ww && !q.waitAfter ? ww + 4 : 0), d = by[q.doer], kind = d ? d.kind : q.kind, who = d && whoOf(q);
@@ -143,23 +150,27 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
     return { svg: out, h: cy - y + Math.max(46, 30 + deep * 13.6) };
   }
   for (const [i, r] of shown.entries()) {
-    const y0 = y, st = r.end ? r.end.status : 'done', of = q => (q.share == null ? (q.atMost < .995 ? `share unknown, at most ${pct(q.atMost, q.digits)}` : 'share unknown') : `${pct(q.share, q.digits)} of ${many(one)}`);
+    let tall = 0; const y0 = y, of = q => (q.share == null ? (q.atMost < .995 ? `share unknown, at most ${pct(q.atMost, q.digits)}` : 'share unknown') : `${pct(q.share, q.digits)} of ${many(one)}`);
     if (i) { s += `<path d="M${EDGE},${n1(y - 13)}H${W - EDGE}" stroke="var(--line)" stroke-width="1"/>`; }
     if (wide) {
-      const nm = wrap(r.name, 13.5, slim ? W - 2 * EDGE - 40 : 188, 700, 2), a = r.now && of(r.now), b = r.was && of(r.was), of2 = !was ? a : !r.now ? `${b} before, none now` : !r.was ? `${a}, new` : a === b ? a : `${a}, was ${r.was.share == null ? 'unknown' : pct(r.was.share, r.was.digits)}`;
-      s += k.stamp(`end${st}`, () => piece(k, r.end ? 'end' : 'trigger', null, { status: st }), EDGE + 14, y + 26, .46) + nm.map((t, j) => text(EDGE + 38, y + 12 + j * 16, t, 13.5, { w: 700 })).join('') + text(EDGE + 38, y + 12 + nm.length * 16, of2, 12, { c: mute });
-      if (slim) y += 24 + nm.length * 16;
+      const several = r.ends.length > 1, room = slim ? W - 2 * EDGE - 40 : 188; let h = 0;
+      for (const e of r.ends) {
+        const st = e.end ? e.end.status : 'done', a = e.now && of(e.now), b = e.was && of(e.was), said = !was ? a : !e.now ? `${b} before, none now` : !e.was ? `${a}, new` : a === b ? a : `${a}, was ${e.was.share == null ? 'unknown' : pct(e.was.share, e.was.digits)}`, nm = wrap(e.name, 13.5, room, 700, 2);
+        s += k.stamp(`end${st}`, () => piece(k, e.end ? 'end' : 'trigger', null, { status: st }), EDGE + 14, y + h + (several ? 20 : 26), several ? .36 : .46) + nm.map((t, j) => text(EDGE + 38, y + h + 12 + j * 16, t, 13.5, { w: 700 })).join('') + text(EDGE + 38, y + h + 12 + nm.length * 16, said, 12, { c: mute });
+        h += nm.length * 16 + (several ? 26 : 24);
+      }
+      tall = h; if (slim) y += h;
     }
     for (const [q, tag] of !was || same(r) ? [[r.now, two ? 'Same' : '']] : [[r.was, 'Before'], [r.now, 'After']]) {
       if (tag) s += text(x0 - 54, y + 11.6, tag, 12, { w: 700, c: tag === 'After' ? 'var(--ink)' : mute });
       if (!q) { s += text(x0, y + 11.6, tag === 'Before' ? 'did not exist' : 'does not happen any more', 12.4, { c: mute }); y += 26; continue; }
       const p = q.p, b = bar(p, x0, y, tag !== 'Before'); s += b.svg; y += b.h + 11;
       if (p.steps.length) { const t = steps(p, x0, y, tag !== 'Before'); s += t.svg; y += t.h; }
-      if (p.marks.length) { s += text(x0, y + 8, p.marks.map(q => `${q.name} after ${fmt(q.at)}`).join(' · '), 12, { w: 700, c: 'var(--ink)' }); y += 19; }
+      if (p.marks.length) { s += text(x0, y + 11, p.marks.map(q => `${q.name} after ${fmt(q.at)}`).join(' · '), 12, { w: 700, c: 'var(--ink)' }); y += 22; }
       const more = q.more.filter(w => w.total && fmt(w.total) !== fmt(p.total)); if (more.length) { const lo = fmt(Math.min(...more.map(w => w.total))), hi = fmt(Math.max(...more.map(w => w.total))), n = more.length; s += text(x0, y + 8, `The most common way is shown. ${n === 1 ? 'Another one takes' : `${n} others take`} ${lo === hi ? lo : `${lo} to ${hi}`}.`, 12, { c: mute }); y += 19; }
       y += 4;
     }
-    y = Math.max(y, y0 + (wide && !slim ? 50 : 0)) + 20;
+    y = Math.max(y, y0 + (slim ? 0 : tall + 4)) + 20;
   }
   // ---- what the rows leave out, and how to read them ----
   const all = shown.flatMap(r => [r.now, r.was]).filter(Boolean).map(q => q.p), pieces = [...times.values()].flatMap(c => c.main), notes = [`${all.length > 1 ? 'all bars have one scale, and hatched' : 'hatched'} is waiting`], share = rest.reduce((t, r) => t + (r.now ? r.now.mass : 0), 0);

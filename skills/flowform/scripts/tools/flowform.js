@@ -36,7 +36,7 @@ const context = (g, opt) => {
   const team = crew(g, conductors(g)), doer = n => (n.kind === 'step' && by[n.a.by]) || n, link = Object.fromEntries(g.links.map(l => [linkKey(l), l]));
   // the colour of a stop: of whoever does it; in a picture of a change green for what is new
   const tint = o => { const l = o.key && link[o.key], n = by[o.id || (l.type === 'runs' ? l.to : l.from)], p = doer(n); return opt.status ? MARKED[S['n:' + n.id] || (o.key && S['l:' + o.key])] || MARKED.same : p.kind === 'step' ? '#4a5062' : hue(p, team[n.id]); };
-  const main = way.segments.filter(s => R.main.items.some(x => x.key === s.key)), places = new Set(drawn(g).map(n => known[n.id].on).filter(id => g.zones.some(q => q.id === id))), whole = R.paths.reduce((t, p) => t + p.mass, 0) || 1;
+  const main = way.segments.filter(s => R.main.items.some(x => x.key === s.key)), places = new Set(drawn(g).filter(n => known[n.id].on || ['agent', 'supervisor', 'system', 'model', 'store'].includes(doer(n).kind)).map(n => g.zones.find(q => q.id === known[n.id].on))), whole = R.paths.reduce((t, p) => t + p.mass, 0) || 1;
   // how many of all runs come by on one of these arrows
   const among = keys => R.paths.reduce((t, p) => t + p.mass * Math.max(0, ...p.items.filter(x => keys.includes(x.key)).map(x => Math.min(1, x.times))), 0) / whole;
   // the lines on the work: the last one is what has just been done, so it is the brightest
@@ -51,20 +51,20 @@ const context = (g, opt) => {
 };
 // Where the words of a gate stand: below it like those of every sign (2), above it when a way goes down from there (0), and beside it
 // when others go up as well, on the side away from where most of the work goes next (1 or -1). What ended at an end lies on the other
-// side of it than the road. pos: { id: [x, y] }; turn: where the road turns round
-function leaning(g, way, pos, by, turn) {
+// side of it than the road. pos: { id: [x, y] }; turn: where the road turns round; leans: what is known better already
+function leaning(g, way, pos, by, turn, leans) {
   const out = byId(), side = (id, end) => { const s = way.segments.filter(s => s[end === 'to' ? 'from' : 'to'] === id && pos[s[end]] && Math.abs(pos[s[end]][1] - pos[id][1]) < .5).sort((a, b) => b.flow - a.flow)[0]; return s ? Math.sign(pos[s[end]][0] - pos[id][0]) : 0; };
   const off = (id, d) => [...way.segments.filter(s => !turn[s.key]), ...(way.gone || [])].some(s => (s.from === id || s.to === id) && pos[s.from] && pos[s.to] && (pos[s.from === id ? s.to : s.from][1] - pos[id][1]) * d > .5);
   for (const id in pos) if (by[id].kind === 'gate') out[id] = !off(id, 1) ? 2 : !off(id, -1) && !g.links.some(l => l.type === 'rework' && l.from === id && pos[l.to]) ? 0 : -side(id, 'to') || 1;
     else if (by[id].kind === 'end') out[id] = side(id, 'from') > 0 ? -1 : 1;
-  return out;
+  return Object.assign(out, leans);
 }
 // What stands on a stretch of the road: the work as it is by then, and its name. Behind a gate it is the answer and then the work,
 // because there nothing has been done to it. Where the work waits before a step it stands in a row, the longer the more, and a sign
 // over the row says how long.
 const SIZE = z => (z > 1 ? 1.5 : 1.36), line = m => (!m ? 1 : m <= 60 ? 2 : m <= 1440 ? 4 : 6);
 function onRoad(s, ctx) {
-  const { by, z, status: S, said, on, lines, stops, rest, way, unit } = ctx, gate = by[s.from].kind === 'gate' && !s.back, l = gate && s.first ? s.first : s.l, no = s.keys.map(k => on[k]).find(Boolean) || '', w = broad(s.flow), size = SIZE(z) * (s.back ? .82 : 1), into = by[s.to], n = s.back || way.segments.some(o => o.to === s.to && o.flow > s.flow) ? 1 : line(rest(into)), long = n > 1 ? `waits ${takes(into, ctx).wait}` : '';
+  const { by, z, status: S, said, on, lines, stops, rest, way, unit } = ctx, gate = by[s.from].kind === 'gate' && !s.back, l = gate && s.first ? s.first : s.l, no = s.keys.map(k => on[k]).find(Boolean) || '', w = broad(s.flow), size = SIZE(z) * (s.back ? .82 : 1), into = by[s.to], n = s.back || way.segments.some(o => o.to === s.to && o.flow > s.flow) ? 1 : Math.min(ctx.few && ctx.few(s) ? 2 : 9, line(rest(into))), long = n > 1 ? `waits ${takes(into, ctx).wait}` : '';
   const work = { size, n, fills: lines(s), all: stops, half: [w * Q / 2 + LIFT, w / 2], no, late: n > 1, sign: long && [long, pillW(long, z * 1.16, 'clock'), 26 * z] }, none = { t: [], w: 0, h: 0 };
   const t = linkText(l, z, { st: s.keys.map(k => S['l:' + k]).find(v => v === 'added'), what: s.keys.map(k => S['w:' + k]).filter(Boolean).join(', '), calm: ctx.opt.status && (s.back ? !S['l:' + s.key] : !way.fresh(s)), way: s.back ? null : { card: !gate, name: s.name || (by[s.from].kind === 'trigger' ? `one ${unit || 'run'}` : '') }, said: said[linkKey(l)] });
   // how much room a card or a row of them takes, across the page and along it
@@ -73,7 +73,7 @@ function onRoad(s, ctx) {
 }
 const layout = (g, opt = {}) => {
   g = plain(g); const ctx = context(g, opt), { way, by, z } = ctx, meets = s => way.segments.filter(o => o.to === s.to).length > 1, parts = s => by[s.from].kind !== 'gate' && way.segments.filter(o => o.from === s.from).length > 1, mine = new Set([...way.segments, ...way.gone].flatMap(s => s.keys)), wide = t => Math.max(t.head.w, t.meta.w);
-  return place(g, { ...opt, run: ctx.R, way, back: 60, size: (n, C) => { ctx.lean ??= leaning(g, way, C, by, opt.portrait ? {} : turns(g, way, C)); return actor(n, ctx); }, head: q => actor(by[q.id], ctx).head,
+  return place(g, { ...opt, run: ctx.R, way, back: 60, size: (n, C) => { ctx.lean ??= leaning(g, way, C, by, opt.portrait ? {} : turns(g, way, C), opt.leans); return actor(n, ctx); }, head: q => actor(by[q.id], ctx).head,
     room: (l, round) => {
       if (l.keys) {
         // behind a gate there can be a row of cards besides the answer
@@ -100,8 +100,9 @@ function floorOf(head, on, more = 0) {
 
 function render(g, opt = {}) {
   g = plain(g);
-  const ctx = context(g, opt), { by, R, way, status: S, z, known } = ctx, L = opt.layout || layout(g, opt), P = L.P, spot = byId(g.nodes.filter(n => P[n.id]), n => P[n.id]), turn = opt.portrait ? byId() : turns(g, way, spot, [60, 60]), lean = ctx.lean = leaning(g, way, spot, by, turn), nodes = drawn(g).filter(n => P[n.id]), rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
+  const ctx = context(g, opt), { by, R, way, status: S, z, known } = ctx, L = opt.layout || layout(g, opt), P = L.P, spot = byId(g.nodes.filter(n => P[n.id]), n => P[n.id]), turn = opt.portrait ? byId() : turns(g, way, spot, [60, 60]), lean = ctx.lean = leaning(g, way, spot, by, turn, opt.leans), nodes = drawn(g).filter(n => P[n.id]), rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
   const k = studio(`f${opt.uid ?? hash(JSON.stringify([g, S, P, way.at, way.on, opt.theme, opt.portrait, opt.bare, opt.motion, opt.security, rows.length]))}-`);
+  ctx.few = s => opt.portrait && Math.abs(P[s.from][1] - P[s.to][1]) < 40; // on a phone a road to the side is short
   const snap = v => Math.round(v / U) * U, W = Math.max(L.W, opt.minW ?? (opt.portrait ? 540 : 1120)), dx = snap((W - L.W) / 2), big = opt.portrait ? 1.35 : 1, page = W / big, header_ = opt.bare ? { svg: '', h: 0 } : header(g, R, page, was, opt.status && gist(g, drawn(g), ctx)), top = Math.ceil(header_.h * big / U) * U, H = L.H;
   // ---- who stands where ----
   const art = byId(), box = byId();
@@ -149,8 +150,11 @@ function render(g, opt = {}) {
   const edge = opt.portrait ? 18 : 12, frame = [edge, top + 2, W - edge, top + H - 4], inside = [4, frame[1], W - 4, frame[3]], none = { t: [], w: 0, h: 0 }, hits = [...Object.values(art).flatMap(a => a.hit), ...buttons];
   const words = links.flatMap((q, i) => (q.quiet ? [{ i, head: none, meta: none, half: q.road ? [q.w * Q / 2 + LIFT, q.w / 2] : null }] : q.road ? onRoad(q.s, ctx).map(t => ({ i, ...t })) : [{ i, ...linkText(q.l, z, { st: q.st, what: S['w:' + q.key], said: ctx.said[q.key], calm: opt.status && !q.st, led: q.stub && (ctx.at[q.to] ? `step ${ctx.at[q.to]}` : by[q.to].name) }) }])).filter(t => t.head.t.length || t.meta.t.length || t.card || t.half);
   // Lines may not touch the work. Its name may still move to its other side, so they only try to keep off it
-  const own = words.filter(t => t.half), rest = words.filter(t => !t.half), firm = s => s.boxes.map((b, i) => (s.card && i === s.boxes.length - 1 ? b : [...b, 34]));
+  const own = words.filter(t => t.half), rest = words.filter(t => !t.half), firm = s => s.boxes.map((b, i) => (i >= s.boxes.length - s.firm ? b : [...b, 34]));
   const routes = routeAll(links, art, frame, [...buttons, ...soft], (opt.frames || []).map(f => ({ b: [f.x0 + dx - 4, f.y0 + top - 4, f.x1 + dx + 4, f.y1 + top + 8], has: id => id.startsWith(f.id + '/') })), laid => placeTags(own, laid, hits, inside, rims).flatMap(firm));
+  // a road that reaches or leaves a question from above would run through its words when they stand there, so those move aside
+  const through = links.flatMap((q, i) => (q.road ? [[q.from, routes[i].a], [q.to, routes[i].b]] : [])).filter(([id, port]) => by[id].kind === 'gate' && lean[id] === 0 && port != null && art[id].ports[port].dy < 0);
+  if (through.length && !opt.leans) { const goes = id => way.segments.filter(s => s.from === id && box[s.to]).sort((a, b) => b.flow - a.flow).map(s => Math.sign(art[s.to].x - art[id].x)).find(Boolean); return render(g, { ...opt, leans: byId(through.map(([id]) => ({ id })), ({ id }) => -goes(id) || 1) }); }
   links.forEach((q, i) => { if (q.stub) routes[i] = { ...routes[i], ...finish(begin(routes[i].pts, (routes[i].tuck || 0) + 58)), hits: 0 }; }); for (const t of rest) if (links[t.i].stub) t.half = [6, 6];
   const spots = new Map(), found = (list, more) => placeTags(list, routes, [...hits, ...more], inside, rims, words).forEach((s, n) => spots.set(list[n], s)); found(own, []); found(rest, [...spots.values()].flatMap(s => s.boxes));
   // Where the work goes to several at once, and where the next one needs all of it, a few words say so beside the road
@@ -176,8 +180,8 @@ function render(g, opt = {}) {
     if (t.n === 1 && long > (dy < 0 ? h * .6 : 26)) { const a = dy ? [x1, mid - dy * long] : [x - dx * long, y1], b = dy ? [x1, dy > 0 ? mid : foot - 4] : [x - dx * w * .6, y1]; lights.push(streak(k, a, b, links[t.i].w, t.fills.at(-1) || 'var(--road-mark)')); taken.push([Math.min(on[0], a[0] - (dy ? 12 : 0)), Math.min(on[1], a[1] - (dy ? 0 : 12)), Math.max(on[2], a[0] + (dy ? 12 : 0)), Math.max(on[3], a[1] + (dy ? 0 : 12))]); }
     else taken.push(on);
   }
-  // words that found no room inside the picture get some: the same drawing once more, on a wider sheet
-  const boxes = [...[...spots.values()], ...asides].flatMap(s => s.boxes), out = [Math.max(0, 4 - Math.min(4, ...boxes.map(b => b[0]))), Math.max(0, Math.max(W - 4, ...boxes.map(b => b[2])) - W + 4)].map(v => Math.ceil(v / U) * U);
+  // words and roads that come close to the edge of the picture get more room: the same drawing once more, on a wider sheet
+  const boxes = [...[...spots.values()], ...asides].flatMap(s => s.boxes), far = opt.portrait ? 4 : 16, sides = [...boxes, ...links.flatMap((q, i) => (q.road ? (routes[i].own || routes[i]).pts.map(([x]) => [x - q.w / 2 - 2, 0, x + q.w / 2 + 2]) : []))], out = [far - Math.min(far, ...sides.map(b => b[0])), Math.max(W - far, ...sides.map(b => b[2])) - W + far].map(v => Math.ceil(v / U) * U);
   if ((out[0] || out[1]) && !opt.wider) return render(g, { ...opt, wider: 1, layout: { ...L, W: L.W + out[0] + out[1], P: byId(Object.entries(P).map(([id, p]) => ({ id, p })), ({ p }) => [p[0] + out[0], p[1]]) }, frames: (opt.frames || []).map(f => ({ ...f, x0: f.x0 + out[0], x1: f.x1 + out[0] })) });
   const M = opt.motion === false ? null : play({ g, R, links, routes, art, k, words: boxes, fills: q => ctx.lines(q.s), all: ctx.stops, size: SIZE(z) });
   // ---- draw: thin lines first, then the road on top of them. The way most of the work takes comes last, so that others go off from under it ----
@@ -194,8 +198,8 @@ function render(g, opt = {}) {
   let said = '';
   for (const t of words) {
     const s = spots.get(t), q = links[t.i]; if (s.left) continue;
-    const plain = s.over ? (s.card ? s.boxes.slice(0, -1) : s.boxes).map(b => `<rect x="${n1(b[0] - 3)}" y="${n1(b[1])}" width="${n1(b[2] - b[0] + 6)}" height="${n1(b[3] - b[1] + 1)}" rx="5" fill="var(--bed)" fill-opacity=".94"/>`).join('') : '';
-    const it = !s.card ? '' : `<g class="ff-work${M ? ' still' : ''}">${cards(k, t.fills, t.all, t.n, s.flat, s.card[0], s.card[1], t.size)}</g>${t.no ? bead(s.card[0] - 15 * t.size, s.card[1] - 37 * t.size, t.no, opt.status ? 'var(--ink)' : ctx.tint({ key: q.s.keys.find(x => ctx.on[x]) }), z * .86) : ''}${t.sign ? pill(s.card[0], s.top, t.sign[0], { icon: 'clock', fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)', z: z * 1.16 }) : ''}`;
+    const plain = s.over ? s.boxes.slice(0, s.boxes.length - s.firm).map(b => `<rect x="${n1(b[0] - 3)}" y="${n1(b[1])}" width="${n1(b[2] - b[0] + 6)}" height="${n1(b[3] - b[1] + 1)}" rx="5" fill="var(--bed)" fill-opacity=".94"/>`).join('') : '';
+    const it = !s.card ? '' : `<g class="ff-work${M ? ' still' : ''}">${cards(k, t.fills, t.all, t.n, s.flat, s.card[0], s.card[1], t.size)}</g>${t.no ? bead(s.card[0] - 15 * t.size, s.card[1] - 37 * t.size, t.no, opt.status ? 'var(--ink)' : ctx.tint({ key: q.s.keys.find(x => ctx.on[x]) }), z * .86) : ''}${t.sign ? pill(s.sign, s.top, t.sign[0], { icon: 'clock', fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)', z: z * 1.16 }) : ''}`;
     if (it || plain || s.head || s.meta) said += `<g class="ff-words" data-key="${esc(q.key)}">${plain}${it}${put(k, t.head, s.head, z)}${put(k, t.meta, s.meta, z)}</g>`;
   }
   for (const a of asides) said += `<g class="ff-aside">${put(k, { ...a.words, t: a.words.t.map(q => ({ ...q, w: 600, c: 'var(--mute)' })) }, a.head, z)}</g>`;

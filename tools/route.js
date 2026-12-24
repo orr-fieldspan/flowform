@@ -211,11 +211,13 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags) {
   const tips = routes.map((r, k) => { const [x, y] = r.e; return half[k] ? null : [x - 13, y - 9, x + 13, y + 9]; }).filter(Boolean);
   for (const [t, nth] of tags.map((t, n) => [t, n]).sort(([a], [b]) => routes[a.i].len - routes[b.i].len)) {
     const r = routes[t.i], w = Math.max(t.head.w, t.meta.w), h = t.head.h + t.meta.h, [v, u] = t.half || [0, 0], gap = Math.max(6, v + 6), [, sw, sh] = t.sign || [0, 0, 0], wide = Math.max(u, t.card ? t.card[0] / 2 : 0, sw / 2), [rx, ry] = (t.card && t.card.row) || [0, 0]; let best = null, run = 0;
+    // an answer that has no room beside the work that waits behind it stands where its road still runs with others
+    const row = t.early && r.fork ? Math.max(0, ...all.filter(q => q.i === t.i && q.card && q.card.row[0]).map(q => q.card[0] + q.card.row[0])) : 0, tight = row && r.len - (r.under || 0) - r.fork < w + row + 24;
     for (const [x1, y1, x2, y2, L] of r.seg) {
       const flat = y1 === y2, before = run; run += L; if (L < 22) continue;
       // where several lines still run as one, words would belong to all of them; and nothing stands where a road runs under a tile
-      const free = Math.max(r.fork || 0, r.tuck || 0), open = Math.max(0, before ? (flat ? 17 : 10) : r.tuck || 0), last = Math.min(r.len - (r.under || 0), (r.last ?? 1e9) - 10), lo = Math.max(0, free + (r.fork ? 9 : 0) - before) / L, hi = Math.min(1, (last - before) / L); if (lo > .96 || hi < .04) continue;
-      for (const g of t.late ? [.5, .58, .66, .74, .8, .86, .92, .97, .34] : [.5, .42, .58, .34, .66, .26, .74, .15, .85]) {
+      const free = Math.max(tight ? 0 : r.fork || 0, r.tuck || 0), open = Math.max(0, before ? (flat ? 17 : 10) : r.tuck || 0), last = Math.min(r.len - (r.under || 0), (r.last ?? 1e9) - 10), lo = Math.max(0, free + (r.fork && !tight ? 9 : 0) - before) / L, hi = Math.min(1, (last - before) / L); if (lo > .96 || hi < .04) continue;
+      for (const g of t.late ? [.5, .58, .66, .74, .8, .86, .92, .97, .34] : t.early ? [.5, .42, .58, .34, .66, .26, .74, .2, .15, .1, .05, .85] : [.5, .42, .58, .34, .66, .26, .74, .15, .85]) {
         const f = lo + (hi - lo) * g, cx = x1 + (x2 - x1) * f, cy = y1 + (y2 - y1) * f, spots = [], end = before + L * f;
         // a row of cards is longer than one card, along the road
         const foot = t.card && (flat ? [cx, cy + 2] : [cx, cy + t.card[1] * .42]), deep = flat ? 0 : ry / 2, side = flat ? rx / 2 : 0, top = foot ? foot[1] - deep - t.card[1] - sh : 0;
@@ -226,25 +228,26 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags) {
           spots.push([above(t.head.h, 0), below(1), 0], [above(h, 0), [cx, cy - gap - t.meta.h, 'middle'], 7], [below(1), below(1 + t.head.h), 9]);
         } else for (const [s, a, pen] of [[1, 'start', 3], [-1, 'end', 5]]) { const x = cx + s * (wide + 8), y = cy - h / 2; spots.push([[x, y, a], [x, y + t.head.h, a], pen]); }
         // where the last card of a row stands right before the tile
-        const late = last - (flat ? side + (t.card || [0])[0] / 2 + 10 : y2 > y1 ? deep + (t.card || [0, 0])[1] * .42 + 12 : deep + (t.card || [0, 0])[1] * .58 + 10), place = t.early ? (end - free) * .11 : t.late ? Math.abs(late - end) * .09 : Math.abs(end - free - (last - free) * (t.card ? .62 : .5)) * .05;
-        for (const [head, meta, pen] of spots) {
+        const late = last - (flat ? side + (t.card || [0])[0] / 2 + 10 : y2 > y1 ? deep + (t.card || [0, 0])[1] * .42 + 12 : deep + (t.card || [0, 0])[1] * .58 + 10), place = t.early ? (end - free) * .2 : t.late ? Math.abs(late - end) * .09 : Math.abs(end - free - (last - free) * (t.card ? .62 : .5)) * .05;
+        // the sign over the work may stand a little to one side of it, where the middle is taken
+        const slim = t.card ? side + t.card[0] / 2 : 0, aside = Math.max(0, sw / 2 - slim); for (const [head, meta, pen, lean] of aside ? spots.flatMap(q => [0, -1, 1].map(o => [q[0], q[1], q[2] + (o ? 4 : 0), o * aside])) : spots.map(q => [...q, 0])) {
           const rect = (p, q) => (p && q.w ? [p[0] - (p[2] === 'middle' ? q.w / 2 : p[2] === 'end' ? q.w : 0), p[1], p[0] + (p[2] === 'middle' ? q.w / 2 : p[2] === 'end' ? 0 : q.w), p[1] + q.h] : null);
-          const words = [rect(head, t.head), rect(meta, t.meta)].filter(Boolean), work = foot && [cx - Math.max(side + t.card[0] / 2, sw / 2), top, cx + Math.max(side + t.card[0] / 2, sw / 2), foot[1] + deep + 2], boxes = work ? [...words, work] : words;
-          let c = pen + place + Math.abs(g - .5) * 8 - Math.min(L * (hi - lo), 160) * .05 + (flat && w > L * (hi - lo) - 10 ? (w - L * (hi - lo) + 10) * .5 : 0), over = 0, hit = 0, near = 0;
+          const words = [rect(head, t.head), rect(meta, t.meta)].filter(Boolean), work = foot ? [...(sw ? [[cx + lean - sw / 2, top, cx + lean + sw / 2, top + sh]] : []), [cx - slim, top + sh, cx + slim, foot[1] + deep + 2]] : [], boxes = [...words, ...work];
+          let c = pen + place + (t.early ? 0 : Math.abs(g - .5) * 8) - Math.min(L * (hi - lo), 160) * .05 + (flat && w > L * (hi - lo) - 10 ? (w - L * (hi - lo) + 10) * .5 : 0), over = 0, hit = 0, near = 0;
           for (const b of boxes) {
             for (const o of blocked) { hit += overlap(b, o, 2); near += overlap(b, o, 9); }
             for (const o of taken) hit += overlap(b, o, 3);
             if (b[0] < frame[0] || b[1] < frame[1] || b[2] > frame[2] || b[3] > frame[3]) hit += 400;
-            for (const o of lines) { if (b === work && o.k === t.i) continue; if (overlap(o.b, b, 0) > 0) { c += o.k === t.i ? 40 : 75; over = b === work ? over : 1; } }
+            for (const o of lines) { if (work.includes(b) && o.k === t.i) continue; if (overlap(o.b, b, 0) > 0) { c += o.k === t.i ? 40 : 75; over = work.includes(b) ? over : 1; } }
             for (const o of tips) if (overlap(b, o) > 0) c += 60;
-            if (b !== work) for (const o of rims) if (overlap(b, o) > 0) c += 14;
+            if (!work.includes(b)) for (const o of rims) if (overlap(b, o) > 0) c += 14;
           }
           c += (hit ? 260 + hit * 2 : 0) + Math.min(40, near * .2);
-          if (!best || c < best.c) best = { c, hit, over, flat, card: foot, top, line: [x1, y1, x2, y2], at: L * f, open, head, meta, boxes };
+          if (!best || c < best.c) best = { c, hit, over, flat, card: foot, top, sign: cx + lean, line: [x1, y1, x2, y2], at: L * f, open, head, meta, boxes, firm: work.length };
         }
       }
     }
-    if (!best) { const s = r.seg[0], x = (s[0] + s[2]) / 2, y = (s[1] + s[3]) / 2 + 2; best = { hit: t.spare ? 1 : 0, flat: s[1] === s[3], line: s.slice(0, 4), at: 0, open: 0, top: t.card ? y - t.card[1] - sh : 0, card: t.card ? [x, y] : null, head: w ? [x, s[1] - gap - h, 'middle'] : null, meta: w ? [x, s[1] - gap - t.meta.h, 'middle'] : null, boxes: [] }; }
+    if (!best) { const s = r.seg[0], x = (s[0] + s[2]) / 2, y = (s[1] + s[3]) / 2 + 2; best = { hit: t.spare ? 1 : 0, flat: s[1] === s[3], line: s.slice(0, 4), at: 0, open: 0, top: t.card ? y - t.card[1] - sh : 0, card: t.card ? [x, y] : null, sign: x, firm: 0, head: w ? [x, s[1] - gap - h, 'middle'] : null, meta: w ? [x, s[1] - gap - t.meta.h, 'middle'] : null, boxes: [] }; }
     if (t.spare && best.hit) best = { hit: 0, left: 1, boxes: [] };
     taken.push(...best.boxes); out[nth] = best;
   }
