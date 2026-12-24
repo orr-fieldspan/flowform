@@ -21,7 +21,7 @@ step sort      "Sort it out with the shop"    by: manager  wait: 3d?  drill: ./q
 step late_pay  "Pay the right amount"         by: books    ct: 3m?  wait: until thu
 end paid       "Bill paid"                    status: done
 end asked      "Paid after a check"           status: done
-end late       "Forgotten in a mailbox"       status: dropped  cost: 40 EUR?  role: costs a late fee
+end late       "Forgotten in a mailbox"       status: dropped  cost: 40 EUR?  role: with a late fee
 
 bill starts enter
 enter writes ledger
