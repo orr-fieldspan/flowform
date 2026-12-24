@@ -163,13 +163,14 @@ function createStage(root, on = {}) {
     if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: opt.ms || 560, near: opt.near, far: opt.far, force: opt.force }); else if (!touched) { const f = fitted(false); if (!isFit(f)) glide(f, 560); else later(); } else later();
   }
   const leadName = (l = els) => (t < .25 && l.before ? 'before' : t > .75 && l.after ? 'after' : l.both ? 'both' : l.after ? 'after' : 'before'), lead = l => l[leadName(l)];
+  // translate and scale, not transform: a card has its place in a transform of its own, and that one has to stay
   const go = (e, frames, o) => { if (e.tile) go(e.tile, frames, o); const a = e.animate(frames, { fill: 'backwards', easing: 'cubic-bezier(.22,.8,.24,1)', ...o }); gone.push(a); return a; };
   const about = (e, p) => { for (const x of [e, e.tile]) if (x) x.style.transformOrigin = `${p[0]}px ${p[1]}px`; };
-  const LINES = '.ff-link,.ff-shared,.ff-words,.ff-loose', IN = [{ opacity: 0 }, {}];
+  const LINES = '.ff-link,.ff-shared,.ff-words,.ff-loose,:scope>.anim', IN = [{ opacity: 0 }, {}];
   // the first picture arrives in the order of the run
   function enter(svg) {
     const rank = e => { const b = scene.box[e.dataset.id]; return b ? b.glyph[1] + b.cx * .4 : 0; }, nodes = [...svg.querySelectorAll('.ff-node')].sort((a, b) => rank(a) - rank(b)), gap = Math.min(45, 500 / nodes.length);
-    nodes.forEach((e, i) => go(e, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: i * gap }));
+    nodes.forEach((e, i) => go(e, [{ opacity: 0, translate: '0 18px' }, { opacity: 1, translate: '0 0' }], { duration: 480, delay: i * gap }));
     svg.querySelectorAll(LINES + ',.ff-frame').forEach(e => go(e, IN, { duration: 420, delay: 260 + nodes.length * gap * .6 }));
   }
   function change(was, next, old, oldSvg, svg, shift, opt) {
@@ -178,24 +179,24 @@ function createStage(root, on = {}) {
     const parent = id => { const p = id.split('/').slice(0, -1).join('/'); return p && (was.box[p] || was.frames.some(f => f.id === p)) ? p : null; };
     const grow = (e, id) => {
       const p = parent(id), b = at(next, id), a = p ? at(was, p) : null, d = a ? [a[0] + shift[0] - b[0], a[1] + shift[1] - b[1]] : [0, 12]; about(e, b);
-      go(e, [{ opacity: 0, transform: `translate(${d[0]}px,${d[1]}px) scale(${a ? .3 : .8})` }, { opacity: 1, transform: 'none' }], { duration: ms });
+      go(e, [{ opacity: 0, translate: `${d[0]}px ${d[1]}px`, scale: a ? '.3' : '.8' }, { opacity: 1, translate: '0 0', scale: '1' }], { duration: ms });
     };
     if (moved < 1 && next.frames.length === was.frames.length) {
       // nothing moved: only what is new fades in, so typing does not make the map blink
       old.remove(); for (const [id, e] of nodes) if (!before.has(id)) grow(e, id); for (const [k, e] of links) if (!oldLinks.has(k)) go(e, IN, { duration: 300 }); return;
     }
-    for (const [id, e] of nodes) if (!delta[id]) grow(e, id); else if (Math.hypot(...delta[id]) > .5) go(e, [{ transform: `translate(${delta[id][0]}px,${delta[id][1]}px)` }, { transform: 'none' }], { duration: ms });
+    for (const [id, e] of nodes) if (!delta[id]) grow(e, id); else if (Math.hypot(...delta[id]) > .5) go(e, [{ translate: `${delta[id][0]}px ${delta[id][1]}px` }, { translate: '0 0' }], { duration: ms });
     for (const e of svg.querySelectorAll('.ff-frame')) {
       const f = next.frames.find(f => f.id === e.dataset.id), g = was.frames.find(x => x.id === f.id), a = g ? [(g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2] : at(was, f.id), c = [(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2], s = g ? [(g.x1 - g.x0) / (f.x1 - f.x0), (g.y1 - g.y0) / (f.y1 - f.y0)] : [.12, .12];
       if (!a) { go(e, IN, { duration: ms }); continue; } about(e, c);
-      go(e, [{ opacity: g ? 1 : 0, transform: `translate(${a[0] + shift[0] - c[0]}px,${a[1] + shift[1] - c[1]}px) scale(${s[0]},${s[1]})` }, { opacity: 1, transform: 'none' }], { duration: ms });
+      go(e, [{ opacity: g ? 1 : 0, translate: `${a[0] + shift[0] - c[0]}px ${a[1] + shift[1] - c[1]}px`, scale: `${s[0]} ${s[1]}` }, { opacity: 1, translate: '0 0', scale: '1 1' }], { duration: ms });
     }
     svg.querySelectorAll(LINES).forEach(e => go(e, IN, { duration: ms * .55, delay: ms * .5 }));
     for (const [id, e] of before) {
       if (nodes.has(id)) { for (const x of [e, e.tile]) if (x) x.style.visibility = 'hidden'; continue; }
       // a closed step takes its inner steps back in
       const p = id.split('/').slice(0, -1).map((_, i, x) => x.slice(0, i + 1).join('/')).find(p => next.box[p]), a = at(was, id), b = p && at(next, p); about(e, a);
-      go(e, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: b ? `translate(${b[0] - shift[0] - a[0]}px,${b[1] - shift[1] - a[1]}px) scale(.3)` : 'scale(.8)' }], { duration: ms * .6, fill: 'both' });
+      go(e, [{ opacity: 1, translate: '0 0', scale: '1' }, { opacity: 0, translate: b ? `${b[0] - shift[0] - a[0]}px ${b[1] - shift[1] - a[1]}px` : '0 0', scale: b ? '.3' : '.8' }], { duration: ms * .6, fill: 'both' });
     }
     oldSvg.querySelectorAll(LINES + ',.ff-frame').forEach(e => go(e, [{}, { opacity: 0 }], { duration: ms * .3, fill: 'both' }));
     const last = go(old, [{ opacity: 1 }, { opacity: 1 }], { duration: ms * .62 }); last.onfinish = () => old.remove();
