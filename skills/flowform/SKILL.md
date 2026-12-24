@@ -30,7 +30,7 @@ node "$KIT" language                                 # the whole language on one
 | `proposed.flow` | how it could work, measured against today |
 | `map.pdf` | the page to send: today, proposed, what changes. Below the pictures it says how each AI job is done, what the picture leaves out, your estimates, the open questions, and what the change should bring. It opens on every phone, stays sharp when they zoom in, and prints |
 | `map.html` | the same page to show in a browser, where every step can be tapped. Do not count on it in a mail: some filters hold web pages back, and on a phone it is a still copy |
-| `live.html` | for a meeting, or whoever wants to try things: the same maps to click through. They follow one request stop by stop, take a step out, and see what that does to the time (`node "$KIT" play proposed.flow live.html`). It needs a browser: opened from a mail on a phone it stays empty |
+| `live.html` | for a meeting, or whoever wants to try things: the same maps to click through. They follow one request stop by stop, take a step out, and see what that does to the time (`node "$KIT" play proposed.flow live.html`). For that it needs a browser: opened from a mail on a phone it shows the maps as still pictures |
 
 If they only asked for the map, stop after today's map, the message and the page, and offer the proposal.
 
