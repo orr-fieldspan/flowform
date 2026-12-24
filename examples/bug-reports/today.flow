@@ -1,0 +1,61 @@
+title: Fix a bug that a school reports
+state: as-is
+volume: Booking software for swim schools, 6 people. ~30 bugs a month, more at term start   # "About thirty. September was worse because of term start"
+unit: bug
+source: call with the lead developer and customer support, 12 Nov 2026 (invented example)
+
+# who does the work. "Claude Code does all of it" turned out to be four jobs in one long chat
+role      support  "Customer support"  initials: CS
+role      lead     "Lead developer"    initials: LD
+system    chat     "Claude Code, one long chat"
+agent     finder   "Cause finder"      runtime: chat  goal: "what is wrong is found"      limits: "never touches the payments folder"
+agent     writer   "Fix writer"        runtime: chat  goal: "the cause is gone"           limits: "works on a branch, never on main"
+agent     tester   "Test writer"       runtime: chat  goal: "a test shows that it works"  limits: "works on a branch, never on main"
+agent     judge    "Fix judge"         runtime: chat  goal: "only good fixes go on"       limits: "says so, merges nothing"
+system    timer    "Scheduled release" icon: clock
+
+# what happens, in order: from the school to the cause
+trigger   report   "School reports a bug"  role: email, sometimes a voice message
+step      ticket   "Write the ticket"  by: support  ct: 10m   # "Ten minutes. More if it's the voice message."
+step      steer    "Paste it in and steer"  by: lead     wait: ~1d  ct: ~20m  role: cannot walk away until it is done   # "It lies there about a day." / "maybe twenty minutes of me, per bug", for the whole chat
+step      find     "Find the cause"  by: finder
+gate      repro    "Can it make it happen?"
+end       stuck    "Stays on the list"  status: dropped  role: nobody asks the school
+
+# second row: from the fix back to the school
+step      fix      "Write the fix"  by: writer
+step      test     "Write a test, run it"  by: tester   # "The test always passes. It wrote the test."
+step      verdict  "Say if it is good"  by: judge    role: judges its own work   # "now review your own work, be harsh" / "Always fine."
+step      merge    "Read and merge"  by: lead     ct: 10m  review: human   # "Ten minutes."
+step      release  "Put it live"  by: timer    wait: until thu   # "it goes out Thursdays" / "nobody presses anything"
+step      tell     "Tell the school"  by: support  role: if support remembers who reported it   # "I tell them. If I remember."
+gate      gets     "What does the school get?"
+end       known    "Fixed, and they know"  status: done
+end       unheard  "School never hears"  status: dropped  role: some go back to paper
+
+# what they use
+store     tickets  "GitHub tickets"
+knowledge memory   "Lead developer's memory"  role: what a ticket has to say
+
+# the way through
+report starts ticket
+ticket writes tickets
+ticket -> steer        "ticket"
+steer reads memory
+steer -> find          "ticket, hints"
+find -> repro          "what it found"
+repro -> fix           "yes"             p: ~26/30   # the other 26 of the 30
+repro -> stuck         "no"              p: ~4/30    # "Four? About four."
+fix -> test            "change"
+test -> verdict        "change, green test"
+verdict -> merge       "change it calls good"
+merge -> release       "merged change"
+release -> tell        "live fix"
+tell -> gets           "message, if any"
+gets back steer        "the same bug"    p: ~6/26  ct: 30m?  wait: ~4d?   # "Six of the thirty, something like that", and 26 get this far. The extra round: a day on the pile, 20 + 10 minutes, half the week until Thursday
+gets -> known          "word that it works"  p: unknown
+gets -> unheard        "no word"         p: unknown  # "Nobody's counted. Some of them, definitely."
+
+# ask: does a bug that comes back take the same twenty minutes again?
+# ask: who fixes a bug in the payments folder, which Claude Code never touches?
+# ask: of ten fixes that go live, how many schools get a message?

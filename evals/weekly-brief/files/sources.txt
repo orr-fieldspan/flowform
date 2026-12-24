@@ -1,0 +1,14 @@
+S01  food safety agency, notices
+S02  food safety agency, consultations
+S03  official journal, packaging and food contact
+S04  environment ministry, packaging waste
+S05  standards office, new and withdrawn
+S06  customs, import conditions
+S07  consumer protection authority, decisions
+S08  chemicals agency, substance restrictions
+S09  chemicals agency, consultations
+S10  health ministry, draft orders
+S11  recycling register, guidance
+S12  parliament committee, food and environment
+S13  regional inspectorate, enforcement
+S14  court register, packaging cases

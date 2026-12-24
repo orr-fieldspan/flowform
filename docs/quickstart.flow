@@ -1,0 +1,25 @@
+title: From a client call to a decision
+state: as-is
+unit: client
+source: how this kit is meant to be used, for one process. Times marked est. are our guess
+
+role      you      "You"          initials: Y
+external  client   "Client"       initials: C
+agent     mapper   "Map writer"   goal: "a map the client recognises"  limits: "makes up no number, sends nothing"
+
+trigger   agreed   "Call agreed"            role: one process, with the person who does it
+step      talk     "Walk through the last one"  by: you     ct: 25m?  role: "recorded, if they agree"
+step      draft    "Write it as a map"      by: mapper                role: every number with their words
+step      look     "Look at the picture"    by: you     ct: 10m?      role: would they recognise it?
+step      correct  "Correct it"             by: client  wait: 1d?     channel: email   role: six questions at most
+step      offer    "Work out a proposal"    by: mapper                role: two or three changes
+step      show     "Go through the page"    by: you     ct: 20m?  wait: 2d?  role: "today, proposed, what changes"
+end       decided  "They decide"            status: done              role: and keep a map of their own work
+
+agreed starts talk
+talk -> draft      "transcript"
+draft -> look      "map, message"
+look -> correct    "picture, questions"
+correct -> offer   "corrected map"
+offer -> show      "proposal, page"
+show -> decided

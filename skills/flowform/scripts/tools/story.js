@@ -1,0 +1,308 @@
+// A map in plain words: how one piece of work moves from start to end, how long that takes, and what a new version changes. The
+// page, the pull request and an agent all get their sentences here. Everything said is read off the map, and a guess stays one.
+const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND } = require('./nodes.js');
+
+// ---- numbers, the way people say them ----
+const time = m => {
+  if (m > 0 && m < 1) return `${Math.round(m * 60)} sec`;
+  if (m < 5 && Math.round(m * 60) % 60) return `${Math.floor(m)} min ${Math.round(m * 60) % 60} sec`;
+  m = Math.round(m); if (m < 60) return `${m} min`;
+  if (m < 1440) { const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${r} min` : `${h} hour${h > 1 ? 's' : ''}`; }
+  const h = Math.round(m / 60), d = Math.floor(h / 24), r = d < 7 ? h % 24 : 0; return `${d} day${d > 1 ? 's' : ''}${r ? ` ${r} h` : ''}`;
+};
+// work adds up in hours: nobody works "3 days 15 h"
+const labour = m => (m < 1440 ? time(m) : `${Math.round(m / 60)} hours`), effort = m => (m >= 90 ? `${Math.round(m / 60)} hours` : `${Math.round(m)} minutes`);
+// a Hebrew or Arabic name inside an English sentence keeps its own direction, and the numbers after it stay where they belong
+const iso = s => (/[\u0590-\u08ff]/.test(s) ? `\u2068${s}\u2069` : String(s ?? ''));
+const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : '');
+const many = u => (/[^s]s$/i.test(u) && !/(us|is|as)$/i.test(u) ? u : /[a-z]$/i.test(u) ? u.replace(/([^aeiou])y$/i, '$1ie').replace(/(s|x|ch|sh)$/i, '$1e') + 's' : u); // only words in Latin letters get an s, and only when they have none
+const often = p => { const n = Math.round(p * 10); return Math.abs(p * 10 - n) < .25 && n > 0 && n < 10 ? `${n} in 10` : p > .995 ? 'all' : `${+(p * 100).toFixed(p < .1 ? 1 : 0)}%`; };
+const of = (p, unit) => { const s = often(p); return s + (s.endsWith('%') ? ' of ' : ' ') + iso(many(unit)); };
+const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] || '');
+
+const HUMAN = ['person', 'role'], THINGS = ['store', 'knowledge', 'item', 'queue'], byId = g => index(g.nodes);
+const under = (pre, key) => (key.includes('|') ? key.split('|').map((x, i) => (i % 2 ? x : pre + x)).join('|') : pre + key), keyIn = (pre, l) => { const [a, t, b, nth] = linkKey(l).split('|'); return `${pre}${a}|${t}|${pre}${b}${nth ? '|' + nth : ''}`; };
+
+// ---- one piece of work, from start to end ----
+// The time on an arrow is the work of whoever sends it, unless they cannot work, or `runs` says that the receiver does it.
+const sends = (l, by) => l.type === 'rework' || (l.type !== 'runs' && ![...QUIET, ...THINGS].includes(by[l.from].kind));
+// the rows of a way, each with the place where its work is done
+function placed(way, by) { const met = new Set(); return way.items.map(x => { const l = x.link, mine = !!(l && x.ct && mins(l.a.ct) && sends(l, by) && !met.has(x.key)); met.add(x.key); return { ...x, mine, place: mine ? l.from : x.to }; }); }
+
+// The stops in the order the work meets them, along `way`. A stop: {
+//   id, name, kind, role     the piece of the picture; the id carries the way to it when maps inside are opened ("manager/look")
+//   no                       its number in the picture, such as 3b or, inside an opened map, 3b.2; '' when it has none
+//   who, doer, by            who has the work there: name, id and kind. For a step, whoever is in its by:
+//   runtime, model, limits   what holds for them
+//   key, from, how, gets     the arrow that brought the work, and the words on it: what the work is when it gets here
+//   gives                    the words on the arrow that takes it on: what the work is now
+//   work, answer             what the work is when it gets here, also after a decision, and what was decided there
+//   arrive, start, leave     minutes after the run began. It waits from arrive to start
+//   wait, ct, est, estWait   minutes of waiting and of work, with the usual repeats in them; whether they are guesses
+//   waitText, ctText         the map's own words for a time that is no number of minutes: "until Thursday", "unknown"
+//   turns                    how many rounds one piece of work goes here on average
+//   uses   [{ key, how, to, name, words, ct }]            what is read, stored, called or asked meanwhile
+//   ways   [{ key, to, name, words, p, guess, taken, ends }]  at a decision. ends [{ id, name, status, p }]: where the runs that
+//                                                         take this way end, the most common first; id is null when they do not
+//   back   [{ key, to, name, words, p, guess, max, who, ct, wait }]  where work is sent back to from here. ct and wait: of one such
+//                                                         round, when the map gives it a time of its own, and who works then
+//   side   [{ key, id, name, who, words, ct, wait, p, n, then }]  what only happens in some runs (p) before the work goes on, n
+//                                                         times on average, and the step it leads back to
+//   meets  [{ key, from, name, words }]                   more than one when several arrows have to be in before it starts
+//   split                    how many ways the work goes from here at the same time
+//   leads                    [{ id, name }] whom a conductor has do something. It is met once, before the first of them. From then on
+//                            the work goes from one of them to the next, and only what the conductor needs in between is told:
+//   led                      { id, name, ct, wait, est }
+//   aside                    it goes on beside the longest way, so it does not hold the run up
+//   depth, opens             how many maps it lies inside; the map in it is open, and its stops follow
+//   pass                     the start or the end of such an inner map, where nothing happens
+// }
+const paths = new WeakMap(), wayOf = level => paths.get(level) || (paths.set(level, path(level.g, level.R)), paths.get(level));
+const raw = v => { const r = v ? readTime(v) : {}; return r.days || r.unknown ? plain(v) : ''; };
+function journey(level, way = level.R.main, { opened = new Set(), pre = '', depth = 0, num = '' } = {}) {
+  const { g } = level, by = byId(g), F = facts(g), P = wayOf(level), staff = index(P.stages, q => q.on), taken = new Set(way.items.map(x => x.key)), out = [], here = index(), seen = new Set();
+  const onward = id => g.links.some(l => l.from === id && FLOW.includes(l.type)), use = l => DATA.includes(l.type) || (['calls', 'asks'].includes(l.type) && !onward(l.to) && !['step', 'gate', 'end'].includes(by[l.to].kind));
+  const say = l => ({ key: under(pre, linkKey(l)), how: l.type, to: pre + l.to, name: by[l.to].name, words: l.label });
+  const ends = key => { const all = level.R.paths.filter(p => p.branches.some(b => linkKey(b) === key)), n = all.reduce((s, p) => s + p.mass, 0) || 1, out = index(); for (const p of all) (out[p.end ? p.end.id : ''] ??= { id: p.end ? pre + p.end.id : null, name: p.end ? p.end.name : '', status: p.end ? p.end.status : null, p: 0 }).p += p.mass / n; return Object.values(out).sort((a, b) => b.p - a.p); };
+  const stop = id => {
+    const n = by[id], p = performer(by, n), f = F[id] || {}, mine = g.links.filter(l => l.from === id), first = !seen.has(id); seen.add(id);
+    const s = here[id] = {
+      id: pre + id, no: num != null && P.at[id] ? num + P.at[id] : '', name: n.name, kind: n.kind, role: n.a.role || '', who: p.name, doer: p.id, by: p.kind, runtime: (f.runtime || {}).name, model: (f.model || {}).name, limits: f.limits, review: n.a.review,
+      key: null, from: null, how: '', gets: '', gives: '', arrive: 0, start: 0, leave: 0, wait: 0, ct: 0, est: false, estWait: false, waitText: raw(n.a.wait), ctText: raw(n.a.ct), turns: 1, aside: false, left: false,
+      uses: first ? mine.filter(use).map(l => ({ ...say(l), ct: 0 })) : [], side: [], meets: [], split: 0, depth, opens: false,
+      ways: n.kind === 'gate' ? mine.filter(l => FLOW.includes(l.type)).map(l => ({ ...say(l), p: share(l.a.p), guess: guess(l.a.p), taken: taken.has(linkKey(l)), ends: ends(linkKey(l)) })) : [],
+      back: mine.filter(l => l.type === 'rework').map(l => ({ ...say(l), p: share(l.a.p ?? l.a.rework), guess: guess(l.a.p ?? l.a.rework), max: l.a.max })),
+    };
+    out.push(s); return s;
+  };
+  // a stop is aside when all its time runs while the run waits for something else
+  const chain = (s, x) => { s[x.meanwhile ? 'off' : 'on'] = true; }, spend = (s, x) => { s.ct += x.ct; s.est ||= x.est; s.turns = Math.max(s.turns, x.times); if (x.ct) chain(s, x); };
+  for (const x of placed(way, by)) {
+    const l = x.link; if (!l) { const s = here[x.to] || stop(x.to); s.wait += x.wait; s.estWait ||= x.estWait; if (x.wait) chain(s, x); spend(s, x); s.start = Math.max(s.arrive, x.begin) + x.wait; s.leave = x.over; continue; }
+    const s = here[l.from] || stop(l.from), host = s.host || s; if (num != null && !s.host && !s.no && P.on[x.key]) s.no = num + P.on[x.key]; if (x.mine && !s.host) s.ctText ||= raw(l.a.ct);
+    if (l.type === 'rework') { const b = host.back.find(b => b.key === under(pre, x.key)); if (b && x.times) Object.assign(b, { who: x.who, ct: x.ct / x.times, wait: x.wait / x.times }); continue; }
+    if (use(l)) { const key = under(pre, x.key), u = host.uses.find(u => u.key === key); if (u) u.ct += x.ct; spend(host, x); host.leave = Math.max(host.leave, x.over); continue; }
+    if (x.times < .999 && !taken.has(x.to)) { // only some runs come by here
+      if (x.mine && s.host) { const o = host.side.find(o => o.id === s.id); if (o) o.ct += x.ct; } else if (x.mine) spend(s, x);
+      const o = here[x.to] && here[x.to].host === host && host.side.find(o => o.id === pre + x.to);
+      if (o) { o.ct += x.mine ? 0 : x.ct; o.wait += x.wait; } else if (!(here[x.to] && !here[x.to].host)) { host.side.push({ key: under(pre, x.key), id: pre + x.to, name: by[x.to].name, who: performer(by, by[x.to]).name, words: l.label, ct: x.mine ? 0 : x.ct, wait: x.wait, n: x.times, p: share(l.a.p) ?? x.times, then: (by[(g.links.find(q => q.type === 'rework' && q.from === x.to) || {}).to] || {}).name }); here[x.to] = { id: pre + x.to, host }; }
+      continue;
+    }
+    if (x.mine) { spend(s, x); s.leave = Math.max(s.leave, x.begin + x.ct); }
+    const met = here[x.to] && !here[x.to].host && !here[x.to].left ? here[x.to] : null, d = met || stop(x.to), at = x.mine ? x.begin + x.ct : x.begin, key = under(pre, x.key);
+    if (!s.left || !s.gives) s.gives = l.label; if (!s.host && !d.meets.some(m => m.key === key)) { s.left = true; s.split++; d.meets.push({ key, from: s.id, name: s.name, words: l.label }); }
+    if (!d.key || at > d.arrive) Object.assign(d, { key, from: s.id || pre + l.from, how: l.type, gets: l.label || (by[l.from].kind === 'trigger' ? by[l.from].name : ''), arrive: at, aside: x.meanwhile });
+    d.wait += x.wait; d.estWait ||= x.estWait; d.waitText ||= raw(l.a.wait); if (!x.mine && l.type === 'runs') d.ctText ||= raw(l.a.ct); if (x.wait) chain(d, x); if (!x.mine) spend(d, x); d.start = d.arrive + d.wait; d.leave = Math.max(d.leave, x.over);
+  }
+  // a decision leaves the work as it was: the words after it are the answer
+  out.forEach((s, i) => { const f = s.from && out.slice(0, i).reverse().find(q => q.id === s.from), choice = f && f.kind === 'gate'; s.work = choice ? f.work : s.gets || (f ? f.work : s.name); s.answer = choice ? s.gets : ''; s.aside = s.off ? !s.on : !s.on && s.aside; s.leave = Math.max(s.leave, s.arrive); s.start = Math.min(Math.max(s.start, s.arrive), s.leave); });
+  // Past a conductor: whoever it starts has the work from whoever had it last. seg: the stretch of the road that an arrow is part of
+  const seg = key => P.segments.find(q => q.keys.some(k => under(pre, k) === key)), met = new Set(), stops = out.filter(s => {
+    const id = s.id.slice(pre.length); if (!staff[id]) return true; const onward = out.some(d => d.meets.some(m => m.from === s.id) && out.indexOf(d) > out.indexOf(s)), first = !met.has(id); met.add(id); s.split = Math.min(1, s.split);
+    if (first) s.leads = staff[id].map(i => ({ id: pre + i, name: by[i].name })); else if (onward) { const next = out.slice(out.indexOf(s)).find(d => d.meets.some(m => m.from === s.id)); if (s.ct || s.wait) next.led = { id: s.id, name: s.name, ct: s.ct, wait: s.wait, est: s.est || s.estWait }; return false; }
+    return true;
+  });
+  const told = new Set(P.told.map(l => under(pre, linkKey(l))));
+  for (const s of stops) if (!s.leads) {
+    for (const m of s.meets) {
+      const q = staff[m.from.slice(pre.length)] && seg(m.key), lead = q && stops.find(x => x.id === m.from); if (!q || staff[q.from]) continue;
+      // with the map of the conductor open, the work comes through that map the first time
+      if (opened.has(m.from) && lead && q.keys.some(k => under(pre, k) === lead.key)) continue; if (s.from === m.from) s.from = pre + q.from; m.from = pre + q.from; m.name = by[q.from].name;
+    }
+    // told to start by a conductor, but the work itself comes from somebody else
+    const m = told.has(s.key) && s.meets.find(m => !told.has(m.key)); if (m) { Object.assign(s, { key: m.key, from: m.from, gets: m.words || s.gets }); s.meets = s.meets.filter(m => !told.has(m.key)); }
+  }
+  // the map inside an opened stop tells its part itself, on the clock of the map around it
+  return stops.flatMap(s => {
+    delete s.left; delete s.on; delete s.off; const m = level.inside[s.id.slice(pre.length)]; if (!m || !opened.has(s.id) || !m.g.nodes.length) return [s];
+    const T = m.R.main.total, k = T ? (s.leave - s.arrive) / T : 0, on = t => s.arrive + t * k;
+    const inner = journey(m, m.R.main, { opened, pre: s.id + '/', depth: depth + 1, num: s.no ? s.no + '.' : null }).map(q => ({ ...q, arrive: on(q.arrive), start: on(q.start), leave: on(q.leave), aside: q.aside || s.aside, pass: q.pass || (['trigger', 'end'].includes(q.kind) && !q.wait) }));
+    return inner.length ? [{ ...s, opens: true }, ...inner] : [s];
+  });
+}
+// The way that goes like `way` up to a choice and there takes the arrow `key`: the most common one, when there are several.
+function turn(R, way, key) {
+  const keys = p => p.branches.map(linkKey), mine = keys(way), at = mine.findIndex(k => k.split('|')[0] === key.split('|')[0]), most = l => l.reduce((a, b) => (!a || b.mass > a.mass ? b : a), null);
+  return most(R.paths.filter(p => { const k = keys(p); return at >= 0 && k[at] === key && mine.slice(0, at).every((q, i) => k[i] === q); })) || most(R.paths.filter(p => keys(p).includes(key)));
+}
+// The journey through the later of two versions, with what each stop was before: mark is added, changed or removed. Stops that are
+// gone stand where they used to be, with `gone` set. D: what compare() in nest.js returns.
+function journeys(D, way, opt = {}) {
+  const now = journey(D.to, way, opt), old = journey(D.from, alike(D.to.R, D.from.R), opt), nth = l => { const n = index(); return l.map(s => [`${s.id}#${(n[s.id] = (n[s.id] || 0) + 1)}`, s]); };
+  const was = Object.fromEntries(nth(old)), is = new Set(now.map(s => s.id)), per = s => [s.ct / s.turns, s.wait];
+  const status = id => { const p = id.split('/'), lv = p.slice(0, -1).reduce((l, q) => l && l.inside && l.inside[q], D); return lv && lv.status ? lv.status['n:' + p[p.length - 1]] : null; };
+  const out = nth(now).map(([k, s]) => {
+    const o = was[k], st = status(s.id); if (!o) return { ...s, mark: st === 'added' ? 'added' : null };
+    const other = o.doer !== s.doer && o.who !== s.who, longer = !QUIET.includes(s.kind) && per(s).some((v, i) => Math.abs(v - per(o)[i]) > .05 + per(o)[i] * .02);
+    return other || longer || o.name !== s.name || o.model !== s.model || o.runtime !== s.runtime ? { ...s, mark: 'changed', was: { name: o.name, who: o.who, ct: o.ct, wait: o.wait, model: o.model, runtime: o.runtime, other, longer } } : { ...s, mark: null };
+  });
+  old.forEach((s, i) => {
+    if (is.has(s.id) || status(s.id) !== 'removed') return; let k = i - 1, at = -1;
+    while (k >= 0 && (at = out.findIndex(q => q.id === old[k].id)) < 0) k--;
+    out.splice(at + 1, 0, { ...s, gone: true, mark: 'removed' });
+  });
+  return out;
+}
+const SENDS = { hand: 'hands it to', event: 'starts', runs: 'starts', calls: 'uses', assigns: 'gives it to', asks: 'asks', escalate: 'escalates to', reads: 'reads', writes: 'writes to', rework: 'sends back to', wait: 'waits for', money: 'pays', checks: 'checks' };
+const about = (m, est) => (est ? 'about ' : '') + time(m), used = u => `${SENDS[u.how] || u.how} ${iso(u.name)}${u.words ? `: ${iso(u.words)}` : ''}`;
+// one stop in short sentences
+function tell(s, unit = 'run') {
+  const out = [], n = Math.round(s.turns * 10) / 10;
+  if (s.meets.length > 1) out.push(`Starts when everything is in: ${list(s.meets.map(m => iso(m.words || m.name)))}`);
+  if (s.leads) out.push(`Directs ${list(s.leads.map(x => iso(x.name)))}`);
+  if (s.led) out.push(`${iso(s.led.name)} needs ${about(s.led.ct + s.led.wait, s.led.est)} before that`);
+  if (s.wait) out.push(s.waitText ? `Waits ${iso(s.waitText)}, ${time(s.wait)} on average` : `Waits ${about(s.wait, s.estWait)}`); else if (s.waitText) out.push('Nobody knows how long it waits');
+  if (s.ctText && !s.ct) out.push('Nobody knows how long the work takes');
+  if (s.uses.length) out.push(...s.uses.map(u => cap(used(u)) + (u.ct ? `, ${about(u.ct, s.est)}` : '')));
+  if (s.ways.length > 1) out.push(...s.ways.map(w => `${w.p == null ? 'Nobody knows how often' : cap((w.guess ? 'about ' : '') + often(w.p))}: ${iso(w.words || w.name)}${w.ends.length && w.ends[0].name && w.ends[0].id !== w.to ? `, ${w.ends[0].p > .995 ? '' : 'mostly '}ends with ${iso(w.ends[0].name)}` : ''}`));
+  out.push(...s.side.map(x => `Only for ${x.p < 1 ? often(x.p) : 'some'}: ${iso(x.name)}${x.ct + x.wait ? `, ${time((x.ct + x.wait) / x.n)}` : ''}${x.then ? `, then back to ${iso(x.then)}` : ''}`));
+  out.push(...s.back.map(b => `${b.p == null ? `Some ${iso(many(unit))} go` : `${cap((b.guess ? 'about ' : '') + often(b.p))} ${/^[^\d]*1 in|^1%/.test(often(b.p)) ? 'goes' : 'go'}`} back to ${iso(b.name)}${b.words ? `: ${iso(b.words)}` : ''}${b.ct || b.wait ? `, ${time(b.ct + b.wait)} more each time` : ''}`));
+  if (n > 1 && !s.back.length && s.ct) out.push(`${n} rounds on average`);
+  if (s.split > 1 && ['step', 'trigger'].includes(s.kind)) out.push(`Goes on in ${s.split} places at the same time`);
+  return out;
+}
+// The whole way in words, one line for each stop, with the numbers of the picture: for an agent, a screen reader, a message
+const HEAD = { trigger: 'Start: ', gate: 'Decision: ', end: 'End: ' }, dot = t => (/[.?!]$/.test(t) ? t : t + '.');
+function itinerary(level, way, opt) {
+  const unit = level.g.unit || 'run', stops = journey(level, way, opt).filter(s => !s.pass), tiles = stops.some(s => s.no); let n = 0;
+  return stops.map(s => {
+    const does = s.kind === 'trigger' ? s.role : s.kind === 'gate' ? '' : s.kind === 'end' ? (s.arrive ? `after ${about(s.leave, level.R.guessed)}` : '') : [s.who !== s.name && s.who, s.ct && about(s.ct, s.est)].filter(Boolean).join(', ');
+    const got = s.meets.length > 1 ? '' : s.answer ? `${iso(s.work)} (${iso(s.answer)})` : s.meets.some(m => m.words) ? iso(s.gets) : '';
+    return `${'  '.repeat(s.depth)}${tiles ? (s.no ? `${s.no}. ` : HEAD[s.kind] || '') : `${++n}. ${HEAD[s.kind] || ''}`}${s.aside ? 'Meanwhile: ' : ''}${[`${iso(s.name)}${does ? ` (${does})` : ''}`, ...(got ? [`Gets: ${got}`] : []), ...tell(s, unit)].map(dot).join(' ')}`;
+  });
+}
+
+// ---- who spends how long ----
+// minutes of people's work in one average run, the maps inside included; where nobody knows the shares, in one run on the main way
+function people(level) {
+  const ways = level.R.weighed === false ? [level.R.main] : level.R.paths, part = ways.reduce((s, p) => s + p.mass * p.steps.reduce((t, x) => { const m = x.rolled && level.inside[x.to]; return t + (m ? (m.R.expected.work ? x.work * people(m) / m.R.expected.work : 0) : HUMAN.includes(x.kind) ? x.work : 0); }, 0), 0);
+  return part / (ways.reduce((s, p) => s + p.mass, 0) || 1);
+}
+// { id: minutes } that a participant works in one run it has a part in, and that a step takes each time it is done
+function minutes(level) {
+  const by = byId(level.g), out = index(), add = (o, id, m) => { if (id) o[id] = (o[id] || 0) + m; };
+  for (const p of level.R.paths) {
+    const here = index(), turns = index(); for (const x of placed(p, by)) { add(here, x.place, x.ct); if (x.doer !== x.place) add(here, x.doer, x.ct); if (by[x.to].kind === 'step') add(turns, x.to, x.turns); }
+    for (const id in here) { const o = (out[id] ??= { m: 0, s: 0 }); o.m += p.mass * (turns[id] || 1); o.s += p.mass * here[id]; }
+  }
+  for (const id in out) out[id] = out[id].s / out[id].m; return out;
+}
+
+// The message on top: how long one run takes, for how many of them, and what that makes in a month.
+function headline(level, before) {
+  const unit = level.g.unit || 'run', R = level.R, m = R.main, was = before && before.R.main, busy = m.total - m.wait, out = { unit, now: m.total ? time(m.total) : '', was: was && was.total ? time(was.total) : '', better: was ? was.total - m.total : 0, guessed: R.guessed || !!(before && before.R.guessed), about: '', gain: '' };
+  const done = R.paths.filter(p => !p.end || p.end.status === 'done'), rest = done.filter(p => p !== m && p.share), others = rest.reduce((s, p) => s + p.share, 0), mean = others ? rest.reduce((s, p) => s + p.total * p.share, 0) / others : 0;
+  if (R.weighed === false) out.about = `for one of ${R.paths.length} ways; nobody knows how often each is taken`;
+  else if (R.paths.length > 1 && m.share != null) out.about = `for ${of(m.share, unit)}` + (mean > m.total * 1.5 && others > .02 ? `, the others take about ${time(mean)}` : ''); else out.about = busy > .001 && m.wait ? `per ${iso(unit)}, ${time(busy)} of it work` : m.total ? `per ${iso(unit)}, ${m.wait ? 'all of it waiting' : 'no waiting'}` : '';
+  if (before && (m.work || was.work)) {
+    const a = people(before), b = people(level), v = [R, before.R].every(r => r.weighed !== false) && volume(level.g.volume || before.g.volume, unit), d = a - b, on = v ? d * v.month : d;
+    if (Math.abs(d) > .5) { const t = v ? `about ${effort(Math.abs(on))}` : labour(Math.abs(d)); out.gain = `${d > 0 ? `Frees ${t}` : `Takes ${v ? t.replace(/(\w+)$/, 'more $1') : t + ' more'}`} of people's work ${v ? 'a month' : `per ${iso(unit)}`}`; out.month = v ? { n: v.month, before: a * v.month, after: b * v.month } : null; }
+  }
+  return out;
+}
+
+// ---- a line of the map, said by the one whose story it is ----
+const VERB = { ...SENDS, hand: 'hands work to', assigns: 'gives work to', runs: 'runs' };
+const plain = v => String(v).replace(/\s*\?\s*$/, ''), spell = v => (guess(v) || /^\s*~/.test(v) ? 'about ' : '') + (/^\s*~?\s*[\d.]+\s*[dhmsw]/i.test(v) && !/\.\./.test(v) ? time(mins(v)) : plain(v).replace(/^\s*~\s*/, ''));
+const cost = l => [l.a.ct && spell(l.a.ct), l.a.wait && `${l.a.ct ? 'then ' : ''}waits ${spell(l.a.wait)}`].filter(Boolean).join(', ');
+function act(l, by) {
+  const to = iso(by[l.to].name); if (!l.label) return ['gate', 'end'].includes(by[l.to].kind) && l.type === 'hand' ? 'passes it on' : `${VERB[l.type] || l.type} ${to}`;
+  return DATA.includes(l.type) || ['calls', 'asks', 'assigns', 'escalate'].includes(l.type) ? `${iso(l.label)} (${to})` : iso(l.label);
+}
+const back = l => share(l.a.p ?? l.a.rework), does = (l, by) => act(l, by) + (l.type === 'rework' && back(l) != null ? `, ${often(back(l))}` : '') + (cost(l) ? `, ${cost(l)}` : '');
+const got = (l, by) => iso((by[l.from].kind !== 'trigger' && l.label) || by[l.from].name), part = (l, unit) => { const p = share(l.a.p); return p == null ? '' : (guess(l.a.p) ? 'about ' : '') + of(p, unit); };
+const gets = (l, by, unit) => got(l, by) + (by[l.from].kind !== 'trigger' && part(l, unit) ? ` (${part(l, unit)})` : '');
+
+// ---- what a new version changes ----
+const NUM = [['ct', 'Work'], ['wait', 'Waiting'], ['times', 'Times'], ['parallel', 'At once'], ['people', 'People together'], ['batch', 'Done together'], ['cost', 'Cost'], ['income', 'Income']];
+// What changed about a participant itself; how it looks and where it stands is not news. o and n are { n: node, f: facts }.
+function news(o, n, by, intro = () => []) {
+  const out = [], a = o.n.a, b = n.n.a, name = t => (t ? iso(t.name) : ''), who = id => iso(id === 'nobody' ? 'nobody' : (by[id] || { name: id }).name);
+  if (o.n.name !== n.n.name) out.push(`Was called ${iso(o.n.name)}`);
+  if (o.n.kind !== n.n.kind) out.push(`Was ${KIND[o.n.kind].replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}, now ${KIND[n.n.kind].replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}`);
+  if (a.by !== b.by) out.push(b.by ? `${cap(who(b.by))} does it now${a.by ? `, not ${who(a.by)}` : ''}` : 'Nobody is named for it any more', ...(b.by ? intro(b.by) : []));
+  if (a.role !== b.role && b.role) out.push(cap(iso(b.role)));
+  if (a.goal !== b.goal && b.goal) out.push(`Goal: ${iso(b.goal)}`);
+  if (a.review !== b.review) out.push({ human: 'A person signs off', model: 'An AI check was added', rule: 'An automatic check was added' }[b.review] || 'Is no longer checked');
+  if (a.limits !== b.limits) out.push(b.limits ? `Limits: ${iso(b.limits)}` : 'Has no limits any more');
+  if (a.instructions !== b.instructions && b.instructions) out.push(`New instructions: ${iso(b.instructions)}`);
+  for (const [k, w] of [['runtime', 'Runs on'], ['model', 'Thinks with']]) { const x = name(o.f[k]), y = name(n.f[k]); if (x !== y && a.by === b.by) out.push(y ? `${w} ${y}${x ? `, not ${x}` : ''}` : `No longer ${w.toLowerCase()} ${x}`); }
+  for (const [k, w] of NUM) if (a[k] !== b[k]) out.push(`${w}: ${a[k] ? spell(a[k]) : 'none'} → ${b[k] ? spell(b[k]) : 'none'}`);
+  if (a.on !== b.on) out.push(b.on ? `Runs in ${iso((n.zones.find(z => z.id === b.on) || { name: b.on }).name)}` : 'Where it runs is not said any more');
+  if (a.holders !== b.holders) out.push(`People: ${a.holders || 1} → ${b.holders || 1}`);
+  if (a.as !== b.as) out.push(`Logs in as ${b.as ? who(b.as) : 'itself'}`);
+  if (a.api !== b.api) out.push(b.api === 'none' ? 'Has no way in for software' : 'Software can now talk to it');
+  if (a.status !== b.status) out.push(n.n.kind === 'end' ? `Ends as ${b.status || 'done'}` : `Is ${b.status || 'live'} now`);
+  if (a.data !== b.data) out.push(b.data ? `Holds ${iso(b.data)} data` : `Holds no ${iso(a.data)} data any more`);
+  if (a.drill !== b.drill) out.push(b.drill ? (a.drill ? 'Has another map inside' : 'Has a map inside now') : 'The map inside is gone');
+  return out;
+}
+// ids in the order the run meets them; someone who is gone stands where they used to
+function order(A, B) {
+  const seq = lv => [...new Set([...lv.R.paths.flatMap(p => p.items.flatMap(x => [x.from, x.to])), ...lv.g.nodes.map(n => n.id)])].filter(Boolean), out = seq(B), old = seq(A);
+  old.forEach((id, i) => { if (out.includes(id)) return; let k = i - 1; while (k >= 0 && !out.includes(old[k])) k--; out.splice(k < 0 ? 0 : out.indexOf(old[k]) + 1, 0, id); });
+  return out;
+}
+
+// The change from D.from to D.to (see compare() in nest.js) as beats, one for everybody whose part in the work changes.
+// A beat: { key, id, name, kind, mark, effect, lines, nodes, links, inside }. `id` is the piece of the picture to point at; ids and
+// link keys are those of the picture with every map closed. An agent that only stands on its steps is told at the one it does, or
+// gets a beat of its own that points at all of them.
+function change(D, pre = '', inside = []) {
+  const { from: A, to: B, status } = D, a = byId(A.g), b = byId(B.g), by = { ...a, ...b }, unit = B.g.unit || 'run', zones = [...B.g.zones, ...A.g.zones], fa = facts(A.g), fb = facts(B.g), ma = minutes(A), mb = minutes(B), up = id => pre + id, hidden = new Set(D.g.hidden || []);
+  const st = id => status['n:' + id], beats = index(), tasks = id => D.g.nodes.filter(s => s.kind === 'step' && [a[s.id], b[s.id]].some(s => s && s.a.by === id)).map(s => s.id), told = new Set();
+  const at = (id, spot = id) => (beats[id] ??= { key: up(id), id: up(spot), name: by[id].name, kind: by[id].kind, mark: st(id) || 'changed', effect: '', lines: [], nodes: [up(spot)], links: [], inside, now: [], gone: [], got: [], lost: [], more: [], own: [] });
+  const fresh = (id, intro) => (a[id] && b[id] ? news({ n: a[id], f: fa[id] || {} }, { n: b[id], f: fb[id] || {}, zones }, by, intro) : []);
+  // an agent that is new with its steps is introduced at the first of them
+  const intro = id => { const n = b[id], f = fb[id] || {}; if (!n || told.has(id) || a[id]) return []; told.add(id); const run = [f.runtime && `runs on ${iso(f.runtime.name)}`, f.model && `thinks with ${iso(f.model.name)}`].filter(Boolean).join(', '); return [[KIND[n.kind], run].filter(Boolean).join(', '), n.a.goal && `Goal: ${iso(n.a.goal)}`, n.a.limits && `Limits: ${iso(n.a.limits)}`].filter(Boolean); };
+  for (const n of D.g.nodes) {
+    if (!st(n.id)) continue;
+    if (hidden.has(n.id)) {
+      const mine = tasks(n.id), lines = st(n.id) === 'changed' ? fresh(n.id) : []; if (!mine.length || !lines.length) continue; // what runs an agent is told by the agent
+      if (mine.length === 1) at(mine[0]).own.push(...lines); else { const t = at(n.id, mine[0]); t.own.push(...lines); t.nodes = mine.map(up); }
+      continue;
+    }
+    const c = D.inside[n.id], own = fresh(n.id); if (st(n.id) === 'changed' && !own.length) { if (n.kind === 'step' && hidden.has(n.a.by)) continue; if (c && c.changes && c.changes.length) continue; }
+    at(n.id);
+  }
+  const al = Object.fromEntries(A.g.links.map(l => [linkKey(l), l])), L = D.g.links.map(l => ({ l, k: linkKey(l), s: status['l:' + linkKey(l)] })).filter(x => x.s), hop = l => l.type === 'hand' || l.type === 'event', calm = id => !['added', 'removed'].includes(st(id));
+  for (const { l, k, s } of L) {
+    const step = by[l.from].kind === 'step' && hop(l), quiet = ['trigger', 'gate'].includes(by[l.from].kind) && l.type !== 'rework';
+    // between two steps that stay, an arrow says where the work goes next; an arrow to or from a step that is new or gone belongs to that step
+    const id = step || (quiet && hop(l)) ? (!calm(l.to) ? l.to : !calm(l.from) ? l.from : quiet ? l.to : l.from) : quiet ? l.to : l.from, mine = id === l.from, other = mine ? l.to : l.from, say = x => (mine ? does(x, by) : gets(x, by, unit));
+    if (hop(l) && (step || quiet) && s !== 'changed' && calm(l.from) && calm(l.to)) {
+      // the way now goes through a step that is new, or no longer through one that is gone: those steps tell it
+      const want = s === 'removed' ? 'added' : 'removed', pass = L.some(x => x.s === want && x.l.from === l.from && hop(x.l) && !calm(x.l.to)) && L.some(x => x.s === want && x.l.to === l.to && !calm(x.l.from));
+      if (pass) continue;
+    }
+    if (step && s !== 'changed' && calm(l.from) && calm(l.to)) {
+      const t = at(id); t.more.push(s === 'added' ? `Then: ${iso(by[l.to].name)}` : `No longer goes on to ${iso(by[l.to].name)}`); t.links.push(keyIn(pre, l)); if (s === 'added') t.nodes.push(up(other)); continue;
+    }
+    const t = at(id);
+    if (s === 'added') t[mine ? 'now' : 'got'].push(step && mine ? null : say(l)); else if (s === 'removed') t[mine ? 'gone' : 'lost'].push(step && mine ? null : say(l)); else {
+      // the same work at another price is one short line, other work is told in full
+      const o = al[k], x = say(o), y = say(l), same = (mine ? act : got)(o, by) === (mine ? act : got)(l, by), n = q => (mine ? [q.type === 'rework' && back(q) != null && often(back(q)), cost(q)].filter(Boolean).join(', ') || 'no time set' : part(q, unit) || 'nobody knows how often');
+      if (x !== y) t.more.push(same && n(o) !== n(l) ? `${mine ? cap(act(l, by)) : got(l, by)}: ${n(o)} → ${n(l)}` : `${mine ? 'Does' : 'Gets'}: ${x} → ${y}`);
+    }
+    t.links.push(keyIn(pre, l)); if (s !== 'removed' || t.mark === 'removed') t.nodes.push(up(other));
+  }
+  const out = [], line = (w, l) => { l = l.filter(Boolean); return l.length ? [`${w}: ${l.join('; ')}`] : []; };
+  const place = id => { const i = seq.indexOf(id); return i < 0 ? 1e9 : i; }, seq = order(A, B), rank = id => (hidden.has(id) ? Math.min(...tasks(id).map(place)) - .5 : place(id));
+  for (const id of [...new Set([...seq, ...Object.keys(beats)])].sort((x, y) => rank(x) - rank(y))) {
+    const t = beats[id], n = by[id];
+    if (t) {
+      const { now, gone, got: more1, lost, more, own } = t, who = n.kind === 'step' && by[n.a.by]; for (const k of ['now', 'gone', 'got', 'lost', 'more', 'own']) delete t[k]; t.nodes = [...new Set(t.nodes)];
+      if (t.mark === 'added') t.lines.push([who ? `Done by ${iso(who.name)}` : KIND[n.kind], n.a.role && iso(n.a.role)].filter(Boolean).join(': '), ...(who ? intro(who.id) : []), ...line('Gets', more1), ...line('Does', now), ...line('Takes', [n.a.ct && `${spell(n.a.ct)} of work`, n.a.wait && `after waiting ${spell(n.a.wait)}`]), ...(n.a.limits ? [`Limits: ${iso(n.a.limits)}`] : []));
+      else if (t.mark === 'removed') { const left = n.kind === 'end' && A.R.paths.filter(p => p.end && p.end.id === id && p.share).reduce((s, p) => s + p.share, 0); if (left) t.lines.push(cap(`${of(left, unit)} ended here`)); else t.lines.push(...(who ? [`Was done by ${iso(who.name)}`] : []), ...line('Did', gone)); }
+      else {
+        t.lines.push(...(hidden.has(id) ? [] : fresh(id, intro)), ...own, ...line('Now', now), ...line('No longer', gone), ...line('Now gets', more1), ...line('No longer gets', lost), ...more);
+        if (ma[id] && Math.abs((mb[id] || 0) - ma[id]) > ma[id] * .1) t.effect = `${time(ma[id])} → ${mb[id] ? time(mb[id]) : 'no time given'}`; else if (!ma[id] && mb[id]) t.effect = `${time(mb[id])} of work`;
+        if (t.effect) t.lines = t.lines.filter(l => !l.startsWith('Work: '));
+      }
+      if (t.lines.length || t.effect || t.mark !== 'changed') out.push(t);
+    }
+    const c = D.inside[id]; if (c && c.changes && c.changes.length) out.push(...change(c, up(id) + '/', [...inside, n.name]));
+  }
+  return out;
+}
+module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary };

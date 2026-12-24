@@ -1,0 +1,53 @@
+title: Turn a course enquiry into an enrolment
+state: proposed
+volume: Language school, 9 teachers. ~48 trials a month, more in September
+unit: trial
+source: our proposal after the call of 14 Oct 2026 (invented example). Numbers marked est. are targets
+baseline: ./today.flow
+
+# who does the work
+role      desk     "Front desk"                   initials: FD
+role      teacher  "Teacher"                      initials: T  holders: 9
+external  client   "Student"                      initials: S
+system    reminder "Follow-up reminder"           icon: bolt  mode: deterministic
+
+# what happens, in order
+trigger   ask      "Someone asks about a course"  role: message, email, form, walk-in
+step      answer   "Answer the enquiry"  by: desk     wait: ~4h?  ct: 8m?   role: sends free times of fitting teachers
+step      pick     "Pick a trial time"  by: client   wait: 1d?             role: or the desk books it for them
+step      fix      "Approve the teacher"  by: desk     wait: ~4h?  ct: 3m?   review: human
+step      trial    "Give the trial"  by: teacher  wait: 5d    ct: 45m
+gate      show     "Did they turn up?"
+end       noshow   "No-show"  status: aside
+step      level    "Pass on the level"  by: teacher  channel: corridor or sticky note
+step      suggest  "Suggest a group"  by: desk     wait: 2d    ct: 10m
+gate      reply    "What comes back?"
+step      enrol    "Add to the register"  by: desk
+end       won      "Enrolled"  status: done
+end       lost     "Student says no"  status: done     role: price, evening, moving away
+step      chase    "Ask once more"  by: reminder wait: 4d?             role: one message; replies go to the desk
+end       silent   "Closed, no answer"  status: aside
+
+# what they use
+system    booking  "Booking page"  role: free hours; reminds the day before  icon: clock  mode: deterministic
+knowledge memory   "Teacher fit notes"  role: who suits whom, written down
+store     sent     "Sent folder"  role: the only list of who was written to
+
+# the way through
+ask     starts  answer
+answer  ->      pick     "free times"
+pick    calls   booking
+pick    ->      fix      "chosen time"
+fix     reads   memory
+fix     ->      trial    "time, teacher"
+trial   ->      show     "trial hour"
+show    ->      noshow   "no"             p: ~17%
+show    ->      level    "yes"            p: ~83%
+level   ->      suggest  "level"
+suggest writes  sent
+suggest ->      reply    "group, price"
+reply   ->      enrol    "yes"            p: ~48%
+reply   ->      lost     "no"             p: unknown
+reply   ->      chase    "no answer"      p: unknown
+chase   ->      silent
+enrol   ->      won

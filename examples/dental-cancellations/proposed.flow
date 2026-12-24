@@ -1,0 +1,35 @@
+title: Fill a cancelled slot
+state: proposed
+baseline: ./today.flow
+volume: Dental practice, 2 dentists. ~35 cancellations a month   # "About thirty-five."
+unit: cancellation
+source: our proposal after the call of 3 Nov 2026 (invented example). Numbers marked est. are targets
+
+# who does the work
+role      desk     "Receptionist"          initials: R
+
+# what happens, in order
+trigger   cancel   "Patient cancels"  role: mostly phone or answering machine
+step      ring     "Text those who fit"  by: desk  wait: 15m?  ct: 5m?  channel: text  role: first yes gets it; rings those who don't text  # targets: one message in place of about six calls
+gate      taken    "Does someone take it?"
+end       empty    "Chair stays empty"  status: dropped  role: nobody who fits can come in time
+step      rebook   "Rebook and cross off"  by: desk  ct: ~2m  # "A couple of minutes."
+end       filled   "Chair filled"  status: done
+
+# what they use
+store     pad      "Shared waiting list"  role: who agreed to texts, mobile numbers
+knowledge memory   "When each can come" role: written down, so a stand-in can send too
+system    sms      "Group text" icon: chat  role: only the free time, no patient names  mode: deterministic
+system    booking  "Booking system"  icon: table
+
+# the way through
+cancel starts ring
+ring reads pad
+ring reads memory
+ring calls sms
+ring -> taken     "their answers"
+taken -> rebook   "yes"  p: 43%?  # target: 15 of 35 against 13 today
+taken -> empty    "no"   p: 57%?
+rebook writes booking
+rebook writes pad
+rebook -> filled

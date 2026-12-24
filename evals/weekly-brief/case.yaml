@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: weekly-brief
+expected_outcome: |
+  Five jobs, five agents, although one program runs them all. The retired translator is not among them, and a script is not an agent. The shares
+  come from the log: half of the finished weeks go back to the writer, and one week no brief went out and nobody noticed.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,47 @@
+title: Answer a group request
+state: proposed
+baseline: ./today.flow
+volume: Hotel, 34 rooms. ~28 group requests a month
+unit: request
+source: our proposal after the call of 22 Sep 2026 (invented example). Numbers marked est. are targets
+
+# who does the work. The offer drafter reads and writes; the hold timer follows a fixed rule, so it is a system and not AI
+role      office   "Front office manager"    initials: F
+role      owner    "Owner"                   initials: O
+external  group    "Group organiser"         initials: G
+agent     drafter  "Offer drafter"           goal: "an offer that needs one yes from the owner"  limits: "suggests a price, sends nothing"
+system    timer    "Hold timer"              icon: clock  mode: deterministic
+
+# what happens, in order: first row up to the offer, second row is what comes after
+trigger   ask      "Group request comes in"  role: cycling clubs, weddings, choirs
+step      check    "Check the rooms"  by: office  ct: 10m
+step      draft    "Draft offer and price"  by: drafter
+step      price    "Approve the price"  by: owner   wait: 1d?  review: human  role: says yes, or names another   # only a yes is needed; today "One or two days"
+step      offer    "Check and send it"  by: office  ct: 10m?  mark: "Offer is out"   # today 25m to write it from scratch
+step      think    "Think it over"  by: group   wait: ~10d
+step      remind   "Send a reminder"  by: timer   channel: email  role: only if no answer, before the date
+gate      reply    "What comes back?"
+end       won      "Offer signed"  status: done     role: mostly by email, then a normal booking   # "Email, mostly" / "a booking like any other"
+end       lost     "Group says no"  status: done     role: too expensive, or found something else
+step      hold     "End the hold"  by: timer   role: on the date in the offer   # "The hold should end by itself"
+end       freed    "Rooms free again"  status: aside    role: if they ring later, we look again   # "Then they ring the next day and we see if we still have it"
+
+# what they use
+knowledge head     "Price sheet"  role: weekend, nights, meals, been here before
+system    booking  "Booking system"
+
+# the way through
+ask starts check
+check reads booking    "free rooms"
+check -> draft         "rooms, dates"
+draft reads head       "usual price"
+draft -> price         "suggested price"
+price -> offer         "price"
+offer writes booking   "rooms blocked"
+offer -> think         "offer, with a date"
+think -> remind        "answer, or silence"
+remind -> reply        "their answer"
+reply -> won           "yes"       p: 31%?   # today 29%; a few of the silent ones answer
+reply -> lost          "no"        p: 21%
+reply -> hold          "nothing"   p: 48%?
+hold -> freed

@@ -1,0 +1,49 @@
+title: Get a lab result to the owner
+state: as-is
+volume: Vet practice, 3 vets. ~110 results a month   # "About a hundred and ten"
+unit: result
+source: call with the head nurse and a vet, 19 Nov 2026 (invented example)
+
+# who does the work. No at: here, they are drawn on their steps
+role      nurse   "Head nurse"               initials: N
+role      vet     "Vet"                      initials: V  holders: 3   # "There are three of us"
+
+# what happens, in order. The lab's own time comes before the start: "That's them, not us."
+trigger   lab     "Lab result comes in"  role: by email, on the lab's portal, or both
+step      print   "Print it for the vet"  by: nurse  ct: 4m   role: finds it and checks it is the right animal   # "Four minutes a go, with finding it and checking"
+gate      there   "Goes missing?"
+end       lost    "Lost under other papers"  status: dropped     role: some turn up days later   # "Now and then one turns up days later under other papers"
+step      read    "Read the result"  by: vet    wait: ~1d    ct: 5m   role: 1 in 4 owners ring first, worried   # "about a day, usually" / "Five minutes" / "About one in four have rung us first"
+gate      fine    "All fine?"
+step      explain "Ring and explain"  by: vet    wait: ~4h?   ct: 15m  role: at the end of the day   # "Fifteen minutes"; the wait is our guess from "at the end of the day, when surgery's finished"
+step      ring    "Ring with the good news"  by: nurse  wait: ~0.5d  ct: 6m   role: two tries on average   # "Half a day or so before somebody picks up" / "Six minutes, all in", read as both tries together
+end       told    "Good news told"  status: done
+end       known   "Result explained"  status: done
+
+# what they use, under the step that uses it
+store     results "Vets' trays"  role: on paper, one tray for each vet   # "there are three of us, so three trays. In theory."
+knowledge rule    "What counts as fine"  role: in each vet's head, not written down   # "It's in my head. The other two have their own heads."
+store     pile    "Pile by the phone"  role: printouts with the call noted on them   # "Left message", the time, initials; "Then it goes in a pile by the phone"
+
+# the way through
+lab starts print
+print writes results
+print -> there      "printout"
+there -> read       "no"    p: unknown   # nobody can say, see the next line
+there -> lost       "yes"   p: unknown   # "I couldn't tell you. We don't know how many."
+read reads rule
+read -> fine        "vet's note"
+fine -> ring        "fine, please phone"  p: ~70%   # "about seventy are fine and they're mine"; the vet writes "fine, please phone" on the top
+fine -> explain     "no"    p: ~30%      # "About thirty need one of the vets"
+ring writes pile
+ring -> told
+explain -> known
+
+# ask: Do results go missing from the vets' trays, or later from the pile by the phone?
+# ask: How long does a result sit in the email or on the portal before it is printed?
+# ask: What happens when an owner never picks up and never rings back?
+# ask: Is six minutes for both tries together, or for each one?
+# ask: When a worried owner rings first, how long does that call take?
+# ask: Do all three vets take about a day to read, and ring at the end of the day?
+
+# left out: the vaccine reminders (another process, first Monday of the month), and ringing the lab when its portal is down (nobody said how often)

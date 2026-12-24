@@ -1,0 +1,49 @@
+title: Quote a part from a drawing
+state: as-is
+# "Fourteen of us here"; "About sixty." a month
+volume: Precision turning shop, 14 people. ~60 requests a month
+unit: request
+source: call with the owner and the office assistant, 3 Nov 2026 (invented example)
+
+# Left off: planning which machine runs what ("a whiteboard and me shouting") is its own process.
+# Also left off: the office printer that cuts dimensions off some printouts.
+
+# who does the work. No at: here, they are drawn on their steps
+role      owner    "Owner"                initials: O
+role      office   "Office assistant"     initials: A
+external  supplier "Steel supplier"       initials: S
+
+# what happens, in order
+trigger   ask      "Drawing comes in"  role: by email, asking for a price                  # "They send a drawing. By email."
+step      save     "Save the drawing"  by: office    ct: 5m    role: folder with customer and date        # "That's five minutes"
+step      look     "Look at the drawing"  by: owner     wait: ~4d role: evenings; customers ring to ask      # "Usually about four days before he gets to it"; "people ring me to ask where their price is". Its work is in the 35 minutes below
+gate      special  "What kind of job?"
+step      steel    "Send the steel price"  by: supplier  wait: 2d  channel: email  role: asked with grade and bar size  # "Adds two days. On top."
+step      price    "Work out the price"  by: owner     ct: ~35m                                             # "Thirty-five minutes. Give or take.", looking and thinking together
+step      offer    "Type up the offer"  by: office    ct: 10m   channel: email  mark: Offer sent           # "attach, send. Ten minutes."
+gate      reply    "What comes back?"
+end       won      "Becomes an order"  status: done
+end       lost     "Customer says no"  status: done
+end       silent   "Nobody rings them"  status: dropped  role: they never answer                           # "I don't ring them. I keep meaning to."
+
+# what they use, under the step that uses it
+knowledge memory   "Owner's memory"  role: run times, 26 years, not written down     # "Twenty-six years." "It's not written down anywhere."
+store     emails   "Old emails"  role: searched by customer for the last price   # "I search by customer and scroll."
+
+# the way through
+ask starts save
+save -> look          "drawing"
+look -> special       "what it needs"
+special -> price      "normal steel"          p: ~75%   # the other 3 in 4
+special -> steel      "special steel"         p: ~25%   # "One in four, maybe."
+steel -> price        "steel price"
+price reads memory    "run time"
+price reads emails    "last price"
+price -> offer        "number on the printout"          # "I scribble it on the drawing printout and leave it on her keyboard."
+offer -> reply        "offer"
+reply -> won          "order"                 p: ~20%   # "about twelve become orders", of 60
+reply -> lost         "no, usually too slow"  p: ~25%   # "About fifteen write back and say no"; "too slow, already ordered"
+reply -> silent       "nothing"               p: ~55%   # the other 33 of 60: "Nothing. Never answer."
+
+# ask: do you mail the steel supplier only once you get to the drawing, so those wait about 6 days?
+# ask: how many drawings a month would you turn down on sight, and what gives them away?

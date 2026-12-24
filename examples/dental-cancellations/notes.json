@@ -1,0 +1,6 @@
+{ "main": {
+    "ring":   { "k": "head", "loop": "broken", "knows": "Who can come at short notice, and when to ring them", "lives": "Some on the pad, mostly in the receptionist's memory", "learns": "In August, with the desk covered, the pad alone was not enough to go on" },
+    "rebook": { "k": "written", "loop": "closed", "knows": "Who has taken a slot", "lives": "Booking system and the pad", "learns": "Their old note is crossed out, so they are not rung again" } },
+  "proposed": {
+    "ring":   { "k": "written", "loop": "partial", "knows": "Who can come at short notice, and when", "lives": "A shared list that a stand-in can use", "learns": "Replies show who tends to take a slot" },
+    "rebook": { "k": "written", "loop": "closed", "knows": "Who has taken a slot", "lives": "Booking system and the shared list", "learns": "Their old note comes off, so they are not asked again" } } }

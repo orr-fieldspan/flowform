@@ -1,0 +1,12 @@
+{
+  "main": {
+    "rules":  { "k": "head", "loop": "partial", "knows": "What each of the three grid operators wants. One wants the fuse box photo with the cover off", "lives": "With the coordinator, not written down as far as we heard", "learns": "What came back missing is remembered, not listed" },
+    "sheet":  { "k": "head", "loop": "broken", "knows": "Which stage every job is at", "lives": "One row a job in Excel, in colours only the coordinator can read", "learns": "Anyone else who picks up the phone has to ask" },
+    "permit": { "k": "external", "loop": "broken", "knows": "Whether something is missing, and when the answer will come", "lives": "With the grid operator", "learns": "No receipt and no date until the answer turns up" }
+  },
+  "proposed": {
+    "rules": { "k": "written", "loop": "closed", "knows": "What each of the three wants, starting with what the coordinator knows today", "lives": "One list per grid operator, read at the survey and at the papers", "learns": "Whatever came back as missing goes on the list" },
+    "sheet": { "k": "written", "loop": "closed", "knows": "The stage of every job in words, and the date it got there", "lives": "The same Excel file, with a stage picked from a list instead of a colour", "learns": "The dates show how long each stage really takes" },
+    "page":  { "k": "written", "loop": "partial", "knows": "The stage, the date, and how long this stage usually takes", "lives": "It reads the tracker. Each customer sees only their own job", "learns": "It is only as fresh as the tracker, and cannot say more than the grid operator tells you" }
+  }
+}

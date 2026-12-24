@@ -1,0 +1,28 @@
+# Does an agent still work well with the kit?
+
+`npm test` checks the scripts and the example maps. These four cases check what an agent makes of them: each one is a request with made-up
+material, and pass or fail questions about the result. Run them after a change to `skills/flowform/`.
+
+| Case | The request | What makes it hard |
+|---|---|---|
+| [driving-school](driving-school/prompt.md) | a call becomes today's map and a message | the owner says eight, the office counts four, and three rules exist on paper only |
+| [brewery-kegs](brewery-kegs/prompt.md) | a call becomes today's map and a message | times are told for a whole van, orders by the week, losses by the month |
+| [wedding-photos](wedding-photos/prompt.md) | a call becomes a map, a message and a page to show | minutes for one picture, two partners who disagree, things said in confidence |
+| [weekly-brief](weekly-brief/prompt.md) | the instructions of a team of AI agents become a map | five jobs behind one program, one of them switched off, and a log that says how often it goes wrong |
+
+[Claude Code](https://code.claude.com/docs/en/plugin-evals) runs them, from the folder of this repository:
+
+```
+claude plugin eval . --case driving-school --ablation none --scaffold --allow-tools Write Edit Bash --no-publish --max-cost-usd 10
+```
+
+- Each run is a whole session of an agent on your account. It costs money and can take most of an hour, so begin with one case.
+- Without `--ablation none`, the same request also runs without the kit, and the report shows the difference.
+- `--scaffold` puts the files of the case in place, and `Bash` lets the agent run the kit. On Linux that needs `bubblewrap` and `socat`.
+- Results land in `evals/results/`, which stays on your computer.
+
+**With another agent:** give it a folder with the content of `<case>/files/`, the skill, and the text of `prompt.md` below the second `---`. Then answer the
+questions in `<case>/graders/` yourself, or have an agent do it that has not seen the work.
+
+**A new case** needs `prompt.md`, `case.yaml`, `place-files.sh`, the material in `files/`, and one question for each file in `graders/`. Ask only what the
+material decides, say what passes and what fails, and invent everybody in it. `npm test` checks the form.

@@ -1,0 +1,55 @@
+title: Get a repair done
+state: proposed
+baseline: ./today.flow
+volume: Property manager, 300 flats. ~90 repairs a month
+unit: repair
+source: our proposal after the call of 3 Nov 2026 (invented example). Numbers marked est. are targets
+
+# who does the work
+role      coord      "Maintenance coordinator"  initials: MC
+external  tenant     "Tenant"                   initials: T
+external  landlord   "Landlord"                 initials: L
+external  contractor "Contractor"               initials: C
+agent     helper     "Repair intake"            goal: "the coordinator never has to ask twice"  limits: "no dates, no prices; emergencies to a person"
+system    auto       "Automatic message"        icon: bolt  mode: deterministic
+
+# what happens, in order: across the top, the landlord below
+trigger   report  "Tenant reports a repair"  role: "WhatsApp, email, phone; emergencies handled apart"
+step      ask     "Ask for details"  by: helper  role: "reads text and photo, asks what is missing"
+step      photo   "Send photo and details"  by: tenant  wait: 1d
+gate      cost    "Over £200?"
+step      write   "Email the landlord"  by: coord   channel: email  role: "what it is, photo, likely cost"
+step      approve "Approve the cost"  by: landlord  wait: ~3d  role: some need two reminders
+
+step      book    "Book a contractor"  by: coord   ct: ~18m?  role: reads the summary first   # 15m today, plus about 3m to read what the intake put together
+step      visit   "Visit and repair"  by: contractor  wait: ~6d  role: "tenants see the status; invoice follows"
+
+# second row: how it ends
+step      check   "Ask if it's fixed"  by: auto    wait: 1d?  channel: WhatsApp
+gate      again   "Still broken?"
+end       fixed   "Taken as fixed"  status: done   role: "tenant says so, or no reply"
+end       repeat  "Reopened with history"  status: aside  role: same repair, not a new one
+
+# what they use
+store     chat    "Work WhatsApp"  role: the real history    icon: chat
+knowledge memory  "Coordinator's memory"  role: where most repairs stand
+store     sheet   "Shared repair list"  role: every repair; tenants can look  icon: table
+
+# the way through
+report starts ask
+ask -> photo     "questions"
+ask writes chat
+ask writes sheet
+photo -> cost    "photo, details"
+cost -> write    "yes"  p: 33%
+cost -> book     "no"   p: 67%
+write -> approve "photo, likely cost"
+approve -> book  "yes"
+book reads memory
+book writes sheet
+book -> visit    "booking"
+visit back book  "nobody home"  p: 20%
+visit -> check   "repair done"
+check -> again   "tenant's answer"
+again -> fixed   "no"   p: unknown
+again -> repeat  "yes"  p: unknown

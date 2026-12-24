@@ -1,0 +1,12 @@
+{
+  "main": {
+    "ask": { "k": "head", "loop": "partial", "knows": "What each funder wants to read: numbers only, or a young person's story", "lives": "In the grants officer's memory", "learns": "The grants officer adjusts wording from experience; it is not written down" },
+    "gather": { "k": "head", "loop": "broken", "knows": "Who came and how the work went, sometimes months earlier", "lives": "With five project leads, largely from memory", "learns": "Each quarter is pieced together again" },
+    "sign": { "k": "head", "loop": "partial", "knows": "What was really done, and what could identify a child in a small town", "lives": "In the director's judgement", "learns": "Problems are caught at this read; no written rule was mentioned" }
+  },
+  "proposed": {
+    "gather": { "k": "written", "loop": "closed", "knows": "Who came on the night", "lives": "A register the leads tick at the time", "learns": "Builds up all quarter, so the director can see how things are going too" },
+    "draft": { "k": "written", "loop": "partial", "knows": "What this funder wants, the register totals, the leads' stories", "lives": "One page per funder, and the register", "learns": "Better only if each funder's questions are added to their page" },
+    "sign": { "k": "head", "loop": "partial", "knows": "What was really done, and what could identify a child", "lives": "In the director's judgement, as today", "learns": "No change: a person still reads and signs every report" }
+  }
+}

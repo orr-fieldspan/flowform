@@ -1,0 +1,48 @@
+title: Cancel a membership
+state: as-is
+volume: Gym, about 1,400 members. ~60 cancellations a month
+unit: cancellation
+source: call with the owner and the front desk lead, 3 Nov 2026 (invented example)
+# "Sixty-ish" a month. January is different and nobody gave a number for it
+
+# who does the work
+role      desk    "Front desk staff"       initials: D  role: whoever is on
+role      lead    "Front desk lead"        initials: L
+
+# what happens, in order
+trigger   ask     "Member asks to cancel"  role: by email, or at the desk
+step      take    "Take the request"  by: desk  role: "why is not asked, a freeze is rarely offered"   # "nobody actually asks them"; "we rarely do". A clear email is taken as it is
+gate      mind    "Changes their mind?"
+end       stays   "Member stays"  status: aside
+
+step      proc    "Process the cancellation"  by: lead  wait: until mon  ct: 7m  role: "leaving date counts from hand-in; some argue"   # "Mondays I go through the lot"; "seven minutes a head"
+step      stop    "Stop the payment"  by: lead  wait: ~26.5d?  role: by hand, when the 30 days' notice ends   # "thirty days' notice" from hand-in, less the days before Monday
+gate      charged "Charged once more?"
+end       gone    "Membership ends"  status: done
+step      refund  "Call and refund"  by: lead  ct: 15m  role: "when the member rings, upset"   # "the call and the refund together, fifteen minutes"
+end       refunded "Refunded, member gone"  status: done
+
+# what they use
+store     tray    "Tray and inbox"  icon: doc    role: paper forms, emails
+store     list    "Stop list by the till"  icon: doc    role: on paper, with dates
+system    booking "Booking system"  icon: laptop
+system    pay     "Payment system"  icon: cloud  role: not linked to booking
+
+# the way through
+ask starts take
+take writes tray    "form, or email"
+take -> mind        "form"
+mind -> proc        "no"          p: ~90%   # the rest of the sixty
+mind -> stays       "yes"         p: ~10%   # "perhaps six of the sixty"
+proc reads tray
+proc calls booking  "arrears?"
+proc writes list    "date"
+proc -> stop        "confirmed"              # "send them the email that says we've got it"
+stop reads list
+stop calls pay      "one by one"             # "stop each one by hand"
+stop -> charged     "stopped payment"
+charged -> gone     "no"          p: ~91%
+charged -> refund   "yes"         p: ~9%    # "about five of the sixty", of the 54 who leave; day off, or "mad at the desk"
+refund -> refunded
+
+# ask: when somebody changes their mind, is it before the Monday, or can it be any time in the 30 days?

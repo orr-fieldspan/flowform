@@ -1,0 +1,26 @@
+{
+  "main": {
+    "write":     { "k": "written", "loop": "partial",
+                   "knows": "The note is always right, no maker unless it is noted, never a price",
+                   "lives": "Its own page of instructions, in capitals where it once went wrong",
+                   "learns": "A remark repairs that one entry. The next lot starts from the same page" },
+    "read":      { "k": "head", "loop": "partial",
+                   "knows": "Which wood, which century, what a crack does to a price",
+                   "lives": "With the specialist, who is the first to see entry and photo together",
+                   "learns": "The reasons are counted for every sale, and nobody changes the instructions after it" },
+    "translate": { "k": "lost", "loop": "broken",
+                   "knows": "Whether the French and German are right",
+                   "lives": "Nobody knows. About five hundred texts a sale go out unread",
+                   "learns": "Only when a buyer rings, as one did in October" }
+  },
+  "proposed": {
+    "compare":   { "k": "written", "loop": "closed",
+                   "knows": "What goes wrong most: the wood, the century, damage left out",
+                   "lives": "The counts of the last three sales, turned into a list of what to look for",
+                   "learns": "Whatever the specialist still sends back goes on that list" },
+    "proofread": { "k": "written", "loop": "partial",
+                   "knows": "Dates, woods and sizes have to match in all three languages",
+                   "lives": "The English entry next to the French and the German",
+                   "learns": "A reader of French looks at twenty a sale, to see what it misses" }
+  }
+}

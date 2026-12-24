@@ -1,0 +1,58 @@
+title: Fix a breakdown and get paid
+state: as-is
+volume: Heating and plumbing firm, 6 engineers. ~130 breakdowns a month
+unit: breakdown
+source: call with the dispatcher and the owner, 19 Nov 2026 (invented example)
+
+# who does the work
+role      office    "Dispatcher"     initials: D
+role      eng       "Engineer"       initials: E  holders: 6   # "Six."
+role      owner     "Owner"          initials: O
+external  client    "Customer"       initials: C
+external  merchant  "Parts merchant" initials: M
+
+# what happens, in order
+trigger   ring     "Breakdown call"  role: boiler dead, leak
+step      book     "Book an engineer"  by: office                ct: ~6.5m      channel: phone   # "six or seven minutes"
+step      visit    "Visit and repair"  by: eng       wait: ~1d   ct: ~1h 15m   # "Next day, usually." / "About an hour and a quarter."
+gate      fixed    "Fixed first time?"
+step      order    "Order the part"  by: office                                               role: engineer rings it in
+step      deliver  "Deliver the part"  by: merchant  wait: ~2d                                  role: customer rings to ask   # "It's about two days coming" / "They hear from me because they ring me."
+step      again    "Go back and fit it"  by: eng                   ct: 45m   # "another three quarters of an hour"
+
+step      sheet    "Hand in job sheet"  by: eng       wait: ~5d                                  role: no sheet, no invoice   # "About five days after the work." covers sheet and invoice; "In the evening, or at the end of the week"
+step      invoice  "Make the invoice"  by: office                ct: 10m   # "Ten minutes."
+step      pay      "Pay the invoice"  by: client    wait: ~14d   # "Usually about two weeks."
+gate      late     "Needs chasing?"
+end       paid     "Job paid"  status: done
+step      chase    "Chase the payment"  by: owner
+
+# what they use, under the step that uses it
+knowledge head     "Dispatcher's memory"  role: who suits which job
+store     board    "Pad and wall board"  role: names and days  icon: table
+store     cabinet  "Filing cabinets"  role: three, all paper  icon: doc
+
+# the way through
+ring starts book
+book reads head        "who to send"
+book writes board      "job"
+book -> visit          "often just: no heating"
+visit -> fixed         "first try"
+fixed -> sheet         "yes"   p: 75%   # "Three times out of four."
+fixed -> order         "no"    p: 25%   # "the part's not on the van"
+order -> deliver       "order"
+deliver -> again       "part"
+again -> sheet         "heating works"
+sheet -> invoice       "paper"
+invoice writes cabinet
+invoice -> pay         "invoice"
+pay -> late            "payment"
+late -> paid           "no"    p: 90%   # the other nine in ten
+late -> chase          "yes"   p: 10%   # "One in ten needs chasing."
+chase -> paid
+
+# ask: the invoice goes about five days after the work. Is nearly all of that waiting for the job sheet to reach you?
+# ask: is it about two days from ordering to the engineer being back, or longer once you have fitted it in?
+# ask: how long does ordering a part and rebooking the visit take you?
+# ask: how often do customers ring while they wait for a part?
+# ask: does anyone never pay, even after chasing?

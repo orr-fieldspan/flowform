@@ -1,0 +1,65 @@
+title: Quote a shipment
+state: proposed
+baseline: ./today.flow
+volume: Freight forwarder, 8 people. ~160 rate requests a month
+unit: request
+source: our proposal after the call of 3 Nov 2026 (invented example). Numbers marked est. are targets
+
+# Three changes, everything else stays as it is today:
+# 1. Every quote sent goes on a list, and a fixed reminder asks twice if no answer comes. No AI needed.
+# 2. One agent writes the three carrier emails, another lists the answers side by side: two jobs, two limits. The pricing
+#    clerk picks and checks.
+#    It asks the carriers for every request, as today: "Prices move too much" to work from old rates.
+# 3. The sales lead is asked for the margin on day one, while the carriers work on their rate. The margin stays their decision.
+# Left alone for now: the missing details (four in every ten). Next in line once these three run.
+# Not on the map: setting it up, what it costs to run, and who looks after it.
+
+# who does the work
+role      clerk    "Pricing clerk"          initials: PC
+role      sales    "Sales lead"             initials: SL
+external  customer "Customer"               initials: C
+external  carriers "Three carriers"         initials: 3
+agent     asker    "Rate asker"             goal: "a rate from every carrier that answers"  limits: "writes to carriers only"
+agent     lister   "Rate comparer"          goal: "no surcharge overlooked"  limits: "never picks a rate, marks what is unclear"
+system    reminder "Quote reminder"         icon: clock
+
+# what happens, in order. First row: getting the rates
+trigger   ask      "Rate request comes in"  role: all by email
+step      read     "Read the request"  by: clerk     ct: 6m       role: says 'got it' the same day
+gate      full     "All there?"
+step      details  "Send what's missing"  by: customer  wait: 0.5d   role: asked for weight, ready date, pallets
+step      rates    "Ask three carriers"  by: asker     role: each wants it their own way
+step      answer   "Send their rate"  by: carriers  wait: ~1d    role: one of the three never does
+step      lineup   "Put rates side by side"  by: lister    role: every surcharge on its own line
+
+# second row: making the quote, and what comes of it
+step      margin   "Set the margin"  by: sales     wait: 2h?    role: asked on day one, with the carriers
+step      quote    "Build the quote"  by: clerk     ct: 10m?     role: checks each surcharge, picks the rate  review: human  mark: quote out
+step      chase    "Ask again, twice"  by: reminder  channel: email  mode: deterministic  role: only if no answer, day 2 and day 5   # a target. No wait: today's map does not count customers' thinking time either
+gate      reply    "Do they book?"
+end       won      "Shipment booked"  status: done     role: they write back, or ring
+end       lost     "Customer says no"  status: done     role: too dear, gone elsewhere, cancelled
+end       closed   "Closed after two tries"  status: aside    role: asked twice, still quiet
+
+# what they use
+knowledge memory   "Sales lead's head"  role: which customer gets which margin
+store     sent     "Open quotes list"  role: every quote, until it is closed
+
+# the way through
+ask starts read
+read -> full          "read request"
+full -> rates         "yes"           p: 60%
+full -> details       "no"            p: 40%
+details -> rates      "complete request"
+rates -> answer       "three emails"
+answer -> lineup      "two rates"
+lineup -> margin      "one table"
+margin reads memory
+margin -> quote       "margin"
+quote writes sent
+quote -> chase        "PDF by email"
+chase reads sent
+chase -> reply        "their answer"
+reply -> won          "yes"           p: 13%?     # today 11 in 100. A target of about 2 more from asking: nobody chases today, so nobody knows
+reply -> lost         "no"            p: ~30%     # "About thirty say no"
+reply -> closed       "no answer"     p: 57%?     # the rest

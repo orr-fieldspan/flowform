@@ -1,0 +1,8 @@
+{ "main": {
+   "pull":  { "k": "written", "loop": "broken",  "knows": "Which tool and date range each number comes from", "lives": "Five reporting tools and screenshots", "learns": "A date range has to be worked out again when a number looks wrong" },
+   "write": { "k": "head",    "loop": "broken",  "knows": "How to break bad news to each client", "lives": "Only in the account manager's head", "learns": "Opens are not tracked. A few clients send good questions; one asked for a shorter report" },
+   "check": { "k": "head",    "loop": "partial", "knows": "Right client, right logo, and a tone that fits the news", "lives": "With the managing director", "learns": "About one in five goes back with changes" } },
+ "proposed": {
+   "verify": { "k": "written", "loop": "partial", "knows": "Right client, right dates, and every tool came through", "lives": "The filled slide template", "learns": "Gaps are filled by hand before writing starts" },
+   "write":  { "k": "written", "loop": "partial", "knows": "How to break bad news to each client", "lives": "A short note per client, there during holidays", "learns": "The note is updated when a client reacts" },
+   "check":  { "k": "head",    "loop": "partial", "knows": "Right client, right logo, and a tone that fits the news", "lives": "With the managing director", "learns": "About one in five goes back with changes" } } }

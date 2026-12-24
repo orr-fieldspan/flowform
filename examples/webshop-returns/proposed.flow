@@ -1,0 +1,46 @@
+title: Handle a shoe return
+state: proposed
+baseline: ./today.flow
+volume: Shoe web shop, 4 people. ~210 returns a month
+unit: return
+source: our proposal after the call of 19 Nov 2026 (invented example). Numbers marked est. are targets
+
+# who does the work
+role      service  "Customer service"    initials: CS
+role      wh       "Warehouse"           initials: W
+role      founder  "Founder"             initials: F
+external  client   "Customer"            initials: C
+
+# what happens, in order
+trigger   mail     "Return email arrives"  role: won't fit, or not the colour they saw
+step      label    "Send return label"  by: service  wait: ~4h?  ct: ~5m  channel: email  role: same email offers another size instead
+step      box      "Send the box back"  by: client   wait: ~8d   role: told automatically when the box is in
+step      check    "Check the shoes"  by: wh       ct: 6m      role: after a wait on the shelf; good pairs go back
+gate      worn     "Worn or damaged?"
+step      refund   "Type in the refund"  by: service  wait: ~2d?  ct: 3m   role: by hand in the web shop, Tuesdays and Fridays
+end       paid     "Money returned"  status: done   role: or the other size sent instead
+step      argue    "Send photos and discuss"  by: service  ct: ~20m   role: with the wear guide; warehouse takes photos
+gate      clear    "Guide settles it?"
+step      decide   "Decide the case"  by: founder  role: only what the guide leaves open
+end       settled  "Case decided"  status: done
+
+# what they use
+store     clip     "Shared returns list" icon: table  role: each box logged as it arrives
+system    notify   "Status messages" icon: bolt  mode: deterministic  role: tells the customer the box is in
+knowledge feel     "Written wear guide"  role: photos of fine and of worn
+
+# the way through
+mail starts label
+label -> box         "label"
+box -> check         "box"
+check writes clip
+notify reads clip
+check -> worn        "checked shoes"
+worn -> refund       "no"    p: ~85%
+worn -> argue        "yes"   p: ~15%
+refund -> paid
+argue -> clear       "photos, emails"
+clear -> settled     "yes"   p: 30%?   # target, deliberately low: nobody has tried a written guide
+clear -> decide      "no"    p: 70%?
+decide reads feel
+decide -> settled

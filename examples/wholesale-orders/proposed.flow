@@ -1,0 +1,39 @@
+title: Get a chef's order onto the van
+state: proposed
+baseline: ./today.flow
+volume: Fresh produce wholesaler, 6 nights. ~420 orders a week
+unit: order
+source: our proposal after the call of 19 Nov 2026 (invented example). Numbers marked est. are targets
+
+# who does the work
+role      night   "Night manager"        initials: N
+role      lads    "Pickers and drivers"  initials: P
+role      office  "Office manager"       initials: O
+agent     drafter "Order drafter"        goal: "every message is an order the night manager can check"  limits: "flags doubts, never guesses a quantity"
+
+# what happens, in order: the night on the top row, the morning below
+trigger   ask     "Order comes in"  role: "all evening and night: message, voice note, call"
+step      draft   "Draft the order"  by: drafter
+step      type    "Check the draft"  by: night   wait: 4h?  ct: 1m?  review: human  role: swaps as today; still types live calls   # target: about half of today's ~2m
+step      pick    "Pick and load"  by: lads
+gate      right   "Order right?"
+end       good    "Order arrives right"  status: done
+step      fix     "Sort out the mistake"  by: office  ct: 25m  role: van goes back or a credit; owner, driver may help   # "Twenty-five minutes of somebody's morning each time"
+end       fixed   "Mistake put right"  status: done
+
+# what they use
+knowledge usual   "Written usuals"  role: a short list per customer
+system    orders  "Order system"  icon: table  role: its delivery notes feed the invoices
+system    notify  "Swap message"  icon: chat  mode: deterministic  role: tells the chef; no reply needed
+
+# the way through
+ask starts draft
+draft reads usual     "what they usually order"
+draft -> type         "draft"
+type writes orders    "order"
+type calls notify     "swaps"
+type -> pick          "delivery note"
+pick -> right         "delivered"
+right -> good         "yes"             p: ~93%   # as today, the other 14 of 15; no gain is assumed
+right -> fix          "no, chef rings"  p: ~7%    # as today: "One in fifteen"
+fix -> fixed

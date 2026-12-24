@@ -1,0 +1,12 @@
+{
+  "name": "flowform",
+  "owner": { "name": "Flowform" },
+  "metadata": { "description": "Process maps that people and AI agents can both read" },
+  "plugins": [
+    {
+      "name": "flowform",
+      "source": "./",
+      "description": "From a client call to a process map: how it works today, what to ask, what to change, and one page to show it on."
+    }
+  ]
+}

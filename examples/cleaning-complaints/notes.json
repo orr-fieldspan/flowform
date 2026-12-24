@@ -1,0 +1,10 @@
+{ "main": {
+    "find":   { "k": "written", "loop": "partial", "knows": "Who was on that building that evening", "lives": "Rota spreadsheet, apart from swaps not passed on", "learns": "A swap that is not passed on means a longer search" },
+    "visit":  { "k": "head", "loop": "broken", "knows": "What the site looks like about two days later", "lives": "Seen by the operations manager on the visit", "learns": "Often nothing is left to see, so it is one word against another" },
+    "credit": { "k": "head", "loop": "broken", "knows": "Long-standing clients who rarely complain get money off more readily", "lives": "Owner's memory", "learns": "The rule is not written down" }
+  },
+  "proposed": {
+    "photo":  { "k": "written", "loop": "partial", "knows": "What the problem looked like, soon after the complaint", "lives": "Photo on WhatsApp", "learns": "Shows whether a visit is needed" },
+    "sorted": { "k": "written", "loop": "partial", "knows": "That the re-clean is done and the client can be told", "lives": "The done photo and the message sent", "learns": "A missing photo means no message, so someone still needs to watch for it" }
+  }
+}

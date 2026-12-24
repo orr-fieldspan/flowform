@@ -1,0 +1,13 @@
+{
+  "main": {
+    "read":    { "k": "head", "loop": "broken", "knows": "What counts as fine for this animal: the lab's normal range, its age, and what the number was last time", "lives": "In each vet's head. It is not written down for the others", "learns": "One vet's judgement does not reach the other two" },
+    "ring":    { "k": "written", "loop": "broken", "knows": "When the owner was rung, and that a message was left", "lives": "Scribbled on the printout, which goes on a pile by the phone", "learns": "The note stays on that one sheet of paper" },
+    "explain": { "k": "head", "loop": "broken", "knows": "What the result means for this animal, such as a change of tablets", "lives": "With the vet who makes the call", "learns": "The paper does not always show that the call was made" }
+  },
+  "proposed": {
+    "there":   { "k": "written", "loop": "closed", "knows": "Which results on the list no vet has read yet", "lives": "The results list", "learns": "A result stays in the evening reminder until it is read" },
+    "read":    { "k": "head", "loop": "partial", "knows": "What counts as fine for this animal", "lives": "The vet still decides, as today", "learns": "Each decision stays on the list, where the other vets can see it" },
+    "send":    { "k": "written", "loop": "partial", "knows": "The animal's name, that the result is fine, and the next visit", "lives": "One fixed text that the practice writes once", "learns": "A text that does not arrive goes to the head nurse, who rings" },
+    "ring":    { "k": "written", "loop": "closed", "knows": "Which owners the text did not reach", "lives": "The results list, in place of the pile by the phone", "learns": "Each call is marked on the list, where everyone can see it" }
+  }
+}
