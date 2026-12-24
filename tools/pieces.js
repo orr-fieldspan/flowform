@@ -164,19 +164,29 @@ function resource(k, m, load = 2, cap = 4) {
   return s + (m ? `<circle cx="${n1(-W / 2 + 9)}" cy="-2" r="12.5" fill="#fff" stroke="${C.ink[3]}" stroke-width=".8"/>${emblem(k, m, n1(-W / 2 + 9), -2, 15, '#ffffff')}` : '');
 }
 
-// ---- what travels along the lines: a sheet of paper, or a cardboard box when the work is goods ----
+// a cardboard box, for things that wait in a queue or a pool
 const parcel = (k, x, y, a = 11, h = 12) => k.solid(diamond(a, 1.6), x, y, h, C.kraft, { hi: .88, lo: .7, line: .5 }) + `<path d="M${n1(x - a / 2)},${n1(y - h - a * Q / 2)}L${n1(x + a / 2)},${n1(y - h + a * Q / 2)}v${n1(h * .42)}" fill="none" stroke="#fffaf0" stroke-width="${n1(a * .24)}"/>`;
-const GOODS = /\b(order|parcel|package|box|shipment|deliver|return|pallet|crate|item|product|part|repair|device|meal|garment|sample)/i;
 // a small sheet with less on it than the large one, and edges that show on white as well as on a dark floor
 const slip = (k, band, paper, ink, edge) => { const W = 24, H = 30, cut = 7.4, q = 2.6, o = `M${q},0H${W - cut}L${W},${cut}V${H - q}a${q},${q} 0 0 1 ${-q},${q}H${q}a${q},${q} 0 0 1 ${-q},${-q}V${q}a${q},${q} 0 0 1 ${q},${-q}Z`; return plate(k, W, H, 3.6, q, edge, () => `<path d="${o}" fill="${paper}"/><path d="M0,8.6H${W}V${cut}L${W - cut},0H${q}a${q},${q} 0 0 0 ${-q},${q}Z" fill="${band}"/><path d="M4.4,13.6H19.6M4.4,18.4H19.6M4.4,23.2H13.4" stroke="${ink}" stroke-opacity=".42" stroke-width="1.7" stroke-linecap="round"/><path d="${o}" fill="none" stroke="${ink}" stroke-width=".9"/>`, cut); };
-// drawn around its middle, so that it rides on the line and leaves the words above and below alone
-const token = (k, unit) => (GOODS.test(unit || '') ? `<g transform="translate(0,6)">${k.shade(0, 0, 11)}${parcel(k, 0, 0, 13, 13)}</g>` : `<g transform="translate(0,14)">${k.foot(1, -1, 11)}${slip(k, '#3a46dc', '#ffffff', '#56607f', ['#3f4763', '#6d7694', '#8891ad', '#a7b0c9', '#cfd5e4'])}</g>`);
+// The work itself: a form with one line for every step of the usual way. Each step fills in the next one, in its own colour, so the
+// card shows how far the work has come and who has had it. fills: the colours so far; all: how many lines there are. Its foot is at
+// the origin.
+function card(k, fills, all) {
+  const n = Math.max(1, fills.length, Math.min(24, all)), cols = n > 12 ? 3 : n > 6 ? 2 : 1, rows = Math.max(4, Math.ceil(n / cols)), W = 29, H = 38, cut = cols > 1 ? 5.5 : 8, q = 2.8, x0 = 4, y0 = cols > 1 ? 7 : 5, w = W - 2 * x0, h = H - y0 - 4.5, step = h / rows, bar = Math.min(4.6, step * .68), cell = (w - (cols - 1) * 2) / cols;
+  const o = `M${q},0H${W - cut}L${W},${cut}V${H - q}a${q},${q} 0 0 1 ${-q},${q}H${q}a${q},${q} 0 0 1 ${-q},${-q}V${q}a${q},${q} 0 0 1 ${q},${-q}Z`;
+  const line = i => { const c = Math.floor(i / rows), r = i % rows, x = x0 + c * (cell + 2), y = y0 + r * step, long = cols < 2 && y < cut + 1 ? cell - Math.max(0, cut - y) - .5 : cell; return `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(long)}" height="${n1(bar)}" rx="${n1(bar / 2)}" fill="${fills[i] || '#d5dae6'}"/>`; };
+  return k.foot(1, -1, 13) + plate(k, W, H, 4, q, ['#3f4763', '#6d7694', '#8891ad', '#a7b0c9', '#cfd5e4'], () => `<path d="${o}" fill="#ffffff"/><path d="M${W - cut},0V${cut - 1.6}a1.6,1.6 0 0 0 1.6,1.6H${W}Z" fill="#c9d0e0"/>${Array.from({ length: n }, (_, i) => line(i)).join('')}<path d="${o}" fill="none" stroke="#56607f" stroke-width=".9"/>`, cut);
+}
+// Work that waits stands in a row, one card behind the other: n of them around the origin, across the page or along it.
+const PITCH = [8, 7];
+const cards = (k, fills, all, n, flat, x, y, size = 1) => Array.from({ length: n }, (_, i) => { const at = flat ? (n - 1) / 2 - i : i - (n - 1) / 2; return k.stamp(`card${fills}/${all}`, () => card(k, fills, all), x + (flat ? at * PITCH[0] * size : 0), y + (flat ? 0 : at * PITCH[1] * size), size); }).join('');
+// data on its way to or from a store, drawn around its middle
 const record = k => `<g transform="translate(0,8) scale(.58)">${k.foot(1, -1, 11)}${slip(k, '#985d06', '#ffedc4', '#985d06', ['#6d4205', '#985d06', '#c98a1e', '#e2ad4f', '#ffe3a8'])}</g>`;
 // Once it is over the same thing lies flat, with a mark in the colour of its outcome, and those that ended alike lie on one pile:
 // the piles of a map are as high as its shares are large.
 const FLAT = 2.1, OVER = { done: 'ok', dropped: 'risk', aside: 'aside' };
-const flat = (k, unit, status) => { const c = C[Object.hasOwn(OVER, status || '') ? OVER[status] : 'ok'][2], goods = GOODS.test(unit || ''); return k.solid(diamond(10.5, 1.2), 0, 0, FLAT - .2, goods ? C.kraft : ['#7c86a4', '#a7b0c9', '#c7cede', '#e3e7f0', '#ffffff'], goods ? { hi: .88, lo: .7, line: .4 } : { hi: 1, lo: .92, line: .3 }) + `<path d="M-5.4,-1.5l5,-2.9M-2,.5l5,-2.9" stroke="${c}" stroke-width="1.5" stroke-linecap="round" fill="none"/>`; };
-const pile = (k, n, unit, status) => k.shade(0, 0, 9, .8) + Array.from({ length: n }, (_, i) => k.stamp(`flat${status}`, () => flat(k, unit, status), 0, -i * FLAT)).join('');
+const flat = (k, status) => { const c = C[Object.hasOwn(OVER, status || '') ? OVER[status] : 'ok'][2]; return k.solid(diamond(10.5, 1.2), 0, 0, FLAT - .2, ['#7c86a4', '#a7b0c9', '#c7cede', '#e3e7f0', '#ffffff'], { hi: 1, lo: .92, line: .3 }) + `<path d="M-5.4,-1.5l5,-2.9M-2,.5l5,-2.9" stroke="${c}" stroke-width="1.5" stroke-linecap="round" fill="none"/>`; };
+const pile = (k, n, status) => k.shade(0, 0, 9, .8) + Array.from({ length: n }, (_, i) => k.stamp(`flat${status}`, () => flat(k, status), 0, -i * FLAT)).join('');
 const queue = k => k.shade(0, 4, 40, .8, .7) + k.solid(block(100, 34, 17), 0, 3, 8, C.outside, { hi: .8, lo: .66 }) + `<path d="${S.outline(block(88, 22, 11), 0, -5)}" fill="${C.outside[1]}" fill-opacity=".4"/>` + [-30, 0, 30].map(x => parcel(k, x, -4)).join('');
 const pool = k => k.shade(0, 3, 40, .8) + k.solid(block(92, 62, 16), 0, 0, 8, C.outside, { hi: .84, lo: .7 }) + `<path d="${S.outline(block(80, 50, 11), 0, -8)}" fill="${C.outside[1]}" fill-opacity=".34"/>` + [[-8, -19], [22, -16], [-26, -9], [4, -5], [28, -2], [-12, 3]].map(([x, y]) => parcel(k, x, y - 4, 9.5, 10)).join('');
 
@@ -234,4 +244,4 @@ function piece(k, kind, m, a = {}) {
     default: return step(k);
   }
 }
-module.exports = { piece, emblem, coin, legible, parcel, token, record, flat, pile, FLAT, setsOff, C, IC };
+module.exports = { piece, emblem, coin, legible, parcel, card, cards, PITCH, record, flat, pile, FLAT, setsOff, C, IC };

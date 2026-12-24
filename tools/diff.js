@@ -20,12 +20,12 @@ function diff(a, b) {
     // the new value stands on the map, so it is the old one that is missing
     if (['holders', 'times', 'parallel', 'people', 'batch'].includes(k)) return `was ${p === 'none' ? 1 : p}${k === 'holders' ? '' : ` ${WORD[k]}`}`;
     if (k === 'runtime') return x == null ? 'now on ' + say(k, y) : `ran on ${p}`;
+    if (k === 'role') return x == null ? '' : `was "${p.length > 40 ? p.slice(0, 38).replace(/\W*\w*$/, '') + '…' : p}"`;
     if (x == null) return ['ct', 'wait', 'p', 'rework', 'cost'].includes(k) ? 'new number' : `new ${WORD[k] || k}`;
     if (['ct', 'p', 'model', 'cost'].includes(k)) return `was ${p}`;
     if (k === 'wait') return y == null ? `no longer waits ${p}` : `waited ${p}`;
     if (k === 'rework') return `was ${p} redone`;
     if (k === 'by') return `was done by ${p}`;
-    if (k === 'role' && p.length < 34) return `was "${p}"`;
     return `${y == null ? 'no more' : 'other'} ${WORD[k] || k}`;
   };
   const FIRST = ['ct', 'wait', 'p', 'by', 'runtime', 'model'], differ = (x, y) => [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(k => x[k] !== y[k]).sort((p, q) => FIRST.indexOf(q) - FIRST.indexOf(p));
@@ -49,7 +49,7 @@ function diff(a, b) {
     const same = o.a.by === n.a.by, p = same && an[n.a.by] && bn[n.a.by], u = sight(o, an, fa, same), v = sight(n, bn, fb, same), keys = differ(u, v).filter(k => same || !TAKEN.includes(k) || x[k] !== y[k]);
     if (p && !seen.has(p.id) && an[p.id].name !== p.name) short.push(`${p.name} was called "${an[p.id].name}"`);
     for (const k of keys) short.push(brief(k, u[k], v[k]));
-    if (short.length) { S[key] = 'changed'; S['d:' + n.id] = short.slice(0, 2).join(', '); }
+    if (short.length) { S[key] = 'changed'; S['d:' + n.id] = short.filter(Boolean).slice(0, 2).join(', '); }
   }
   for (const n of a.nodes) if (!bn[n.id]) { U.nodes.push(n); S['n:' + n.id] = 'removed'; changes.push(['−', what(n), 'n:' + n.id]); }
 
@@ -72,6 +72,9 @@ function marks(A, B) {
   for (const p of B.paths) for (const [id, x] of rows(p)) { const o = was[id]; if (!o) out[id] = 'added'; else if (o.doer !== x.doer || Math.abs(o.ct / o.times - x.ct / x.times) > .01 || Math.abs(o.wait / o.turns - x.wait / x.turns) > .01) out[id] = 'changed'; }
   return out;
 }
-// The rows of a way, each with a name of its own. An arrow can have two: the work of its sender, and that of its receiver.
-const rows = p => { const seen = {}; return p.steps.map(x => { const id = x.key || x.to, n = (seen[id] = (seen[id] || 0) + 1); return [n > 1 ? `${id}#${n}` : id, x]; }); };
-module.exports = { diff, marks, rows };
+// Where the work of a row happens: at the beginning of an arrow that has a time of its own, or at the end
+const spot = x => (x.link && x.ct && x.link.a.ct && x.link.type !== 'runs' ? x.from : x.to);
+// The rows of a way, each with a name of its own. A step is the same whichever arrow leads to it. For everybody else it is the arrow
+// that tells what they do, and one arrow can have two rows: the work of its sender, and that of its receiver.
+const rows = p => { const seen = {}; return p.steps.map(x => { const at = spot(x), id = x.kind === 'step' || x.doer !== at ? at : x.key || x.to, n = (seen[id] = (seen[id] || 0) + 1); return [n > 1 ? `${id}#${n}` : id, x]; }); };
+module.exports = { diff, marks, rows, spot };

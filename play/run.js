@@ -4,10 +4,10 @@ function createRun(app) {
   const { S, stage, Story } = app, say = Story.time, box = $('#player'), over = $('#over'), DOC = '<svg viewBox="0 0 24 24"><path d="M14 4H7v16h10V7zM14 4v3h3M10 12h4M10 15.5h4"/></svg>';
   let now = null; const stop = () => { if (now) now.stop(); };
 
-  // The way of one version as places where the work stays and moves between them. A move sets off when its sender is done, or, when
+  // The way of one version as places where the work stays and moves between them. A conductor never has it, so it is no such place. A move sets off when its sender is done, or, when
   // some runs do something else in between, as late as it arrives.
   function plan(lv, name, c, ink) {
-    const to = app.moved(), all = Story.journey(lv, lv.R.main, { opened: S.opened }).map(s => (s.opens ? { ...s, start: s.arrive, leave: s.arrive } : s)), moves = [];
+    const to = app.moved(), all = Story.journey(lv, lv.R.main, { opened: S.opened }).filter(s => !s.leads || s.opens).map(s => (s.opens ? { ...s, start: s.arrive, leave: s.arrive } : s)), moves = [];
     // whoever leaves a step with an open map leaves from the last place in it
     const from = (id, i) => { let k = i - 1; while (k >= 0 && all[k].id !== id) k--; if (k >= 0 && all[k].opens) while (k + 1 < i && all[k + 1].id.startsWith(id + '/')) k++; return Math.max(k, 0); };
     all.forEach((s, i) => { if (!i) return; if (!s.meets.length) return moves.push({ key: null, a: i - 1, b: i, at: s.arrive }); for (const m of s.meets) { const a = from(m.from, i); moves.push({ key: to[m.key] || m.key, a, b: i, at: s.meets.length > 1 ? Math.min(all[a].leave, s.arrive) : s.arrive }); } });
@@ -24,7 +24,7 @@ function createRun(app) {
     const row = $$('.race>div', box), dial = row.map(e => [$('b', e), $('s i', e)]), ease = t => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2); let raf = 0, live = true, paused = false, clock = 0, last = 0, beat = null, done = false;
     // where the work of a place lies: beside the step while it waits, next to whoever works on it, and under an open map nowhere
     const home = (s, how = 'work') => (s.opens ? null : stage.hand(s.id, how, s.kind === 'gate')) || s.pos || stage.spot(s.id);
-    const along = (m, r, f) => { const p = m.key && stage.path(m.key), a = home(r.all[m.a]), b = home(r.all[m.b]); if (p) { const q = p.getPointAtLength(p.getTotalLength() * f); return [q.x, q.y]; } return a && b ? [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f] : b || a; };
+    const along = (m, r, f) => { const p = m.key && stage.path(m.key), a = home(r.all[m.a]), b = home(r.all[m.b]); if (p) return p.at(p.length * f); return a && b ? [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f] : b || a; };
     const put = (e, i, pos, label, wait) => {
       if (!pos) { if (e.style.visibility !== 'hidden') e.style.visibility = 'hidden'; return; } const W = stage.view().w, l = $('span', e), x = pos[0] * stage.cam.k + stage.cam.x + (i ? 9 : -9), y = pos[1] * stage.cam.k + stage.cam.y;
       e.style.visibility = ''; e.style.transform = `translate(${x}px,${y}px)`; if (l.textContent !== label) { l.textContent = label; e.half = l.offsetWidth / 2 + 6; } e.classList.toggle('wait', !!wait); const h = e.half || 0; l.style.setProperty('--nudge', Math.round(x < h ? h - x : x > W - h ? W - h - x : 0) + 'px');

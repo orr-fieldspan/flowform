@@ -1,24 +1,24 @@
 // The selected step or line: first a card to read, then a form to change it. Adding, removing and going deeper live here too.
 function createForm(app) {
-  const { S, stage, N, T, P, Time, Story } = app, { ends } = app, { linkKey, KINDS, VERBS, FLOW, AGENTS, facts: factsOf } = P, { studio } = FF('solid'), { piece, coin, setsOff } = FF('pieces'), { face, crew, actor, REVIEW } = FF('nodes'), { read, brief } = FF('read'), say = Story.time;
+  const { S, stage, N, T, P, Time, Story } = app, { ends } = app, { linkKey, KINDS, VERBS, FLOW, AGENTS, facts: factsOf } = P, { studio, contrast } = FF('solid'), { coin } = FF('pieces'), { figure, crew, hue, REVIEW } = FF('nodes'), { read, brief } = FF('read'), say = Story.time;
   const KIND = { person: 'Person', role: 'Role or team', agent: 'AI agent', model: 'AI model', supervisor: 'AI supervisor', system: 'Software', store: 'Data store', knowledge: 'Knowledge', external: 'Outside party', item: 'Work item', resource: 'Resource', queue: 'Queue', pool: 'Pool of cases', trigger: 'What starts it', step: 'Step', gate: 'Decision', end: 'End' };
   const SAY = { '->': 'hands work to', starts: 'starts', runs: 'runs', calls: 'uses', assigns: 'gives work to', asks: 'asks', escalates: 'escalates to', reads: 'reads', writes: 'writes to', back: 'sends back to', waits: 'waits for', pays: 'pays', checks: 'checks' }, VERB = Object.fromEntries(Object.entries(VERBS).filter(([v]) => v !== 'hands').map(([v, t]) => [t, v]));
   const WAS = { added: 'new', removed: 'gone', changed: 'changed' }, FREE = ['trigger', 'gate', 'end'], isFlow = l => FLOW.includes(l.type);
   const el = $('#p-item'); let no = 0;
 
   // a small picture of a participant, from the same pieces as the map; `who` is its entry in crew(): the hat it wears
-  const DY = { gate: 38, end: 24, trigger: 10, model: -4 };
   function art(n, who) {
-    try {
-      const k = studio(`art${++no}`), x = { name: '', ...n, id: 'x', a: { ...n.a, drill: undefined, by: undefined, ...(n.kind === 'trigger' && { sign: setsOff({ name: '', ...n }) }) } }, svg = piece(k, x.kind, face(x, who), x.a), [l, t, r, b] = actor(x, { by: {}, known: { x: {} }, status: {}, opt: {}, hub: null, share: () => null, z: 1 }).piece;
-      return `<svg class="gl" viewBox="${l - 8} ${t - 8} ${r - l + 16} ${b - t + 18}" aria-hidden="true"><g transform="translate(0,${DY[x.kind] ?? 3})">${svg}</g>${k.defs()}</svg>`;
-    } catch { return ''; }
+    try { const k = studio(`art${++no}`), { box: [l, t, r, b], draw } = figure({ name: '', ...n }, who), svg = draw(k); return `<svg class="gl" viewBox="${l - 8} ${t - 8} ${r - l + 16} ${b - t + 18}" aria-hidden="true">${svg}${k.defs()}</svg>`; } catch { return ''; }
   }
-  const worn = new WeakMap(), crewOf = lv => { if (!worn.has(lv)) worn.set(lv, crew(lv.g, (lv.g.nodes.find(n => n.a.orchestrator === 'true') || {}).id || (lv.g.links.find(l => l.type === 'runs') || {}).from)); return worn.get(lv); };
+  const worn = new WeakMap(), crewOf = lv => { if (!worn.has(lv)) worn.set(lv, crew(lv.g, FF('path').conductors(lv.g))); return worn.get(lv); };
   // whoever has the work at a place of the map: for a step, the one who does it
-  function portrait(path, gone) {
-    const w = (gone ? null : app.locate(path)) || app.locate(path, app.M.A) || app.locate(path, app.M.B); if (!w) return ''; const { n, lv } = w; return art((n.kind === 'step' && lv.g.nodes.find(x => x.id === n.a.by)) || n, crewOf(lv)[n.id]);
+  function doer(path, gone) {
+    const w = (gone ? null : app.locate(path)) || app.locate(path, app.M.A) || app.locate(path, app.M.B); if (!w) return null; const { n, lv } = w; return [(n.kind === 'step' && lv.g.nodes.find(x => x.id === n.a.by)) || n, crewOf(lv)[n.id]];
   }
+  const portrait = (path, gone) => { const w = doer(path, gone); return w ? art(...w) : ''; };
+  // the colour of a stop, as on the map, and its number there
+  const tint = path => { const w = doer(path); return !w || w[0].kind === 'step' ? '#4a5062' : hue(...w); };
+  const bead = s => { const c = s.no && tint(s.id); return c ? `<i class="nr" style="--c:${c};--t:${contrast(c, '#ffffff') > 2.9 ? '#fff' : '#16171d'}">${esc(s.no)}</i>` : ''; };
   // the coin of what runs an agent, or of the model it thinks with
   function badge(name, id) {
     for (const lv of app.levels(app.side())) for (const c of Object.values(crewOf(lv))) for (const q of [c.runs, c.model]) if (q && (q.name === name || (id && q.id === id)) && q.mark) { const k = studio(`art${++no}`), svg = coin(k, q.mark, 0, 0, 13); return `<svg class="coin" viewBox="-14 -14 29 30" aria-hidden="true">${svg}${k.defs()}</svg>`; } return '';
@@ -227,5 +227,5 @@ function createForm(app) {
   // everything one agent has to know, ready to paste where it runs
   function hand({ n, lv }) { const id = n.kind === 'step' ? n.a.by : n.id; app.copy(brief(read(lv), id).text, 'Brief copied. Give it to the agent'); }
 
-  return { inspect, palette, begin, art, portrait, badge, KIND, WAS };
+  return { inspect, palette, begin, art, portrait, badge, bead, tint, KIND, WAS };
 }

@@ -1,12 +1,13 @@
 // The map on screen: drag, pinch and fly, and glide from one picture to the next. It knows pictures and places, not .flow.
-// A scene is { w, h, box, boxes, frames, layers, loops }: up to three pictures drawn on the same places, called before, both and
+// A scene is { w, h, z, box, boxes, frames, layers, loops }: up to three pictures drawn on the same places, called before, both and
 // after. mix 0 shows before, .5 shows both with the changes marked, 1 shows after. A scene with one layer ignores mix.
+// z: how much larger the cards on the road are drawn, for a phone.
 
 // Runs in the worker, and on the page when there is no worker. `keep` is an object that lives as long as the caller.
 function pictures(FF, q, keep) {
   if (keep.doc !== q.doc) { keep.doc = q.doc; keep.cells = {}; }
   const N = FF('nest'), load = m => N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors: [] });
-  const opt = { bare: true, minW: 0, theme: 'page', portrait: q.portrait, legendW: q.legendW, memory: keep.cells }, opened = new Set(q.opened), out = { layers: {}, boxes: {}, loops: {}, box: {} };
+  const opt = { bare: true, minW: 0, theme: 'page', portrait: q.portrait, legendW: q.legendW, memory: keep.cells }, opened = new Set(q.opened), out = { layers: {}, boxes: {}, loops: {}, box: {}, z: q.portrait ? 1.2 : 1 };
   const B = load(q.now), A = q.was && load(q.was), D = A && N.compare(A, B), U = D && N.open(D, opened, opt);
   for (const name of q.want) {
     const r = N.draw({ before: A, both: D, after: B }[name], { ...opt, opened, like: U, motion: name === 'both' ? false : undefined, uid: { before: 'a', both: 'b', after: 'c' }[name] + q.id + '_' }), p = r.report;
@@ -61,7 +62,7 @@ function createStage(root, on = {}) {
   // what is really drawn, without the empty margins
   function measure(svg) {
     const r = [1e9, 1e9, -1e9, -1e9];
-    for (const e of svg.querySelectorAll('.ff-node,.ff-link,.ff-words,.ff-frame,.ff-loose')) { let b; try { b = e.getBBox(); } catch { continue; } if (!b.width && !b.height) continue; r[0] = Math.min(r[0], b.x); r[1] = Math.min(r[1], b.y); r[2] = Math.max(r[2], b.x + b.width); r[3] = Math.max(r[3], b.y + b.height); }
+    for (const e of svg.querySelectorAll('.ff-node,.ff-link,.ff-words,.ff-frame,.ff-minus,.ff-loose')) { let b; try { b = e.getBBox(); } catch { continue; } if (!b.width && !b.height) continue; r[0] = Math.min(r[0], b.x); r[1] = Math.min(r[1], b.y); r[2] = Math.max(r[2], b.x + b.width); r[3] = Math.max(r[3], b.y + b.height); }
     return r[0] < r[2] ? r : [0, 0, scene.w, scene.h];
   }
   function bounds() {
@@ -110,11 +111,21 @@ function createStage(root, on = {}) {
     // a map can come from anyone: what the renderer lets through is still checked here
     for (const e of svg.querySelectorAll('script,foreignObject,iframe,a')) e.remove();
     for (const e of svg.querySelectorAll('*')) for (const a of [...e.attributes]) if (/^on/i.test(a.name)) e.removeAttribute(a.name);
-    for (const e of svg.children) if (!e.matches('defs,title,desc,style,.anim,.ff-node,.ff-tile,.ff-link,.ff-frame') && !e.querySelector('.ff-words')) e.classList.add('ff-loose'); // zones and their names
-    // the tile somebody stands on lies below the lines, in a group of its own, and moves along
-    const tiles = pick(svg, '.ff-tile'); for (const [id, e] of pick(svg, '.ff-node')) e.tile = tiles.get(id);
+    for (const e of svg.children) if (!e.matches('defs,title,desc,style,.anim,.ff-node,.ff-tile,.ff-link,.ff-shared,.ff-frame,.ff-minus') && !e.querySelector('.ff-words')) e.classList.add('ff-loose'); // stages, zones and shadows
+    // the tile somebody stands on lies below the lines, in a group of its own, and moves along; so does the name of an opened map
+    for (const [a, b] of [['.ff-node', '.ff-tile'], ['.ff-frame', '.ff-minus']]) { const more = pick(svg, b); for (const [id, e] of pick(svg, a)) e.tile = more.get(id); }
+    // the middle of every line, once, however many layers it is drawn in. Past a conductor several arrows are one stretch of the road
+    const ways = svg.ways = {}, same = {}; svg.kin = {};
+    for (const e of svg.querySelectorAll('.ff-link')) { const p = e.querySelector('path'), k = e.dataset.key; if (!p) continue; const d = p.getAttribute('d'), w = ways[k] ??= { parts: [], half: 0 }; if (!w.parts.some(q => q.getAttribute('d') === d)) w.parts.push(p); for (const x of e.querySelectorAll('[stroke-width]')) w.half = Math.max(w.half, Math.min(24, x.getAttribute('stroke-width')) / 2); (same[d] ??= new Set()).add(k); }
+    for (const l of Object.values(same)) for (const k of l) svg.kin[k] = [...new Set([...(svg.kin[k] || []), ...l])];
     for (const a of ['width', 'height', 'role']) svg.removeAttribute(a);
     svg.setAttribute('aria-hidden', 'true'); svg.classList.add('pic', 'pic-' + name); wrap.append(svg); out[name] = svg;
+  }
+  // A line from end to end, as something to move along. One that takes a detour past a tool is drawn as two.
+  function path(key) {
+    const w = els && lead(els).ways[key]; if (!w) return null; if (w.joined) return w.joined; const P = w.parts.map(p => ({ p, n: p.getTotalLength() })), end = (q, f) => q.p.getPointAtLength(q.n * f), off = (a, b) => { const p = end(a, 1), q = end(b, 0); return Math.hypot(p.x - q.x, p.y - q.y); };
+    if (P.length === 2 && off(P[1], P[0]) < off(P[0], P[1])) P.reverse(); const all = P.reduce((s, q) => s + q.n, 0);
+    return (w.joined = { length: all, at: s => { let i = 0; while (i < P.length - 1 && s > P[i].n) s -= P[i++].n; const q = P[i].p.getPointAtLength(s); return [q.x, q.y]; } });
   }
   // layers that were still being drawn when the scene came up
   function extend(more) {
@@ -153,7 +164,7 @@ function createStage(root, on = {}) {
   const leadName = (l = els) => (t < .25 && l.before ? 'before' : t > .75 && l.after ? 'after' : l.both ? 'both' : l.after ? 'after' : 'before'), lead = l => l[leadName(l)];
   const go = (e, frames, o) => { if (e.tile) go(e.tile, frames, o); const a = e.animate(frames, { fill: 'backwards', easing: 'cubic-bezier(.22,.8,.24,1)', ...o }); gone.push(a); return a; };
   const about = (e, p) => { for (const x of [e, e.tile]) if (x) x.style.transformOrigin = `${p[0]}px ${p[1]}px`; };
-  const LINES = '.ff-link,.ff-words,.ff-loose', IN = [{ opacity: 0 }, {}];
+  const LINES = '.ff-link,.ff-shared,.ff-words,.ff-loose', IN = [{ opacity: 0 }, {}];
   // the first picture arrives in the order of the run
   function enter(svg) {
     const rank = e => { const b = scene.box[e.dataset.id]; return b ? b.glyph[1] + b.cx * .4 : 0; }, nodes = [...svg.querySelectorAll('.ff-node')].sort((a, b) => rank(a) - rank(b)), gap = Math.min(45, 500 / nodes.length);
@@ -207,9 +218,10 @@ function createStage(root, on = {}) {
   function mark(m) {
     if (m) marks = { nodes: [], links: [], ...m }; if (!els) return; const inn = marks.within, near = new Set(marks.near || []);
     for (const n in els) {
-      const s = els[n]; s.classList.toggle('dim', !!marks.dim || !!inn);
-      for (const e of s.querySelectorAll('.ff-node,.ff-tile,.ff-frame')) { const id = e.dataset.id; e.classList.toggle('on', marks.nodes.includes(id)); e.classList.toggle('lit', marks.nodes.includes(id) || near.has(id) || (!!inn && (id === inn || id.startsWith(inn + '/')))); }
-      for (const e of s.querySelectorAll('.ff-link,.ff-words')) { const k = e.dataset.key, on = marks.links.includes(k); e.classList.toggle('on', on); e.classList.toggle('lit', on || (!!inn && k.split('|').some((x, i) => i !== 1 && x.startsWith(inn + '/')))); }
+      const s = els[n], here = new Set(marks.links.flatMap(k => s.kin[k] || [k])), lit = k => here.has(k) || (!!inn && k.split('|').some((x, i) => i !== 1 && x.startsWith(inn + '/'))); s.classList.toggle('dim', !!marks.dim || !!inn);
+      for (const e of s.querySelectorAll('.ff-node,.ff-tile,.ff-frame,.ff-minus')) { const id = e.dataset.id; e.classList.toggle('on', marks.nodes.includes(id)); e.classList.toggle('lit', marks.nodes.includes(id) || near.has(id) || (!!inn && (id === inn || id.startsWith(inn + '/')))); }
+      for (const e of s.querySelectorAll('.ff-link,.ff-words')) { const k = e.dataset.key; e.classList.toggle('on', here.has(k)); e.classList.toggle('lit', lit(k)); }
+      for (const e of s.querySelectorAll('.ff-shared')) e.classList.toggle('lit', e.dataset.keys.split(' ').some(lit));
     }
   }
 
@@ -224,7 +236,7 @@ function createStage(root, on = {}) {
     if (node) return { type: 'node', id: node[1] };
     const reach = (touch ? 18 : 9) / k; let link = null;
     for (const e of svg.querySelectorAll('.ff-words')) { const b = e.getBBox(); if (b.width && x > b.x - 4 && x < b.x + b.width + 4 && y > b.y - 4 && y < b.y + b.height + 4) return { type: 'link', key: e.dataset.key }; }
-    for (const e of svg.querySelectorAll('.ff-link')) { const p = e.querySelector('path'), n = p.getTotalLength(), b = p.getBBox(); if (x < b.x - reach || x > b.x + b.width + reach || y < b.y - reach || y > b.y + b.height + reach) continue; for (let s = 0; s <= n; s += 9) { const q = p.getPointAtLength(s), d = Math.hypot(q.x - x, q.y - y); if (d < reach && (!link || d < link.d)) link = { d, type: 'link', key: e.dataset.key }; } }
+    for (const key in svg.ways) { const { parts, half } = svg.ways[key], far = Math.max(reach, half); for (const p of parts) { const b = p.getBBox(); if (x < b.x - far || x > b.x + b.width + far || y < b.y - far || y > b.y + b.height + far) continue; for (let s = 0, n = p.getTotalLength(); s <= n; s += 9) { const q = p.getPointAtLength(s), d = Math.hypot(q.x - x, q.y - y); if (d < far && (!link || d < link.d - .01)) link = { d, type: 'link', key }; } } }
     if (link) return link;
     const f = scene.frames.filter(f => x > f.x0 && x < f.x1 && y > f.y0 && y < f.y1).sort((a, b) => b.id.length - a.id.length)[0]; return f ? { type: 'frame', id: f.id } : { type: 'none' };
   }
@@ -276,7 +288,7 @@ function createStage(root, on = {}) {
   };
   return {
     show, extend, mix, rollTo, fit, gather, reveal, mark, by, pan, insets, follow, glide, view, cam, under, world,
-    path: key => (els && lead(els).querySelector(`.ff-link[data-key="${CSS.escape(key)}"] path`)) || null, spot: id => scene && at(scene, id),
+    path, spot: id => scene && at(scene, id),
     // where the work lies while it waits for a step (rest) and while somebody has it (work); beside a sign that has no tile
     hand: (id, how = 'work', left) => { const b = scene && scene.box[id]; return b ? b[how] || [left ? b.glyph[0] - 8 : b.glyph[2] + 8, (b.glyph[1] + b.glyph[3]) / 2 + 4] : scene && at(scene, id); },
     // is all that is drawn in sight?

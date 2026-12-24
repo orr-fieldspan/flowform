@@ -1,6 +1,6 @@
 // "Follow one bill": one piece of work goes through the map from start to end, and the map goes along. At every stop a card says
-// who has it, how long it lies and takes, and what it has become. On the map it is a sheet of paper that gets a line in the
-// colour of everybody who worked on it.
+// who has it, how long it lies and takes, and what it has become. On the map it is the same sheet of paper that stands on the road:
+// it gets a line in the colour of everybody who has done something to it.
 function createTrip(app) {
   const { S, stage, Story } = app, { linkKey } = app.P, say = Story.time, card = $('#trip'), over = $('#over'), ease = t => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2), unit = () => app.M.B.g.unit || 'run';
   let T = null, run = 0, turns = [];
@@ -23,13 +23,14 @@ function createTrip(app) {
   }
 
   // ---- the sheet of paper ----
-  const spot = (s, how) => (s.opens ? null : stage.hand(s.id, how, s.kind === 'gate')), along = (key, f) => { const p = stage.path(key); if (!p) return null; const q = p.getPointAtLength(p.getTotalLength() * f); return [q.x, q.y]; };
-  const lines = () => { const l = T.list.slice(0, T.i + (T.done ? 1 : 0)).filter(s => s.ct || s.kind === 'step').map(s => tone(s.by)).slice(-7), gap = l.length > 4 ? 3.6 : 4.8; return l.map((c, i) => `<path d="M7.500 ${(9.5 + i * gap).toFixed(1)}h${i % 3 === 1 ? 9 : 13}" style="stroke:${c}"/>`).join(''); };
+  const spot = (s, how) => (s.opens ? null : stage.hand(s.id, how, s.kind === 'gate')), along = (key, f) => { const p = stage.path(key); return p && p.at(p.length * f); };
+  // every numbered stop is a line on it, once
+  const filled = l => [...new Set(l.filter(s => s.no && !s.opens).map(s => s.id))].map(app.form.tint), paper = () => { const k = FF('solid').studio('go'), svg = FF('pieces').card(k, filled(T.list.slice(0, T.i + (T.done ? 1 : 0))), filled(T.list).length); return `<svg viewBox="-19 -43 40 52">${svg}${k.defs()}</svg>`; };
   function sheet(label, { wait = false } = {}) {
-    if (!over.firstChild || !over.firstChild.matches('.sheet')) over.innerHTML = '<div class="token sheet"><i><svg viewBox="0 0 28 36"><path class="p" d="M4.500 1.500h13l6 6V32a2.500 2.500 0 0 1-2.500 2.500H6.500A2.500 2.500 0 0 1 4 32V2z"/><path class="f" d="M17.500 1.500V7.500h6"/><g></g></svg></i><span></span></div>';
-    const e = over.firstChild, g = $('g', e), html = lines(); if (g.innerHTML !== html && g.dataset.html !== html) { g.innerHTML = html; g.dataset.html = html; } const l = $('span', e); if (l.textContent !== label) { l.textContent = label; T.half = l.offsetWidth / 2 + 6; } e.classList.toggle('wait', wait); place();
+    if (!over.firstChild || !over.firstChild.matches('.sheet')) over.innerHTML = '<div class="token sheet"><i></i><span></span></div>';
+    const e = over.firstChild, html = paper(); if (T.paper !== html || !$('i', e).firstChild) $('i', e).innerHTML = T.paper = html; const l = $('span', e); if (l.textContent !== label) { l.textContent = label; T.half = l.offsetWidth / 2 + 6; } e.classList.toggle('wait', wait); place();
   }
-  function place() { const e = T && T.pos && over.firstChild; if (!e) return; const { cam } = stage, W = stage.view().w, x = T.pos[0] * cam.k + cam.x, y = T.pos[1] * cam.k + cam.y; e.style.transform = `translate(${x}px,${y}px)`; $('span', e).style.setProperty('--nudge', Math.round(x < T.half ? T.half - x : x > W - T.half ? W - T.half - x : 0) + 'px'); }
+  function place() { const e = T && T.pos && over.firstChild; if (!e) return; const { cam } = stage, W = stage.view().w, x = T.pos[0] * cam.k + cam.x, y = T.pos[1] * cam.k + cam.y; e.style.transform = `translate(${x}px,${y}px)`; e.style.setProperty('--z', Math.max(.8, Math.min(1.3, cam.k * (stage.scene ? stage.scene.z : 1) / 1.1)).toFixed(3)); $('span', e).style.setProperty('--nudge', Math.round(x < T.half ? T.half - x : x > W - T.half ? W - T.half - x : 0) + 'px'); }
 
   // ---- one stop after the other ----
   // f(0..1) while ms go by: it stands still while the trip is paused and ends when something newer has begun
@@ -41,22 +42,22 @@ function createTrip(app) {
   const clock = (m, exact = true) => { T.at = m; const e = $('.clk', card), t = m < .5 / 60 ? '' : exact || m < 1 ? say(m) : m < 120 ? say(Math.floor(m)) : m < 2880 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} days`; if (e && e.textContent !== t) e.textContent = t; }, phase = p => { card.dataset.on = p; };
   // everything it has passed stays lit, the rest of the map steps back
   function light(uses = 99) {
-    const past = T.list.slice(0, T.i + 1), s = past[T.i], used = s.uses.slice(0, uses);
-    stage.mark({ nodes: [s.id], near: [...past.map(p => p.id), ...used.map(u => u.to), ...s.side.map(x => x.id), ...s.back.map(b => b.to)], links: [...past.flatMap(p => [...p.via.map(v => v.key), ...p.lines.meets]), ...s.lines.uses.slice(0, uses), ...s.lines.back, ...s.lines.side, ...s.lines.ways], dim: true });
+    const past = T.list.slice(0, T.i + 1), s = past[T.i], used = s.uses.slice(0, uses), staff = (s.leads || []).map(x => x.id);
+    stage.mark({ nodes: [s.id], near: [...past.map(p => p.id), ...staff, ...used.map(u => u.to), ...s.side.map(x => x.id), ...s.back.map(b => b.to)], links: [...past.flatMap(p => [...p.via.map(v => v.key), ...p.lines.meets]), ...s.lines.uses.slice(0, uses), ...s.lines.back, ...s.lines.side, ...s.lines.ways], dim: true });
   }
   const words = () => (card.innerText || '').split(/\s+/).length;
   async function go(k, { jump = false } = {}) {
     const t = T; if (!t || k < 0 || k >= t.list.length) return; const me = ++run, s = t.list[k], on = !jump && k === t.i + 1 && t.pos, born = performance.now(); t.i = k; t.done = false; draw(); phase('way'); light(0); app.flow.now(s.id);
     // the map stands still when all of it can be read at once; else it comes along at one size
-    stage.reveal(stage.gather([s.id, ...(on && s.from ? [s.from] : []), ...s.uses.map(u => u.to)], .8), { ms: calm() ? 0 : 850, near: .8, far: 1.05, force: !stage.allIn || stage.cam.k < .7 });
-    const from = t.pos, goal = spot(s, s.wait ? 'rest' : 'work'), glide = (a, b, ms) => act(ms, p => { const e = ease(p); t.pos = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; place(); }, me);
+    stage.reveal(stage.gather([s.id, ...(on && s.from ? [s.from] : []), ...(s.leads || []).map(x => x.id), ...s.uses.map(u => u.to)], .8), { ms: calm() ? 0 : 850, near: .8, far: 1.05, force: !stage.allIn || stage.cam.k < .7 });
+    const from = t.pos, aloof = s.leads && !s.opens, goal = aloof ? null : spot(s, s.wait ? 'rest' : 'work'), glide = (a, b, ms) => act(ms, p => { const e = ease(p); t.pos = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; place(); }, me);
     if (on) {
-      sheet(iso(s.work)); for (const v of s.via) { const a = along(v.key, 0); if (!a) continue; if (Math.hypot(a[0] - t.pos[0], a[1] - t.pos[1]) > 4 && !(await glide(t.pos, a, 200))) return; const n = stage.path(v.key).getTotalLength() * stage.cam.k; if (!(await act(Math.max(480, Math.min(1150, 260 + n * 2.6)), p => { t.pos = along(v.key, ease(p)) || t.pos; place(); }, me))) return; }
+      sheet(aloof ? '' : iso(s.work)); for (const v of aloof ? [] : s.via) { const a = along(v.key, 0); if (!a) continue; if (Math.hypot(a[0] - t.pos[0], a[1] - t.pos[1]) > 4 && !(await glide(t.pos, a, 200))) return; const n = stage.path(v.key).length * stage.cam.k; if (!(await act(Math.max(480, Math.min(1150, 260 + n * 2.6)), p => { t.pos = along(v.key, ease(p)) || t.pos; place(); }, me))) return; }
       clock(s.arrive); if (goal && !(await glide(t.pos, goal, 240))) return;
-    } else { clock(s.arrive); t.pos = goal || (s.via.length && along(s.via[s.via.length - 1].key, 1)) || from; sheet(''); if (from && t.pos && !(await glide(from, t.pos, 320))) return; }
+    } else { clock(s.arrive); t.pos = goal || (s.via.length && along(s.via[s.via.length - 1].key, aloof ? 0 : 1)) || from; sheet(''); if (from && t.pos && !(await glide(from, t.pos, 320))) return; }
     if (me !== run) return; light(0);
     if (s.wait) { phase('wait'); sheet(`waits ${say(s.wait)}`, { wait: true }); if (!(await act(950, p => clock(s.arrive + (s.start - s.arrive) * p, p === 1), me))) return; }
-    if (s.wait && spot(s)) { sheet(''); if (!(await glide(t.pos, spot(s), 320))) return; }
+    if (s.wait && spot(s) && !aloof) { sheet(''); if (!(await glide(t.pos, spot(s), 320))) return; }
     if (s.ct || s.uses.length) { phase('work'); sheet(''); let lit = 0; if (!(await act(620 + 260 * Math.min(5, s.uses.length), p => { clock(s.start + (s.leave - s.start) * p, p === 1); over.firstChild.style.setProperty('--p', p); const n = Math.ceil(p * s.uses.length); if (n !== lit) light(lit = n); }, me))) return; }
     t.done = true; phase('out'); light(); clock(s.leave); over.firstChild.style.setProperty('--p', 0); sheet('');
     // time to read, then on to the next one; the button fills up meanwhile
@@ -75,7 +76,7 @@ function createTrip(app) {
     const sort = !i && way().end && way().share != null && way().share < .995 ? `This one ends with ${iso(way().end.name)}, as ${Story.often(way().share)} do` : '';
     const others = end && s.kind === 'end' ? app.side().R.paths.filter(w => w.end && w.end.id !== s.id.split('/').pop() && w.share !== 0) : [], h = M.h, faster = end && two && h.A.now && h.B.now && h.A.now !== h.B.now && way() === app.side().R.main;
     card.innerHTML = `<div class="at"><ol aria-hidden="true">${list.map((_, k) => `<li${k <= i ? ' class="on"' : ''}></li>`).join('')}</ol><span class="sr">Stop ${i + 1} of ${n}.</span><b class="clk" title="Since the start"></b><button type="button" class="ib" data-f="stop" aria-label="Close" title="Close">${icon('close')}</button></div>
-      <div class="said"${T.first ? '' : ' aria-live="polite"'}><div class="who">${app.form.portrait(s.id)}<div>${s.aside ? '<em>Meanwhile</em>' : ''}<h2 dir="auto">${s.mark ? mark(s.mark) : ''}<span>${esc(s.name)}</span></h2>${sub ? `<p>${sub}</p>` : ''}${was ? `<p class="was" dir="auto">Before: ${esc(was)}</p>` : ''}</div></div>
+      <div class="said"${T.first ? '' : ' aria-live="polite"'}><div class="who"><span class="face">${app.form.portrait(s.id)}${app.form.bead(s)}</span><div>${s.aside ? '<em>Meanwhile</em>' : ''}<h2 dir="auto">${s.mark ? mark(s.mark) : ''}<span>${esc(s.name)}</span></h2>${sub ? `<p>${sub}</p>` : ''}${was ? `<p class="was" dir="auto">Before: ${esc(was)}</p>` : ''}</div></div>
         ${end && s.leave ? `<p class="huge${faster && (h.A.now + h.B.now).length > 14 ? ' long' : ''}">${faster ? `<s>${esc(h.A.now)}</s>${icon('arrow')}<span>${esc(h.B.now)}</span>` : `<span>${say(s.leave)}</span>`}</p><p class="muted">${faster && h.B.gain ? esc(h.B.gain) : `from start to end${way().total - way().wait > .01 && way().wait ? `, ${say(way().total - way().wait)} of it work` : ''}`}</p>` : took ? `<ul class="took">${took}</ul>` : ''}
         ${sort ? `<p class="more" dir="auto">${esc(sort)}</p>` : ''}
         ${turnsInto ? `<p class="into"><span dir="auto">${esc(s.work)}</span>${icon('arrow')}<b dir="auto">${esc(s.gives)}</b></p>` : ''}

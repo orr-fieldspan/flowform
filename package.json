@@ -5,6 +5,7 @@
   "license": "Apache-2.0",
   "bin": { "flowform": "tools/cli.js" },
   "scripts": {
+    "play": "node tools/cli.js play",
     "validate": "node tools/validate.js examples/*.yaml",
     "unit": "node tools/test.js && node tools/test-check.js && node tools/test-spec.js && node tools/test-play.js",
     "check": "node tools/cli.js check examples/*.flow examples/*/*.flow",
@@ -13,5 +14,5 @@
     "test": "npm run unit && npm run validate && npm run check && mkdir -p out && npm run render && npm run diff"
   },
   "devDependencies": { "ajv": "8.17.1", "ajv-formats": "3.0.1", "js-yaml": "4.1.0" },
-  "files": ["SPEC.md", "schema/", "tools/", "templates/", "docs/"]
+  "files": ["SPEC.md", "schema/", "tools/", "play/", "examples/", "templates/", "docs/"]
 }

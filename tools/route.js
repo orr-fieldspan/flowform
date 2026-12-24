@@ -1,6 +1,6 @@
 // Lines and the words on them. Lines run square on a 12 px lattice, like tracks: they keep clear of every piece, prefer
-// few bends, cross each other only when the way round is much longer, and never share a track. The lesser ways out of one
-// gate are the exception: they leave it as one trunk and part further on.
+// few bends, cross each other only when the way round is much longer, and never share a track. The road is the exception. Ways that
+// leave one gate together begin as one and part further on, and ways that meet at a step run into one before they get there.
 // Rectangles are [x0, y0, x1, y1]. A node is { hit: [rectangles], ports: [{ x, y, dx, dy, cost }] }; (dx, dy) points outwards.
 const U = 12, NEAR = 11, OUT = NEAR + .01, STEP = 10, BEND = 46, CROSS = 140, SHARE = 520, WALL = 900;
 const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
@@ -20,19 +20,20 @@ function heap() {
 }
 
 // ---- corner points -> a path ----
-// A corner is a quarter circle lying on the floor, like the corners of the tiles, so it is Q times as high as it is wide.
+// A corner is a quarter circle lying on the floor, like the corners of the tiles, so it is Q times as high as it is wide. r and q say
+// so for one path; seen straight from above, q is 1.
 const R = 17, Q = .577;
-const bends = (c, i) => { // how far before and after point i its corner reaches
+const bends = (c, i, R, Q) => { // how far before and after point i its corner reaches
   const a = c[i - 1], b = c[i], z = c[i + 1]; if (!a || !z) return [0, 0, 0];
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), M = Math.hypot(z[0] - b[0], z[1] - b[1]), flat = a[1] === b[1], f = Math.min(1, L / 2 / (flat ? R : R * Q), M / 2 / (flat ? R * Q : R));
   return [f * (flat ? R : R * Q), f * (flat ? R * Q : R), f];
 };
 // cut: how much shorter the path ends than its last point; gaps: [segment, from, to], pieces left out where something passes over
-function trail(c, { cut = 0, gaps = [] } = {}) {
+function trail(c, { cut = 0, gaps = [], r: R = 17, q: Q = .577 } = {}) {
   const at = (a, b, t) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return `${n1(a[0] + (b[0] - a[0]) * t / L)},${n1(a[1] + (b[1] - a[1]) * t / L)}`; };
   let d = `M${n1(c[0][0])},${n1(c[0][1])}`;
   for (let i = 1; i < c.length; i++) {
-    const a = c[i - 1], b = c[i], z = c[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), [p, q, f] = bends(c, i);
+    const a = c[i - 1], b = c[i], z = c[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), [p, q, f] = bends(c, i, R, Q);
     for (const g of gaps.filter(g => g[0] === i - 1).sort((x, y) => x[1] - y[1])) d += `L${at(a, b, g[1])}M${at(a, b, g[2])}`;
     if (!z) return d + `L${at(a, b, Math.max(0, L - cut))}`;
     const turn = (b[0] - a[0]) * (z[1] - b[1]) - (b[1] - a[1]) * (z[0] - b[0]);
@@ -41,20 +42,22 @@ function trail(c, { cut = 0, gaps = [] } = {}) {
   return d;
 }
 // the same with what others need to know about it: straight parts with their lengths, whole length, both ends
-function finish(raw) {
+function finish(raw, r = R) {
   const c = raw.filter((p, i, q) => !i || i === q.length - 1 || !((q[i - 1][0] === p[0] && p[0] === q[i + 1][0]) || (q[i - 1][1] === p[1] && p[1] === q[i + 1][1])));
   const seg = c.slice(1).map((b, i) => [...c[i], ...b, Math.hypot(b[0] - c[i][0], b[1] - c[i][1])]);
   // a round corner is shorter than a square one
-  const len = seg.reduce((s, g) => s + g[4], 0) - c.reduce((s, p, i) => { const [x, y] = bends(c, i); return s + (x + y - Math.PI / 4 * (3 * (x + y) - Math.sqrt((3 * x + y) * (x + 3 * y)))); }, 0);
-  return { d: trail(c), pts: c, seg, len, s: c[0], e: c[c.length - 1], from: c[c.length - 2] };
+  const len = seg.reduce((s, g) => s + g[4], 0) - c.reduce((s, p, i) => { const [x, y] = bends(c, i, r, Q); return s + (x + y - Math.PI / 4 * (3 * (x + y) - Math.sqrt((3 * x + y) * (x + 3 * y)))); }, 0);
+  return { d: trail(c, { r }), pts: c, seg, len, s: c[0], e: c[c.length - 1], from: c[c.length - 2] };
 }
 
-// soft: rectangles worth avoiding, with an optional weight; closed: [{ b, has(id) }], areas for lines that start or end inside only
-function routeAll(links, nodes, frame, soft = [], closed = []) {
+// links: [{ from, to, rank, road, trunk, join }]. Ways with the same `trunk` begin as one, and those with the same `join` end as one.
+// soft: rectangles worth avoiding, with an optional weight; closed: [{ b, has(id) }], areas for lines that start or end inside only.
+// The road is laid first. settle(routes) then says what stands on it, as rectangles that all other lines keep away from.
+function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
   const X0 = Math.floor(frame[0] / U) * U, Y0 = Math.floor(frame[1] / U) * U, W = Math.ceil((frame[2] - X0) / U) + 1, H = Math.ceil((frame[3] - Y0) / U) + 1, N = W * H;
-  const wall = new Uint8Array(N), tax = new Uint16Array(N), hor = new Uint8Array(N), ver = new Uint8Array(N);
+  const wall = new Uint8Array(N), tax = new Uint16Array(N), tight = new Uint8Array(N), hor = new Uint8Array(N), ver = new Uint8Array(N);
   const paint = (b, m, f) => { for (let y = Math.max(0, Math.ceil((b[1] - m - Y0) / U)); y <= Math.min(H - 1, Math.floor((b[3] + m - Y0) / U)); y++) for (let x = Math.max(0, Math.ceil((b[0] - m - X0) / U)); x <= Math.min(W - 1, Math.floor((b[2] + m - X0) / U)); x++) f(y * W + x); };
-  for (const id in nodes) for (const b of nodes[id].hit) { paint(b, NEAR, i => { wall[i] = 1; }); paint(b, 23, i => { tax[i] = Math.max(tax[i], 4); }); }
+  for (const id in nodes) for (const b of nodes[id].hit) { paint(b, NEAR, i => { wall[i] = 1; }); paint(b, 23, i => { tax[i] = Math.max(tax[i], 4); }); paint(b, 26, i => { tight[i] = 30; }); } // tight: a road would touch it
   for (const b of soft) paint(b, b[4] ? 0 : 3, i => { tax[i] += b[4] || 70; });
   for (let x = 0; x < W; x++) for (const y of [0, H - 1]) tax[y * W + x] += 8;
   for (let y = 0; y < H; y++) for (const x of [0, W - 1]) tax[y * W + x] += 8;
@@ -67,146 +70,179 @@ function routeAll(links, nodes, frame, soft = [], closed = []) {
     for (let i = 0; i < 4 && x >= 0 && y >= 0 && x < W && y < H && wall[y * W + x]; i++) { x += p.dx; y += p.dy; } // a port in the foot of a sign
     return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x;
   };
-  const D = (dx, dy) => (dx > 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3);
+  const D = (dx, dy) => (dx > 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3), way = e => (e === 1 ? 0 : e === W ? 1 : e === -1 ? 2 : 3), busy = (id, k) => (used.get(key(id, k)) ? 300 : 0);
 
   // entering an area that is none of its business costs a line as much as a long way round
   const shut = (l, v) => { for (const c of closed) if (!c.has(l.from) && !c.has(l.to)) paint(c.b, 0, i => { tax[i] += v; }); };
-  // Where a line may leave the trunk: any cell of a line that already goes out of the same gate, far enough from both its ends.
+  // Where a line may leave the trunk: any cell of a line that already goes out of the same place, far enough from both its ends.
   // What the way up to there costs does not depend on who else is on the floor.
   // Leaving after the trunk has turned is possible, but then nobody sees where the first way out begins.
   const FORK = 4, SEED = 1000, stem = (r, at) => { const c = r.cells, o = r.skip || 0; let i = o + 1; while (i < at && c[i + 1] - c[i] === c[o + 1] - c[o]) i++; return at * 3 + (i < at ? 130 : 0); };
-  function search(l, kin) { shut(l, 60); try { return find(l, kin); } finally { shut(l, -60); } }
-  function find(l, kin = []) {
-    const A = nodes[l.from].ports, B = nodes[l.to].ports, goal = new Map(); let gx0 = 1e9, gy0 = 1e9, gx1 = -1, gy1 = -1, best = null;
-    B.forEach((p, k) => { const c = cell(p); if (c < 0) return; if (!goal.has(c)) goal.set(c, []); goal.get(c).push([D(-p.dx, -p.dy), (p.cost || 0) + (p.in || 0) + (used.get(key(l.to, k)) ? 300 : 0), k]); const x = c % W, y = (c / W) | 0; gx0 = Math.min(gx0, x); gx1 = Math.max(gx1, x); gy0 = Math.min(gy0, y); gy1 = Math.max(gy1, y); });
+  // Where it may run into one that goes to the same place: behind whatever stands on that one, which needs some room
+  const STAND = 8, tail = (r, at) => (r.cells.length - 1 - at) * 3 + 20;
+  function search(l, kin, ahead) { shut(l, 60); try { return find(l, kin, ahead); } finally { shut(l, -60); } }
+  function find(l, kin, ahead) {
+    const A = nodes[l.from].ports, B = nodes[l.to].ports, goal = new Map(), meet = new Map(); let gx0 = 1e9, gy0 = 1e9, gx1 = -1, gy1 = -1, best = null;
+    const aim = c => { const x = c % W, y = (c / W) | 0; gx0 = Math.min(gx0, x); gx1 = Math.max(gx1, x); gy0 = Math.min(gy0, y); gy1 = Math.max(gy1, y); };
+    B.forEach((p, k) => { const c = cell(p); if (c < 0) return; if (!goal.has(c)) goal.set(c, []); goal.get(c).push([D(-p.dx, -p.dy), (p.cost || 0) + (p.in || 0) + busy(l.to, k), k]); aim(c); });
+    for (const r of ahead) for (let at = (r.skip || 0) + STAND; at < (r.stop ?? r.cells.length) - 1; at++) { const c = r.cells[at]; if (!meet.has(c)) meet.set(c, { r, at, q: way(r.cells[at + 1] - c) }); aim(c); }
     const h = i => { const x = i % W, y = (i / W) | 0; return STEP * ((x < gx0 ? gx0 - x : x > gx1 ? x - gx1 : 0) + (y < gy0 ? gy0 - y : y > gy1 ? y - gy1 : 0)); };
     now++; open.clear();
-    A.forEach((p, k) => { const c = cell(p); if (c < 0) return; const s = c * 4 + D(p.dx, p.dy), g = (p.cost || 0) + (p.out || 0) + (used.get(key(l.from, k)) ? 300 : 0) + (wall[c] ? 200 : 0); if (age[s] === now && G[s] <= g) return; age[s] = now; G[s] = g; from[s] = -1 - k; open.push(g + h(c), s); });
-    const seeds = []; for (const r of kin) for (let at = (r.skip || 0) + FORK; at < r.cells.length - 4; at++) {
-      const c = r.cells[at], e = c - r.cells[at - 1], s = c * 4 + (e === 1 ? 0 : e === W ? 1 : e === -1 ? 2 : 3), g = stem(r, at);
+    A.forEach((p, k) => { const c = cell(p); if (c < 0) return; const s = c * 4 + D(p.dx, p.dy), g = (p.cost || 0) + (p.out || 0) + busy(l.from, k) + (wall[c] ? 200 : 0); if (age[s] === now && G[s] <= g) return; age[s] = now; G[s] = g; from[s] = -1 - k; open.push(g + h(c), s); });
+    const seeds = []; for (const r of kin) for (let at = (r.skip || 0) + FORK; at < (r.stop ?? r.cells.length) - 4; at++) {
+      const c = r.cells[at], s = c * 4 + way(c - r.cells[at - 1]), g = stem(r, at);
       if (age[s] === now && G[s] <= g) continue; age[s] = now; G[s] = g; from[s] = -SEED - seeds.length; seeds.push({ r, at }); open.push(g + h(c), s);
     }
     while (open.size) {
       if (best && open.peek() >= best.g) break;
       const s = open.pop(), c = s >> 2, d = s & 3, g = G[s], x = c % W, y = (c / W) | 0;
-      const t = goal.get(c);
+      const t = goal.get(c), m = meet.get(c);
       if (t) for (const [into, cost, k] of t) { if (into === ((d + 2) & 3)) continue; const v = g + cost + (into === d ? 0 : BEND + 30); if (!best || v < best.g) best = { g: v, s, k }; }
+      if (m && (m.q ^ d) & 1) { const v = g - CROSS + tail(m.r, m.at) + BEND; if (!best || v < best.g) best = { g: v, s, m }; continue; }
       for (let q = 0; q < 4; q++) {
         if (q === ((d + 2) & 3)) continue;
         const nx = x + DX[q], ny = y + DY[q]; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
         const i = ny * W + nx, flat = !(q & 1), along = flat ? hor : ver, across = flat ? ver : hor;
-        let v = g + STEP + tax[i] + (wall[i] ? WALL : 0) + (along[i] ? SHARE : across[i] ? CROSS : 0);
+        let v = g + STEP + tax[i] + (l.road ? tight[i] : 0) + (wall[i] ? WALL : 0) + (along[i] ? SHARE : across[i] ? CROSS : 0);
         // turning where another line runs would hide the corner
-        if (q !== d) v += BEND + (from[s] > -SEED && (hor[c] || ver[c]) ? 120 : 0);
-        const p = flat ? W : 1; if ((i >= p && along[i - p]) || (i + p < N && along[i + p])) v += 9;
+        if (q !== d) v += (l.road ? 70 : BEND) + (from[s] > -SEED && (hor[c] || ver[c]) ? 120 : 0);
+        const p = flat ? W : 1; if ((i >= p && along[i - p]) || (i + p < N && along[i + p])) v += l.road ? 60 : 9;
         const e = i * 4 + q; if (age[e] === now && G[e] <= v) continue;
         age[e] = now; G[e] = v; from[e] = s; open.push(v + h(i), e);
       }
     }
     if (!best) return null;
     const cells = []; let s = best.s; while (s >= 0) { cells.push(s >> 2); s = from[s]; } cells.reverse();
-    if (s <= -SEED) { const { r, at } = seeds[-SEED - s]; return { cost: best.g, cells: [...r.cells.slice(0, at), ...cells], a: r.a, b: best.k, kin: r, skip: at }; }
-    return { cost: best.g, cells, a: -1 - s, b: best.k };
+    const r = s <= -SEED ? (({ r, at }) => ({ cells: [...r.cells.slice(0, at), ...cells], a: r.a, kin: r, skip: at }))(seeds[-SEED - s]) : { cells, a: -1 - s };
+    // stop: how many of its cells are its own, before it runs into another
+    if (best.m) { const { r: o, at } = best.m; r.stop = r.cells.length; r.cells = [...r.cells, ...o.cells.slice(at + 1)]; r.b = o.b; r.into = o; r.meets = at; } else r.b = best.k;
+    return r;
   }
+  // the cells that a line has for itself
+  const own = r => [r.skip ? r.skip + 1 : 0, r.stop ? r.stop - 1 : r.cells.length];
   const mark = (r, v, l) => {
-    for (let i = r.skip ? r.skip + 1 : 0; i < r.cells.length; i++) { const c = r.cells[i], p = r.cells[i - 1], q = r.cells[i + 1], pa = nodes[l.from].ports[r.a], pb = nodes[l.to].ports[r.b]; const flat = (p !== undefined ? Math.abs(c - p) === 1 : !!pa.dx) || (q !== undefined ? Math.abs(c - q) === 1 : !!pb.dx), tall = (p !== undefined ? Math.abs(c - p) === W : !!pa.dy) || (q !== undefined ? Math.abs(c - q) === W : !!pb.dy); if (flat) hor[c] += v; if (tall) ver[c] += v; }
-    for (const [id, k] of r.skip ? [[l.to, r.b]] : [[l.from, r.a], [l.to, r.b]]) used.set(key(id, k), (used.get(key(id, k)) || 0) + v);
+    const [a, b] = own(r), pa = nodes[l.from].ports[r.a], pb = nodes[l.to].ports[r.b];
+    for (let i = a; i < b; i++) { const c = r.cells[i], p = r.cells[i - 1], q = r.cells[i + 1]; const flat = (p !== undefined ? Math.abs(c - p) === 1 : !!pa.dx) || (q !== undefined ? Math.abs(c - q) === 1 : !!pb.dx), tall = (p !== undefined ? Math.abs(c - p) === W : !!pa.dy) || (q !== undefined ? Math.abs(c - q) === W : !!pb.dy); if (flat) hor[c] += v; if (tall) ver[c] += v; }
+    for (const [id, k] of [...(r.skip ? [] : [[l.from, r.a]]), ...(r.stop ? [] : [[l.to, r.b]])]) used.set(key(id, k), (used.get(key(id, k)) || 0) + v);
   };
   const mid = id => { const p = nodes[id].hit[0]; return [(p[0] + p[2]) / 2, (p[1] + p[3]) / 2]; };
-  const res = [], order = links.map((l, i) => { const a = mid(l.from), b = mid(l.to); return { l, i, d: Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) * 1.2 + (l.rank || 0) * 4000 }; }).sort((p, q) => p.d - q.d);
-  // straight spokes of a round table: from edge to edge, no search; several between the same two run side by side
-  const pair = l => [l.from, l.to].sort().join('|'), twins = {}; for (const l of links) if (l.direct) (twins[pair(l)] ??= []).push(l);
-  for (const { l, i } of order) if (l.direct) {
-    const all = twins[pair(l)], [p, q] = [l.from, l.to].sort().map(id => nodes[id].centre), gap = (all.indexOf(l) - (all.length - 1) / 2) * 24 / (Math.hypot(q[0] - p[0], q[1] - p[1]) || 1), move = c => [c[0] - (q[1] - p[1]) * gap, c[1] + (q[0] - p[0]) * gap];
-    const a = move(nodes[l.from].centre), b = move(nodes[l.to].centre), clip = (p, q, bs) => { let t = 0; for (const r of bs) { const dx = q[0] - p[0], dy = q[1] - p[1], tx = dx ? ((dx > 0 ? r[2] : r[0]) - p[0]) / dx : 9, ty = dy ? ((dy > 0 ? r[3] : r[1]) - p[1]) / dy : 9; if (inside(r, p[0], p[1], .1)) t = Math.max(t, Math.min(tx, ty)); } return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; };
-    const s = clip(a, b, nodes[l.from].rim || nodes[l.from].hit), e = clip(b, a, nodes[l.to].rim || nodes[l.to].hit), L = Math.hypot(e[0] - s[0], e[1] - s[1]) || 1, out = finish([s, e]);
-    for (let t = 0; t <= L; t += 5) { const x = Math.round((s[0] + (e[0] - s[0]) * t / L - X0) / U), y = Math.round((s[1] + (e[1] - s[1]) * t / L - Y0) / U); if (x >= 0 && y >= 0 && x < W && y < H) tax[y * W + x] = Math.max(tax[y * W + x], 240); }
-    res[i] = { ...out, hits: 0, direct: 1 };
+  const res = [], order = links.map((l, i) => { const a = mid(l.from), b = mid(l.to); return { l, i, d: Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) * 1.2 + (l.rank || 0) * 4000 }; }).sort((p, q) => p.d - q.d), found = [];
+  // ---- what is laid at once: one line, or all that share a beginning or an end ----
+  const units = [], group = {};
+  for (const o of order) {
+    const names = [o.l.trunk && 'out ' + o.l.trunk, o.l.join && 'in ' + o.l.join].filter(Boolean), had = [...new Set(names.map(n => group[n]).filter(Boolean))], u = had[0] || []; if (!had.length) units.push(u);
+    for (const v of had.slice(1)) { u.push(...v); units.splice(units.indexOf(v), 1); for (const n in group) if (group[n] === v) group[n] = u; }
+    u.push(o); u.sort((p, q) => p.d - q.d); names.forEach(n => { group[n] = u; });
   }
-  // ---- what is laid at once: one line, or all that share the trunk of a gate (l.trunk names it) ----
-  const units = [], trunk = {}, found = [];
-  for (const o of order) if (!o.l.direct) { const t = o.l.trunk; if (t && trunk[t]) trunk[t].push(o); else { units.push([o]); if (t) trunk[t] = units[units.length - 1]; } }
-  const lay = u => u.forEach((o, n) => { const r = found[o.i] = search(o.l, u.slice(0, n).map(p => found[p.i]).filter(Boolean)); if (r) mark(r, 1, o.l); });
+  const with_ = (u, n, what) => (u[n].l[what] ? u.slice(0, n).filter(p => p.l[what] === u[n].l[what]).map(p => found[p.i]).filter(Boolean) : []);
+  const lay = u => u.forEach((o, n) => { const r = found[o.i] = search(o.l, with_(u, n, 'trunk'), with_(u, n, 'join')); if (r) mark(r, 1, o.l); });
   const lift = u => { for (const o of u) if (found[o.i]) mark(found[o.i], -1, o.l); }, keep = u => u.map(o => found[o.i]);
   const back = (u, old) => { lift(u); u.forEach((o, n) => { found[o.i] = old[n]; if (old[n]) mark(old[n], 1, o.l); }); };
   // what a unit costs among everyone who is on the floor now
   const cost = u => { lift(u); let s = 0; for (const o of u) { const r = found[o.i]; if (!r) { s += 1e6; continue; } shut(o.l, 60); s += price(r, o.l); shut(o.l, -60); mark(r, 1, o.l); } return s; };
-  units.forEach(lay);
-  // once everybody has a place, whoever had to cross or go round tries again
-  for (let round = 0; round < 2; round++) for (const u of units) { const old = keep(u), was = cost(u); lift(u); lay(u); if (cost(u) > was) back(u, old); }
-  // two that cross swap ways: neither finds that alone, because the other one is in its way
-  const ground = u => new Set(keep(u).flatMap(r => (r ? r.cells : []))), meet = (u, v) => { const s = ground(u); for (const c of ground(v)) if (s.has(c)) return true; return false; };
-  units.forEach((u, m) => units.slice(m + 1).forEach(v => {
-    if (!meet(u, v)) return;
-    const old = [keep(u), keep(v)]; let low = cost(u) + cost(v), best = old;
-    for (const [a, b] of [[u, v], [v, u]]) { lift(u); lift(v); lay(a); lay(b); const now = cost(u) + cost(v); if (now < low - 1) { low = now; best = [keep(u), keep(v)]; } back(u, old[0]); back(v, old[1]); }
-    if (best !== old) { back(u, best[0]); back(v, best[1]); }
-  }));
+  const ground = u => new Set(keep(u).flatMap(r => (r ? r.cells : []))), touch = (u, v) => { const s = ground(u); for (const c of ground(v)) if (s.has(c)) return true; return false; };
   function price(r, l) {
-    const A = nodes[l.from].ports[r.a], B = nodes[l.to].ports[r.b], first = r.skip || 0; let d = D(A.dx, A.dy), g = (B.cost || 0) + (B.in || 0) + (used.get(key(l.to, r.b)) ? 300 : 0) + (first ? stem(r.kin, first) : (A.cost || 0) + (A.out || 0) + (used.get(key(l.from, r.a)) ? 300 : 0) + (wall[r.cells[0]] ? 200 : 0));
-    if (first) { const e = r.cells[first] - r.cells[first - 1]; d = e === 1 ? 0 : e === W ? 1 : e === -1 ? 2 : 3; }
-    for (let i = first + 1; i < r.cells.length; i++) { const c = r.cells[i - 1], e = r.cells[i], q = e - c === 1 ? 0 : e - c === W ? 1 : e - c === -1 ? 2 : 3, flat = !(q & 1), along = flat ? hor : ver, across = flat ? ver : hor, p = flat ? W : 1; g += STEP + tax[e] + (wall[e] ? WALL : 0) + (along[e] ? SHARE : across[e] ? CROSS : 0) + (q !== d ? BEND + ((!first || i > first + 1) && (hor[c] || ver[c]) ? 120 : 0) : 0) + ((e >= p && along[e - p]) || (e + p < N && along[e + p]) ? 9 : 0); d = q; }
-    return g + (d === D(-B.dx, -B.dy) ? 0 : BEND + 30);
+    const A = nodes[l.from].ports[r.a], B = nodes[l.to].ports[r.b], first = r.skip || 0, end = r.stop || r.cells.length; let d = D(A.dx, A.dy), g = first ? stem(r.kin, first) : (A.cost || 0) + (A.out || 0) + busy(l.from, r.a) + (wall[r.cells[0]] ? 200 : 0);
+    if (first) d = way(r.cells[first] - r.cells[first - 1]);
+    for (let i = first + 1; i < end; i++) { const c = r.cells[i - 1], e = r.cells[i], q = way(e - c), flat = !(q & 1), along = flat ? hor : ver, across = flat ? ver : hor, p = flat ? W : 1; g += STEP + tax[e] + (l.road ? tight[e] : 0) + (wall[e] ? WALL : 0) + (along[e] ? SHARE : across[e] ? CROSS : 0) + (q !== d ? (l.road ? 70 : BEND) + ((!first || i > first + 1) && (hor[c] || ver[c]) ? 120 : 0) : 0) + ((e >= p && along[e - p]) || (e + p < N && along[e + p]) ? (l.road ? 60 : 9) : 0); d = q; }
+    return r.into ? g - CROSS + tail(r.into, r.meets) + BEND : g + (B.cost || 0) + (B.in || 0) + busy(l.to, r.b) + (d === D(-B.dx, -B.dy) ? 0 : BEND + 30);
   }
-  for (const { l, i } of order) if (!l.direct) {
+  const settled = list => {
+    list.forEach(lay);
+    // once everybody has a place, whoever had to cross or go round tries again
+    for (let round = 0; round < 2; round++) for (const u of list) { const old = keep(u), was = cost(u); lift(u); lay(u); if (cost(u) > was) back(u, old); }
+    // two that cross swap ways: neither finds that alone, because the other one is in its way
+    list.forEach((u, m) => list.slice(m + 1).forEach(v => {
+      if (!touch(u, v)) return;
+      const old = [keep(u), keep(v)]; let low = cost(u) + cost(v), best = old;
+      for (const [a, b] of [[u, v], [v, u]]) { lift(u); lift(v); lay(a); lay(b); const now = cost(u) + cost(v); if (now < low - 1) { low = now; best = [keep(u), keep(v)]; } back(u, old[0]); back(v, old[1]); }
+      if (best !== old) { back(u, best[0]); back(v, best[1]); }
+    }));
+    list.flat().forEach(finished);
+  };
+  const pt = c => [X0 + (c % W) * U, Y0 + ((c / W) | 0) * U], under = (p, q = 0) => [p.x - p.dx * q, p.y - p.dy * q];
+  function finished({ l, i }) {
     const r = found[i], A = nodes[l.from].ports, B = nodes[l.to].ports;
-    if (!r) { res[i] = { ...finish([[A[0].x, A[0].y], [B[0].x, B[0].y]]), hits: 1 }; continue; }
-    const pt = c => [X0 + (c % W) * U, Y0 + ((c / W) | 0) * U], a = A[r.a], b = B[r.b], cells = r.cells.map(pt);
-    const q = a.tuck || 0, begin = [a.x - a.dx * q, a.y - a.dy * q]; // lines are drawn under the pieces
-    res[i] = { ...finish([begin, ...cells, [b.x, b.y]]), tuck: q, hits: r.cells.filter((c, k) => wall[c] && k && k < r.cells.length - 1).length ? 1 : 0, a: r.a, b: r.b };
-    // a branch is drawn from a little before it parts, so that its corner grows out of the trunk
-    if (r.skip) Object.assign(res[i], { own: { ...finish([...cells.slice(r.skip - 2), [b.x, b.y]]), shade: finish([...cells.slice(r.skip), [b.x, b.y]]).pts }, kin: found.indexOf(r.kin), stem: finish([begin, ...cells.slice(0, r.skip + 1)]) });
+    if (!r) { res[i] = { ...finish([[A[0].x, A[0].y], [B[0].x, B[0].y]]), hits: 1 }; return; }
+    // lines are drawn under the pieces, and a road runs on below them
+    const a = A[r.a], b = B[r.b], cells = r.cells.map(pt), q = (l.road ? a.deep : a.tuck) || 0, begin = under(a, q), stop = under(b, l.road ? b.deep : 0), full = [begin, ...cells, stop];
+    res[i] = { ...finish(full), raw: l.road ? full : null, tuck: q, under: l.road ? b.deep || 0 : 0, hits: r.cells.filter((c, k) => wall[c] && k && k < r.cells.length - 1).length ? 1 : 0, a: r.a, b: r.b };
+    // What shares its beginning or its end is drawn from a little before they part, or to a little after they meet, so that its corner
+    // grows out of the other one. stem: the shared beginning; meet: how far along its way it runs into the other
+    const from = r.skip ? r.skip - 4 : 0, to = r.stop ? Math.min(cells.length, r.stop + 3) : cells.length;
+    if (r.skip || r.stop) res[i].own = finish([...(r.skip ? [] : [begin]), ...cells.slice(from, to), ...(r.stop ? [] : [stop])]);
+    if (r.skip) Object.assign(res[i], { kin: found.indexOf(r.kin), stem: finish([begin, ...cells.slice(0, r.skip + 1)]) });
+    if (r.stop) Object.assign(res[i], { into: found.indexOf(r.into), meet: finish([begin, ...cells.slice(0, r.stop)]).len });
   }
-  // how far along a line its words may start: after the last branch has left it
-  res.forEach((r, i) => { if (!r || !r.stem) return; r.fork = Math.max(r.fork || 0, r.stem.len); const p = res[r.kin]; if (!links[i].faint) p.fork = Math.max(p.fork || 0, r.stem.len); });
+  settled(units.filter(u => u[0].l.road));
+  // how far along a line its words may start and end: after the last branch has left it, before the first one comes in
+  const spans = () => res.forEach((r, i) => {
+    if (!r) return; if (r.stem) { r.fork = Math.max(r.fork || 0, r.stem.len); const p = res[r.kin]; if (!links[i].faint) p.fork = Math.max(p.fork || 0, r.stem.len); }
+    if (r.into != null) { const o = res[r.into], c = found[i], at = finish([under(nodes[links[r.into].from].ports[found[r.into].a], o.tuck), ...found[r.into].cells.slice(0, c.meets + 1).map(pt)]).len; r.last = Math.min(r.last ?? 1e9, r.meet); o.last = Math.min(o.last ?? 1e9, at); }
+  });
+  spans(); if (settle) for (const b of settle(res)) paint(b, 5, i => { tax[i] += b[4] || 90; });
+  settled(units.filter(u => !u[0].l.road));
   return res;
 }
 
-// tags: [{ i: route, num, head: { w, h }, meta: { w, h }, early }]. Finds where the number, the words above and the facts below go.
-// Returns per route { dot: [x, y], head: [x, y of the top, anchor], meta: same, hit, over } with nothing covering anything else;
-// over: a line runs under the words, so they need a ground of their own.
-function placeTags(tags, routes, blocked, frame, disc = 10.5, rims = []) {
-  const taken = [], out = [];
-  const lines = routes.flatMap((r, k) => (r.own || r).seg.map(s => ({ k, b: [Math.min(s[0], s[2]) - 3, Math.min(s[1], s[3]) - 3, Math.max(s[0], s[2]) + 3, Math.max(s[1], s[3]) + 3], s, slant: s[0] !== s[2] && s[1] !== s[3] })));
-  const tips = routes.map(r => { const [x, y] = r.e; return [x - 13, y - 9, x + 13, y + 9]; });
-  const meets = (o, b) => { if (!o.slant) return overlap(o.b, b, 0) > 0; const [x1, y1, x2, y2] = o.s; for (let t = 0; t <= 1; t += .04) if (inside(b, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, 2)) return true; return false; };
-  for (const t of tags.slice().sort((a, b) => routes[a.i].len - routes[b.i].len)) {
-    const r = routes[t.i], w = Math.max(t.head.w, t.meta.w), h = t.head.h + t.meta.h, gap = t.num ? disc + 4 : 6, wide = t.num ? Math.max(disc, t.nw || 0) : 0; let best = null, run = 0;
+// What several roads have in common, as stretches of its own: [{ ways: [routes], pts, seg, … }]
+function commons(routes) {
+  const at = new Map(), out = [], edge = (r, k) => `${r.raw[k]} ${r.raw[k + 1]}`, each = f => routes.forEach((r, i) => { if (r && r.raw) for (let k = 0; k < r.raw.length - 1; k++) f(r, i, k); });
+  each((r, i, k) => { const e = edge(r, k); if (!at.has(e)) at.set(e, []); at.get(e).push(i); });
+  let now = null; each((r, i, k) => { const ways = at.get(edge(r, k)); if (ways.length < 2 || ways[0] !== i) { now = null; return; } if (!k || !now || now.ways.join() !== ways.join()) out.push(now = { ways, raw: [r.raw[k]] }); now.raw.push(r.raw[k + 1]); });
+  return out.map(o => ({ ways: o.ways, ...finish(o.raw) }));
+}
+
+// tags: [{ i: route, head: { w, h }, meta: { w, h }, card, half, early, late, spare }]. Finds where the words of a line go: the head
+// above it and the facts below. On a road the work itself stands as a card, or as a row of them (card: [w, h], its row: [w, h] is how
+// much longer that is), and the words stand under it; half: how far the road reaches to either side, across and along the page.
+// Early ones stand near the beginning, late ones near the end, all others in the middle, and spare ones only where there is room.
+// all: every tag of the picture, for how wide the roads are. Returns for each tag { card: [x, y of its foot], flat, head: [x, y of the
+// top, anchor], meta: same, boxes, hit, over, left } with nothing covering anything else; over: a line runs under the words, so they
+// need a ground of their own; left: it is left out.
+function placeTags(tags, routes, blocked, frame, rims = [], all = tags) {
+  const taken = [], out = [], half = all.reduce((o, t) => { if (t.half) o[t.i] = t.half; return o; }, {});
+  const lines = routes.flatMap((r, k) => (r.own || r).seg.map(s => { const [v, h] = half[k] ? half[k].map(q => q + 4) : [3, 3], flat = s[1] === s[3]; return { k, b: [Math.min(s[0], s[2]) - (flat ? 3 : h), Math.min(s[1], s[3]) - (flat ? v : 3), Math.max(s[0], s[2]) + (flat ? 3 : h), Math.max(s[1], s[3]) + (flat ? v : 3)] }; }));
+  const tips = routes.map((r, k) => { const [x, y] = r.e; return half[k] ? null : [x - 13, y - 9, x + 13, y + 9]; }).filter(Boolean);
+  for (const [t, nth] of tags.map((t, n) => [t, n]).sort(([a], [b]) => routes[a.i].len - routes[b.i].len)) {
+    const r = routes[t.i], w = Math.max(t.head.w, t.meta.w), h = t.head.h + t.meta.h, [v, u] = t.half || [0, 0], gap = Math.max(6, v + 5), wide = Math.max(u, t.card ? t.card[0] / 2 : 0), [rx, ry] = (t.card && t.card.row) || [0, 0]; let best = null, run = 0;
     for (const [x1, y1, x2, y2, L] of r.seg) {
-      const flat = y1 === y2, tall = x1 === x2, before = run; run += L; if (L < 22) continue;
-      // where several lines still run as one, words would belong to all of them
-      const free = r.fork || 0, lo = free ? Math.max(0, free + 9 - before) / L : 0; if (lo > .96) continue;
-      for (const g of [.5, .38, .62, .26, .74, .15, .85]) {
-        const f = lo + (1 - lo) * g, cx = x1 + (x2 - x1) * f, cy = y1 + (y2 - y1) * f, spots = [], end = before + L * f;
-        // the number keeps off the arrow head and the first pixels of the line
-        if (t.num && (end < 14 || r.len - end < 26)) continue;
+      const flat = y1 === y2, before = run; run += L; if (L < 22) continue;
+      // where several lines still run as one, words would belong to all of them; and nothing stands where a road runs under a tile
+      const free = Math.max(r.fork || 0, r.tuck || 0), last = Math.min(r.len - (r.under || 0), (r.last ?? 1e9) - 10), lo = Math.max(0, free + (r.fork ? 9 : 0) - before) / L, hi = Math.min(1, (last - before) / L); if (lo > .96 || hi < .04) continue;
+      for (const g of t.late ? [.5, .58, .66, .74, .8, .86, .92, .97, .34] : [.5, .42, .58, .34, .66, .26, .74, .15, .85]) {
+        const f = lo + (hi - lo) * g, cx = x1 + (x2 - x1) * f, cy = y1 + (y2 - y1) * f, spots = [], end = before + L * f;
+        // a row of cards is longer than one card, along the road
+        const foot = t.card && (flat ? [cx, cy + 2] : [cx, cy + t.card[1] * .42]), deep = flat ? 0 : ry / 2, side = flat ? rx / 2 : 0, top = foot ? foot[1] - deep - t.card[1] : 0;
         if (!w) spots.push([null, null, 0]);
+        else if (flat && t.card) spots.push([[cx, cy + gap, 'middle'], [cx, cy + gap + t.head.h, 'middle'], 0], [[cx, top - 5 - h, 'middle'], [cx, top - 5 - t.meta.h, 'middle'], 6], [[cx, top - 5 - t.head.h, 'middle'], [cx, cy + gap, 'middle'], 5]);
         else if (flat) {
           const above = (q, dy) => [cx, cy - gap - q - dy, 'middle'], below = dy => [cx, cy + gap + dy, 'middle'];
           spots.push([above(t.head.h, 0), below(1), 0], [above(h, 0), [cx, cy - gap - t.meta.h, 'middle'], 7], [below(1), below(1 + t.head.h), 9]);
-        } else if (tall) {
-          for (const [s, a, pen] of [[1, 'start', 3], [-1, 'end', 5]]) { const x = cx + s * (wide + 7), y = cy - h / 2; spots.push([[x, y, a], [x, y + t.head.h, a], pen]); }
-        } else for (const [sx, sy, pen] of [[0, -1, 0], [0, 1, 2], [1, 0, 2], [-1, 0, 2], [1, -1, 4], [-1, -1, 4], [1, 1, 5], [-1, 1, 5]]) { const x = cx + sx * (wide + 6), a = sx > 0 ? 'start' : sx < 0 ? 'end' : 'middle', y = sy < 0 ? cy - (sx ? 4 : gap) - h : sy > 0 ? cy + (sx ? 4 : gap) : cy - h / 2; spots.push([[x, y, a], [x, y + t.head.h, a], pen]); }
+        } else for (const [s, a, pen] of [[1, 'start', 3], [-1, 'end', 5]]) { const x = cx + s * (wide + 8), y = cy - h / 2; spots.push([[x, y, a], [x, y + t.head.h, a], pen]); }
+        // where the last card of a row stands right before the tile
+        const late = last - (flat ? side + (t.card || [0])[0] / 2 + 10 : y2 > y1 ? deep + (t.card || [0, 0])[1] * .42 + 12 : deep + (t.card || [0, 0])[1] * .58 + 10), place = t.early ? (end - free) * .11 : t.late ? Math.abs(late - end) * .09 : Math.abs(end - (last + free) / 2) * .05;
         for (const [head, meta, pen] of spots) {
           const rect = (p, q) => (p && q.w ? [p[0] - (p[2] === 'middle' ? q.w / 2 : p[2] === 'end' ? q.w : 0), p[1], p[0] + (p[2] === 'middle' ? q.w / 2 : p[2] === 'end' ? 0 : q.w), p[1] + q.h] : null);
-          const boxes = [rect(head, t.head), rect(meta, t.meta)].filter(Boolean), dot = t.num ? [cx - wide, cy - disc, cx + wide, cy + disc] : null;
-          let c = pen, over = 0; c += (t.early ? (end - free) * .11 : Math.abs(end - (r.len + free) / 2) * .05) + Math.abs(g - .5) * 8 - Math.min(L * (1 - lo), 160) * .05 + (flat && w > L - 16 ? (w - L + 16) * .5 : 0), hit = 0;
-          for (const b of dot ? [...boxes, dot] : boxes) {
-            for (const o of blocked) hit += overlap(b, o, 2);
+          const words = [rect(head, t.head), rect(meta, t.meta)].filter(Boolean), work = foot && [cx - side - t.card[0] / 2, top, cx + side + t.card[0] / 2, foot[1] + deep + 2], boxes = work ? [...words, work] : words;
+          let c = pen + place + Math.abs(g - .5) * 8 - Math.min(L * (hi - lo), 160) * .05 + (flat && w > L * (hi - lo) - 10 ? (w - L * (hi - lo) + 10) * .5 : 0), over = 0, hit = 0, near = 0;
+          for (const b of boxes) {
+            for (const o of blocked) { hit += overlap(b, o, 2); near += overlap(b, o, 9); }
             for (const o of taken) hit += overlap(b, o, 3);
             if (b[0] < frame[0] || b[1] < frame[1] || b[2] > frame[2] || b[3] > frame[3]) hit += 400;
-            for (const o of lines) { if (b === dot && o.k === t.i) continue; if (meets(o, b)) { c += o.k === t.i ? 40 : 75; over = 1; } }
+            for (const o of lines) { if (b === work && o.k === t.i) continue; if (overlap(o.b, b, 0) > 0) { c += o.k === t.i ? 40 : 75; over = b === work ? over : 1; } }
             for (const o of tips) if (overlap(b, o) > 0) c += 60;
-            if (b !== dot) for (const o of rims) if (overlap(b, o) > 0) c += 14;
+            if (b !== work) for (const o of rims) if (overlap(b, o) > 0) c += 14;
           }
-          c += hit ? 260 + hit * 2 : 0;
-          if (!best || c < best.c) best = { c, hit, over, dot: [cx, cy], head, meta, boxes: dot ? [...boxes, dot] : boxes };
+          c += (hit ? 260 + hit * 2 : 0) + Math.min(40, near * .2);
+          if (!best || c < best.c) best = { c, hit, over, flat, card: foot, head, meta, boxes };
         }
       }
     }
-    if (!best) { const s = r.seg[0]; best = { hit: 0, dot: [(s[0] + s[2]) / 2, (s[1] + s[3]) / 2], head: w ? [(s[0] + s[2]) / 2, s[1] - gap - h, 'middle'] : null, meta: w ? [(s[0] + s[2]) / 2, s[1] - gap - t.meta.h, 'middle'] : null, boxes: [] }; }
-    taken.push(...best.boxes); out[t.i] = best;
+    if (!best) { const s = r.seg[0], x = (s[0] + s[2]) / 2; best = { hit: t.spare ? 1 : 0, card: t.card ? [x, (s[1] + s[3]) / 2 + 2] : null, head: w ? [x, s[1] - gap - h, 'middle'] : null, meta: w ? [x, s[1] - gap - t.meta.h, 'middle'] : null, boxes: [] }; }
+    if (t.spare && best.hit) best = { hit: 0, left: 1, boxes: [] };
+    taken.push(...best.boxes); out[nth] = best;
   }
   return out;
 }
-module.exports = { routeAll, placeTags, trail, overlap, inside };
+module.exports = { routeAll, commons, placeTags, trail, finish, overlap, inside };

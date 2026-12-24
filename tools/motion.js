@@ -1,11 +1,12 @@
-// Motion: the process, played. Work items come out of the start and follow the lines in the order of the run. Where work waits
-// they stand in a row, whoever works on one has it beside them, and in the end it lies on the pile of its outcome. As many of
-// them take each way as its share says. All of it repeats after `loop` seconds, so an SVG plays by itself, without a script.
-const { token, record, flat } = require('./pieces.js'), { DATA, linkKey } = require('./parse.js'), { WITHIN, QUIET, share } = require('./walk.js'), { trail } = require('./route.js'), { ROW } = require('./nodes.js'), { n1 } = require('./solid.js');
+// Motion: the process, played. The work comes out of the start as a card and goes along the road in the order of a run. Whoever works
+// on it has it beside them, and when it goes on it has one more line. Where work waits the cards stand in a row before the step, and
+// in the end they lie on the pile of their outcome. As many of them take each way as its share says. All of it repeats after `loop`
+// seconds, so an SVG plays by itself, without a script.
+const { card, record, flat, PITCH } = require('./pieces.js'), { DATA, linkKey } = require('./parse.js'), { WITHIN, QUIET, share } = require('./walk.js'), { finish } = require('./route.js'), { TURN } = require('./lines.js'), { n1 } = require('./solid.js');
 
 // minutes -> seconds on screen: a week takes longer than an hour, but not 168 times as long
 const WORK = m => (m ? .6 + .35 * Math.log(1 + m / 5) : .5), PATIENCE = m => 1.5 * m ** .42; // working on one; until somebody looks at a row again
-const HOP = d => .5 + d / 215, SPACE = 2.2, CROWD = 5.5, GAP = Math.hypot(ROW.dx, ROW.dy); // pixels -> seconds along a line; seconds between two starts; how many may be under way; pixels between two in a row
+const HOP = d => .5 + d / 215, SPACE = 2.2, CROWD = 5.5, MOST = 5; // pixels -> seconds along a line; seconds between two starts; how many may be under way, and in one row
 const IDLE = ['system', 'store', 'knowledge', 'queue', 'pool', 'resource', 'item']; // work can stand here without anybody working on it
 const senders = (by, l) => l.type !== 'runs' && ![...QUIET, 'store', 'knowledge', 'item', 'queue'].includes(by[l.from].kind); // time on an arrow is work of its sender, if there is somebody to do it
 const t4 = v => +v.toFixed(4), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), mod = (v, m) => ((v % m) + m) % m;
@@ -19,14 +20,18 @@ function pen() {
     follow(r) { this.to(r.s); d += r.d.replace(/^M[^LA]*/, ''); const whole = r.seg.reduce((s, g) => s + g[4], 0) || 1; for (const g of r.seg) add([g[2], g[3]], r.len * g[4] / whole); },
   };
 }
-const turned = r => ({ s: r.e, e: r.s, len: r.len, d: trail(r.pts.slice().reverse()), seg: r.seg.map(([a, b, c, d, m]) => [c, d, a, b, m]).reverse() });
+const turned = r => finish(r.pts.slice().reverse());
+// a road as the card takes it. a, b: how much of its beginning and its end, which lie under a tile, the card leaves out
+const along = (r, a, b) => { const p = r.pts.map(q => q.slice()), n = p.length - 1, short = (i, j, by) => { const L = dist(p[i], p[j]) || 1, f = Math.min(.95, by / L); p[i] = [0, 1].map(k => p[i][k] + (p[j][k] - p[i][k]) * f); }; if (a) short(0, 1, a); if (b) short(n, n - 1, b); return finish(p, TURN); };
 const place = (way, v) => { let i = 1; while (i < way.length - 1 && way[i][0] < v) i++; const a = way[i - 1], b = way[i] || a, f = b[0] > a[0] ? Math.min(1, Math.max(0, (v - a[0]) / (b[0] - a[0]))) : 1; return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
 
-// links: [{ key, l, from, to }] and routes, their paths; art: { id: { x, y, mid, spots, piece } }; words: rectangles with text.
+// links: [{ key, l, from, to, road }] and routes, their paths; art: { id: { x, y, mid, desk, piece } }; words: rectangles with text.
+// fills(link): the lines that the card has on this stretch of the road; all: how many it has in the end; size: how large it is.
 // Returns { parcels, busy: { id: [[from, to]] }, land: { id: [when] }, loop }, or null when nothing can move.
-function play({ g, R, links, routes, art, k, words = [] }) {
-  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), legs = {}; links.forEach((q, i) => { (legs[q.key] ??= []).push(i); });
-  const abs = (id, p) => [art[id].x + p[0] * (art[id].side || 1), art[id].y + p[1]], mid = id => abs(id, art[id].mid), desk = id => (art[id].spots ? abs(id, art[id].spots.work) : mid(id));
+function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 }) {
+  // the end of a map that is opened inside another one is no end here: the work goes on
+  const on = new Set(R.paths.flatMap(p => p.items.map(x => x.link && x.from))), by = Object.fromEntries(g.nodes.map(n => [n.id, n.kind === 'end' && on.has(n.id) ? { ...n, kind: 'trigger' } : n])), legs = {}; links.forEach((q, i) => { (legs[q.key] ??= []).push(i); });
+  const abs = (id, p) => [art[id].x + p[0] * (art[id].side || 1), art[id].y + p[1]], mid = id => abs(id, art[id].mid), desk = id => (art[id].desk ? abs(id, art[id].desk) : mid(id));
 
   // ---- the rows of a way as stretches of a journey: what the sender does, the wait, what the receiver does ----
   const some = x => x.often < .999; // only part of the runs that go this way do it
@@ -63,45 +68,57 @@ function play({ g, R, links, routes, art, k, words = [] }) {
   function sheet() {
     const P = pen(), S = [], T = { here: null }; let stop = null, from = 0;
     const go = (d, s = HOP(d - from)) => { if (d > from + .5) S.push({ go: d, s }); from = d; };
-    const leave = () => { if (stop && art[stop.id].spots) S.push({ hold: Math.max(WORK(stop.ct), .45 + 1.1 * stop.data.length), id: stop.id, data: stop.data }); stop = null; };
+    const leave = () => { if (stop && art[stop.id].desk) S.push({ hold: Math.max(WORK(stop.ct), .45 + 1.1 * stop.data.length), id: stop.id, data: stop.data }); stop = null; };
     const at = (id, ct = 0) => { T.here = id; stop = { id, ct, data: [] }; };
+    // The words of a sign stand below it, and those of a tile on it. A card stands on its point, so it keeps its own height away from
+    // them: it comes out on the road below the words of a sign, and over the front edge of a tile it goes round them.
+    const HIGH = 38 * size, under = (id, [, y]) => !art[id].desk && y > art[id].y + 30;
     const jump = id => { S.push({ show: 0 }); P.to(desk(id)); go(P.len, .02); S.push({ show: 1 }); };
-    // over the front edge of a tile it goes round the words, not across them
-    const round = (id, p) => { const a = art[id]; if (a.spots && p[1] > a.y + a.b - 4) P.to(abs(id, [70, a.b + 2])); };
-    const arrive = (id, wait, ct, p) => {
-      at(id, ct); const s = art[id].spots, kind = by[id].kind;
-      if (s && wait) { P.to(abs(id, s.last)); P.to(abs(id, s.row)); go(P.len); S.push({ row: id, wait }); P.to(abs(id, s.work)); go(P.len, .6); }
-      else if (s) { round(id, p); P.to(abs(id, s.work)); go(P.len); }
-      else if (kind === 'gate') { go(Math.max(from, P.len - 16)); S.push({ hold: .4 }); P.to(mid(id)); }
-      else { P.to(mid(id)); if (kind === 'end') { go(P.len); S.push({ end: id }); } }
+    const low = (id, [, y1, , y2]) => !!art[id].desk && y1 !== y2 && Math.max(y1, y2) > art[id].y + art[id].b, round = id => P.to(abs(id, [art[id].desk[0] * 1.08, art[id].b + HIGH - 8]));
+    // r: the line it comes over
+    const arrive = (id, wait, ct, r) => {
+      at(id, ct); const kind = by[id].kind, tile = art[id].desk, [x1, y1, x2, y2] = r ? r.seg[r.seg.length - 1] : [];
+      if (tile) {
+        // the first in the row stands right before the tile
+        if (wait) { const flat = y1 === y2, off = !r ? 0 : (r.under || 0) + (flat ? 19 * size : y2 > y1 ? 8 : 42 * size); go(Math.max(from, P.len - off)); S.push({ row: id, wait, gap: PITCH[flat ? 0 : 1] * size }); }
+        if (r && y2 < y1 && low(id, r.seg[r.seg.length - 1])) round(id);
+        P.to(desk(id)); go(P.len, x1 === undefined ? .3 : undefined);
+      } else if (kind === 'gate') { go(Math.max(from, P.len - ((r && r.under) || 0) - 18)); S.push({ hold: .4 }); P.to(mid(id)); }
+      else if (r && under(id, r.e) && kind === 'end') { go(Math.max(from, P.len - HIGH)); S.push({ show: 0 }, { end: id }); } else { P.to(mid(id)); if (kind === 'end') { go(P.len); S.push({ end: id }); } }
     };
     return Object.assign(T, {
       // work at a place without an arrow of its own: where the run begins, or where several arrows have met
       stay({ to, wait, ct }) {
-        if (T.here === to) { if (wait) arrive(to, wait, ct, desk(to)); else if (stop) stop.ct += ct; else at(to, ct); return; }
+        if (T.here === to) { if (wait) arrive(to, wait, ct); else if (stop) stop.ct += ct; else at(to, ct); return; }
         if (T.here === null) { P.to(desk(to)); S.push({ show: 1 }); } else { leave(); jump(to); }
         at(to, ct);
       },
       // over one arrow. kids: the sheets that leave at the same time
       follow({ l, key, gives, wait, ct }, next, kids) {
-        if (T.here !== l.from) {
-          const back = T.here ? links.findIndex(o => o.from === l.from && o.to === T.here && !DATA.includes(o.l.type)) : -1; leave();
-          if (T.here === null) { P.to(desk(l.from)); if (art[l.from].spots) S.push({ show: 1 }); }
-          else if (back >= 0) { P.follow(turned(routes[back])); P.to(desk(l.from)); go(P.len); } // home the way it came
-          else jump(l.from);
-          at(l.from);
+        const [first] = legs[key], last = legs[key].at(-1), start = links[first].from, goal = links[last].to; let below = false;
+        if (T.here !== start) {
+          const back = T.here ? links.findIndex(o => o.from === start && o.to === T.here && !DATA.includes(o.l.type)) : -1; leave();
+          if (T.here === null) { below = under(start, routes[first].s); if (!below) P.to(desk(start)); if (below || art[start].desk) S.push({ show: 1 }); }
+          else if (back >= 0) { P.follow(turned(routes[back])); P.to(desk(start)); go(P.len); } // home the way it came
+          else jump(start);
+          at(start);
         }
         stop ??= { id: T.here, ct: 0, data: [] };
         if (DATA.includes(l.type) || (l.type === 'calls' && !(next && next.l && next.l.from === l.to))) { stop.ct += gives + ct; stop.data.push(key); return; }
         stop.ct += gives; leave(); if (kids) S.push({ fork: kids });
-        round(l.from, routes[legs[key][0]].s); for (const j of legs[key]) P.follow(routes[j]); arrive(l.to, wait, ct, routes[legs[key].at(-1)].e);
+        if (links[first].road) S.push({ fill: fills(links[first]) }); // now it is what the last step made of it
+        let r; for (const j of legs[key]) {
+          const q = routes[j], down = j === first && q.seg[0][3] > q.seg[0][1] && low(start, q.seg[0]), up = j === last && q.seg.at(-1)[3] < q.seg.at(-1)[1] && low(goal, q.seg.at(-1));
+          if (down) round(start); r = links[j].road ? { ...along(q, down ? q.tuck + HIGH : j === first && below ? HIGH : 0, up ? q.under + HIGH : 0), under: up ? -HIGH : q.under } : q; P.follow(r);
+        }
+        arrive(goal, wait, ct, r);
       },
       done() { leave(); if (T.here && by[T.here].kind !== 'end') S.push({ show: 0 }); T.over = true; return Object.assign(T, { d: P.d, len: P.len || 1, way: P.way, stages: S }); },
     });
   }
   // One run. Arrows out of a step or a trigger go at the same time, so there it becomes several sheets; where they meet, one goes on.
   function journey(q, no) {
-    const todo = [], main = sheet(), all = [main], left = new Map(), there = id => all.find(t => !t.over && t.here === id);
+    const todo = [], main = sheet(), all = [main], left = new Map(), there = id => all.find(t => !t.over && t.here === id), home = x => links[legs[x.key][0]].from;
     q.items.forEach((x, i) => {
       if (!some(x) || (!detour.has(x) && (no * .618 + .3) % 1 < x.often)) todo.push(x);
       for (const b of q.again) if (b.at === i) todo.push(...b.via, { l: b.l, key: b.key, to: b.l.to, gives: 0, wait: 0, ct: 0 }, ...q.items.slice(b.start + 1, i + 1).filter(y => !some(y)));
@@ -109,7 +126,7 @@ function play({ g, R, links, routes, art, k, words = [] }) {
     todo.forEach((x, i) => {
       const { l } = x; if (!l) { if (art[x.to]) (there(x.to) || main).stay(x); return; }
       if (!legs[x.key] || !art[l.from] || !art[l.to]) return;
-      const off = ['step', 'trigger'].includes(by[l.from].kind) && !WITHIN.includes(l.type), kids = off ? left.get(l.from) : null, t = kids ? sheet() : there(l.from) || (main.over ? all.find(o => !o.over) : main); if (!t) return;
+      const off = ['step', 'trigger'].includes(by[l.from].kind) && !WITHIN.includes(l.type), kids = off ? left.get(l.from) : null, t = kids ? sheet() : there(home(x)) || (main.over ? all.find(o => !o.over) : main); if (!t) return;
       if (kids) { kids.push(t); all.push(t); t.follow(x, todo[i + 1]); } else { const own = off ? [] : null; if (off) left.set(l.from, own); t.follow(x, todo[i + 1], own); }
       left.delete(l.to); if (t !== main && all.some(o => o !== t && !o.over && o.here === t.here)) t.done();
     });
@@ -122,21 +139,22 @@ function play({ g, R, links, routes, art, k, words = [] }) {
   const longest = Math.max(...every.flatMap(q => q.stages.map(s => (s.id ? s.hold : 0)))), ride = list.reduce((t, q) => t + q.stages.reduce((s, x) => s + (x.s || x.hold || 0), 0), 0) / J, space = Math.max(SPACE, longest + 1, ride / CROWD), loop = J * space, rows = {};
   list.forEach((q, i) => { q.off = (i + ((i * .618) % 1 - .5) * .45) * space; });
   for (const q of every) for (const s of q.stages) if (s.row) { const r = (rows[s.row] ??= { free: 0, taken: [], n: 0, wait: 0 }); r.n++; r.wait = Math.max(r.wait, s.wait); }
-  Object.values(rows).forEach((r, i) => { r.every = loop / Math.max(1, Math.min(6, Math.round(loop / PATIENCE(r.wait))), Math.ceil(r.n / ROW.max)); r.phase = i * .382 * loop; });
+  Object.values(rows).forEach((r, i) => { r.every = loop / Math.max(1, Math.min(6, Math.round(loop / PATIENCE(r.wait))), Math.ceil(r.n / MOST)); r.phase = i * .382 * loop; });
   // played a few times over, so that the last round starts from rows as they really are
-  const begin = (q, t, last) => ({ q, last, i: 0, t, t0: t, d: 0, keys: [[0, 0, 0]], work: [], data: [], show: [] }), runs = Array.from({ length: 8 }, (_, n) => list.map(q => begin(q, q.off + n * loop, n === 7))).flat(), open = runs.slice();
+  const begin = (q, t, last) => ({ q, last, i: 0, t, t0: t, d: 0, keys: [[0, 0, 0]], work: [], data: [], show: [], fill: [] }), runs = Array.from({ length: 8 }, (_, n) => list.map(q => begin(q, q.off + n * loop, n === 7))).flat(), open = runs.slice();
   while (open.length) {
     let e = open[0]; for (const o of open) if (o.t < e.t) e = o;
     const s = e.q.stages[e.i++], note = (ease, t = e.t, d = e.d) => e.keys.push([t - e.t0, d, ease]); if (!s) { open.splice(open.indexOf(e), 1); continue; }
     if (s.go != null) { e.t += s.s; e.d = s.go; note(1); }
     else if (s.show != null) { e.show.push([e.t - e.t0, 1 - s.show], [e.t - e.t0 + .25, s.show]); e.t += .25; note(0); }
     else if (s.end) e.end = [s.end, e.t];
+    else if (s.fill) e.fill.push([e.t - e.t0, s.fill]);
     else if (s.fork) for (const q of s.fork) { const o = begin(q, e.t, e.last); runs.push(o); open.push(o); }
     else if (s.hold) { if (s.id) e.work.push([s.id, e.t - .1, e.t + s.hold]); (s.data || []).forEach((key, i) => e.data.push([key, e.t + .1 + i * 1.1])); e.t += s.hold; note(0); }
     else {
       const r = rows[s.row], a = e.t, at = r.phase + Math.ceil((a + 1 - r.phase) / r.every) * r.every, start = Math.max(at, r.free), ahead = r.taken.filter(v => v > a);
-      let i = Math.min(ahead.length, ROW.max - 1); e.row ??= a; e.keys[e.keys.length - 1][1] = e.d - i * GAP; // it stops behind those that are there already
-      for (const [j, v] of ahead.entries()) { const left = ahead.length - 1 - j; if (left < i) { note(0, v + .15, e.d - i * GAP); i = left; note(1, v + .5, e.d - i * GAP); } }
+      let i = Math.min(ahead.length, MOST - 1); e.row ??= a; e.keys[e.keys.length - 1][1] = e.d - i * s.gap; // it stops behind those that are there already
+      for (const [j, v] of ahead.entries()) { const left = ahead.length - 1 - j; if (left < i) { note(0, v + .15, e.d - i * s.gap); i = left; note(1, v + .5, e.d - i * s.gap); } }
       const work = e.q.stages.slice(e.i).find(x => x.hold); r.taken.push(start); r.free = start + .9 + (work ? work.hold : 0); e.t = start; note(0);
     }
   }
@@ -148,7 +166,7 @@ function play({ g, R, links, routes, art, k, words = [] }) {
   for (let i = 0; i < 90; i++) {
     const s = i * loop / 90; let v = 0, wait = 0, move = 0; const seen = [];
     for (const e of last) for (let age = mod(s - e.off, loop); age < e.span; age += loop) {
-      const K = e.keys; let j = 1; while (j < K.length - 1 && K[j][0] < age) j++; const a = K[j - 1], b = K[j], f = b[0] > a[0] ? Math.min(1, (age - a[0]) / (b[0] - a[0])) : 1, [x, y] = place(e.q.way, a[1] + (b[1] - a[1]) * f), box = [x - 12, y - 15, x + 13, y + 14];
+      const K = e.keys; let j = 1; while (j < K.length - 1 && K[j][0] < age) j++; const a = K[j - 1], b = K[j], f = b[0] > a[0] ? Math.min(1, (age - a[0]) / (b[0] - a[0])) : 1, [x, y] = place(e.q.way, a[1] + (b[1] - a[1]) * f), box = [x - 14, y - 36, x + 15, y + 2];
       if (pieces.some(p => part(box, p) > .8)) continue;
       v += 8 * Math.min(1, 3 * Math.max(0, ...words.map(o => part(box, o)))) + (seen.some(o => part(box, o) > .75) ? .4 : 0); seen.push(box); if (b[1] - a[1] < .5 && b[0] - a[0] > 3) wait++; else if (b[1] - a[1] > 30) move++;
     }
@@ -165,14 +183,16 @@ function play({ g, R, links, routes, art, k, words = [] }) {
     const path = k.keep('w' + e.q.d, i => `<path id="${i}" d="${e.q.d}"/>`);
     // most come from behind the sign at the start and go behind one at the end; whatever appears or vanishes in the open fades
     const V = e.show.length ? [[0, e.show[0][1]], ...e.show, [full, e.show[e.show.length - 1][1]]] : null;
+    // what the card says from which moment on
+    const say = e.fill.map(([t, f]) => [t4(t / full), k.mould(`card${f}/${all}`, () => card(k, f, all))]).filter((v, i, l) => !i || l[i - 1][1] !== v[1]); if (!say.length || say[0][0] > 0) say.unshift([0, k.mould(`card/${all}`, () => card(k, [], all))]);
     return Array.from({ length: rounds }, (_, j) => {
       const time = `dur="${t4(full)}s" begin="${t4(mod(e.off + j * loop - shift, full) - full)}s" repeatCount="indefinite"`;
-      return `<g class="ff-parcel" opacity="0">${V ? `<animate attributeName="opacity" ${time} values="${V.map(v => v[1]).join(';')}" keyTimes="${V.map((v, i) => (i === V.length - 1 ? 1 : t4(v[0] / full))).join(';')}"/>` : '<set attributeName="opacity" to="1" fill="freeze"/>'}${k.stamp('token', () => token(k, g.unit), 0, 0)}<animateMotion ${time} calcMode="spline" keyTimes="${T.join(';')}" keyPoints="${P.join(';')}" keySplines="${E.join(';')}"><mpath href="#${path}"/></animateMotion></g>`;
+      return `<g class="ff-parcel" opacity="0">${V ? `<animate attributeName="opacity" ${time} values="${V.map(v => v[1]).join(';')}" keyTimes="${V.map((v, i) => (i === V.length - 1 ? 1 : t4(v[0] / full))).join(';')}"/>` : '<set attributeName="opacity" to="1" fill="freeze"/>'}<use href="#${say[0][1]}" transform="translate(0,2)${size === 1 ? '' : ` scale(${size})`}">${say.length > 1 ? `<animate attributeName="href" ${time} calcMode="discrete" values="${say.map(v => '#' + v[1]).join(';')}" keyTimes="${say.map(v => v[0]).join(';')}"/>` : ''}</use><animateMotion ${time} calcMode="spline" keyTimes="${T.join(';')}" keyPoints="${P.join(';')}" keySplines="${E.join(';')}"><mpath href="#${path}"/></animateMotion></g>`;
     });
   });
 
-  // ---- data that is filed or fetched meanwhile: a small sheet, only on lines that are a step of their own ----
-  const when = {}; for (const e of last) for (const [key, t] of e.data) if (R.order[key]) (when[key] ??= []).push(mod(t - shift, loop));
+  // ---- data that is filed or fetched meanwhile: a small sheet ----
+  const when = {}; for (const e of last) for (const [key, t] of e.data) if (legs[key] && DATA.includes(links[legs[key][0]].l.type)) (when[key] ??= []).push(mod(t - shift, loop));
   for (const key in when) for (const i of legs[key] || []) {
     const r = routes[i], P = pen(); P.to(mid(links[i].from)); P.follow(r); P.to(mid(links[i].to));
     const dur = Math.min(1.5, HOP(P.len)), T = [[0, 0]]; let end = -9; for (const t of when[key].sort((a, b) => a - b)) { if (t < end + .05 || t + dur > loop) continue; T.push([t, 0], [t + dur, 1], [t + dur, 0]); end = t + dur; }
@@ -194,11 +214,11 @@ function signal(spans, loop, fade = .2) {
   return `values="${at.map(t => +f(t).toFixed(2)).join(';')}" keyTimes="${at.map((t, i) => (i === at.length - 1 ? 1 : t4(t / loop))).join(';')}" dur="${t4(loop)}s"`;
 }
 // what has just ended drops onto its pile at (x, y) and becomes part of it
-function drop(k, [x, y], when, loop, unit, status) {
+function drop(k, [x, y], when, loop, status) {
   const V = [[0, 0]], Y = [[0, -16]]; let end = -9;
   for (const t of when.slice().sort((a, b) => a - b)) { if (t < end + .02 || t + 1.15 > loop) continue; V.push([t, 0], [t + .12, 1], [t + .85, 1], [t + 1.1, 0]); Y.push([t, -16], [t + .1, -16], [t + .45, -1.5], [t + .85, -1.5], [t + 1.1, 0], [t + 1.12, -16]); end = t + 1.12; }
   if (V.length < 2) return '';
   const time = L => `keyTimes="${[...L.map(v => t4(v[0] / loop)), 1].join(';')}" dur="${t4(loop)}s" repeatCount="indefinite"`;
-  return `<g class="anim" transform="translate(${n1(x)},${n1(y)})"><g opacity="0"><animate attributeName="opacity" values="${[...V.map(v => v[1]), 0].join(';')}" ${time(V)}/><animateTransform attributeName="transform" type="translate" values="${[...Y.map(v => '0 ' + v[1]), '0 -16'].join(';')}" ${time(Y)}/>${k.stamp(`flat${status}`, () => flat(k, unit, status), 0, 0)}</g></g>`;
+  return `<g class="anim" transform="translate(${n1(x)},${n1(y)})"><g opacity="0"><animate attributeName="opacity" values="${[...V.map(v => v[1]), 0].join(';')}" ${time(V)}/><animateTransform attributeName="transform" type="translate" values="${[...Y.map(v => '0 ' + v[1]), '0 -16'].join(';')}" ${time(Y)}/>${k.stamp(`flat${status}`, () => flat(k, status), 0, 0)}</g></g>`;
 }
 module.exports = { play, signal, drop };
