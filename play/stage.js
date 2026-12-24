@@ -222,6 +222,8 @@ function createStage(root, on = {}) {
       for (const e of s.querySelectorAll('.ff-node,.ff-tile,.ff-frame,.ff-minus')) { const id = e.dataset.id; e.classList.toggle('on', marks.nodes.includes(id)); e.classList.toggle('lit', marks.nodes.includes(id) || near.has(id) || (!!inn && (id === inn || id.startsWith(inn + '/')))); }
       for (const e of s.querySelectorAll('.ff-link,.ff-words')) { const k = e.dataset.key; e.classList.toggle('on', here.has(k)); e.classList.toggle('lit', lit(k)); }
       for (const e of s.querySelectorAll('.ff-shared')) e.classList.toggle('lit', e.dataset.keys.split(' ').some(lit));
+      if (s.glow) s.glow.remove(); const ways = marks.dim ? [] : [...new Set([...here].flatMap(k => (s.ways[k] ? s.ways[k].parts.map(p => `<path d="${p.getAttribute('d')}" stroke-width="${2 * s.ways[k].half + 7}"/>`) : [])))]; s.glow = null; if (!ways.length) continue;
+      const g = (s.glow = document.createElementNS('http://www.w3.org/2000/svg', 'g')); g.setAttribute('class', 'ff-glow'); g.innerHTML = ways.join(''); s.insertBefore(g, s.querySelector(':scope>.ff-shared,:scope>.ff-link'));
     }
   }
 
@@ -286,8 +288,18 @@ function createStage(root, on = {}) {
     const v = view(), sx = x * cam.k + cam.x, sy = y * cam.k + cam.y, mx = v.w * .16, my = v.h * .16, dx = sx < v.x + mx ? v.x + mx - sx : sx > v.x + v.w - mx ? v.x + v.w - mx - sx : 0, dy = sy < v.y + my ? v.y + my - sy : sy > v.y + v.h - my ? v.y + v.h - my - sy : 0;
     if (!pts.size && !flight && (dx || dy)) { touched = true; cam.x += dx * soft; cam.y += dy * soft; paint(); }
   };
+  // Keeps several moving points in sight: steps back while they are far apart, and comes as close as `close` again when they meet.
+  // When even a step back is not enough, the first one counts
+  const chase = (P, close, soft = .07) => {
+    if (pts.size || flight || !P.length) return; const v = view(), m = [v.w * .16, v.h * .16], box = i => [Math.min(...P.map(p => p[i])), Math.max(...P.map(p => p[i]))], B = [box(0), box(1)], room = [v.w - 2 * m[0], v.h - 2 * m[1]];
+    const fits = Math.min(...B.map(([a, b], i) => room[i] / Math.max(1, b - a))), far = Math.min(close, .24), k = clamp(fits, far, close); if (fits < far && P.length > 1) return chase(P.slice(0, 1), far, soft);
+    const to = cam.k * (k / cam.k) ** soft, mid = B.map(([a, b]) => (a + b) / 2), on = ['x', 'y']; touched = true;
+    on.forEach((c, i) => { cam[c] += mid[i] * (cam.k - to); }); cam.k = to;
+    on.forEach((c, i) => { const lo = v[c] + m[i], hi = lo + room[i], [a, b] = B[i].map(p => p * cam.k + cam[c]); cam[c] += (b - a > hi - lo ? (lo + hi - a - b) / 2 : a < lo ? lo - a : b > hi ? hi - b : 0) * soft; });
+    paint(); if (!settle && Math.abs(k / cam.k - 1) < .02 && Math.abs(cam.k / laid - 1) > .01) later();
+  };
   return {
-    show, extend, mix, rollTo, fit, gather, reveal, mark, by, pan, insets, follow, glide, view, cam, under, world,
+    show, extend, mix, rollTo, fit, gather, reveal, mark, by, pan, insets, follow, chase, glide, view, cam, under, world,
     path, spot: id => scene && at(scene, id),
     // where the work lies while it waits for a step (rest) and while somebody has it (work); beside a sign that has no tile
     hand: (id, how = 'work', left) => { const b = scene && scene.box[id]; return b ? b[how] || [left ? b.glyph[0] - 8 : b.glyph[2] + 8, (b.glyph[1] + b.glyph[3]) / 2 + 4] : scene && at(scene, id); },

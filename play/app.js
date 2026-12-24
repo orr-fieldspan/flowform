@@ -166,7 +166,7 @@ function cut() { if (trip.on) trip.stop({ quiet: true }); return ++reel; }
 
 // ---- up and down a level ----
 function toggle(path, want) {
-  const on = S.opened.has(path); if (want === on) return; cut();
+  const on = S.opened.has(path); if (want === on || (!on && !N.openable(M.D).includes(path))) return; cut();
   if (on) { for (const p of [...S.opened]) if (p === path || p.startsWith(path + '/')) S.opened.delete(p); S.at = path.split('/').slice(0, -1).join('/'); } else { S.opened.add(path); S.at = path; }
   if (S.sel && !wide()) select(null, { quiet: true }); S.beat = null; head(); marks(); if (S.sel) panel(); if (!wide() && S.sheet !== 'low') sheet('low'); draw({ anchor: path, show: [path], force: !on, near: on ? .5 : .62, far: 1 }); save();
 }
