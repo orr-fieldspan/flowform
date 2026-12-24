@@ -1,27 +1,37 @@
 title: Pay a supplier bill
 state: as-is
-volume: Fictional bakery chain, 6 shops. ~400 bills a month
 unit: bill
+volume: Fictional bakery chain, 6 shops. ~400 bills a month
 source: made-up example
 
-zone office "Our cloud"      kind: cloud
-zone bank   "The bank"       kind: vendor
+zone cloud "Our cloud"  kind: cloud
+zone bank  "The bank"   kind: vendor
 
-trigger bill    "Supplier bill"        at: 0,0  role: arrives by email
-role    books   "Bookkeeper"           at: 1,0  initials: B  holders: 1
-system  ledger  "Accounting system"    at: 1,1.3  icon: table  on: office
-gate    match   "Matches the order?"   at: 2,0
-role    manager "Shop manager"         at: 3,0.9  initials: M  holders: 6  drill: ./query.flow
-external pay    "Bank portal"          at: 3,0  form: system  icon: laptop  on: bank  api: none
-end     paid    "Bill paid"            at: 4,0  status: done
-end     asked   "Paid after a check"   at: 4,0.9  status: done
-end     late    "Forgotten in a mailbox"  at: 3,1.8  status: dropped
+role     books    "Bookkeeper"         holders: 1
+role     manager  "Shop manager"       holders: 6
+system   ledger   "Accounting system"  on: cloud  icon: table
+external portal   "Bank portal"        on: bank   icon: laptop  form: system  api: none
 
-bill starts books
-books writes ledger    "types it in"      ct: 6m?
-books -> match         "compares"         ct: 4m?
-match -> pay           "yes"              p: 80%
-pay -> paid            "pays"             ct: 3m?
-match -> manager       "price or count differs"  p: 17%?
-manager -> asked       "paid by hand"     ct: 3m?
-match -> late          "no answer"        p: 3%?
+trigger bill   "Supplier bill"                role: arrives by email
+step enter     "Type the bill in"             by: books    ct: 6m?
+step compare   "Compare it with the order"    by: books    ct: 4m?
+gate match     "Same price and count?"
+step pay       "Pay the bill"                 by: books    ct: 3m?
+step sort      "Sort it out with the shop"    by: manager  drill: ./query.flow
+step late_pay  "Pay the right amount"         by: books    ct: 3m?
+end paid       "Bill paid"                    status: done
+end asked      "Paid after a check"           status: done
+end late       "Forgotten in a mailbox"       status: dropped
+
+bill starts enter
+enter writes ledger
+enter -> compare
+compare -> match
+match -> pay       "yes"            p: 80%
+match -> sort      "no"             p: 17%?
+match -> late      "no answer"      p: 3%?
+pay writes portal
+pay -> paid
+sort -> late_pay
+late_pay writes portal
+late_pay -> asked
