@@ -83,9 +83,9 @@ fs.cpSync(path.join(__dirname, 'flowform'), away, { recursive: true }); fs.write
 // the folder of the skill, and nothing else, draws a map and makes the live page
 const kitJs = path.join(away, 'scripts', 'flowform.js'), one = go(kitJs, 'look', 'process.flow'), two = go(kitJs, 'play', 'process.flow', 'live.html');
 is(`the skill works on its own in a project of modules${why(one) || why(two)}`, !one.status && made('process.svg') && !two.status && made('live.html') && fs.readFileSync(path.join(project, 'live.html'), 'utf8').includes('Fill a free hour'));
-// the template for pull requests, copied as README.md says, runs the command of its workflow
+// the template for pull requests, copied as README.md says, runs the command of its workflow, with an address where GitHub fills in its own
 fs.cpSync(path.join(root, 'tools'), path.join(project, '.flowform'), { recursive: true }); fs.writeFileSync(path.join(project, 'base.flow'), '');
-const job = (fs.readFileSync(path.join(root, 'templates/pr-diff/.github/workflows/flowform.yml'), 'utf8').match(/^\s*node (\.flowform\/cli\.js diff .*)$/m) || ['', ''])[1].replace('/tmp/base/process.flow', 'base.flow').replace('/tmp/ff', 'ff').replace(/"\$\{\{.*\}\}"/, 'https://example.com/acme/orders/blob/main').split(' '), three = go(...job);
+const job = (fs.readFileSync(path.join(root, 'templates/pr-diff/.github/workflows/flowform.yml'), 'utf8').match(/^\s*node (\.flowform\/cli\.js diff .*)$/m) || ['', ''])[1].replace('/tmp/base/process.flow', 'base.flow').replace('/tmp/ff', 'ff').replace(/"[^"]*"/, 'https://github.com/you/repo/blob/main').split(' '), three = go(...job);
 is(`the template for pull requests works in a project of modules${why(three)}`, !three.status && ['ff/diff.html', 'ff/after.svg', 'ff/summary.md'].every(made));
 
 // the cases for agents in evals/: the program that runs them refuses a whole case for one wrong key, and a run without its material costs money for nothing
