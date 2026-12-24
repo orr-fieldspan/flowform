@@ -111,6 +111,12 @@ const WRONG = [
   ['arrows that do not say what the work is by then', 'read -> answer', 'read -> answer', 'note', /2 arrows out of a step do not say what the work is by then: read -> answer \(line 14\) and answer -> ok \(line 15\)/],
   ['somebody who stands on the way', 'read -> answer', 'read -> clerk "mail"\nclerk -> answer', 'note', /"Clerk" stands on the way of the work, .* by: clerk/],
   ['work sent back to what comes later', 'ok back answer', 'read back ok', 'error', /"Is that all\?" does not come before it.* write: read -> ok/, 'read -> ok "one more thing" p: 20%'],
+  ['an arrow that should send work back', 'answer -> ok', 'step log "Write it down" by: clerk ct: 1m\nread -> log\nanswer -> log\nlog -> answer', 'error', /leads to something that has had its turn. To send work back write: log back answer/],
+  ['a second visit that is not work sent back', 'read -> answer', 'read calls answer\nread -> answer', 'error', /the arrow from "Read it" to "Answer it" gets there when "Answer it" has had its turn, and a run does it only once/],
+  ['a side job that the rest waits for', 'read -> answer', 'step ring "Ring the customer" by: clerk ct: 5m\nread -> ring p: 30%\nring -> answer\nread -> answer', 'warn', /only 30% of the runs take the arrow from "Read it" to "Ring the customer", but the rest of the work waits for it/],
+  ['a key that is there already, but cannot be read', 'p: 10%', 'p: 10%end', 'error', /"p: 10%end" cannot be read/],
+  ['a name whose own line cannot be read', 'agent reader "Mail reader"', 'agent reader "Mail reader" (new)', 'error', /by: on "read" names "reader", and the line that says what that is cannot be read: line 6/],
+  ['a slip in a name that stands twice on its line', 'by: clerk ct: 10m', 'by: answe ct: 10m', 'error', /names unknown actor "answe"/],
   ['three ways in without shares', 'mail starts read', 'trigger call "Phone rings"\ncall starts answer\nmail starts read', 'warn', /does not say how often each/],
 ];
 const tests = {
@@ -128,6 +134,13 @@ const tests = {
     }
     assert(!bad.length, bad.length + ' cases\n       ' + bad.join('\n       '));
   },
+  'repairs never undo each other, and none is made twice'() {
+    const mendAll = text => { let n = 0; for (; n < 30; n++) { const next = mend(text, look(text)); if (next === text) break; text = next; } return [n, text]; };
+    // the share cannot be read, so it is not written a second time; two stores cannot do anything to each other; a name that is part of another name
+    for (const [from, to, part] of [['p: 70%', 'p: 70%end', 'p: 70%end'], ['mail starts read', 'store a "A"\nstore b "B"\na reads b\nmail starts read', 'a reads b'], ['step answer "Answer it" by: clerk', 'step clerks "Answer it" by: clerc', 'step clerks "Answer it" by: clerk'], ['by: clerk ct', 'by: clerk agent: human ct', 'by: clerk']]) { const [n, text] = mendAll(PLAIN.replace(from, to)); assert(n < 9 && text.includes(part) && !text.includes(`${part}  p:`), `${to} became\n${text}`); }
+    // two arrows that both have to turn around: turning one of them is enough, so they are turned one at a time
+    const [n, text] = mendAll(GOOD.replace('answer -> ok "answer"', 'step file "File it" by: clerk ct: 1m\nanswer -> file "answer"\nfile back ok').replace('ok back answer "one more thing" p: 20%', 'ok -> answer "one more thing" p: 20%')); assert(n < 9, text); assert.deepEqual(look(text).filter(x => x.level === 'error'), [], text);
+  },
   'names, shares and costs that are fine stay fine'() {
     const { product } = require('./words.js');
     for (const n of ['AI assistant', 'Our helper bot', 'Sub-agent 2', 'Gemini sub-agent', 'Claude (Sonnet)', 'AI agent', 'Claude Code', 'GPT-5.2 mini', 'n8n', 'Codex CLI', 'Agent 3']) assert(product(n), n);
@@ -144,6 +157,8 @@ const tests = {
     assert.deepEqual(o.steps.map(s => s.id), ['mail', 'read', 'answer', 'ok'], 'in the order of a run'); assert.deepEqual(o.ends.map(e => [e.id, e.share]), [['done', .875], ['lost', .125]]);
     assert.equal(Math.round(o.run.total), 164); assert.match(words, /One run takes 2h 44m, of which 14m is work and 2h 30m is waiting/); assert.match(words, /hands on "labelled mail" to answer "Answer it"/); assert.match(words, /one more thing: back to answer "Answer it" \(20% of the time\)/);
     assert.match(mine.text, /^You are "Mail reader".*\nYour goal: every mail has a label\.\nYour limits: never answers\.\nYour setup: runs on Claude Code, uses Claude Opus, in Office\./s); assert.match(mine.text, /then hands on "labelled mail" to answer "Answer it", done by Clerk/);
+    assert.match(mine.text, /After you\n- Clerk sees it in answer "Answer it"\n- when a case fits none of this, stop and give it to a person$/); assert.match(brief(o, 'clerk').text, /What you decide\n- ok "Is that all\?": answer "one more thing", "yes" or "silence"/); assert.deepEqual(brief(o, 'clerk').decides[0].answers, ['one more thing', 'yes', 'silence']);
+    fs.writeFileSync(file, GOOD.replace('by: clerk ct', 'by: reader ct') + 'reader escalates clerk "an angry mail"\n'); const alone = brief(read(load(file)), 'reader'); assert.match(alone.text, /no person sees it before done "Answered"/); assert.match(alone.text, /stop and give it to clerk "Clerk"/); assert.deepEqual([alone.endsUnseen, alone.whenStuck], [['done', 'lost'], ['clerk']]);
     assert.match(brief(o, 'clerk').text, /if silence: on to lost "No reply"/); assert.throws(() => brief(o, 'boss'), /use reader or clerk/);
   },
 };

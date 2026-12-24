@@ -91,14 +91,14 @@ A document may hold `states: {as_is, to_be}` and `kaizen` items linking step ids
 ### 2.9 How a run adds up
 Two tools that show times, work or money for the same map MUST give the same numbers. They read a run like this:
 1. **Ways in.** A run starts at one trigger. Several triggers that lead to the same work are several ways in, and the shares on their arrows say how often each is used.
-2. **Choices.** A run takes one way out of a gate. Every way through the gates is counted on its own and never added to another. Averages weigh the ways by their shares; without all the shares there is no average.
-3. **At the same time.** Several arrows out of a step or a trigger go at the same time, after everything the step itself reads, writes, calls or asks. A person, agent or system that stands in the flow itself does one thing after the other, in the order of the file. A share on one of several arrows says how often that side thing happens.
+2. **Choices.** A run takes one way out of a gate. Every way through the gates is counted on its own and never added to another. Averages weigh the ways by their shares; without all the shares there is no average. A tool that cannot count every way of a very large map counts the runs on the rarest ways with the most common way beside them, and MUST say so.
+3. **At the same time.** Several arrows out of a step or a trigger go at the same time, after everything the step itself reads, writes, calls or asks. A person, agent or system that stands in the flow itself does one thing after the other, in the order of the file. A share on one of several arrows says how often that thing happens, so its time, work and cost count that often. Nobody waits for something that goes on beside the work in only some of the runs. If the work does have to wait for it, the runs differ, and that is a gate.
 4. **Joins.** Where arrows meet, the run waits for all that are on their way. The time of a way is its longest chain; its work is everything that is done.
-5. **Rework.** An arrow `back` repeats everything done since the step it leads to, with the same chance to be sent back again: with a share of r, 1/(1 - r) times in all, or 1 + r + ... + r^n with at most n extra rounds. A time on the arrow itself is the whole extra round instead. A run that came in further on, and is sent back to a step it has not passed, goes on from there like any other.
+5. **Rework.** An arrow `back` repeats everything done since the step it leads to, with the same chance to be sent back again: with a share of r, 1/(1 - r) times in all, or 1 + r + ... + r^n with at most n extra rounds. One round is over before the next begins. A round that is sent back takes only until it is sent back; what goes on beside it is still done, up to where it would wait for the work that went back. A time on the arrow itself is the whole extra round instead, and it is work of whoever does the step the arrow leads to: with `ct: 10m` on that step and `p: 4/30 ct: 20m` on the arrow back to it, a run takes them 10m + 4/26 x 20m = 13.1m on average. A run that came in further on, and is sent back to a step it has not passed, goes on from there like any other.
 6. **Work and time.** A step takes `ct` times `times` of work, multiplied by `people` and divided by `batch`. `wait` comes before each of the `times`. On the clock, `parallel` of them run side by side, and `people` and `batch` change nothing. A day is 24 hours on the clock. In a day of work a person works 8 hours, a machine 24.
 7. **Arrows.** Times belong on the step. Where an arrow has some as well, they add up. `ct` on an arrow is work of the sender, after its own step. With `runs`, and where the sender cannot work (a gate, a trigger, a store), it is work of the receiver, as if it stood on the receiver's line. `wait` comes before the receiver gets it.
 8. **Money.** `cost` counts each time, or for each hour of work when it is written as an hourly rate. A performer's own cost comes on top of the step's, and an agent also costs what its model and its runtime cost. What an outside party pays is not a cost.
-9. **Maps inside.** A step with `drill` takes on the average waiting and cost of the inner map, and its work as well unless the step has its own `ct`.
+9. **Maps inside.** A step with `drill` takes on the average waiting and cost of the inner map, and its work as well unless the step has its own `ct`. Where the inner map says what that work costs, the performer's own cost is not added on top.
 10. **The headline** is the time to the first `done` end in the file, on the way most runs take there. `dropped` runs are always shown and never count as finished. `aside` runs go on elsewhere and are not lost.
 
 ## 3. Stakeholders and disclosure (the spec is a shared language between them)
@@ -232,7 +232,7 @@ A `zone` line says where things run, and `on:` puts a participant there.
 
 | Numbers | On | Says |
 |---|---|---|
-| `ct` | any line with a name, arrow | time somebody or something works on it: 15m, 3h, 2d |
+| `ct` | any line with a name, arrow | time somebody or something works on it: 15m, 3h, 2d. On a back line, the work of a whole extra round, instead of the steps it repeats |
 | `wait` | any line with a name, arrow | time it lies there before that |
 | `p` | arrow | share of the runs that take this arrow: 40%, 12/40 or unknown. On a back line, the share that is sent back |
 | `max` | back | most rounds before the run goes on |
@@ -269,7 +269,11 @@ A `zone` line says where things run, and `on:` puts a participant there.
 | money | `0.30 USD` each time, `90 ILS/h` for an hour of work |
 | any number | `~20` when the source said "about", `10m..15m` for a range, `15m?` for a guess of yours, `unknown` when nobody knows |
 
-**What tools do with a mistake.** `flowform check` lists every mistake of a file at once, each with its line and what to write instead, and `--json` gives the same as data with a ready-made edit. A tool MUST NOT skip a line it cannot read, or a key it does not know, without saying so. Older spellings are still read: `hands` and `waits` for `->`, `rework:` for `p:` on a `back` line, `step: check` and `step: judge` for `review: rule` and `review: human`.
+**Maps inside maps.** `drill: ./child.flow` puts a more detailed map inside a step or an agent. The inner map can name the programs and models of the maps around it, in `runtime:` and `model:`, without a line of its own for them.
+
+**Who decides.** `by:` on a gate names who answers its question. Without it that is whoever did the step before the gate, or a fixed rule when the gate says `mode: deterministic`.
+
+**What tools do with a mistake.** `flowform check` lists every mistake of a file at once, each with its line and what to write instead, and `--json` gives the same as data with a ready-made edit. An edit marked `alone` can change what the other mistakes are about: make it on its own, then check again. `--fix` makes the edits that way until none is left. A tool MUST NOT skip a line it cannot read, or a key it does not know, without saying so. Older spellings are still read: `hands` and `waits` for `->`, `rework:` for `p:` on a `back` line, `step: check` and `step: judge` for `review: rule` and `review: human`.
 
 **What the text form does not carry**: bindings, typed policies, evals, outcomes and releases. The YAML model (section 2) is the source of truth for those. `flowform model` turns a text map into a document of that model, where the rest is added; there is no way back yet.
 

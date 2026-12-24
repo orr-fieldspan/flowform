@@ -2,7 +2,7 @@
 // stores and knowledge stand next to whoever uses them. `at: column,row` on a node overrides its place.
 // `portrait` turns the picture on its side for a phone: the run goes down and its branches go across.
 // A map with a conductor (`orchestrator: true`, or any `runs` link) is a ring: conductor in the middle, steps clockwise in run order.
-const { FLOW, DATA, facts } = require('./parse.js');
+const { FLOW, DATA, byId, facts } = require('./parse.js');
 const { share, starts } = require('./time.js');
 const isFlow = l => FLOW.includes(l.type);
 const PASSIVE = ['store', 'knowledge', 'resource', 'pool'];
@@ -13,11 +13,11 @@ const drawn = g => { const f = facts(g), linked = new Set(g.links.flatMap(l => [
 const hubOf = g => (g.nodes.find(n => n.a.orchestrator === 'true') || {}).id || (g.links.find(l => l.type === 'runs') || {}).from;
 
 function cells(g, opt = {}) {
-  const nodes = drawn(g), by = Object.fromEntries(nodes.map(n => [n.id, n])), per = opt.perRow || 6;
+  const nodes = drawn(g), by = byId(nodes), per = opt.perRow || 6;
   const passive = new Set(nodes.filter(n => PASSIVE.includes(n.kind) && !g.links.some(l => isFlow(l) && (l.from === n.id || l.to === n.id))).map(n => n.id));
   // systems that are only read, written or called, and lead nowhere, also stand beside their user
   for (const n of nodes) if (['system', 'external', 'model'].includes(n.kind) && !g.links.some(l => l.from === n.id && l.type !== 'rework') && g.links.some(l => l.to === n.id) && g.links.filter(l => l.to === n.id).every(l => DATA.includes(l.type) || l.type === 'calls')) passive.add(n.id);
-  const C = {}, bumped = [];
+  const C = byId(), bumped = [];
   const put = (id, c, r) => { C[id] = [c, r]; };
   const free = (c, r) => !Object.values(C).some(([x, y]) => Math.abs(x - c) < .75 && Math.abs(y - r) < .6);
   // two versions of a map drawn together can want the same place: the first one keeps it, the other is placed below
@@ -47,7 +47,7 @@ function cells(g, opt = {}) {
       const d = Math.abs(c - c0) * (bias === 'side' ? 1.3 : 1.05) + Math.abs(r - r0) * 1 + (r < r0 ? .9 : 0) + (r === r0 ? .3 : 0);
       if (!best || d < best.d) best = { d, c, r };
     }
-    return best;
+    return best || { c: 0, r: 1 + Math.max(...Object.values(C).map(c => Math.ceil(c[1]))) }; // no room nearby: a row of its own
   };
   while (queue.length) {
     const [id, from] = queue.shift();
@@ -76,7 +76,7 @@ function layout(g, opt = {}) {
     const tall = Math.max(...g.nodes.filter(n => C[n.id] && C[n.id][1] === r).map(th)), step = (rows[i + 1] ?? r + 1) - r;
     y += Math.max(200, 46 + tall + 140) * Math.max(.5, Math.min(1.5, step));
   });
-  const P = {}; for (const id in C) P[id] = [150 + (C[id][0] - minC) * DX, Y[C[id][1]]];
+  const P = byId(); for (const id in C) P[id] = [150 + (C[id][0] - minC) * DX, Y[C[id][1]]];
   const last = rows[rows.length - 1], tall = Math.max(...g.nodes.filter(n => C[n.id] && C[n.id][1] === last).map(th));
   return { P, W: Math.max(...Object.values(P).map(p => p[0])) + 150, H: Y[last] + 46 + tall + 44 };
 }
@@ -92,7 +92,7 @@ function ring(g, hub, opt) {
   nodes.forEach(n => add(n.id));
   const n = seq.length, R = Math.max(400, n * 62) * (opt.portrait ? .66 : 1), Ry = R * (opt.portrait ? 1.5 : .66), cx = R + 170, cy = Ry + 150, P = { [hub]: [cx, cy] };
   seq.forEach((id, i) => { const t = -Math.PI * .62 + 2 * Math.PI * i / n; P[id] = [cx + R * Math.cos(t), cy + Ry * Math.sin(t)]; });
-  const used = {};
+  const used = byId();
   for (const id of sat) {
     const l = g.links.find(l => (l.from === id || l.to === id) && P[l.from === id ? l.to : l.from]), h = l ? (l.from === id ? l.to : l.from) : hub, k = (used[h] = (used[h] || 0) + 1);
     const dx = P[h][0] - cx, dy = (P[h][1] - cy) / .66, L = Math.hypot(dx, dy) || 1;

@@ -1,6 +1,6 @@
 // Flowform renderer: a parsed map -> SVG (title, zones, nodes, routed links, legend, time per path), and the diff of two maps.
 const F = require('./lib.js'), { Q, K, GL, IC, actsAs, badge, floor } = F;
-const { parse, linkKey, facts, FLOW, DATA } = require('./parse.js');
+const { parse, plain, byId, linkKey, facts, FLOW, DATA } = require('./parse.js');
 const { run, fmt, mins, pct, share, guess } = require('./time.js');
 const { layout: place, drawn, hubOf } = require('./layout.js');
 const { routeAll, placeTags } = require('./route.js');
@@ -90,7 +90,7 @@ function caption(n, by, opt) {
     return s;
   } };
 }
-const layout = (g, opt = {}) => { const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), hub = opt.hub === undefined ? hubOf(g) : opt.hub, known = facts(g); return place(g, { ...opt, hub, textHeight: n => caption(n, by, { ...opt, hub, facts: known, detail: opt.status && opt.status['d:' + n.id] }).h }); };
+const layout = (g, opt = {}) => { const by = byId(g.nodes), hub = opt.hub === undefined ? hubOf(g) : opt.hub, known = facts(g); return place(g, { ...opt, hub, textHeight: n => caption(n, by, { ...opt, hub, facts: known, detail: opt.status && opt.status['d:' + n.id] }).h }); };
 
 // words that travel with a link
 function linkText(l, by) {
@@ -102,8 +102,9 @@ function linkText(l, by) {
 }
 
 function render(g, opt = {}) {
-  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), known = facts(g), S = opt.status || {}, L = opt.layout || layout(g, opt), P = L.P, nodes = drawn(g).filter(n => P[n.id]);
-  const order = opt.order || {}, W = Math.max(L.W, opt.minW ?? 1120), dx = (W - L.W) / 2, top = opt.bare ? 0 : 84, H = L.H, box = {}, art = {};
+  g = plain(g);
+  const by = byId(g.nodes), known = facts(g), S = opt.status || {}, L = opt.layout || layout(g, opt), P = L.P, nodes = drawn(g).filter(n => P[n.id]);
+  const order = opt.order || {}, W = Math.max(L.W, opt.minW ?? 1120), dx = (W - L.W) / 2, top = opt.bare ? 0 : 84, H = L.H, box = byId(), art = byId();
   // ---- nodes ----
   for (const n of nodes) {
     const x = P[n.id][0] + dx, y = P[n.id][1] + top, gl = glyph(n, x, y, by), cap = caption(n, by, { ...opt, hub: L.hub, facts: known, detail: S['d:' + n.id] });
@@ -275,7 +276,7 @@ const HINTS = ['at', 'icon', 'tint', 'fg', 'image', 'initials', 'scale'];
 const real = a => Object.fromEntries(Object.entries(a).filter(([k]) => !HINTS.includes(k)));
 function diff(a, b) {
   const S = {}, changes = [], U = { ...b, title: b.title || a.title, zones: [...b.zones], nodes: [], links: [] };
-  const an = Object.fromEntries(a.nodes.map(n => [n.id, n])), bn = Object.fromEntries(b.nodes.map(n => [n.id, n])), nm = id => (bn[id] || an[id]).name, none = v => v ?? 'none';
+  const an = byId(a.nodes), bn = byId(b.nodes), nm = id => (bn[id] || an[id]).name, none = v => v ?? 'none';
   for (const n of b.nodes) {
     U.nodes.push(n); const o = an[n.id];
     if (!o) { S['n:' + n.id] = 'added'; changes.push(['+', `${n.kind} ${n.name}`, 'n:' + n.id]); continue; }

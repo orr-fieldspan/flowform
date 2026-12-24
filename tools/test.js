@@ -70,6 +70,27 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
     const r = run(parse(`trigger t "T"\nend e "E"\nt starts s0\n${mid}\nstep s${n} "Last" ct: 1m\ns${n} back s0 p: 50%\ns${n} -> e`));
     near(r.expected.work, 2 * (n * 1.5 + 1)); near(r.paths.reduce((q, p) => q + p.share, 0), 1);
   },
+  'a round that is sent back is over at once, and what goes on beside it is still done'() {
+    const sum = t => { const x = run(parse(`trigger t "T"\nend e "E"\nstep s "S" ct: 10m\nstep a "A" ct: 5m\nstep b "B" ct: 60m\nstep j "J" ct: 1m\nt starts s\ns -> a\ns -> b\nb -> j\nj -> e\n${t}`)).expected; return [x.clock + x.wait, x.work].map(Math.round); };
+    assert.deepEqual(sum('a back s p: 50%\na -> j'), [15 + 71, 75 + 76], 'one round of 15 minutes, with an hour of work beside it, then one that gets through');
+    assert.deepEqual(sum('a back a p: 50%\nb back b p: 50%\na -> j'), [10 + 120 + 1, 10 + 10 + 120 + 1], 'each branch has its own second round');
+    assert.deepEqual(sum('a back a p: 50%\nb back s p: 50%\na -> j\nj back s p: 25%'), [188, 215], 'a loop inside a branch, inside two others');
+    assert.deepEqual(sum('gate g "G"\nstep x "X" ct: 5m\nstep y "Y" ct: 15m\na -> g\ng -> x p: 50%\ng -> y p: 50%\nx -> j\ny -> j\nj back s p: 50%'), [142, 172], 'a loop around a branch with a choice in it');
+  },
+  'time on a back line is the whole extra round, done by whoever does the step again'() {
+    const r = run(parse(`unit: paper\nvolume: 100 papers a month\nrole desk "Desk"\nexternal firm "Insurer"\ntrigger in "Paper"\nstep send "Send it" by: desk ct: 10m\nstep decide "Decide" by: firm\ngate ok "Taken?"\nend done "Taken"\nin starts send\nsend -> decide\ndecide -> ok\nok -> done "yes" p: 26/30\nok back send "comes back" p: 4/30 ct: 20m wait: 2w`));
+    assert.equal(r.expected.work.toFixed(2), (10 + 20 * 4 / 26).toFixed(2), 'the 20 minutes stand instead of the 10'); assert.equal((r.load.staff / 60).toFixed(1), '21.8');
+    assert.deepEqual(r.main.items.filter(i => i.ct).map(i => [i.name, i.who]), [['Send it', 'Desk'], ['Send it again', 'Desk']]);
+  },
+  'nobody waits for a side job that only some runs need'() {
+    const r = run(parse(`trigger t "T"\nagent lead "Lead"\nstep a "A" ct: 10m\nstep n "Note" ct: 5m\nstep c "Call the customer" ct: 2h\nstep b "B" ct: 10m\nend e "E"\nt starts lead\nlead runs a\na -> c p: 20%\na -> n\nlead runs b\nb -> e`));
+    near(r.main.total, 25); near(r.main.work, 25 + .2 * 120);
+    const asked = run(parse(`trigger t "T"\nperson boss "Boss"\nstep a "A" ct: 10m\nstep b "B" ct: 10m\nend e "E"\nt starts a\na asks boss p: 20% wait: 2h ct: 5m\na -> b\nb -> e`)); near(asked.main.total, 20 + .2 * 125, 'an answer is waited for');
+  },
+  'a map with very many ways is counted in a moment, and says that it is not exact'() {
+    const n = 30, mid = Array.from({ length: n }, (_, i) => `step s${i} "S${i}" ct: 1m\ngate g${i} "G${i}"\nstep x${i} "X${i}" ct: 1m\ns${i} -> g${i}\ng${i} -> x${i} p: 90%\ng${i} -> s${i + 1} p: 10%\nx${i} -> s${i + 1}`).join('\n');
+    const t = Date.now(), r = run(parse(`trigger t "T"\nend e "E"\nt starts s0\n${mid}\nstep s${n} "Last" ct: 1m\ns${n} -> e`)); assert(Date.now() - t < 3000); assert(r.cut); assert(Math.abs(r.expected.work - (n * 1.9 + 1)) < 5); assert.deepEqual([r.unseen, r.missed], [[], []]);
+  },
   'unknown shares give no average'() {
     const r = run(parse(`step a "A" ct: 1m\ngate g "?"\nend x "X"\nend y "Y"\na -> g\ng -> x p: unknown\ng -> y p: unknown`));
     assert.equal(r.average, null);
@@ -78,6 +99,10 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
   'a drill map supplies its parent step'() {
     const c = run(parse(`step a "A" ct: 20s\nstep b "B" ct: 60s\na -> b`));
     near(run(parse(`trigger t "T"\nstep s "S" drill: ./c.flow\nt starts s`), { './c.flow': c }).main.work, 80 / 60);
+  },
+  'a rate without any work does not make the map inside say what its work costs'() {
+    const c = run(parse(`system s "S" cost: 60 USD/h\nstep a "A" by: s\nstep b "B" ct: 1h\na -> b`));
+    near(run(parse(`trigger t "T"\nrole r "R" cost: 90 USD/h\nstep s "S" by: r drill: ./c.flow\nt starts s`), { './c.flow': c }).main.cost.USD, 90);
   },
   'attributes keep colons in quotes and never vanish'() {
     assert.equal(parse('person a "A" role: "orchestrator: signs" by: a').nodes[0].a.role, 'orchestrator: signs');
@@ -126,6 +151,11 @@ b -> e`), f = facts(g);
     assert.deepEqual(shared(g).model.map(m => [m.name, m.agents]), [['Claude Opus', ['lead']], ['Gemini 3 Pro', ['translator', 'ears']]]);
     assert.deepEqual([f.translator.on, f.translator.as, f.lead.model.name, f.a.who, f.a.model.id], ['mac', 'owner', 'Claude Opus', 'translator', 'gemini'], 'an agent takes place, login and model from its runtime, a step from its agent');
     const r = run(g); near(r.main.total, 2 * 4 + 2, 'three at a time'); near(r.main.work, 6 * 4 + 2); assert(Math.abs(r.main.cost.USD - .7) < 1e-9, 'each use of the model costs');
+  },
+  'a map inside another one knows the programs and models around it'() {
+    const { load } = require('./files.js'), { facts } = require('./parse.js'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'flowform-')), put = (f, t) => { fs.writeFileSync(path.join(dir, f), t); return path.join(dir, f); };
+    put('in.flow', 'agent t "Translator" runtime: cc\nstep a "A" by: t ct: 1m'); const m = load(put('out.flow', 'system cc "Claude Code" model: opus as: owner\nmodel opus "Claude Opus"\ntrigger t "T"\nstep s "S" drill: ./in.flow\nt starts s'));
+    const f = facts(m.maps['./in.flow'].g).t; assert.deepEqual([f.runtime, f.model, f.as], [{ name: 'Claude Code' }, { name: 'Claude Opus' }, 'owner']);
   },
   'an agent named after a product is asked for its job'() {
     const { check } = require('./check.js'), say = t => { const g = parse(t); return check({ g, R: run(g), text: t }).map(x => x.text).join('\n'); };

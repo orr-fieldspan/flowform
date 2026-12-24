@@ -5,13 +5,16 @@
 // - Arrows out of a step or a trigger all go at the same time. What the step does itself (calls, asks, reads, writes) comes first.
 // - A person, an agent or a system does one thing after another, in file order.
 // - Where several arrows meet, the next step waits for all of them that are still on their way.
-// - A `back` line sends the run to a step it has already passed. A run that came in further on, so that it has not been there,
-//   goes on from that step like any other.
-const { FLOW, DATA, facts, readTime, readShare, readCount, readMoney } = require('./parse.js');
+// - A `back` line sends the run to a step it has already passed. What goes on at the same time because of that step is still done,
+//   up to the place where it would wait for the branch that was sent back. A run that came in further on, so that it has not been
+//   at that step, goes on from there like any other.
+const { FLOW, DATA, byId, facts, readTime, readShare, readCount, readMoney } = require('./parse.js');
 
 const PEOPLE = ['person', 'role', 'external'], QUIET = ['trigger', 'gate', 'end'], THINGS = ['store', 'knowledge', 'item', 'queue'];
 const WITHIN = ['calls', 'asks', ...DATA];
-const LIMIT = 1024; // ways counted; the most common come first, so what is left out is rare
+// A map with more ways than this is walked again, and choices that fewer runs than that take are counted with the most common one
+// beside them, until the ways can be counted. The last time only the most common ones are left.
+const LIMIT = 1024, RARE = [0, 1 / 64, 1 / 16, 1 / 4, 1];
 const isFlow = l => FLOW.includes(l.type), isData = l => DATA.includes(l.type);
 const timed = l => !!(l.a.ct || l.a.wait);
 const share = p => readShare(p).v ?? null;
@@ -26,7 +29,7 @@ const starts = g => {
 
 // How the map hangs together: the arrows out of each node, and who can still be reached over arrows that are not used yet.
 function wiring(g) {
-  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), out = {}, into = {}, back = {};
+  const by = byId(g.nodes), out = byId(), into = byId(), back = byId();
   g.links.forEach((l, i) => {
     if (l.type === 'rework') (back[l.from] ??= []).push({ l, i });
     else if (isFlow(l) || (isData(l) && by[l.from].kind !== 'gate' && (timed(l) || l.a.cost || l.type === 'writes'))) (out[l.from] ??= []).push({ l, i });
@@ -50,6 +53,9 @@ function wiring(g) {
   return { by, out, into, back, free, reach, leads, groups };
 }
 
+// everything that depends on the stretch `start`, itself included
+const since = (items, start) => { const s = new Set([start]); for (const i of items) if (i.after.some(a => s.has(a))) s.add(i); return s; };
+
 const NOBODY = { id: null, name: 'nobody', kind: 'system', a: {} };
 const performer = (by, n) => (n.a.by === 'nobody' ? NOBODY : n.a.by ? by[n.a.by] : n);
 
@@ -57,7 +63,7 @@ const performer = (by, n) => (n.a.by === 'nobody' ? NOBODY : n.a.by ? by[n.a.by]
 // `after` lists the stretches that have to be over first.
 function stretches(by, drills, known) {
   let id = 0;
-  const cost = (x, m, o, work = x.work) => { const r = readMoney(m); if (!r.v) return; x.cost[r.currency] = (x.cost[r.currency] || 0) + (r.hourly ? r.v * work / 60 : r.v * o.times / o.batch); };
+  const cost = (x, m, o, work = x.work) => { const r = readMoney(m), v = (r.v || 0) * (r.hourly ? work / 60 : o && o.times / o.batch); if (v) x.cost[r.currency] = (x.cost[r.currency] || 0) + v; };
   const many = a => { const o = Object.fromEntries(['times', 'people', 'batch'].map(k => [k, readCount(a[k]).v || 1])); return { ...o, turns: a.parallel ? Math.ceil(o.times / readCount(a.parallel).v) : o.times }; };
   const empty = more => ({ id: ++id, wait: 0, ct: 0, work: 0, inside: 0, estWait: false, estWork: false, cost: {}, ...more });
   // adds the times written in `a` to a stretch; a day of a person's work is 8 hours, a machine works around the clock
@@ -75,7 +81,9 @@ function stretches(by, drills, known) {
   const pay = (x, who) => { payers(who).filter(c => readMoney(c).hourly).forEach(c => cost(x, c)); return x; };
   // Time on an arrow is the sender's work and then the wait. The receiver does the work when the sender cannot (a gate, a
   // trigger, a store) or when `runs` says so.
-  const senders = l => l.type !== 'runs' && ![...QUIET, ...THINGS].includes(by[l.from].kind);
+  const idle = n => [...QUIET, ...THINGS].includes(n.kind), senders = l => l.type !== 'runs' && !idle(by[l.from]);
+  // Who that is, as a node. The time on a `back` line belongs to whoever does the work again.
+  const worker = l => (l.type === 'rework' ? [l.to, l.from].map(id => by[id]).find(n => !idle(performer(by, n))) || by[l.to] : by[senders(l) ? l.from : l.to]);
   const onArrow = (l, more) => {
     const x = empty({ l, ...more }); if (!senders(l)) return put(x, { wait: l.a.wait, times: l.a.times, parallel: l.a.parallel }, NOBODY);
     const who = performer(by, by[l.from]); return pay(put(x, l.type === 'money' && who.kind === 'external' ? { ...l.a, cost: undefined } : l.a, who), who);
@@ -97,19 +105,25 @@ function stretches(by, drills, known) {
     return x;
   };
   // the whole extra round, written on the `back` line itself
-  const onBack = (l, more) => { const who = performer(by, by[l.from]); return pay(put(empty({ l, ...more }), l.a, who), who); };
-  return { empty, onArrow, onNode, onBack, senders };
+  const onBack = (l, more) => { const who = performer(by, worker(l)), x = empty({ l, ...more }); return idle(who) ? put(x, l.a, NOBODY) : pay(put(x, l.a, who), who); };
+  return { empty, onArrow, onNode, onBack, worker };
 }
 
 function walk(g, drills = {}) {
-  const w = wiring(g), { by, into, back, free, leads, reach } = w, { empty, onArrow, onNode, onBack, senders } = stretches(by, drills, facts(g));
+  const w = wiring(g), s = stretches(w.by, drills, facts(g));
+  for (const rare of RARE) { const all = every(g, w, s, rare); if (all) return { ...all, cut: rare > 0, w, worker: s.worker }; }
+}
+function every(g, w, { empty, onArrow, onNode, onBack }, rare) {
+  const { by, into, back, free, leads, reach } = w;
   const reached = new Set(), seen = new Set(), ways = [], todo = [];
-  const odd = { again: [], astray: [], unsure: [], starts: null }, note = (list, l) => { if (!list.includes(l)) list.push(l); };
+  const odd = { again: [], twice: [], astray: [], unsure: [], partly: [], followed: new Set(), starts: null }, note = (list, l) => { if (!list.includes(l)) list.push(l); };
 
-  // One run on its way. `tokens` is work that is about to arrive somewhere, `holds` are people with more to do once the branch
-  // they sent off has come to rest, `first` is the first stretch at each node, `route` the choices made so far.
-  const fresh = { place: [], tokens: [], holds: [], used: new Set(), first: new Map(), items: [], visits: [], route: [], ends: [], branches: [], later: [], rest: [], anew: [], p: 1, mass: 1, unknown: false };
-  const copy = s => ({ ...s, tokens: s.tokens.map(t => ({ ...t })), holds: s.holds.map(h => ({ ...h, rest: h.rest.slice() })), used: new Set(s.used), first: new Map(s.first), ...Object.fromEntries(['items', 'visits', 'route', 'ends', 'branches', 'later', 'rest', 'anew'].map(k => [k, s[k].slice()])) });
+  // One run on its way. `tokens` is work that is about to arrive somewhere, one branch after the other in the order of the file, and
+  // `slot` the place in that list where the branch at hand goes on; `holds` are people with more to do once the branch
+  // they sent off has come to rest, `first` is the first stretch at each node, `route` the choices made so far. A run that was sent
+  // back has `back`, where and by which line, `behind`, the nodes that would wait for that branch, and `left`, what it broke off and where.
+  const fresh = { place: [], tokens: [], slot: 0, holds: [], used: new Set(), first: new Map(), items: [], visits: [], route: [], ends: [], branches: [], later: [], rest: [], anew: [], left: [], back: null, behind: null, p: 1, mass: 1, unknown: false };
+  const copy = s => ({ ...s, tokens: s.tokens.map(t => ({ ...t })), holds: s.holds.map(h => ({ ...h, rest: h.rest.slice() })), used: new Set(s.used), first: new Map(s.first), ...Object.fromEntries(['items', 'visits', 'route', 'ends', 'branches', 'later', 'rest', 'anew', 'left'].map(k => [k, s[k].slice()])) });
   // the run splits here: `p` is the share that takes this way, null when the map does not say, `mass` the same with a fair guess for null
   const split = (s, k, p, mass, l) => { const c = copy(s); c.place = [...s.place, k]; if (p == null) c.unknown = true; else c.p *= p; c.mass *= mass; if (l) c.branches.push(l); return c; };
   const add = (s, x) => { s.items.push(x); return x; };
@@ -119,10 +133,10 @@ function walk(g, drills = {}) {
   // Two branches that use the same system do not wait for each other there: a call, a question or a look at data is no meeting point.
   const aside = t => !!t.x && WITHIN.includes(t.x.l.type), together = (s, t) => (aside(t) ? [t] : s.tokens.filter(o => o.at === t.at && !aside(o)));
   const waits = (s, t) => !aside(t) && (into[t.at] || 0) > 1 && [...s.tokens.map(o => o.at), ...open(s).map(h => h.id), ...s.later.flat()].some(id => id !== t.at && leads(id, t.at, s.used) && !leads(t.at, id, s.used));
-  // `often` is less than 1 on a side arrow that only some runs take, such as "every second customer rings"
-  const send = (s, e, { after, n, hold, prev, often = 1 }) => {
+  // `often` is less than 1 on a side arrow that only some runs take, such as "every second customer rings", and `side` is that arrow
+  const send = (s, e, { after, n, hold, prev, side, often = 1 }) => {
     s.used.add(e.i); reached.add(e.i);
-    const x = add(s, onArrow(e.l, { after, n: n * often, prev })); s.tokens.push({ at: e.l.to, x, hold, n: x.n });
+    const x = add(s, onArrow(e.l, { after, n: n * often, prev })); s.tokens.splice(s.slot++, 0, { at: e.l.to, x, hold, n: x.n, side: often < 1 ? e.l : side });
     return x;
   };
   // The functions below return true when the run has split and others carry on in its place.
@@ -132,7 +146,7 @@ function walk(g, drills = {}) {
     if (due.length) return decide(s, n, due, c);
     const often = e => (es.length > 1 ? share(e.l.a.p) ?? 1 : 1);
     if (next) {
-      if (es.length > 1) c = { ...c, hold: s.holds.push({ ...c, id: n.id, parent: c.hold, rest: [] }) - 1 };
+      if (es.length > 1) c = { ...c, hold: s.holds.push({ ...c, id: n.id, parent: c.hold, rest: [], sent: c.n * often(next) }) - 1 };
       send(s, next, { ...c, often: often(next) });
     } else if (es.length) es.reduce((prev, e) => send(s, e, { ...c, prev, often: often(e) }), null);
     else rest(s, c.hold, c.after);
@@ -143,7 +157,7 @@ function walk(g, drills = {}) {
     const gate = n.kind === 'gate', out = gate ? free(n.id, s.used) : [], D = add(s, empty({ after: c.after, n: c.n, split: true }));
     c = { ...c, after: [D] }; s.route.push(D);
     const been = b => timed(b.l) || s.first.has(b.l.to), before = b => leads(b.l.to, n.id), late = b => !been(b) && before(b) && s.anew.filter(i => i === b.i).length < 3;
-    due.forEach(b => { s.used.add(b.i); reached.add(b.i); if (!been(b) && !before(b)) note(odd.astray, b.l); });
+    due.forEach(b => { s.used.add(b.i); reached.add(b.i); if (been(b) || before(b)) odd.followed.add(b.l); else note(odd.astray, b.l); });
     const backs = due.filter(b => been(b) || late(b));
     // "all of it, three rounds at most" gets through after the third round
     const said = backs.map(b => { const p = share(b.l.a.p ?? b.l.a.rework); return p === 1 && b.l.a.max ? 1 - 1e-6 : p; });
@@ -155,32 +169,47 @@ function walk(g, drills = {}) {
     if (gate) {
       // what cannot be sent back goes on, so that the shares still add up
       const gone = Math.min(.999, sum(due.filter(b => !backs.includes(b)).map(b => share(b.l.a.p ?? b.l.a.rework)))), p = out.length === 1 && due.length ? [1 - B] : out.map(e => { const v = share(e.l.a.p); return v == null ? null : v / (1 - gone); }), scale = B && sum(p) + B > 1.005 ? 1 - B : 1, left = Math.max(0, 1 - sum(p) * scale - B) / (p.filter(x => x == null).length || 1);
-      out.forEach((e, k) => { const q = split(s, k, p[k] == null ? null : p[k] * scale, p[k] == null ? left : p[k] * scale, e.l); send(q, e, c); todo.push(q); });
+      const each = out.map((e, k) => ({ e, k, p: p[k] == null ? null : p[k] * scale, mass: p[k] == null ? left : p[k] * scale })), most = each.reduce((a, b) => (a && a.mass >= b.mass ? a : b), null);
+      const few = x => x !== most && x.mass * s.mass < rare; each.filter(few).forEach(x => { most.p = most.p == null || x.p == null ? null : most.p + x.p; most.mass += x.mass; });
+      each.filter(x => !few(x)).forEach(x => { const q = split(s, x.k, x.p, x.mass, x.e.l); send(q, x.e, c); todo.push(q); });
     } else if (more || B < 1) { const q = split(s, 0, 1 - B, 1 - B); if (!leave(q, n, c)) todo.push(q); }
     backs.forEach((b, k) => {
       if (!r[k]) return;
       if (!been(b)) { const q = split(s, out.length + 1 + k, r[k], r[k], gate ? b.l : null); anew(q, b, D, c); todo.push(q); return; }
       const q = split(s, out.length + 1 + k, r[k], r[k], gate ? b.l : null), own = timed(b.l) && add(q, onBack(b.l, { after: [D], n: c.n }));
       if (own) q.visits.push({ node: by[b.l.to], xs: [own], again: true });
-      ways.push({ ...q, back: { l: b.l, at: D, from: own ? D : s.first.get(b.l.to), end: own || D, max: readCount(b.l.a.max).v } });
+      // a run that is already on its way back to somewhere before this branch needs no second reason
+      if (s.back && !own && reach(b.l.to).has(s.back.l.from)) { rest(q, c.hold, c.after); todo.push(q); } else goBack(q, { l: b.l, at: D, from: own ? D : s.first.get(b.l.to), end: own || D, max: readCount(b.l.a.max).v }, c.hold);
     });
     return true;
   }
+  const before = t => (t.x ? [t.x] : t.after);
+  function goBack(s, back, hold) {
+    const again = since(s.items, back.from), goesOn = xs => xs.some(x => again.has(x));
+    s.back = back; s.behind = new Set([...(s.behind || []), ...reach(back.l.from)]); s.later = [];
+    while (hold >= 0) { s.holds[hold].done = true; hold = s.holds[hold].parent; } // comes after this branch, not beside it
+    s.tokens = s.tokens.filter(t => goesOn(before(t)) || (s.left.push({ xs: before(t), at: t.at }), false));
+    for (const h of open(s)) if (!goesOn([...h.after, ...h.rest])) { h.done = true; s.left.push({ xs: [...h.after, ...h.rest], at: h.id }); }
+    if (s.tokens.length || open(s).length) todo.push(s); else ways.push(s);
+  }
+  // work that comes to a place where it has to wait for the branch that was sent back
+  const stuck = (s, t) => { if (aside(t) || !s.behind.has(t.at)) return false; s.left.push({ xs: before(t), at: t.at }); if (t.x) { s.visits.push({ node: by[t.at], xs: [t.x] }); } return true; };
   // the run goes on from a step it has not passed yet, and whatever comes after that step is done from there
   function anew(s, b, D, c) {
     const ahead = reach(b.l.to), up = h => { while (h >= 0 && ahead.has(s.holds[h].id)) h = s.holds[h].parent; return h; };
     s.anew.push(b.i); s.used = new Set([...s.used].filter(i => !ahead.has(g.links[i].from))); s.first = new Map([...s.first].filter(([id]) => !ahead.has(id)));
-    const hold = up(c.hold); s.tokens = s.tokens.filter(t => !ahead.has(t.at)).map(t => ({ ...t, hold: up(t.hold) })); s.holds.forEach(h => { if (ahead.has(h.id)) h.done = true; });
-    s.tokens.push({ at: b.l.to, x: null, after: [D], hold, n: c.n });
+    const hold = up(c.hold), stays = t => !ahead.has(t.at), slot = s.tokens.slice(0, s.slot).filter(stays).length; s.tokens = s.tokens.filter(stays).map(t => ({ ...t, hold: up(t.hold) })); s.holds.forEach(h => { if (ahead.has(h.id)) h.done = true; });
+    s.tokens.splice(slot, 0, { at: b.l.to, x: null, after: [D], hold, n: c.n });
   }
   function arrive(s, t) {
     const at = t.at, node = by[at], here = together(s, t), xs = here.map(t => t.x).filter(Boolean), l = xs.length ? xs[0].l : null, max = k => Math.max(...here.map(o => o[k]));
-    const c = { after: xs.length ? xs : here[0].after, n: max('n'), hold: max('hold') };
-    s.tokens = s.tokens.filter(o => !here.includes(o)); seen.add(at);
+    const c = { after: xs.length ? xs : here[0].after, n: max('n'), hold: max('hold') }, some = here.filter(o => o.side && o.n < c.n - 1e-9);
+    if (some.length) some.forEach(o => note(odd.partly, o.side)); else c.side = here[0].side;
+    s.slot = s.tokens.indexOf(here[0]); s.tokens = s.tokens.filter(o => !here.includes(o)); seen.add(at);
     if (xs.length && xs.every(x => isData(x.l))) { s.visits.push({ node, xs, data: true }); return l.type === 'reads' ? rest(s, c.hold, xs) : leave(s, node, c); }
     if (s.first.has(at) && ['step', 'gate', 'end'].includes(node.kind)) {
       // an answer that comes back to a step that is still busy is fine; anything else leads back to what is already over
-      if (node.kind !== 'end' && !open(s).some(h => h.id === at)) xs.forEach(x => note(odd.again, x.l));
+      if (node.kind !== 'end' && !open(s).some(h => h.id === at)) xs.forEach(x => note(leads(at, x.l.from) ? odd.again : odd.twice, x.l));
       s.visits.push({ node, xs, again: true }); return rest(s, c.hold, xs);
     }
     const N = add(s, onNode(node, l, { after: c.after, n: c.n }));
@@ -189,15 +218,17 @@ function walk(g, drills = {}) {
     if (node.kind === 'end') { s.ends.push({ node, N }); return rest(s, c.hold, [N]); }
     return node.kind === 'gate' ? decide(s, node, (back[at] || []).filter(b => !s.used.has(b.i)), c) : leave(s, node, c);
   }
-  // somebody goes on with the next thing on their list, after everything the last one set off has come to rest
+  // Somebody goes on with the next thing on their list, after everything the last one set off has come to rest. Nobody waits for
+  // a side thing that only some runs need.
   function resume(s, h) {
-    const mine = s.tokens.filter(t => t.hold === s.holds.indexOf(h)), after = [...new Set([...h.rest, ...mine.map(t => t.x)])];
-    h.done = true; mine.forEach(t => { t.hold = h.parent; });
+    const mine = s.tokens.filter(t => t.hold === s.holds.indexOf(h)), all = [...new Set([...h.rest, ...mine.map(t => t.x)])], sure = all.filter(x => x.n > h.sent - 1e-9), after = sure.length ? sure : all;
+    h.done = true; s.slot = s.tokens.length; mine.forEach(t => { t.hold = h.parent; });
     return leave(s, by[h.id], { after: after.length ? after : h.after, n: h.n, hold: h.parent });
   }
   const begin = (s, ids, after) => ids.forEach(id => s.tokens.push({ at: id, x: null, after, hold: -1, n: 1 }));
   function follow(s) {
     for (;;) {
+      if (s.back) s.tokens = s.tokens.filter(t => !stuck(s, t));
       const t = s.tokens.find(x => !waits(s, x)), h = open(s).pop();
       if (t || (!h && s.tokens.length)) { if (arrive(s, t || s.tokens[0])) return; } else if (h) { if (resume(s, h)) return; } else if (s.later.length) begin(s, s.later.shift(), s.rest.splice(0));
       else { ways.push(s); return; }
@@ -220,9 +251,11 @@ function walk(g, drills = {}) {
   // steps with nothing before them start together
   if (w.groups.length > 1 && w.groups.every(q => by[q.ids[0]].kind === 'step')) todo.push({ ...copy(fresh), later: [w.groups.map(q => q.ids[0])] }); else enter(fresh, 0);
 
-  while (todo.length && ways.length < LIMIT) follow(todo.splice(todo.reduce((k, s, i) => (s.mass > todo[k].mass ? i : k), 0), 1)[0]);
+  while (todo.length) { if (ways.length + todo.length > LIMIT && rare < 1) return null; follow(todo.pop()); }
+  // what nobody walked is still on the map
+  if (rare) for (let n = -1; n < reached.size; ) { n = reached.size; for (const id of [...starts(g), ...seen]) reach(id).forEach(x => seen.add(x)); g.links.forEach((l, i) => { if (seen.has(l.from)) { reached.add(i); seen.add(l.to); } }); }
   const order = (a, b) => { for (let i = 0; i < a.length && i < b.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return a.length - b.length; };
-  return { ways: ways.sort((a, b) => order(a.place, b.place)), cut: todo.length > 0, odd, reached, seen, w, senders };
+  return { ways: ways.sort((a, b) => order(a.place, b.place)), odd, reached, seen };
 }
 
-module.exports = { walk, wiring, starts, performer, timed, isFlow, isData, share, sum, WITHIN, QUIET };
+module.exports = { walk, wiring, starts, since, performer, timed, isFlow, isData, share, sum, WITHIN, QUIET };
