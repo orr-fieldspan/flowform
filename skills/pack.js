@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /* Keeps the skill self-contained, so that it works wherever only its own folder is copied.
    node skills/pack.js                     copies the tools and the example maps into skills/flowform/scripts, and renews
-                                           what docs/any-chat.md and examples/README.md take from the tools and the library
+                                           what docs/any-chat.md and examples/README.md take from the tools and the library,
+                                           and the picture in docs/quickstart.md
    node skills/pack.js --check             fails if those copies are out of date (part of npm test)
    node skills/pack.js --zip out/x.zip     also makes the file to upload in the Claude app */
-const fs = require('fs'), path = require('path'), zlib = require('zlib');
+const fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib'), { execFileSync } = require('child_process');
 const root = path.join(__dirname, '..'), skill = path.join(__dirname, 'flowform'), argv = process.argv.slice(2);
 const want = {};
 
@@ -40,14 +41,17 @@ const between = (f, text, from, to, body) => { const i = text.indexOf(from), j =
 const example = doc('skills/flowform/SKILL.md').match(/^```\n(title:[\s\S]*?)^```$/m)[1], chat = 'docs/any-chat.md', shelf = 'examples/README.md';
 const row = e => `| **${e.industry[0].toUpperCase()}${e.industry.slice(1).replace(', AI agents', '')}** | ${e.title} | ${e.summary} | ${['today', 'proposed', 'message', 'call', 'setup', 'drafts'].filter(k => e.files[k]).map(k => `[${{ today: 'today', proposed: 'proposal', message: 'message', call: 'call', setup: 'their files', drafts: 'our drafts' }[k]}](${path.posix.normalize(`${e.name}/${e.files[k]}`)})`).join(' · ')} |`;
 const rows = ai => ['| Business | What goes through | What the map shows | Read |', '|---|---|---|---|', ...list.filter(e => /AI agents/.test(e.industry) === ai).sort((a, b) => a.industry.localeCompare(b.industry)).map(row)].join('\n');
+// a map of this repository as a picture for a page of it
+const drawn = f => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), to = path.join(dir, 'map.svg'); try { execFileSync(process.execPath, [path.join(root, 'tools/cli.js'), 'render', path.join(root, f), to]); return fs.readFileSync(to, 'utf8'); } finally { fs.rmSync(dir, { recursive: true, force: true }); } };
 const pages = {
+  'docs/img/quickstart.svg': drawn('docs/quickstart.flow'),
   [chat]: between(chat, between(chat, doc(chat), '\n## A whole map\n', '\n## Rules\n', example), '\n## The language\n', '````', require('../tools/language.js').sheet()),
   [shelf]: between(shelf, between(shelf, doc(shelf), '<!-- people -->\n', '<!-- /people -->', rows(false)), '<!-- agents -->\n', '<!-- /agents -->', rows(true)),
 };
 
 const same = f => { try { return fs.readFileSync(path.join(skill, f)).equals(Buffer.from(want[f])); } catch { return false; } };
 const extra = ['tools', 'play'].filter(d => fs.existsSync(path.join(skill, 'scripts', d))).flatMap(d => walkDir(path.join(skill, 'scripts', d)).map(f => `scripts/${d}/${f}`)).filter(f => !want[f]);
-const stale = Object.keys(want).filter(f => !same(f)).concat(extra), old = Object.keys(pages).filter(f => pages[f] !== doc(f));
+const stale = Object.keys(want).filter(f => !same(f)).concat(extra), old = Object.keys(pages).filter(f => !fs.existsSync(path.join(root, f)) || pages[f] !== doc(f));
 if (argv.includes('--check')) {
   if (stale.length || old.length) { console.error(`Out of date: ${stale.map(f => 'skills/flowform/' + f).concat(old).join(', ')}\nRun: npm run pack`); process.exit(1); }
   console.log(`The skill holds the current tools and ${lib.length} example maps`);

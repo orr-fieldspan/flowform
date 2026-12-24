@@ -2,6 +2,8 @@
 
 From a call with a client to a map they recognise, and then to a proposal they can decide on. You talk, look and decide. Your AI agent writes, draws and adds up.
 
+![One client from the call to the decision. You walk through the last case with them, your agent writes it as a map, you look at the picture, the client corrects it, your agent works out a proposal, and you go through the page together](img/quickstart.svg)
+
 ## Set it up, once
 
 | You work in | Do this |

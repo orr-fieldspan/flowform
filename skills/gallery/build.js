@@ -1,19 +1,23 @@
 #!/usr/bin/env node
 /* The library as a website: every invented business with its map, to search, open and copy from.
    node skills/gallery/build.js [folder] [--repo https://github.com/you/repo/blob/main]     npm run gallery writes out/gallery
+                                         [--site https://you.github.io/repo/]               where it will stand, for the preview of a link to it
    node skills/gallery/build.js --check     only looks whether the library still holds what the page says about it (part of npm test)
-   Open index.html in that folder, or put the folder on any web server.
+   Open index.html in that folder, or put the folder on any web server. .github/workflows/site.yml puts it on GitHub Pages.
 
    index.html         the call of one business beside its map, then all of them
    pages/<name>.html  the page that this client would get
    maps/<name>.svg    the picture of it in the list, and <name>-moving.svg the same with its work on the way
    text.js            the call, the message and the maps of every business as text
-   live.html          the live page with the whole library in it */
+   live.html          the live page with the whole library in it
+   llms.txt           where an AI agent finds the text of everything
+   share.png          the preview of a link, only with --site */
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const root = path.join(__dirname, '..', '..'), kit = path.join(root, 'skills/flowform/scripts/kit'), tools = path.join(root, 'tools'), cli = path.join(tools, 'cli.js');
 const ff = require(path.join(tools, 'flowform.js')), { load, face } = require(path.join(tools, 'files.js')), { LIGHT, DARK } = require(path.join(tools, 'theme.js'));
-const { read } = require(path.join(kit, 'read.js')), { dress } = require(path.join(kit, 'page.js'));
-const argv = process.argv.slice(2).filter(x => x !== '--check'), at = argv.indexOf('--repo'), repo = at < 0 ? 'https://github.com/orr-fieldspan/flowform/blob/main' : argv.splice(at, 2)[1], out = path.resolve(argv[0] || path.join(root, 'out/gallery'));
+const { read } = require(path.join(kit, 'read.js')), { dress } = require(path.join(kit, 'page.js')), { view } = require(path.join(kit, 'picture.js'));
+const argv = process.argv.slice(2).filter(x => x !== '--check'), value = (n, other) => { const i = argv.indexOf(n); return i < 0 ? other : argv.splice(i, 2)[1]; };
+const repo = value('--repo', 'https://github.com/orr-fieldspan/flowform/blob/main'), site = value('--site', '').replace(/\/*$/, '/'), out = path.resolve(argv[0] || path.join(root, 'out/gallery'));
 
 const own = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), text = f => fs.readFileSync(path.join(root, f), 'utf8');
 const put = (f, t) => { const to = path.join(out, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, t); };
@@ -25,6 +29,9 @@ const SECTORS = ['Teams of AI agents', 'Trades and repairs', 'Health and care', 
 const list = JSON.parse(text('examples/library.json')), lost = list.filter(e => !SECTORS.includes(e.sector));
 if (lost.length) throw new Error(`No sector on the page for ${lost.map(e => e.name).join(', ')}. In examples/library.json, "sector" is one of: ${SECTORS.join(', ')}`);
 const trade = e => cap(e.industry.replace(', AI agents', ''));
+// The page may stand on a public address, so every map on it has to say in its source: line that it is invented.
+const invented = text => /^source:.*\b(invented|made-up) example\b/m.test(text);
+for (const e of list) for (const k of ['today', 'proposed']) if (!invented(text(`examples/${e.name}/${e.files[k]}`))) throw new Error(`examples/${e.name}/${e.files[k]}: its source: line has to say "invented example" before the map can go on the page`);
 
 // The first thing on the page: what was said on a call, beside what it became on the map. The words have to be in the call, and
 // the things on the map, so that the page cannot promise what the library does not hold.
@@ -77,6 +84,15 @@ async function page(e) {
   fs.writeFileSync(to, dress(fs.readFileSync(to, 'utf8'), read(path.join(root, f('today'))), read(path.join(root, f('proposed'))), () => home));
 }
 
+// the live page, with those of its examples that say the same
+async function live() {
+  const to = path.join(out, 'live.html'); await node(cli, 'play', to);
+  put('live.html', fs.readFileSync(to, 'utf8').replace(/(<script type="application\/json" id="data">)([^<]*)/, (m, tag, json) => { const d = JSON.parse(json); return tag + JSON.stringify({ ...d, examples: d.examples.filter(x => invented(x.after.files[x.after.main])) }).replace(/</g, '\\u003c'); }));
+}
+// What a chat or a mail shows of a link to the page: its title, one sentence, and a picture of how it starts.
+const about = { title: `How ${list.length} small businesses work`, text: 'From a client call to a map of how the work moves. Find your client’s trade, then map your own call with your AI agent.' };
+const preview = () => { const pic = view(path.join(out, 'index.html'), path.join(out, 'share.png'), 1200, 630) ? [['property="og:image"', site + 'share.png'], ['property="og:image:width"', 1200], ['property="og:image:height"', 630], ['name="twitter:card"', 'summary_large_image']] : []; return `<link rel="canonical" href="${esc(site)}">\n` + [['name="description"', about.text], ['property="og:type"', 'website'], ['property="og:url"', site], ['property="og:title"', about.title], ['property="og:description"', about.text], ...pic].map(([k, v]) => `<meta ${k} content="${esc(v)}">`).join('\n'); };
+
 (async () => {
   const first = show(), all = Object.fromEntries(list.map(e => [e.name, texts(e)])); if (process.argv.includes('--check')) return console.log(`The gallery can show all ${list.length} businesses`);
   fs.mkdirSync(path.join(out, 'pages'), { recursive: true }); put('text.js', `const TEXT = ${JSON.stringify(all, null, 1).replace(/</g, '\\u003c')};\n`);
@@ -87,7 +103,8 @@ async function page(e) {
     STYLE: `<style>\n${face()}\n:root{${vars(LIGHT)}}\n@media(prefers-color-scheme:dark){:root:not([data-theme=light]){${vars(DARK)}}}\n:root[data-theme=dark]{${vars(DARK)}}\n${own('style.css')}</style>`,
     SCRIPT: `<script>\nconst BUSINESS = ${JSON.stringify(SECTORS.flatMap(s => list.filter(e => e.sector === s)).map(e => ({ name: e.name, title: e.title, trade: trade(e) })))};\n${own('app.js')}</script>` };
   put('index.html', own('index.html').replace(/<!--([A-Z]+)-->/g, (m, k) => (k in fill ? fill[k] : m)));
-  const jobs = [() => node(cli, 'play', path.join(out, 'live.html')), ...list.map(e => () => page(e))];
+  put('llms.txt', text('llms.txt')); if (site !== '/') put('index.html', fs.readFileSync(path.join(out, 'index.html'), 'utf8').replace('</title>', () => `</title>\n${preview()}`));
+  const jobs = [live, ...list.map(e => () => page(e))];
   await Promise.all([1, 2, 3, 4].map(async () => { while (jobs.length) await jobs.shift()(); }));
   const made = walk(out), mb = made.reduce((s, f) => s + fs.statSync(path.join(out, f)).size, 0) / 1e6;
   console.log(`${path.join(out, 'index.html')}: ${list.length} businesses, ${made.length} files, ${mb.toFixed(1)} MB`);

@@ -45,6 +45,8 @@ function height(html, w, h, tmp) {
 }
 const scratch = f => { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')); try { return f(tmp); } finally { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); } };
 
+// the top of a page, as large as it is asked for
+const view = (html, png, w, h) => { png = path.resolve(png); fs.rmSync(png, { force: true }); return scratch(tmp => (shoot(path.resolve(html), png, w, h, 1, tmp) ? png : null)); };
 // the page for the client on a laptop, from top to bottom
 const pagePicture = (html, png, { scale = 1 } = {}) => { png = path.resolve(png); html = path.resolve(html); fs.rmSync(png, { force: true }); return scratch(tmp => (shoot(html, png, 1280, height(html, 1280, 900, tmp), scale, tmp) ? png : null)); };
 
@@ -64,4 +66,4 @@ function picture(svg, png, { scale = 1 } = {}) {
     return null;
   });
 }
-module.exports = { picture, pagePicture, browsers };
+module.exports = { picture, pagePicture, view, browsers };
