@@ -16,9 +16,9 @@ The same file is a shared language between everyone with a stake in a process: t
 |---|---|
 | [`SPEC.md`](SPEC.md) | The specification: model, profiles, conformance levels, extensions, versioning, mappings, governance |
 | [`schema/flowform.schema.json`](schema/flowform.schema.json) | JSON Schema 2020-12 for Flowform documents (YAML or JSON) |
-| [`tools/`](tools) | Zero-dependency renderer, checker and diff for the `.flow` text form, plus a validator |
+| [`tools/`](tools) | Zero-dependency renderer, checker, reader and diff for the `.flow` text form, plus a validator |
 | [`templates/pr-diff/`](templates/pr-diff) | Drop-in GitHub Action that comments a before/after process picture on every pull request |
-| [`examples/`](examples) | A customer-service returns agent, a bakery's catering orders (today and improved), a supplier bill process with a map inside a map, and an AI dubbing pipeline |
+| [`examples/`](examples) | A customer-service returns agent, a bakery's catering orders (today and improved), a supplier bill process with a map inside a map, and an AI dubbing pipeline where one program does the work of four agents |
 | [`docs/`](docs) | The visual notation, a one-page overview of the spec, and the research behind it |
 
 ## Try it
@@ -26,13 +26,34 @@ The same file is a shared language between everyone with a stake in a process: t
 ```bash
 npm install                 # only needed for the validator
 npm run validate            # checks examples/*.yaml against the schema
-node tools/cli.js check examples/*/*.flow      # lost time, shares that miss 100%, dead ends
+node tools/cli.js check examples/*/*.flow      # lost time, shares that miss 100%, dead ends, each with what to write instead
 node tools/cli.js render examples/dubbing/head.flow out.svg
 node tools/cli.js diff examples/dubbing/base.flow examples/dubbing/head.flow out/
 node tools/cli.js book examples/supplier-bills/today.flow page.html --with examples/supplier-bills/proposed.flow
 ```
 `book` makes one page to send to a client: today, the proposal, what changes, and a click into every step that has its own map.
 The renderer needs only Node 18+. `tools/shot.sh` turns the diff into PNGs with headless Chrome.
+
+## Agents first
+On a Flowform map an agent is a job, not a product. "Claude Code" can do six jobs in one process, and "Gemini" can be the model of six agents. Each job gets its own line, with its own goal and limits, and the picture shows what they share:
+```
+system cc         "Claude Code"     as: owner    model: Claude Opus
+agent  translator "Translator"      runtime: cc  model: Gemini 3 Pro  goal: "English that keeps the jokes"     limits: "writes text only"
+agent  critic     "Script checker"  runtime: cc                       goal: "no lost meaning, no wrong names"  limits: "sends back, never rewrites"
+
+step translate "Translate the lines"  by: translator  ct: 5m
+step check     "Check the script"     by: critic      ct: 10m
+translate -> check
+check back translate "meaning lost"  p: 20%?
+```
+Agents also write and read these maps, and need no picture for it:
+```bash
+node tools/cli.js language                          # the whole language on one page, with a complete example
+node tools/cli.js check map.flow --json             # every mistake with its line and a ready-made edit; --fix makes the edits
+node tools/cli.js read map.flow                     # the map in words: who does what, what they share, how long it takes
+node tools/cli.js read map.flow --for translator    # the part of one agent: its goal, its limits, what comes in and where it goes next
+node tools/cli.js model map.flow                    # the map as a document in the model of the spec
+```
 
 ## Add the process diff to your own repository
 1. Copy `tools/` to `.flowform/` and `templates/pr-diff/.github/workflows/flowform.yml` into your repository.

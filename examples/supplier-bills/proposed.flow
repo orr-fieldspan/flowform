@@ -1,26 +1,40 @@
 title: Pay a supplier bill
 state: proposed
 baseline: ./today.flow
-volume: Fictional bakery chain, 6 shops. ~400 bills a month
 unit: bill
+volume: Fictional bakery chain, 6 shops. ~400 bills a month
 source: made-up example; new times are targets
 
-zone office "Our cloud"      kind: cloud
-zone bank   "The bank"       kind: vendor
+zone cloud "Our cloud"  kind: cloud
+zone bank  "The bank"   kind: vendor
 
-trigger bill    "Supplier bill"        at: 0,0  role: arrives by email
-agent   reader  "Bill reader"          at: 1,0  icon: spark tint: #4f46e5  on: office  role: reads and compares  limits: "never pays; never changes a supplier's bank details"
-system  ledger  "Accounting system"    at: 1,1.3  icon: table tint: #0f766e  on: office
-gate    match   "Matches the order?"   at: 2,0
-role    books   "Bookkeeper"           at: 3,0  initials: B tint: #9a3412  holders: 1  review: human
-role    manager "Shop manager"         at: 3,0.9  initials: M tint: #7c2d12  holders: 6  drill: ./query.flow
-end     paid    "Bill paid"            at: 4,0  status: done
-end     asked   "Paid after a check"   at: 4,0.9  status: done
+agent    reader   "Bill reader"        on: cloud  goal: "every bill compared the day it arrives"  limits: "never pays; never changes a supplier's bank details"  runtime: n8n  model: Claude Haiku
+agent    chaser   "Answer chaser"      on: cloud  goal: "no bill waits without an answer"         limits: "asks and reminds; never settles a price"               runtime: n8n  model: Claude Haiku
+role     books    "Bookkeeper"         holders: 1
+role     manager  "Shop manager"       holders: 6
+system   ledger   "Accounting system"  on: cloud  icon: table
+external portal   "Bank portal"        on: bank   icon: laptop  form: system  api: none
 
-bill starts reader
-reader writes ledger   "fills it in"      ct: 1m?
-reader -> match        "compares"         ct: 1m?
-match -> books         "yes, ready to pay"  p: 80%
-books -> paid          "approves the batch" ct: 1m?
-match -> manager       "asks, and reminds daily"  p: 20%?
-manager -> asked       "approved"         ct: 2m?
+trigger bill   "Supplier bill"                role: arrives by email
+step enter     "Read the bill in"             by: reader   ct: 1m?
+step compare   "Compare it with the order"    by: reader   ct: 1m?
+gate match     "Same price and count?"
+step pay       "Approve and pay the batch"    by: books    ct: 1m?  review: human
+step ask       "Ask the shop, remind daily"   by: chaser   ct: 1m?
+step sort      "Sort it out with the shop"    by: manager  drill: ./query.flow
+step late_pay  "Pay the right amount"         by: books    ct: 1m?  review: human
+end paid       "Bill paid"                    status: done
+end asked      "Paid after a check"           status: done
+
+bill starts enter
+enter writes ledger
+enter -> compare
+compare -> match
+match -> pay       "yes"            p: 80%
+match -> ask       "no"             p: 20%?
+ask -> sort
+pay writes portal
+pay -> paid
+sort -> late_pay
+late_pay writes portal
+late_pay -> asked
