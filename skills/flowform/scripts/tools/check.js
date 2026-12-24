@@ -30,7 +30,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   const by = byId(g.nodes), nm = id => `"${(by[id] || { name: id }).name}"`, arrow = l => `${nm(l.from)} to ${nm(l.to)}`, F = facts(g);
   const ways = id => g.links.filter(l => isFlow(l) && l.from === id), back = id => g.links.filter(l => l.type === 'rework' && l.from === id), said = l => l.a.p ?? l.a.rework;
   const sharing = l => { const all = l.label.match(/\d+(?:\.\d+)?\s?%/g) || []; return all.length === 1 ? all[0].replace(' ', '') : null; }; // "yes (70%)": 70%
-  errors.forEach(e => err(e.text, e, e.fix));
+  errors.forEach(e => err(e.text, e, e.fix)); if (errors.some(e => e.whole)) return out; // no map at all, so nothing else can be said
   const broken = new Set(errors.map(e => e.line)); // what is missing there may only be unreadable
   // a heading in the way of Markdown on top is the title
   const top = rows.findIndex(r => r.trim()), heading = !g.title && top >= 0 && rows[top].match(/^\s*#+\s+(\p{Lu}[^.:#/]{2,70})$/u);

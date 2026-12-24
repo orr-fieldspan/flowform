@@ -59,9 +59,9 @@ A fact checker on a map raises three questions at once: can it open the web, wha
 ```
 agent checker "Fact checker"  limits: "never rewrites, only marks"  tools: "web browser, past issues (read only)"  how: "Is there a source? Does the source say this? Are names, dates and numbers right?"  instructions: ./skills/fact-check/SKILL.md
 ```
-- **`tools:` comes from its settings and permissions,** not from what its prompt hopes for. An agent that is handed a text and hands one back has `tools: none`, and the reader should know that.
+- **`tools:` comes from its settings and permissions,** not from what its prompt hopes for. A sub-agent file of Claude Code without a `tools` line gets every tool there is, so "it only reads" is then a request and no lock. An agent that is handed a text and hands one back has `tools: none`, and the reader should know that.
 - **`how:` is its prompt, boiled down** to three to five points in its own order. Tone, format and examples stay behind the link. What went wrong last month belongs in it.
-- **`instructions:` becomes a link** on the page when you add `--repo https://github.com/you/repo/blob/main` to `book`. Whoever may not see that repository cannot open it, so for the client the points in `how:` have to do.
+- **`instructions:` is looked up from the folder of the map.** Maps in `maps/`, skills in `skills/`? Then it is `../skills/fact-check/SKILL.md`. It becomes a link on the page when you add `--repo https://github.com/you/repo/blob/main` to `book`. Whoever may not see that repository cannot open it, so for the client the points in `how:` have to do.
 - **Nobody knows?** Leave it out, or write `tools: unknown`. `confirm` turns it into one question to the client.
 
 Then hold the three against each other, and against the limits. This is where the findings are:
@@ -84,12 +84,12 @@ A team of agents can be mapped without a call, because it is written down. Treat
 | tool lists, connected accounts, permissions | `tools:`, with what it may do there in brackets |
 | the numbered list in a prompt or a skill, "look at", "make sure" | `how:`, in its order |
 | "never", "do not", "ask before" | `limits:` |
-| evals, thresholds, retries, "if confidence is below" | gates, and `back` arrows with their `p:` and `max:` |
+| evals, thresholds, retries, "if confidence is below" | gates, and `back` arrows. Of 22 drafts 11 went back, two of them twice: `p: 11/22  max: 2`, the share that is sent back and the most rounds it ever took |
 | logs, bills, dashboards | `ct`, `wait`, `p`, `cost`, and how many a month |
 
 Put the file or the line behind each fact, as you would a quote: `limits: "opens a pull request, never merges"  # agents/fix-writer.md, "do not merge"`. A number nobody measured gets a `?`. A file that nothing starts any more is not on the map; mention it when you hand over.
 
-What you find in the logs belongs on the map where it happens: as the share on an arrow (`p: 4/26  # stopped before the end`), or in the `role:` of a step ("3 sources empty for 15 weeks"). A whole night run that takes 50 minutes gets one `wait: 50m`, on its first step, with `role: the whole run`; what the single agents need is only worth a number when somebody waits for it. A run can stop at any of its steps: see "At any time" in `hard-cases.md`.
+What you find in the logs belongs on the map where it happens: as the share on an arrow (`p: 4/26  # stopped before the end`), or in the `role:` of a step ("3 sources empty for 15 weeks"). How long a whole night run takes goes into the `role:` of its trigger: `role: Wednesday at 2, about 50 minutes`. On a step of the first agent it would read as if nothing happened for 50 minutes. The clock is on the person who takes it up: `wait: 7h  # "starts at two, one of us reads it at nine"`. What the single agents need is only worth a number when somebody waits for it. A run can stop at any of its steps: see "At any time" in `hard-cases.md`.
 
 Names of people, keys, tokens and addresses in those files stay off the map.
 

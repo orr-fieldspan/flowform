@@ -57,6 +57,12 @@ const part = v => (!v ? 'unknown' : per(v[0]) === per(v[1]) ? per(v[0]) : v[0] >
 // a share of the month as a number of cases: ", 18 a month", ", up to 26 a month", ", 4 a year"
 const often = (s, v) => { if (!s || s[1] * v.month * 12 < 1) return ''; const [a, b] = s.map(x => x * v.month), y = b < 1, n = x => Math.round(y ? x * 12 : x); return `, ${n(a) === n(b) ? n(b) : n(a) ? `${n(a)} to ${n(b)}` : `up to ${n(b)}`} a ${y ? 'year' : 'month'}`; };
 
+// what gets lost, as a number of cases, where the shares are known: [{ end: 'Nobody follows up', often: 'about 18 requests a month' }]
+function lost(m) {
+  const v = volume(m.g.volume, m.g.unit), known = s => s && s[0] > 0 && per(s[0]) === per(s[1]);
+  return v ? average(m).ends.filter(e => e.status === 'dropped' && known(e.share)).map(e => { const [n, per] = often(e.share, v).slice(2).split(' a '); return n && { end: e.name, often: `${e.roughly || v.about ? 'about ' : ''}${count(+n, m.g.unit || 'case')} a ${per}` }; }).filter(Boolean) : [];
+}
+
 // everything as plain data: times in minutes of the clock, work in minutes, every number as [lowest, highest]
 function data(today, next) {
   const v = volume(today.g.volume, today.g.unit), w = next && (volume(next.g.volume, next.g.unit) || v), one = m => { const { known, ways, each, cost, income, ...a } = average(m); return { all_shares_known: known, ...a, each: Object.fromEntries(each), cost: Object.fromEntries(cost), income: Object.fromEntries(income), ways: ways.map(({ name, status, share, total, work, guessed, open }) => ({ name, status, share, total, work, guessed, time_missing: open })) }; };
@@ -127,4 +133,4 @@ function compare(today, next, A, B, v, w, goals, unit) {
   notes.push(`Set-up time${B.cost.length ? '' : ', running cost'} and the price of a mistake are not on the map. Add them before you promise a saving.`);
   return notes;
 }
-module.exports = { table, sheet, data, average, per, dur, time, range, pad };
+module.exports = { table, sheet, data, average, lost, per, dur, time, range, pad };

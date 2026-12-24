@@ -23,6 +23,8 @@ function createForm(app) {
   function badge(name, id) {
     for (const lv of app.levels(app.side())) for (const c of Object.values(crewOf(lv))) for (const q of [c.runs, c.model]) if (q && (q.name === name || (id && q.id === id)) && q.mark) { const k = studio(`art${++no}`), svg = coin(k, q.mark, 0, 0, 13); return `<svg class="coin" viewBox="-14 -14 29 30" aria-hidden="true">${svg}${k.defs()}</svg>`; } return '';
   }
+  // who does a step: somebody on the map, or somebody new, whose name is asked for next; at: the place on the map when it is not the one picked
+  const whoField = (lv, by, at = '') => `<select data-k="by"${at && ` data-at="${esc(at)}"`}>${opts([['', 'Nobody yet'], ...lv.g.nodes.filter(x => ![...FREE, 'step', 'item'].includes(x.kind)).map(x => [x.id, x.name])], by)}<optgroup label="Somebody new">${opts(Object.entries(NEWBY).map(([k, t]) => ['+' + k, t]), '')}</optgroup></select>`;
   const opts = (list, v) => list.map(([k, n]) => `<option value="${esc(k)}"${k === (v ?? '') ? ' selected' : ''}>${esc(n)}</option>`).join('');
   const field = (label, html) => `<label class="f"><span>${label}</span>${html}</label>`, sel = (k, list, v) => `<select data-k="${k}">${opts(list, v)}</select>`;
   const clock = v => (v && Time.mins(v) > 0 ? say(Time.mins(v)) : bare(v));
@@ -89,7 +91,7 @@ function createForm(app) {
     el.innerHTML = `${head}
       ${field('Name', inp('name', n.name))}
       ${ways.length ? `<fieldset class="f"><legend>How often each way is taken</legend><div class="ways">${ways.map(l => `<label for="p-${esc(linkKey(l))}" dir="auto">${esc(l.label || name(lv, l.to))}${l.label ? ` <span class="muted">to ${bdi(name(lv, l.to))}</span>` : ''}</label>${inp('p', bare(l.a.p), '40%', `id="p-${esc(linkKey(l))}" data-l="${esc(linkKey(l))}" inputmode="decimal"`)}`).join('')}</div><p class="${!open && Math.abs(sum - 1) > .005 ? 'why' : 'muted small'}">${open ? `Adds up to ${+(sum * 100).toFixed(1)}% so far, the rest is not known` : `Adds up to ${+(sum * 100).toFixed(1)}%${Math.abs(sum - 1) > .005 ? ', it should be 100%' : ''}`}</p></fieldset>` : ''}
-      <div class="two">${field('What it is', sel('kind', KINDS.map(k => [k, KIND[k]]), n.kind))}${n.kind === 'end' ? field('How it ended', sel('status', [['done', 'Done'], ['dropped', 'Dropped'], ['aside', 'Ends elsewhere']], a.status || 'done')) : n.kind === 'step' && born.has(w.pre + a.by) ? field('Who does it', inp('doer', name(lv, a.by), 'Bill reader')) : n.kind === 'step' ? field('Who does it', sel('by', [['', 'Nobody yet'], ...lv.g.nodes.filter(x => ![...FREE, 'step', 'item'].includes(x.kind)).map(x => [x.id, x.name])], a.by)) : ['gate', 'trigger'].includes(n.kind) ? '' : field('Checked by', sel('review', REV, a.review))}</div>
+      <div class="two">${field('What it is', sel('kind', KINDS.map(k => [k, KIND[k]]), n.kind))}${n.kind === 'end' ? field('How it ended', sel('status', [['done', 'Done'], ['dropped', 'Dropped'], ['aside', 'Ends elsewhere']], a.status || 'done')) : n.kind === 'step' && born.has(w.pre + a.by) ? field('Who does it', inp('doer', name(lv, a.by), 'Bill reader')) : n.kind === 'step' ? field('Who does it', whoField(lv, a.by)) : ['gate', 'trigger'].includes(n.kind) ? '' : field('Checked by', sel('review', REV, a.review))}</div>
       ${FREE.includes(n.kind) ? '' : `<div class="two">${work.many ? `<div class="f"><span>Working time</span><p class="small muted" dir="auto">${esc(many(work.many))}. Tap a line of this step to change it.</p></div>` : field('Working time', inp('ct', clock(work.x.a.ct), '15 min'))}${wait.many ? `<div class="f"><span>Waiting before it</span><p class="small muted" dir="auto">${esc(many(wait.many))}</p></div>` : field('Waiting before it', inp('wait', clock(wait.x.a.wait), '1 day'))}</div>${guessBox([work.x, wait.x].filter(Boolean))}`}
       ${AGENTS.includes(n.kind) ? `${field('Its goal', inp('goal', a.goal, 'every bill is typed in, without mistakes'))}<div class="two">${field('Runs on', named(lv, 'runtime', a.runtime, n.id))}${field('Thinks with', named(lv, 'model', a.model, n.id))}</div>` : ''}
       ${['agent', 'model', 'supervisor'].includes(n.kind) ? field('What it may not do alone', inp('limits', a.limits, 'never pays, only drafts')) : ''}
@@ -133,6 +135,11 @@ function createForm(app) {
     const key = `form:${s.link || s.node}:${k}${f.dataset.l || ''}`, put = (line, fn, o = {}) => app.lines(w.file, L => { L[line - 1] = fn(L[line - 1]); }, { key, ...o }), x = w.l || w.n; let v = f.type === 'checkbox' ? f.checked : f.value.trim();
     if (k === 'name') { if (!v) return refuse(f, 'It needs a name'); put(w.line, r => T.setName(r, v)); return done && baptize(w, v); }
     if (k === 'doer') { if (!v) return refuse(f, 'Give it a name'); const p = w.lv.g.nodes.find(x => x.id === w.n.a.by); if (!p) return; put(p.line, r => T.setName(r, v)); return done && baptize({ ...w, n: p, path: w.pre + p.id }, v); }
+    if (k === 'by' && v[0] === '+') {
+      const kind = v.slice(1); f.outerHTML = `<input dir="auto" data-k="newby" data-kind="${kind}"${f.dataset.at ? ` data-at="${esc(f.dataset.at)}"` : ''} placeholder="${CALLED[kind]}" aria-label="Name" autocomplete="off">`;
+      const box = $(`[data-k="newby"]${f.dataset.at ? `[data-at="${CSS.escape(f.dataset.at)}"]` : ''}`); if (box) box.focus(); return;
+    }
+    if (k === 'newby') { if (!v) return; const id = T.freshId(usable(w.lv), v); return app.lines(w.file, L => { L[w.line - 1] = T.setAttr(L[w.line - 1], 'by', id); enrol(w.lv, L, `${f.dataset.kind} ${id} "${v.replace(/"/g, "'")}"`); }, { key }); }
     if (k === 'label') return put(w.line, r => T.setLabel(r, v));
     if (k === 'kind') return put(w.line, r => T.setKind(r, v));
     if (k === 'after') return v && app.lines(w.file, L => L.push(`${v} -> ${w.n.id}`));
@@ -142,7 +149,7 @@ function createForm(app) {
       if (k === 'guess') return app.lines(w.file, L => { for (const q of ['ct', 'wait']) { const y = at[q].x; if (y && y.a[q]) L[y.line - 1] = T.setAttr(L[y.line - 1], q, bare(y.a[q]) + (v ? '?' : '')); } });
       const t = T.duration(v); if (t == null) return refuse(f, 'Write a time such as 15 min, 2 hours or 3 days'); return put(at[k].x.line, r => T.setAttr(r, k, t && t + (sure && !/\?\s*$/.test(v) ? '' : '?')));
     }
-    if (k === 'p') { const t = T.portion(v), y = f.dataset.l ? w.lv.g.links.find(l => linkKey(l) === f.dataset.l) : x; if (t == null) return refuse(f, 'Write a share such as 40%'); return y && put(y.line, r => T.setAttr(y.a.rework != null ? T.setAttr(r, 'rework', '') : r, k, t && t + (Time.guess(y.a.p ?? y.a.rework) && t !== 'unknown' ? '?' : ''))); }
+    if (k === 'p') { const t = T.portion(v), y = f.dataset.l ? w.lv.g.links.find(l => linkKey(l) === f.dataset.l) : x; if (t == null) return refuse(f, 'Write a share such as 40%'); return y && put(y.line, r => T.setAttr(y.a.rework != null ? T.setAttr(r, 'rework', '') : r, k, t && t + ((f.dataset.at || Time.guess(y.a.p ?? y.a.rework)) && t !== 'unknown' ? '?' : ''))); }
     // the short name when the map has a line for it, else the name itself
     if (k === 'runtime' || k === 'model') { const t = T.named(w.lv.g, k).find(x => (x.label || x.text).toLowerCase() === v.toLowerCase()); return put(w.line, r => T.setAttr(r, k, t ? t.text : v)); }
     if (['how', 'tools', 'instructions'].includes(k)) { const at = app.how.seat(w, k); return at && put(at.line, r => T.setAttr(r, k, k === 'how' ? app.how.text(v) : v)); }
@@ -154,7 +161,7 @@ function createForm(app) {
   const settled = fn => (down ? addEventListener('pointerup', () => setTimeout(fn), { once: true }) : setTimeout(fn)), LIVE = ['name', 'doer', 'label', 'role', 'limits', 'goal', 'how', 'tools', 'instructions'];
   el.addEventListener('input', e => { e.target.removeAttribute('aria-invalid'); const why = e.target.parentElement.querySelector('.why[role]'); if (why) why.remove(); if (LIVE.includes(e.target.dataset.k)) { clearTimeout(typing); const t = e.target, s = S.sel; typing = setTimeout(() => setField(t, s), 240); } });
   el.addEventListener('change', e => { clearTimeout(typing); const t = e.target, s = S.sel; settled(() => setField(t, s, true)); });
-  el.addEventListener('focusout', () => { settled(() => { if (late && S.sel) inspect(); }); });
+  el.addEventListener('focusout', e => { const empty = e.target.dataset.k === 'newby' && !e.target.value; settled(() => { if ((late || empty) && S.sel) inspect(); }); });
   el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.blur(); } if (e.key === 'Escape') { e.preventDefault(); if (S.edit) { S.edit = false; e.target.blur(); inspect(); } else { app.select(null); $('#surface').focus({ preventScroll: true }); } } });
   el.addEventListener('click', e => {
     const s = S.sel; if (!s) return; const w = s.link ? app.locateLink(s.link) : app.locate(s.node), old = !w && (s.link ? app.locateLink(s.link, app.M.A) : app.locate(s.node, app.M.A)), link = pressed(e, 'link'), go = pressed(e, 'go'), a = pressed(e, 'do'), mates = pressed(e, 'mates'), here = w || old; if (!here) return; if (mates) { const i = mates.indexOf(':'); return app.team.light(mates.slice(0, i), mates.slice(i + 1)); }
@@ -169,7 +176,7 @@ function createForm(app) {
   const born = new Set(), ID = { trigger: 'start', end: 'done', gate: 'split', step: 'work', person: 'somebody', role: 'team', agent: 'bot', model: 'ai', supervisor: 'watch', external: 'partner', system: 'app', store: 'data', knowledge: 'know' };
   const NEW = { person: 'New person', role: 'New role', agent: 'AI helper', model: 'AI model', system: 'Software', store: 'Data store', knowledge: 'What people know', external: 'Outside party', step: 'New step', gate: 'A question?', end: 'Done', trigger: 'What starts it', supervisor: 'AI supervisor' };
   const GROUPS = [['Who does it', ['person', 'role', 'agent', 'external', 'supervisor']], ['What happens', ['trigger', 'step', 'gate', 'end']], ['What they use', ['system', 'store', 'knowledge', 'model']]];
-  const usable = lv => new Set(lv.g.nodes.map(n => n.id).concat(lv.g.zones.map(z => z.id))), DOERS = ['person', 'role', 'agent', 'supervisor', 'external'], HINT = { trigger: 'an order, a mail, a date', gate: 'the work goes one way or the other', end: 'where the work ends', system: 'a program it works in', store: 'a place data lives', knowledge: 'what people know' }, NEWBY = { agent: 'AI agent', role: 'Person or team', external: 'Outside party', system: 'Software' };
+  const usable = lv => new Set(lv.g.nodes.map(n => n.id).concat(lv.g.zones.map(z => z.id))), DOERS = ['person', 'role', 'agent', 'supervisor', 'external'], HINT = { trigger: 'an order, a mail, a date', gate: 'the work goes one way or the other', end: 'where the work ends', system: 'a program it works in', store: 'a place data lives', knowledge: 'what people know' }, NEWBY = { agent: 'AI agent', role: 'Person or team', external: 'Outside party', system: 'Software' }, CALLED = { agent: 'Bill reader', role: 'Bookkeeper', external: 'Supplier', system: 'Payment system' };
   // a decision with nothing said yet starts with yes, then no
   const answer = ({ n, lv }) => { const said = lv.g.links.filter(l => l.from === n.id && isFlow(l)).map(l => l.label.toLowerCase()); return !said.length ? 'yes' : said.length === 1 && said[0] === 'yes' ? 'no' : 'another way'; };
   function palette(where = {}) {
@@ -186,6 +193,11 @@ function createForm(app) {
     d.onchange = e => { if (e.target.id !== 'there' || !e.target.value) return; const to = e.target.value; d.close(); app.lines(after.lv.file, L => L.push(`${after.n.id} -> ${to}${after.n.kind === 'gate' ? ` "${answer(after)}" p: unknown` : ''}`)); app.toast('Connected', 'Undo', app.undo); };
     d.showModal(); d.scrollTop = 0;
   }
+  // somebody new stands with the others, above the steps; L: the lines of the map, all of them where they were so far
+  function enrol(lv, L, line, i = L.length) {
+    const [team, work] = [false, true].map(q => lv.g.nodes.filter(n => [...FREE, 'step'].includes(n.kind) === q).map(n => n.line)), at = team.length ? Math.max(...team) : work.length ? Math.min(...work) - 1 : i;
+    L.splice(at, 0, line, ...(team.length ? [] : ['']));
+  }
   // who: { by: a participant that is there } or { kind: of a new one }, for a step
   function place(kind, { after, on } = {}, who) {
     const lv = (after || on || {}).lv || app.side(), used = usable(lv), id = T.freshId(used, ID[kind] || kind), pre = (after || on || {}).pre || '', data = ['store', 'knowledge'].includes(kind) || (kind === 'system' && after && after.n.kind === 'step'), first = who && !lv.g.nodes.length; used.add(id);
@@ -200,9 +212,9 @@ function createForm(app) {
         if (data) L.push(`${after.n.id} reads ${id}`); else if (gate) L.splice(outs.length ? outs[outs.length - 1].line : L.length, 0, `${after.n.id} -> ${id} "${answer(after)}" p: unknown`); else if (outs.length === 1 && kind !== 'end') cut(outs[0], outs[0].to); else L.push(`${after.n.id} ${after.n.kind === 'trigger' ? 'starts' : '->'} ${id}`);
       }
       const nodes = lv.g.nodes, near = after || (on && { n: nodes.find(n => n.id === on.l.from) }), i = near ? near.n.line : nodes.length ? Math.max(...nodes.map(n => n.line)) : L.length; L.splice(i, 0, line);
-      // somebody new stands with the others, above the steps; a first step gets something that starts it
+      // a first step gets something that starts it
       if (first) { L.splice(i, 0, `trigger start "What starts it"`); L.push('', `start starts ${id}`); }
-      if (who && who.kind) { const team = nodes.filter(n => ![...FREE, 'step'].includes(n.kind)).map(n => n.line), work = nodes.filter(n => [...FREE, 'step'].includes(n.kind)).map(n => n.line), k = team.length ? Math.max(...team) : work.length ? Math.min(...work) - 1 : i; L.splice(k, 0, `${who.kind} ${by} "${NEW[who.kind]}"`, ...(team.length ? [] : [''])); }
+      if (who && who.kind) enrol(lv, L, `${who.kind} ${by} "${NEW[who.kind]}"`, i);
     }, { show: [pre + id], near: .7 });
     app.select({ node: pre + id }, { quiet: true, edit: wide() ? 'name' : true });
   }
@@ -235,5 +247,5 @@ function createForm(app) {
   // everything one agent has to know, ready to paste where it runs
   function hand({ n, lv }) { const id = n.kind === 'step' ? n.a.by : n.id; app.copy(brief(read(lv), id).text, 'Brief copied. Give it to the agent'); }
 
-  return { inspect, palette, begin, art, portrait, badge, bead, tint, KIND, WAS };
+  return { inspect, palette, begin, setField, whoField, art, portrait, badge, bead, tint, KIND, WAS };
 }

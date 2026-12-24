@@ -20,7 +20,7 @@ function createPanels(app) {
   });
 
   // ---- check: lines nobody can read, gaps in the map, guesses to confirm ----
-  const human = t => cap(t.replace(/^gate /, 'decision ').replace(/; write p: 40% or p: unknown/, '').replace(/has no limits:; say what it may not do alone/, 'has no limits. Say what it may not do alone').replace(/has no performer; add by:/, 'has nobody doing it').replace(/^drill map not found: /, 'the map inside is missing: ').replace(/^(the map does not say .*? can open or use|the map does not say how .*? jobs?); write .*/, '$1'));
+  const human = t => cap(t.replace(/^gate /, 'decision ').replace(/; write p: 40%,? or p: unknown/, '').replace(/has no limits:; say what it may not do alone/, 'has no limits. Say what it may not do alone').replace(/has no performer; add by:/, 'has nobody doing it').replace(/^drill map not found: /, 'the map inside is missing: ').replace(/^(the map does not say .*? can open or use|the map does not say how .*? jobs?); write .*/, '$1'));
   // the piece of the picture that a finding is about
   const target = w => { const lv = app.fileLevel(app.side(), w.file), n = lv && w.line && (lv.g.nodes.find(n => n.line === w.line) || lv.g.links.find(l => l.line === w.line)); return n ? { lv, n } : null; };
   const NM = { ct: 'work', wait: 'waiting', p: 'of them', times: 'times', people: 'people', batch: 'together', cost: 'each time' };
@@ -31,9 +31,11 @@ function createPanels(app) {
   function checks() {
     const el = $('#p-check'), { errors: E, notes: W } = app.look(), ready = [...E, ...W].filter(x => x.fix).length, does = x => (x.fix && x.fix.after != null ? 'Add it' : 'Fix it'), files = app.cur().files, est = guesses(), free = !app.locked(), heap = free && W.some(w => LUMP.test(w.text)) && app.team.lumps();
     if (!app.side().g.nodes.length && !E.length) { el.innerHTML = '<h3>Nothing to check yet</h3><p class="muted">Once there is a map, gaps and guesses show up here.</p>'; return; }
-    el.innerHTML = `${!E.length && !W.length ? `<h3>The map adds up</h3><p class="muted">Every line can be read, every decision adds to 100%, and every way has an end.</p>` : ''}
+    const gaps = app.gaps.find(), asked = w => app.gaps.asks(gaps, w.text), look = W.filter(w => !asked(w)).length;
+    el.innerHTML = `${app.gaps.html(gaps)}
+      ${!E.length && !W.length ? `<h3>The map adds up</h3><p class="muted">Every line can be read, every decision adds to 100%, and every way has an end.</p>` : ''}
       ${E.length ? `<h3>${E.length > 1 ? `${E.length} lines` : 'One line'} the map cannot read</h3><ul class="list">${E.map((e, i) => `<li><div><span class="mk bad" aria-hidden="true">!</span><span class="more">${esc(e.text)}<small dir="auto">Line ${e.line}: ${esc((has(files, e.file) || '').split('\n')[e.line - 1] || '')}</small><span class="row2">${free && e.fix ? `<button type="button" class="btn main" data-fix="${i}">${does(e)}</button>` : ''}<button type="button" class="btn" data-line="${i}">Show in the text</button></span></span></div></li>`).join('')}</ul>` : ''}
-      ${W.length ? `<h3>${W.length} to look at</h3><ul class="list">${W.map((w, i) => `<li><div><span class="mk ${w.level === 'error' ? 'bad' : 'warn'}" aria-hidden="true">!</span><span class="more">${esc(human(w.text))}${w.inner ? `<small>Inside ${bdi(w.inner)}</small>` : ''}${target(w) || (free && w.fix) ? `<span class="row2">${heap && LUMP.test(w.text) ? '<button type="button" class="btn main" data-do="split">Make each job an agent</button>' : ''}${free && w.fix ? `<button type="button" class="btn main" data-note="${i}">${does(w)}</button>` : ''}${target(w) ? `<button type="button" class="btn" data-see="${i}">Show on the map</button>` : ''}</span>` : ''}</span></div></li>`).join('')}</ul>` : ''}
+      ${look ? `<h3>${look} to look at</h3><ul class="list">${W.map((w, i) => (asked(w) ? '' : `<li><div><span class="mk ${w.level === 'error' ? 'bad' : 'warn'}" aria-hidden="true">!</span><span class="more">${esc(human(w.text))}${w.inner ? `<small>Inside ${bdi(w.inner)}</small>` : ''}${target(w) || (free && w.fix) ? `<span class="row2">${heap && LUMP.test(w.text) ? '<button type="button" class="btn main" data-do="split">Make each job an agent</button>' : ''}${free && w.fix ? `<button type="button" class="btn main" data-note="${i}">${does(w)}</button>` : ''}${target(w) ? `<button type="button" class="btn" data-see="${i}">Show on the map</button>` : ''}</span>` : ''}</span></div></li>`)).join('')}</ul>` : ''}
       ${est.length ? `<h3>${est.length > 1 ? `${est.length} guesses` : 'One guess'} to confirm</h3><p class="muted">Ask the people who do the work.</p><ul class="list">${est.map((g, i) => `<li><div><span class="mk tbc" aria-hidden="true">?</span><span class="more"><strong>${esc(g.say)}</strong><small dir="auto">${esc(g.what)}</small>${free ? `<span class="row2"><button type="button" class="btn" data-sure="${i}">${icon('check')}Confirmed</button><button type="button" class="btn" data-guess="${i}">Change</button></span>` : ''}</span></div></li>`).join('')}</ul>` : ''}
       <div class="btns">${free && ready > 1 ? `<button type="button" class="btn main" data-do="all">${icon('check')}Fix all ${ready}</button>` : ''}<button type="button" class="btn" data-do="chat">${icon('copy')}Copy for a chat with an AI</button></div>`;
   }
@@ -56,6 +58,7 @@ function createPanels(app) {
     change(t) { app.edit(files => { files[S.file] = t; }, { key: 'type:' + S.file, follow: true }); },
     line(n) { const at = lineOf(n); stage.mark(at || {}); if (at && at.nodes) stage.reveal(at.ids); },
     fix(e) { repair([e]); app.toast('Fixed', 'Undo', app.undo); if (wide()) ed.go(e.line, { focus: true }); },
+    paste(t) { const chart = T.unpack(t).chart; if (chart) app.maps.openText(t); return chart; },
     undo: again => app.undo(again), focus(on) { if (on && !wide() && ['low', 'half'].includes(S.sheet)) app.sheet('tall'); if (!on) app.marks(); },
   });
   const typedAt = () => { const t = $('#text'), at = lineOf(t.value.slice(0, t.selectionStart).split('\n').length); return at && at.ids; };

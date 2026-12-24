@@ -7,7 +7,9 @@
                   --fix makes the repairs that leave no doubt; --json prints [{ file, line, level, text, fix }]
   flowform language                                          the whole text form on one page: a complete example, the rules, every kind, verb and key
   flowform read in.flow [--for translator] [--json]          the map in words or as data, for agents: who does what, what they share, times, ends; --for gives one of them its brief
+  flowform mermaid in.flow|chart.mmd [out]                   a map as a Mermaid flowchart, for a README or a wiki, or the other way round: a flowchart as a map
   flowform model in.flow                                     the map as a document in the model of the spec (JSON, which is also YAML), to add bindings, policies and evals to
+                                                             (render, read, diff and book also take a flowchart as it is)
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
                 [--json]                                     the changes as data instead, each with its file and line, and the times of both; no outdir needed
   flowform play in.flow [out.html]                           the live page, where people and agents change a map together. With out.html it is one file to open or
@@ -19,7 +21,7 @@
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow)
                 [--repo https://github.com/you/repo/blob/main]  diff, book and play with out.html: where the folder you are in stands on the web, so that skill files become links */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, baseline, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), N = require('./nest.js');
+const { load, baseline, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), { asMaps, unpack } = require('./text.js'), { isFlowchart } = require('./mermaid.js'), N = require('./nest.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
 const valued = ['notes', 'with', 'theme', 'for', 'repo', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
@@ -49,9 +51,11 @@ function compare(A, B, opt = {}) {
   return { ...d, risks: N.risks(D), wide: L.W, svg: ff.render(d.union, { ...base, layout: L }), get before() { return side(A); }, get after() { return side(B); } };
 }
 
+// Reads flowcharts in Mermaid as maps, one version after the other: a box that only says something else in the next one stays the same box.
+const charts = () => { let was = ''; return t => { const m = asMaps([was, t])[1]; was = t; return m; }; };
 // A map to draw: when a line cannot be read, say all of them and stop.
 function open(name, opt) {
-  const m = load(name, { ...opt, tolerant: true }), bad = Object.values(m.maps).concat(m).filter(x => x.errors.length); if (!bad.length) return m;
+  const m = load(name, { as: charts(), ...opt, tolerant: true }), bad = Object.values(m.maps).concat(m).filter(x => x.errors.length); if (!bad.length) return m;
   return stop(bad.flatMap(x => x.errors.map(e => `${x.file} line ${e.line}: ${e.text}`)).join('\n'));
 }
 const called = (m, id) => `"${m.g.nodes.find(n => n.id === id).name}"`;
@@ -97,6 +101,12 @@ const DO = {
     const { read, tell, brief } = require('./read.js'), o = read(open(f)), me = value('for') && brief(o, value('for'));
     if (flag('json')) { if (me) delete me.text; console.log(JSON.stringify(me || o, null, 1)); } else console.log(me ? me.text : tell(o));
   }],
+  mermaid: [[1, 2], (f, to) => {
+    const m = load(f, { tolerant: true }), u = unpack(m.text), e = !u.chart && m.errors[0]; if (e) stop(`${path.basename(f)} line ${e.line}: ${e.text}`);
+    const out = u.chart ? u.files[u.main] : require('./mermaid.js').toMermaid(m.g);
+    if (to) { fs.writeFileSync(to, out); console.log(`Wrote ${to}`); } else console.log(out.trimEnd());
+    if (u.chart) console.error(`A flowchart seldom says who does a step and how long it takes. This lists what is missing: flowform check ${to || 'map.flow'}`);
+  }],
   model: [1, f => console.log(JSON.stringify(require('./model.js').model(open(f).g), null, 2))],
   language: [0, () => console.log(require('./language.js').sheet())],
   book: [2, (from, to) => {
@@ -105,6 +115,7 @@ const DO = {
   }],
   play: [[1, 2], (...files) => {
     const { write, serve } = require('./play.js'), opt = { before: value('with'), since: value('since') }, out = /\.html?$/i.test(files[files.length - 1]) && files.pop();
+    if (files[0] && isFlowchart(load(files[0], { tolerant: true, optional: true }).text)) stop(`${path.basename(files[0])} is a Mermaid flowchart, and the page changes maps. Make a map of it first: flowform mermaid ${files[0]} ${files[0].replace(/\.\w+$/, '')}.flow`);
     if (out) { write(files[0], out, { ...opt, home: files[0] && home({ file: files[0] }) }); console.log(`Wrote ${out}`); return; } if (files.length > 1) stop('play takes one map, and out.html as the second name; to compare two maps write --with before.flow');
     const ask = flag('ask') ? value('ask') || 'Keep this change?' : null, say = ask == null ? console.log : console.error; // with --ask only the answer goes to the output
     const s = serve(files[0], { ...opt, ask, port: +value('port') || undefined, log: (t, more) => say(flag('json') ? JSON.stringify(more) : t) });
@@ -115,10 +126,10 @@ const DO = {
     s.answer.then(r => { console.log(JSON.stringify(r)); process.exitCode = r.answer === 'kept' ? 0 : 3; });
   }],
   diff: [flag('json') ? [2, 3] : 3, (base, head, out) => {
-    if (flag('json')) { const { versions } = require('./play.js'), [A, B] = [base, head].map(f => versions(f, { optional: true }).after), api = require('./api.js'); console.log(JSON.stringify({ ...api.changes(A, B), check: api.findings(B) }, null, 1)); return; }
+    if (flag('json')) { const { versions } = require('./play.js'), [A, B] = [base, head].map(f => versions(f, { optional: true }).after), as = charts(), api = require('./api.js'); for (const v of [A, B]) v.files[v.main] = as(v.files[v.main]); console.log(JSON.stringify({ ...api.changes(A, B), check: api.findings(B) }, null, 1)); return; }
     // A map that is new has nothing on the other side, and one with a mistake in it is still worth a picture. Where there was no
     // map yet, everything would be new, so the first one is shown as it is.
-    const A = load(base, { tolerant: true, optional: true }), B = load(head, { tolerant: true, optional: true }), first = !A.g.nodes.length, d = compare(A, B); if (first) d.svg = one(B, { security: true, motion: false });
+    const how = { tolerant: true, optional: true, as: charts() }, A = load(base, how), B = load(head, how), first = !A.g.nodes.length, d = compare(A, B); if (first) d.svg = one(B, { security: true, motion: false });
     fs.mkdirSync(out, { recursive: true });
     const title = `${B.g.title || A.g.title || 'Process map'}: what changes`;
     const page = (style, body) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${ff.esc(title)}</title><style>${face()}${ff.css(theme, ':root')}${style}</style></head><body>${body}</body></html>`;

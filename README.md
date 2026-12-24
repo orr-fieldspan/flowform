@@ -46,6 +46,8 @@ The live page follows one piece of work from step to step, opens the maps inside
 
 ![The live page on a desktop and on a phone. An AI fact checker now has a web browser and web search, goes through three more points and has a skill of its own, each marked with a green plus](docs/img/live-editor.webp)
 
+Do you have a Mermaid flowchart, for example from ChatGPT? Paste it into the page. It becomes a map, and the page asks what the flowchart leaves out: who does each step, how often a decision goes each way, and how long a step takes. In a shell, `node tools/cli.js mermaid chart.mmd map.flow` makes the map, and `mermaid map.flow` turns a map into a flowchart.
+
 [More about the live page](docs/live-editor.md), also for agents that want to ask a person: `play process.flow --since main --ask "Build this?"` shows the change, waits for the answer and prints it.
 
 ## Map a process with your AI agent

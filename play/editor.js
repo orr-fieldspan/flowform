@@ -43,6 +43,8 @@ function createEditor(root, T, on) {
   for (const t of ['pointerdown', 'mousedown']) chips.addEventListener(t, e => { if (e.target.closest('button') && t === 'mousedown') e.preventDefault(); });
   chips.addEventListener('click', e => { const b = e.target.closest('button'); if (b) take(+b.dataset.i); });
   ta.addEventListener('input', typed);
+  // another map put in the place of the whole text can come in another way of writing
+  ta.addEventListener('paste', e => { const t = e.clipboardData ? e.clipboardData.getData('text/plain') : '', all = !ta.value.trim() || (!ta.selectionStart && ta.selectionEnd === ta.value.length); if (all && on.paste && on.paste(t)) e.preventDefault(); });
   document.addEventListener('selectionchange', () => { if (document.activeElement === ta) caret(); });
   ta.addEventListener('focus', () => { here = 0; caret(); if (on.focus) on.focus(true); }); ta.addEventListener('blur', () => { offers(); if (on.focus) on.focus(false); });
   let free = false; // Escape gives Tab back to the keyboard user

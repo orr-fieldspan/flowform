@@ -36,7 +36,8 @@ function story(m) {
     for (const s of list) { told.add(s.id); no[s.id] = s.no; }
     return list.map((s, i) => {
       const x = stop(s), next = list.slice(i + 1).filter(q => q.meets.some(e => e.from === s.id)); if (s.split > 1 && next.length > 1) x.together = next.map(q => (q.meets.find(e => e.from === s.id).words || q.name));
-      if (s.kind === 'gate') x.ways = [...s.ways].sort((a, b) => a.taken - b.taken).map(w => ({ answer: w.words || w.name, share: raw(w.key, 'p'), ...(w.taken ? { goes_on: true } : { then: other(way, s.id, w) }) }));
+      // two answers of one gate can both lie on the main way, when one of them only makes a loop
+      if (s.kind === 'gate') x.ways = [...s.ways].sort((a, b) => a.taken - b.taken).map((w, _, all) => ({ answer: w.words || w.name, share: raw(w.key, 'p'), ...(w.taken ? { goes_on: true, ...(all.filter(y => y.taken).length > 1 && { at: `${no[w.to] ? `${no[w.to]} ` : ''}"${w.name}"` }) } : { then: other(way, s.id, w) }) }));
       return x;
     });
   }
@@ -69,10 +70,10 @@ function short(s) {
   let on = ''; // the answer that the next line follows, when others were told in between
   const add = (t, x) => { rows.push(`${on ? `If "${on}": ` : ''}${x && x.no ? `(${x.no}) ` : ''}${t}`); on = ''; };
   for (const x of s.story) {
-    if (x.kind === 'gate') add([`${x.what} ${x.ways.map(w => `"${w.answer}"${often(w)}`).concat((x.sent_back || []).map(b => `"${b.because || 'no'}"${often(b)}, which goes back to ${at(b)}"${b.to}"`)).join(', ')}`, ...x.ways.filter(w => !w.goes_on && w.then.some(y => y.kind === 'step')).map(w => `If "${w.answer}": ${w.then.map(inner).join('; ')}`)].join('. '));
+    if (x.kind === 'gate') add([`${x.what} ${x.ways.map(w => `"${w.answer}"${often(w)}${w.at ? ` to ${w.at}` : ''}`).concat((x.sent_back || []).map(b => `"${b.because || 'no'}"${often(b)}, which goes back to ${at(b)}"${b.to}"`)).join(', ')}`, ...x.ways.filter(w => !w.goes_on && w.then.some(y => y.kind === 'step')).map(w => `If "${w.answer}": ${w.then.map(inner).join('; ')}`)].join('. '));
     else if (x.conducts) add(`${name(x.what)} directs ${all(x.conducts.map(low))}`, x);
     else add(`${x.meanwhile ? 'Meanwhile, ' : ''}${x.who ? `${x.who}: ${low(name(x.what))}` : name(x.what)}${x.waits ? ` (${x.outside ? `takes ${spell(one(x.waits))}` : when(one(x.waits))})` : ''}`, x);
-    if (x.kind === 'gate' && x.ways.length > 1) on = (x.ways.find(w => w.goes_on) || {}).answer || '';
+    if (x.kind === 'gate' && x.ways.length > 1) { const main = x.ways.filter(w => w.goes_on); on = main.length === 1 ? main[0].answer : ''; }
   }
   return rows;
 }
@@ -99,7 +100,7 @@ function text(s) {
   const tell = (list, pad, main) => list.forEach(x => {
     out.push(main ? margin(x) + line(x) : `${pad}- ${x.no && !x.joins ? `(${x.no}) ` : ''}${line(x)}`); const deep = main ? ' '.repeat(8) : pad + '  ';
     if (x.kind === 'gate') (x.sent_back || []).forEach(b => out.push(`${deep}- ${b.because || 'no'}${often(b.share)}: it goes back to ${back(b)}.`));
-    (x.ways || []).forEach(w => { if (w.goes_on) out.push(`${deep}- ${w.answer}${often(w.share)}: it goes on.`); else if (w.then.length === 1) out.push(`${deep}- ${w.answer}${often(w.share)}: ${line(w.then[0])}`); else { out.push(`${deep}- ${w.answer}${often(w.share)}:`); tell(w.then, deep + '  '); } });
+    (x.ways || []).forEach(w => { if (w.goes_on) out.push(`${deep}- ${w.answer}${often(w.share)}: it goes on${w.at ? ` at ${w.at}` : ''}.`); else if (w.then.length === 1) out.push(`${deep}- ${w.answer}${often(w.share)}: ${line(w.then[0])}`); else { out.push(`${deep}- ${w.answer}${often(w.share)}:`); tell(w.then, deep + '  '); } });
   });
   out.push(`How one ${s.unit} moves${STATE[s.state] ? `, ${STATE[s.state]}` : ''}`, '');
   tell(s.story, '', true); s.also.forEach(a => { out.push('', `It can also start here (${+(a.share * 100).toFixed(0)}%):`); tell(a.then, '      '); });

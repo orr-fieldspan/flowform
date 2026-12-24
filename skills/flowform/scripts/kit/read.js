@@ -2,6 +2,7 @@
 // is where the author keeps the evidence, a question to the client, and what the client should read below the picture:
 //   step visit "Visit the garden" by: owner ct: 90m   # "an hour and a half on site"  ask: is that with the drive?
 //   step price "Price the job"    by: owner           # note: a job for a neighbour of an old customer goes first
+//   # note: right below a line it is about that line too; after an empty line, or below the last arrow, it is about the whole
 const fs = require('fs'), path = require('path');
 const { tool } = require('./where.js');
 const { load } = tool('files.js'), { KINDS, VERBS, uncomment, facts } = tool('parse.js');
@@ -10,19 +11,22 @@ const verbs = Object.keys(VERBS).join('|');
 const quotes = s => [...String(s || '').matchAll(/["“]([^"”]+)["”]/g)].map(m => m[1].trim().replace(/[.,;]$/, ''));
 
 function lines(text) {
-  const at = {}, all = [], asks = [], notes = [];
-  text.split('\n').forEach((raw, i) => {
+  const at = {}, all = [], asks = [], notes = [], rows = text.split('\n'), last = rows.reduce((t, raw, i) => (uncomment(raw) ? i : t), -1); let above;
+  rows.forEach((raw, i) => {
     const code = uncomment(raw), rest = (code ? raw.trim().slice(code.length) : raw).replace(/^\s*#\s?/, '').trim(), [said, ...more] = rest.split(/(?:^|\s+)(ask|note):\s*/i);
     const keep = key => { for (let k = 0; k < more.length; k += 2) if (more[k + 1].trim()) (/^ask$/i.test(more[k]) ? asks : notes).push({ text: more[k + 1].trim(), key, no: i + 1 }); };
-    if (!code) return keep();
+    if (!raw.trim()) above = undefined;
+    if (!code) return keep(i > last && above && isLink(above) ? undefined : above);
     const row = { no: i + 1, raw, code, said: said.trim() };
     let m;
     if ((m = code.match(/^(\w+)\s+(\w+)\s+"/)) && (KINDS.includes(m[1]) || m[1] === 'zone')) row.key = m[2];
     else if ((m = code.match(new RegExp(`^(\\w+)\\s+(${verbs})\\s+(\\w+)`)))) row.key = `${m[1]}|${VERBS[m[2]]}|${m[3]}`;
     else if ((m = code.match(/^(\w+):/))) row.key = m[1] + ':';
     if (row.key) at[row.key] ??= row;
-    keep(row.key); all.push(row);
+    above = row.key; keep(row.key); all.push(row);
   });
+  // some write the place behind the note: "(step price)"
+  for (const x of [...asks, ...notes]) { const m = x.text.match(/\s*\((?:step|gate|end|trigger) "?(\w+)"?\)\.?$/); if (m && at[m[1]]) Object.assign(x, { key: m[1], text: x.text.slice(0, m.index) }); }
   return { at, all, asks, notes };
 }
 
