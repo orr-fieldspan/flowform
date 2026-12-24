@@ -6,11 +6,24 @@
 const { FLOW, linkKey, facts } = require('./parse.js'), { run } = require('./time.js'), { path } = require('./path.js');
 // a lookup that is safe for names such as `constructor`
 const table = (list = []) => { const o = Object.create(null); for (const [id, v] of list) o[id] = v; return o; };
-const SIGNS = ['trigger', 'gate', 'end'], U = 12, RIM = 16, up = v => Math.ceil(v / U - 1e-6) * U;
+const SIGNS = ['trigger', 'gate', 'end'], U = 12, RIM = 16, BEND = 40, up = v => Math.ceil(v / U - 1e-6) * U; // BEND: how much room the road takes beside a tile where it turns round
 
 // participants that only perform steps are drawn on their steps, not on their own, and what runs agents or is their model is told
 // on the agents
 const drawn = g => { const f = facts(g), linked = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via])), told = new Set(g.nodes.flatMap(n => [n.a.by, ...['runtime', 'model'].map(k => (f[n.id][k] || {}).id)])); return g.nodes.filter(n => (linked.has(n.id) || !told.has(n.id)) && !(g.hidden || []).includes(n.id)); };
+
+// Where the road turns round. At the end of a row it leaves a tile on the outer side and comes back on the same side to the one right
+// below, so that it passes everybody's feet. Returns { arrow: 1 or -1 }. pos: where everybody stands; near: how far apart two of them
+// are in one column, and in one row
+function turns(g, way, pos, near = [.5, .5]) {
+  const out = table(), sign = new Set(g.nodes.filter(n => SIGNS.includes(n.kind)).map(n => n.id)), all = Object.values(pos), used = new Set();
+  for (const s of way.segments) {
+    const a = pos[s.from], b = pos[s.to]; if (!a || !b || (sign.has(s.from) && sign.has(s.to)) || Math.abs(a[0] - b[0]) > near[0] || Math.abs(a[1] - b[1]) < near[1]) continue;
+    const beyond = d => all.some(p => p !== a && p !== b && p[1] > Math.min(a[1], b[1]) - near[1] && p[1] < Math.max(a[1], b[1]) + near[1] && (p[0] - a[0]) * d > near[0]), free = [1, -1].filter(d => !beyond(d) && !used.has(s.from + d) && !used.has(s.to + d));
+    if (free.length === 1) { out[s.key] = free[0]; used.add(s.from + free[0]).add(s.to + free[0]); }
+  }
+  return out;
+}
 
 // The main way as a chain in which everybody gets the work from the one before. A round trip (Claude asks a tool and gets an answer)
 // is cut out of the chain, so that it hangs below it.
@@ -184,6 +197,10 @@ function layout(g, opt = {}) {
   if (!ids.length) return { P: table(), S: table(), W: 400, H: 200 };
   const size = opt.size || (() => ({ l: 84, r: 84, t: 86, b: 104 })), S = table(g.nodes.filter(n => C[n.id]).map(n => [n.id, size(n, C)]));
   const gapX = opt.gapX || (opt.portrait ? 36 : 84), gapY = opt.gapY || (opt.portrait ? 96 : 64);
+  // room for the road where it turns round, and for one that goes back over a row
+  const turn = opt.portrait ? table() : turns(g, way, C), wider = (id, k, v) => { S[id] = { ...S[id], [k]: S[id][k] + v }; };
+  for (const s of way.segments) if (turn[s.key]) for (const id of [s.from, s.to]) wider(id, turn[s.key] > 0 ? 'r' : 'l', BEND);
+  for (const l of g.links) if (l.type === 'rework' && !opt.portrait && C[l.from] && C[l.to] && l.from !== l.to && C[l.from][1] === C[l.to][1]) for (const id of ids) if (C[id][1] === C[l.to][1] && (C[id][0] - C[l.from][0]) * (C[id][0] - C[l.to][0]) <= 0) wider(id, 't', opt.back || 0);
   // room for the head of a stage above the first row it takes, and for the rim around it
   const stages = way.stages.map(q => { const on = q.on.filter(i => C[i]); return { id: q.id, on, top: Math.min(...on.map(i => C[i][1])), ...(opt.head ? opt.head(q) : { w: 260, h: 84 }) }; }).filter(q => q.on.length);
   for (const q of stages) for (const i of q.on) { const s = S[i]; S[i] = { l: s.l + RIM, r: s.r + RIM, t: s.t + RIM + (C[i][1] === q.top ? q.h : 0), b: s.b + RIM }; }
@@ -220,4 +237,4 @@ function layout(g, opt = {}) {
   for (const q of stages) { const row = q.on.filter(i => C[i][1] === q.top); P[q.id] = [Math.min(...row.map(i => P[i][0] - S[i].l)) + 46, Math.min(...row.map(i => P[i][1] - S[i].t)) + q.h - 12]; S[q.id] = { l: 46, r: q.w - 46, t: q.h - 12, b: 12 }; }
   return { P, S, W: Math.max(...ids.map(i => P[i][0] + S[i].r), ...stages.map(q => P[q.id][0] - 46 + q.w)) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin };
 }
-module.exports = { layout, cells, drawn, U, RIM };
+module.exports = { layout, cells, drawn, turns, U, RIM, BEND };

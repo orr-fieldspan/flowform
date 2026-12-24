@@ -4,7 +4,7 @@ const { Q, contrast, n1 } = require('./solid.js'), { piece, coin, pile, FLAT, se
 const { IC, glyph } = require('./icons.js'), { jobOf, isHat, dyed } = require('./hats.js'), brands = require('./brands.js');
 const { facts, byId, AGENTS: AI, readCount } = require('./parse.js'), { fmt, labour, guess } = require('./time.js');
 
-const HALF = 84, TOP = 46, INNER = 148, LIP = 8, FEET = 28; // half a tile, how far it reaches above the line, room for words, thickness, where pieces stand
+const HALF = 84, TOP = 58, INNER = 148, LIP = 8, FEET = 16; // half a tile, how far it reaches above the road, room for words, thickness, where pieces stand
 const FREE = ['trigger', 'gate', 'end'], PEOPLE = ['person', 'role'], OWN = ['agent', 'supervisor', 'model', 'system', 'store', 'knowledge'];
 const KIND = { person: 'Person', role: 'Role', agent: 'AI agent', model: 'AI model', supervisor: 'AI supervisor', system: 'Software', store: 'Data store', knowledge: 'Knowledge', external: 'Outside party', item: 'Work item', resource: 'Limited capacity', queue: 'Queue', pool: 'Pool', trigger: 'Starts here', step: 'Step', gate: 'Decision', end: 'End' };
 const ENDNAME = { done: 'Done', dropped: 'Dropped', aside: 'Not finished here' };
@@ -119,7 +119,7 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead } = {}) {
   small(cost.price, { c: 'var(--ink)', w: 600 });
   small(ctx.known[n.id].limits, { icon: 'shield' }, 3);
   const rv = a.review || pick({ check: 'rule', judge: 'human' }, a.step);
-  if (cost.wait) pills.push({ wait: `waits ${cost.wait}` });
+  if (cost.wait && !(ctx.rest && ctx.rest(n))) pills.push({ wait: `waits ${cost.wait}` }); // else it stands on the road, where the work waits
   if (pick(REVIEW, rv)) pills.push({ t: REVIEW[rv][0], o: rv === 'human' ? { icon: REVIEW[rv][1], fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : { icon: REVIEW[rv][1] } });
   if (a.api === 'none') pills.push({ t: 'By hand, no API', o: { ink: 'var(--mute)' } });
   if (a.mode === 'deterministic') pills.push({ t: 'Fixed rules, no AI', o: { ink: 'var(--mute)' } });
@@ -193,14 +193,14 @@ function actor(n, ctx) {
   const at = ctx.place && ctx.place[n.id], drill = !!ctx.known[n.id].drill, no = ctx.at && ctx.at[n.id], tint = gone ? 'var(--removed)' : ctx.opt.status ? (st ? `var(--${st})` : 'var(--ink)') : p.kind === 'step' ? 'var(--ink)' : hue(p, who);
   if (ctx.heads && ctx.heads[n.id]) return head(n, ctx, { p, st, stand, tint });
   if (FREE.includes(n.kind)) {
-    // lean: to which side of a gate its question stands when the way comes from above; on which side of an end the pile of what ended here lies
-    const lean = (ctx.lean && ctx.lean[n.id]) || 0, aside = n.kind === 'gate' && lean, w = words(n, ctx, aside ? { room: 116 * z, side: lean > 0 ? 'start' : 'end' } : {}), above = n.kind === 'gate' && !aside, [dy, half, high, low] = pick(SIGN, n.kind === 'end' ? n.a.status || 'done' : n.kind) || SIGN.done, a = n.kind === 'trigger' ? { ...n.a, sign: setsOff(n) } : n.a;
+    // seat: where the words of a gate stand, above it (0), below (2) or on one side; on which side of an end the pile of what ended here lies
+    const seat = (ctx.lean && ctx.lean[n.id]) || 0, gate = n.kind === 'gate', lean = gate && seat === 2 ? 0 : seat, aside = gate && lean, w = words(n, ctx, aside ? { room: 116 * z, side: lean > 0 ? 'start' : 'end' } : {}), above = gate && !seat, [dy, half, high, low] = pick(SIGN, n.kind === 'end' ? n.a.status || 'done' : n.kind) || SIGN.done, a = n.kind === 'trigger' ? { ...n.a, sign: setsOff(n) } : n.a;
     const ty = above ? -high - 7 - w.h : aside ? -high + 20 - w.h : low + 8, tx = aside ? lean * 24 : 0, x0 = aside ? Math.min(tx, tx + lean * w.w) : -w.w / 2, hit = [[-half, -high, half, low], [x0 - 3, ty, x0 + w.w + 3, ty + w.h + 2]];
     // everything that ended here lies beside the sign, out of the way of the lines
     const sheets = n.kind === 'end' && ctx.sheets ? ctx.sheets(n) : 0, on = lean || 1, px = on * PILE[0], ends = [-half, half]; if (sheets) { ends[on > 0 ? 1 : 0] = px + on * 12; hit[0][0] = ends[0]; hit[0][2] = ends[1]; }
     const ports = [{ x: ends[1] - 1, y: 0, dx: 1, dy: 0, tuck: 14, deep: ends[1] - 1, cost: sheets && on > 0 ? 120 : 0 }, { x: ends[0] + 1, y: 0, dx: -1, dy: 0, tuck: 14, deep: -1 - ends[0], cost: sheets && on < 0 ? 120 : 0 },
       { x: 0, y: above ? ty - 2 : -high - 1, dx: 0, dy: -1, in: above ? 60 : 4, out: above ? 150 : 18, deep: above ? 2 - ty : high + 1 },
-      n.kind === 'gate' ? { x: 0, y: low, dx: 0, dy: 1, in: 12, tuck: 8, deep: low } : { x: 0, y: ty + w.h + 2, dx: 0, dy: 1, cost: 200 }].map(q => (n.kind === 'gate' ? { ...q, short: q.dx ? 6 : 4 } : q));
+      gate && seat !== 2 ? { x: 0, y: low, dx: 0, dy: 1, in: 12, tuck: 8, deep: low } : { x: 0, y: ty + w.h + 2, dx: 0, dy: 1, cost: 200 }].map(q => (gate ? { ...q, short: q.dx ? 6 : 4 } : q));
     const draw = stand(p.kind, a, 0, dy, 1);
     return { l: 2 - Math.min(ends[0], x0), r: 2 + Math.max(ends[1], x0 + w.w), t: Math.max(high, -ty), b: Math.max(low, ty + w.h), hit, ports, centre: [0, 0], half, piece: [-half, -high, half, low], text: hit[1], card: null, st, tint, mid: [0, 0], top: sheets ? [px, PILE[1] - sheets * FLAT] : null,
       tile: () => '', draw: k => (sheets ? `<g transform="translate(${px},${PILE[1]})">${pile(k, sheets, n.a.status)}</g>` : '') + draw(k) + w.draw(k, tx, ty) };
@@ -215,17 +215,18 @@ function actor(n, ctx) {
   const s = s0, w = words(n, ctx), foot = FEET - pd * s, rise = foot - ph * s, ty = FEET + 5, h = TOP + ty + w.h + 10, b = h - TOP, wide = pw * s;
   const tall = Math.min(rise, -TOP), base = b + LIP + (drill ? 6 : 0), body = stand(p.kind, { ...p.a, copies }, 0, foot, s);
   const flanks = [0, 24, -24, 48, 72].filter(y => y > -TOP + 14 && y < b - 12), feet = [0, 60, -60, 24, -24];
-  const ports = [...flanks.flatMap(y => [{ x: HALF, y, dx: 1, dy: 0, cost: Math.abs(y) * .6, deep: 24 }, { x: -HALF, y, dx: -1, dy: 0, cost: Math.abs(y) * .6, deep: 24 }]),
-    ...feet.map(x => ({ x, y: base, dx: 0, dy: 1, cost: Math.abs(x) * .4, in: 12, tuck: 14, deep: 30 })),
-    { x: 0, y: tall - 3, dx: 0, dy: -1, in: 4, out: 30, tuck: -TOP + 10 - tall, deep: -TOP + 24 - tall }, ...(wide < 47 ? [60, -60].map(x => ({ x, y: -TOP, dx: 0, dy: -1, cost: x > 0 ? 22 : 34, tuck: 8, deep: 20 })) : [])];
+  // the road goes in at one side and out at the other, past the feet of whoever stands there; other places cost it extra (road)
+  const ports = [...flanks.flatMap(y => [{ x: HALF, y, dx: 1, dy: 0, cost: Math.abs(y) * .6, road: y ? 90 : 0, deep: 24 }, { x: -HALF, y, dx: -1, dy: 0, cost: Math.abs(y) * .6, road: y ? 90 : 0, deep: 24 }]),
+    ...feet.map(x => ({ x, y: base, dx: 0, dy: 1, cost: Math.abs(x) * .4, in: 12, road: 150, tuck: 14, deep: 30 })),
+    { x: 0, y: tall - 3, dx: 0, dy: -1, in: 4, out: 30, road: 40, tuck: -TOP + 10 - tall, deep: -TOP + 24 - tall }, ...(wide < 47 ? [60, -60].map(x => ({ x, y: -TOP, dx: 0, dy: -1, cost: x > 0 ? 22 : 34, tuck: 8, deep: 20 })) : [])];
   const mark = no ? beadW(no, z) : 0;
   return { l: HALF + (no ? Math.max(0, mark - 12) : 0), r: HALF, t: Math.max(-tall, no ? TOP + 8 * z : 0), b: base, desk: desk(wide), mid: [0, n1((rise + FEET) / 2)], hit: [[-HALF, -TOP, HALF, base], ...(tall < -TOP ? [[-wide, tall, wide, -TOP]] : [])], ports, centre: [0, 8], half: HALF, piece: [-wide, rise, wide, FEET], text: [-HALF + 6, ty, HALF - 6, b], card: [-HALF, -TOP, HALF, b + LIP], st, tint,
-    tile(k, beat) {
+    tile(k, beat, strip = '') {
       const green = st && !gone ? `var(--${st})` : '';
       if (gone) return plank(-HALF + .5, -TOP + .5, 2 * HALF - 1, h - 1, 15.5, 'fill="var(--card)" fill-opacity=".45" stroke="var(--removed)" stroke-width="1.2" stroke-dasharray="6 5"');
       // a map inside shows as a second tile underneath
       const under = drill ? slab(k, -HALF + 7, -TOP + 14, 2 * HALF - 14, h - 8, { lip: 6, shade: .16 }) : '';
-      return under + slab(k, -HALF, -TOP, 2 * HALF, h, { side: green, line: green, wide: green ? 1.8 : 0 }) + (beat ? glow(beat, plank(-HALF - 2, -TOP - 2, 2 * HALF + 4, h + LIP + 3, 18, `fill="${tint}" fill-opacity=".07" stroke="${tint}" stroke-width="2"`)) : '');
+      return under + slab(k, -HALF, -TOP, 2 * HALF, h, { side: green, line: green, wide: green ? 1.8 : 0 }) + strip + (beat ? glow(beat, plank(-HALF - 2, -TOP - 2, 2 * HALF + 4, h + LIP + 3, 18, `fill="${tint}" fill-opacity=".07" stroke="${tint}" stroke-width="2"`)) : '');
     },
     draw: k => body(k) + w.draw(k, 0, ty) + (at ? placeTag(HALF - 16 - (drill ? 25 : 0), -TOP + 15, at.kind, z) : '') + (no ? bead(-HALF + 9, -TOP + 8, no, tint, z) : '') };
 }
