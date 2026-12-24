@@ -127,8 +127,8 @@ function head() {
   const on = pair(), n = on ? M.beats.length : 0; $('#seg').hidden = !on;
   if (on) words().forEach((w, i) => { const b = $$('#seg button')[i], html = esc(w) + (i === 1 && n ? `<b>${n}</b>` : ''); if (b.innerHTML !== html) b.innerHTML = html; b.setAttribute('aria-pressed', ['before', 'changes', 'after'][i] === S.view); });
   const paths = N.openable(M.D); while (S.at && !S.opened.has(S.at)) S.at = S.at.split('/').slice(0, -1).join('/'); const spot = S.at && locate(S.at, M.D);
-  $('#levels').hidden = !paths.length; $('#level').textContent = spot ? spot.n.name : 'Whole map'; $('#up').hidden = !S.opened.size; $('#down').hidden = paths.every(p => S.opened.has(p));
-  $('#tools').hidden = !side().g.nodes.length; $('#explain').hidden = !side().g.links.length; $('#explain span').textContent = trip.offer(); headline(); inset();
+  $('#levels').hidden = !paths.length; $('#levels').classList.toggle('all', !spot); $('#level').textContent = spot ? spot.n.name : 'Whole map'; $('#up').hidden = !S.opened.size; $('#down').hidden = paths.every(p => S.opened.has(p));
+  $('#tools').hidden = !side().g.nodes.length; $('#explain').hidden = !side().g.links.length; $('#explain span').textContent = trip.offer(); app0.style.setProperty('--rw', $('#tools').offsetWidth + 'px'); headline(); inset();
 }
 // "13 min → 3 min" stands still; the version on screen decides which of the two is dark, and what the line below says
 let headKey = '', told = 0;
@@ -145,7 +145,7 @@ $('#sum').onclick = () => { cut(); if (tour.on) tour.stop(); if (run.on) run.sto
 
 // ---- which version is on screen ----
 async function setView(v, { ms = 620, film = false, tour: guided = false, redraw = false } = {}) {
-  if (!pair()) v = 'after'; const ride = trip.on && v !== 'changes' && !film && !guided, rests = trip.resting; if (ride) trip.hold(); else if (!film) cut(); if (!guided) { tour.stop({ quiet: true }); S.beat = null; } if (run.on) run.stop();
+  if (!pair()) v = 'after'; const ride = trip.on && v !== 'changes' && !film && !guided, rests = trip.resting; if (ride) trip.hold(); else if (!film) { if (trip.on) stage.fit(650, true); cut(); } if (!guided) { tour.stop({ quiet: true }); S.beat = null; } if (run.on) run.stop();
   const joined = linked() && stage.layers && Object.keys(stage.layers).length > 1; S.view = v; const kept = S.sel && (S.sel.node ? locate(S.sel.node) : locateLink(S.sel.link)); if (S.sel && !kept) S.sel = null;
   head(); panel(); if (!guided) marks(); save(); steps();
   if (joined && linked() && !redraw) await stage.rollTo(STOP[v], ms); else { S.pos = undefined; $('#seg').style.setProperty('--t', STOP[v]); await draw({ mix: STOP[v] }); }

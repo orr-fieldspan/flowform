@@ -2,31 +2,31 @@
 // Claude Code with six hats is one group of six jobs, and each of them can be opened as a process of its own.
 function createTeam(app) {
   const { S, stage, Story } = app, { team, shares } = FF('team'), say = Story.time, el = $('#p-team'), K = { runtime: ['Runs on', 'runs'], model: ['Thinks with', 'is the model of'] };
-  let by = 'runtime', groups = [], jobs = [], people = [];
-  const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`, plural = l => l.filter(j => !j.gone && j.mark !== 'removed');
+  let by = 'runtime', groups = [], jobs = [], people = [], rest = [];
+  const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`, here = l => l.filter(j => j.mark !== 'removed');
 
   function read() {
-    const top = app.pair() && S.view !== 'before' ? app.M.D : app.side(), all = team(top, Story.minutes); jobs = all.filter(j => j.agent); people = all.filter(j => !j.agent); groups = shares(jobs, by);
+    const top = app.pair() && S.view !== 'before' ? app.M.D : app.side(), all = team(top, Story.minutes); [jobs, people, rest] = [['job'], ['people'], ['tool', 'outside']].map(t => all.filter(j => t.includes(j.type))); groups = shares(jobs, by);
   }
   // one sentence for somebody who reads nothing else
   function gist() {
-    const J = plural(jobs), P = plural(people), big = k => shares(J, k).filter(g => g.key && g.jobs.length > 1)[0], r = big('runtime'), m = big('model');
-    const all = (g, w) => (g.jobs.length === J.length ? `${bdi(g.name)} ${w} all of them` : `${bdi(g.name)} ${w} ${g.jobs.length} of them`);
-    return `${[J.length && count(J.length, 'AI job'), P.length && count(P.length, 'person or team', 'people or teams')].filter(Boolean).join(' and ')} do this work.${r ? ` ${all(r, 'runs')}.` : ''}${m ? ` ${g2(m, J)}.` : ''}`;
+    const J = here(jobs), P = here(people), T = here(rest), n = J.length, of = k => shares(J, k).filter(g => g.key), all = x => (x === n ? `all ${n} jobs` : x), R = of('runtime'), M = of('model'), join = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l.join('')); if (!n && !P.length && !T.length) return '';
+    const who = join([n && count(n, 'AI job'), ...(P.length > 2 ? [count(P.length, 'person or team', 'people and teams')] : P.map(p => bdi(p.name))), T.length && count(T.length, 'tool')].filter(Boolean)), one = n + (P.length > 2 ? P.length : 2 * (P.length > 1) + P.length) + T.length === 1;
+    const runs = n > 1 && R.length && R[0].jobs.length > 1 ? `${bdi(R[0].name)} runs ${all(R[0].jobs.length)}${R.length === 2 ? `, ${bdi(R[1].name)} ${R[1].jobs.length}` : ''}.` : '', think = n > 1 && M.length && M[0].jobs.length > 1 ? (M[0].jobs.length === n ? `They all think with ${bdi(M[0].name)}.` : M.length > 3 ? `They think with ${M.length} models.` : `${cap(join(M.map((g, i) => `${g.jobs.length} ${i ? '' : g.jobs.length > 1 ? 'think ' : 'thinks '}with ${bdi(g.name)}`)))}.`) : '';
+    return [`${who} ${one ? 'does' : 'do'} this work.`, runs, think].filter(Boolean).join(' ');
   }
-  const g2 = (m, J) => (m.jobs.length === J.length ? `All of them think with ${bdi(m.name)}` : `${m.jobs.length} think with ${bdi(m.name)}`);
   const row = j => {
     const other = by === 'runtime' ? j.model : j.runtime, w = j.was, swap = w && ['runtime', 'model'].filter(k => (w[k] || {}).name !== (j[k] || {}).name).map(k => `${K[k][0].toLowerCase()} ${j[k] ? iso(j[k].name) : 'nothing named'}, before ${w[k] ? iso(w[k].name) : 'nothing named'}`);
     const does = j.steps.map(p => (app.locate(p, app.M.B) || app.locate(p, app.M.A) || { n: {} }).n.name).filter(n => n && n !== j.name);
-    return `<li><button type="button" data-job="${esc(j.at)}"${j.mark === 'removed' ? ' class="gone"' : ''}><span class="face">${app.form.portrait(j.at, j.mark === 'removed')}</span><span class="nm"><strong dir="auto">${j.mark ? mark(j.mark) : ''}${esc(j.name)}</strong>${does.length ? `<small dir="auto">${esc(does.join(', '))}</small>` : ''}${j.agent && other ? `<small>${by === 'runtime' ? 'thinks with' : 'runs on'} ${bdi(other.name)}</small>` : ''}${swap && swap.length ? `<small class="was" dir="auto">${esc(cap(swap.join('; ')))}</small>` : ''}${j.inside.length ? `<small dir="auto">Inside ${esc(j.inside.join(', '))}</small>` : ''}</span><span class="tm">${j.minutes ? say(j.minutes) : ''}</span></button></li>`;
+    return `<li><button type="button" data-job="${esc(j.at)}"${j.mark === 'removed' ? ' class="gone"' : ''}><span class="face">${app.form.portrait(j.at, j.mark === 'removed')}</span><span class="nm"><strong dir="auto">${j.mark ? mark(j.mark) : ''}${esc(j.name)}</strong>${does.length ? `<small dir="auto">${esc(does.join(', '))}</small>` : ''}${j.type === 'job' && other ? `<small>${by === 'runtime' ? 'thinks with' : 'runs on'} ${bdi(other.name)}</small>` : ''}${swap && swap.length ? `<small class="was" dir="auto">${esc(cap(swap.join('; ')))}</small>` : ''}${j.inside.length ? `<small dir="auto">Inside ${esc(j.inside.join(', '))}</small>` : ''}</span><span class="tm">${j.minutes ? say(j.minutes) : ''}</span></button></li>`;
   };
   function show() {
     if (!app.side().g.nodes.length) { el.innerHTML = '<h3>Nobody is on the team yet</h3><p class="muted">Everybody who does something on the map shows up here, people and AI agents.</p>'; return; }
     read(); const lit = S.beat && String(S.beat).startsWith('team:') ? S.beat : '';
-    el.innerHTML = `<p class="lead">${jobs.length + people.length ? gist() : 'Nobody is named for the work yet.'}</p>
+    el.innerHTML = `<p class="lead">${gist() || 'Nobody is named for the work yet.'}</p>
       ${jobs.length ? `<div class="pick" role="group" aria-label="Group the AI jobs by">${Object.entries(K).map(([k, [t]]) => `<button type="button" data-by="${k}" aria-pressed="${k === by}">${t}</button>`).join('')}</div>
-      ${groups.map(g => `<section class="crew"><button type="button" class="gh${lit === `team:${by}:${g.key}` ? ' lit' : ''}" data-group="${esc(g.key)}"${g.jobs.length ? '' : ' disabled'}>${g.key ? app.form.badge(g.name, g.id) : '<span class="coin none">?</span>'}<strong>${g.key ? bdi(g.name) : by === 'runtime' ? 'Nobody said what runs them' : 'Nobody said which model'}</strong><small>${count(plural(g.jobs).length, 'job')}</small></button><ul>${g.jobs.map(row).join('')}</ul></section>`).join('')}` : ''}
-      ${people.length ? `<section class="crew"><div class="gh"><strong>People</strong><small>${count(plural(people).length, 'seat')}</small></div><ul>${people.map(row).join('')}</ul></section>` : ''}`;
+      ${groups.map(g => `<section class="crew"><button type="button" class="gh${lit === `team:${by}:${g.key}` ? ' lit' : ''}" data-group="${esc(g.key)}"${g.jobs.length ? '' : ' disabled'}>${g.key ? app.form.badge(g.name, g.id) : '<span class="coin none">?</span>'}<strong>${g.key ? bdi(g.name) : by === 'runtime' ? 'Nobody said what runs them' : 'Nobody said which model'}</strong><small>${count(here(g.jobs).length, 'job')}</small></button><ul>${g.jobs.map(row).join('')}</ul></section>`).join('')}` : ''}
+      ${[['People', people], ['Tools that do a step by themselves', rest.filter(j => j.type === 'tool')], ['Outside your company', rest.filter(j => j.type === 'outside')]].map(([t, l]) => (l.length ? `<section class="crew"><div class="gh"><strong>${t}</strong><small>${here(l).length}</small></div><ul>${l.map(row).join('')}</ul></section>` : '')).join('')}`;
   }
   // everybody in a group lights up on the map
   function light(k, key) {

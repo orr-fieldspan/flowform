@@ -37,7 +37,8 @@ function createTrip(app) {
     if (me !== run) return ok(false); if (calm() || ms < 20) { f(1); return ok(true); } let t = 0, last = 0;
     const step = now => { if (me !== run) return ok(false); if (last && !T.paused) t += Math.min(60, now - last); last = now; f(Math.min(1, t / ms)); if (t < ms) requestAnimationFrame(step); else ok(true); }; requestAnimationFrame(step);
   });
-  const clock = m => { T.at = m; const e = $('.clk', card), t = m >= .5 / 60 ? say(m) : ''; if (e && e.textContent !== t) e.textContent = t; }, phase = p => { card.dataset.on = p; };
+  // exact where it stops; on the way there no seconds that nobody can read
+  const clock = (m, exact = true) => { T.at = m; const e = $('.clk', card), t = m < .5 / 60 ? '' : exact || m < 1 ? say(m) : m < 120 ? say(Math.floor(m)) : m < 2880 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} days`; if (e && e.textContent !== t) e.textContent = t; }, phase = p => { card.dataset.on = p; };
   // everything it has passed stays lit, the rest of the map steps back
   function light(uses = 99) {
     const past = T.list.slice(0, T.i + 1), s = past[T.i], used = s.uses.slice(0, uses);
@@ -54,9 +55,9 @@ function createTrip(app) {
       clock(s.arrive); if (goal && !(await glide(t.pos, goal, 240))) return;
     } else { clock(s.arrive); t.pos = goal || (s.via.length && along(s.via[s.via.length - 1].key, 1)) || from; sheet(''); if (from && t.pos && !(await glide(from, t.pos, 320))) return; }
     if (me !== run) return; light(0);
-    if (s.wait) { phase('wait'); sheet(`waits ${say(s.wait)}`, { wait: true }); if (!(await act(950, p => clock(s.arrive + (s.start - s.arrive) * p), me))) return; }
+    if (s.wait) { phase('wait'); sheet(`waits ${say(s.wait)}`, { wait: true }); if (!(await act(950, p => clock(s.arrive + (s.start - s.arrive) * p, p === 1), me))) return; }
     if (s.wait && spot(s)) { sheet(''); if (!(await glide(t.pos, spot(s), 320))) return; }
-    if (s.ct || s.uses.length) { phase('work'); sheet(''); let lit = 0; if (!(await act(620 + 260 * Math.min(5, s.uses.length), p => { clock(s.start + (s.leave - s.start) * p); over.firstChild.style.setProperty('--p', p); const n = Math.ceil(p * s.uses.length); if (n !== lit) light(lit = n); }, me))) return; }
+    if (s.ct || s.uses.length) { phase('work'); sheet(''); let lit = 0; if (!(await act(620 + 260 * Math.min(5, s.uses.length), p => { clock(s.start + (s.leave - s.start) * p, p === 1); over.firstChild.style.setProperty('--p', p); const n = Math.ceil(p * s.uses.length); if (n !== lit) light(lit = n); }, me))) return; }
     t.done = true; phase('out'); light(); clock(s.leave); over.firstChild.style.setProperty('--p', 0); sheet('');
     // time to read, then on to the next one; the button fills up meanwhile
     if (calm() || k === t.list.length - 1) return; const b = $('[data-f=next]', card), rest = Math.max(700, 700 + words() * 170 - (performance.now() - born)); if (await act(rest, p => { if (b) b.style.setProperty('--p', p); }, me)) go(k + 1);
@@ -118,6 +119,6 @@ function createTrip(app) {
   let x0 = null; card.addEventListener('pointerdown', e => { x0 = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; }); card.addEventListener('pointerup', e => { if (!x0 || !T) return; const dx = e.clientX - x0[0], dy = e.clientY - x0[1]; x0 = null; if (Math.abs(dx) > 48 && Math.abs(dx) > 1.6 * Math.abs(dy)) DO[dx < 0 ? 'next' : 'back'](); });
 
   // what the button on the map says
-  function offer() { if (S.view === 'changes' && app.pair()) return 'Explain the changes'; const t = `Follow one ${iso(unit())}`; return t.length < 24 ? t : 'Follow it'; }
+  function offer() { if (S.view === 'changes' && app.pair()) return 'What changes'; const t = `Follow one ${iso(unit())}`; return t.length < 24 ? t : 'Follow it'; }
   return { start, stop, hold, tap, jump, place, again, choose, take, way, stops, offer, clear() { turns = []; }, get on() { return !!T; }, get resting() { return !!T && T.paused; }, get i() { return T ? T.i : -1; }, get list() { return T && T.list; } };
 }

@@ -117,7 +117,7 @@ function journeys(D, way, opt = {}) {
   return out;
 }
 const SENDS = { hand: 'hands it to', event: 'starts', runs: 'starts', calls: 'uses', assigns: 'gives it to', asks: 'asks', escalate: 'escalates to', reads: 'reads', writes: 'writes to', rework: 'sends back to', wait: 'waits for', money: 'pays', checks: 'checks' };
-const about = (m, est) => (est ? 'about ' : '') + time(m), used = u => (u.words ? `${iso(u.words)} (${iso(u.name)})` : `${SENDS[u.how] || u.how} ${iso(u.name)}`);
+const about = (m, est) => (est ? 'about ' : '') + time(m), used = u => `${SENDS[u.how] || u.how} ${iso(u.name)}${u.words ? `: ${iso(u.words)}` : ''}`;
 // one stop in short sentences
 function tell(s, unit = 'run') {
   const out = [], n = Math.round(s.turns * 10) / 10;
