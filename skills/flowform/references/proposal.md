@@ -52,6 +52,7 @@ sorted -> person  "no, with a summary"  p: 40%?
 - **Before a machine writes to anyone, ask who else reads that phone.** A reminder about a divorce, a test result or a debt can land in front of the wrong person. Then the message only says "please ring us".
 - **A new daily task has its own price.** "Look at the list every morning" belongs to no single request, so no sum contains it. Say it in the message: "ten minutes every morning".
 - **A shorter wait is worth as much as less work.** An answer in one day and not eight may win more jobs, but do not put a number on that unless the client did.
+- **Money only from their mouth.** When they said what one is worth, write it on the end (`income: ~1800 EUR`), today and in the proposal. `numbers` then shows a month of both. The second one is a target, so say "if two more in ten say yes", never "you will earn".
 - **Say what is not on the map:** setting it up, running cost, someone to look after it, and what a mistake would cost.
 - **Remove chores, not people.** Everybody who works there today keeps something that is theirs: usually the sign-off, or the cases a machine cannot do. If somebody really has no step left on this map, delete their line, and say when you hand over what they now have time for.
 

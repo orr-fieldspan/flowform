@@ -50,15 +50,19 @@ In doubt, ask: would the owner call it a loss? Then it is `dropped`, also when s
 - `mark: "Patient has it"` on a step gives the moment it is reached a name, and `numbers` and the picture show the time until then.
 - The number at the top of the picture is the time to the first `end` with `status: done` in the file. So write the ending that people hope for, or that most of them reach, before the others.
 - `numbers` counts people's work. A time on a `system` or an `agent` counts as time the run takes; leave it out unless it is long enough to matter.
+- `income: ~1800 EUR` on the `end` where it comes in is what one of them is worth, and `cost: 40 EUR` is what something costs each time. `numbers` shows both, for one and for a month.
 
-## Zones and logins
+## Zones, logins and people's data
 
-Only when it matters who can see the data or whose password is used.
+Only when it matters who can see the data, where it goes, or whose password is used.
 ```
-zone office "Our cloud"  kind: cloud        # local, cloud, vendor, customer
-system crm "Client list" on: office
-agent helper "Mail drafter" as: owner  limits: "drafts only"      # works with the owner's login
+zone   desk    "Practice computer"  kind: local                 # local, cloud, vendor, customer
+zone   google  "Google cloud"       kind: vendor  region: US
+system mail    "Mailbox"            on: desk  data: health      # personal, health, payment, secret, or a word of your own
+model  gemini  "Gemini"             on: google
+agent  helper  "Mail drafter"       on: desk  as: owner  model: gemini  limits: "drafts only"      # works with the owner's login
 ```
+`look` then lists every place where such data leaves its zone, also on the way to the model behind an agent: "health data goes from Practice computer to Google cloud (US)". Tell the client before somebody else does. Write where a thing stands only when you know it; otherwise it is a question.
 
 ## A map inside a step
 

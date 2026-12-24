@@ -72,6 +72,8 @@ is('the sections below the picture find their place on the page that the tools w
 const placed = path.join(tmp, 'placed.flow'); fs.writeFileSync(placed, fs.readFileSync(small, 'utf8').replace('gate taken "Taken?"', 'gate taken "Taken?" at: 2,0'));
 is('look points out a place that was set by hand', /1 of 5 things have a fixed place/.test(lint(placed).out.map(x => x.text).join('\n')));
 is('numbers counts what gets lost by the month', /Hour stays empty, dropped\s+67%, 35 a month/.test(table(m)));
+const paid = path.join(tmp, 'paid.flow'); fs.writeFileSync(paid, fs.readFileSync(small, 'utf8').replace('status: done', 'status: done income: 60 EUR'));
+is('numbers shows what comes in, for one and for a month', /What it brings in\n  one cancellation, on average\s+20 EUR\n  a month\s+1,040 EUR/.test(table(read(paid))));
 is('look asks why work gets lost', /"Hour stays empty" does not say why/.test(seen));
 is('the message asks what the author asks', /1\. How many do you try\?/.test(confirm(m)));
 

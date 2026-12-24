@@ -38,7 +38,7 @@ function average(m) {
     // what a step's mark: says is reached on the way, such as "Patient has them", long before the last check
     marks: [...new Set(P.flatMap(p => p.marks.map(k => k.name)))].map(name => { const at = p => (p.marks.find(k => k.name === name) || {}).at, here = P.filter(p => at(p) != null); return { name, total: mean(at, p => at(p) != null), guessed: here.some(guessed) }; }),
     each: who.map(w => [w, mean(p => add(own(p).filter(s => s.who === w), s => s.work))]),
-    cost: [...new Set(P.flatMap(p => Object.keys(p.cost)))].map(k => [k, mean(p => p.cost[k] || 0)]),
+    ...Object.fromEntries(['cost', 'income'].map(m => [m, [...new Set(P.flatMap(p => Object.keys(p[m])))].map(k => [k, mean(p => p[m][k] || 0)])])),
     ways: P.map(p => ({ name: way(p, P), share: p.share, total: p.total, work: add(own(p), s => s.work), status: p.end ? p.end.status : 'no end', guessed: guessed(p), open: bare(p).length > 0 })),
   };
 }
@@ -59,7 +59,7 @@ const often = (s, v) => { if (!s || s[1] * v.month * 12 < 1) return ''; const [a
 
 // everything as plain data: times in minutes of the clock, work in minutes, every number as [lowest, highest]
 function data(today, next) {
-  const v = volume(today.g.volume, today.g.unit), w = next && (volume(next.g.volume, next.g.unit) || v), one = m => { const { known, ways, each, cost, ...a } = average(m); return { all_shares_known: known, ...a, each: Object.fromEntries(each), cost: Object.fromEntries(cost), ways: ways.map(({ name, status, share, total, work, guessed, open }) => ({ name, status, share, total, work, guessed, time_missing: open })) }; };
+  const v = volume(today.g.volume, today.g.unit), w = next && (volume(next.g.volume, next.g.unit) || v), one = m => { const { known, ways, each, cost, income, ...a } = average(m); return { all_shares_known: known, ...a, each: Object.fromEntries(each), cost: Object.fromEntries(cost), income: Object.fromEntries(income), ways: ways.map(({ name, status, share, total, work, guessed, open }) => ({ name, status, share, total, work, guessed, time_missing: open })) }; };
   return { unit: today.g.unit || 'run', per_month: v && +v.month.toFixed(1), today: one(today), ...(next ? { proposed_per_month: w && +w.month.toFixed(1), proposed: one(next) } : {}) };
 }
 
@@ -85,9 +85,9 @@ function sheet(today, next) {
     if (who.length > 1) for (const n of who) row(`    ${n}`, (a, x) => { const e = a.each.find(y => y[0] === n); return range(month(e ? e[1] : [0, 0], x), hours); });
   }
   if (two.some(a => a.outside && a.outside[1])) { head('Work of others'); row(`  one ${unit}, on average`, a => est(range(a.outside, hand), a.guessed)); }
-  if (two.some(a => a.cost.length)) {
-    const sums = (a, n) => a.cost.map(([k, c]) => range(c.map(y => y * n), y => money({ [k]: y }))).join(' + ') || '-';
-    head('What the map says it costs'); row(`  one ${unit}, on average`, a => sums(a, 1)); if (v) row('  a month', (a, x) => sums(a, x.month));
+  for (const [m, title] of [['income', 'What it brings in'], ['cost', 'What the map says it costs']]) if (two.some(a => a[m].length)) {
+    const sums = (a, n) => a[m].map(([k, c]) => range(c.map(y => y * n), y => money({ [k]: y }) || '0')).join(' + ') || '-';
+    head(title); row(`  one ${unit}, on average`, a => est(sums(a, 1), a.guessed)); if (v) row('  a month', (a, x) => est(sums(a, x.month), a.guessed));
   }
   return { rows, unit, A, B, v, w, two, goals };
 }

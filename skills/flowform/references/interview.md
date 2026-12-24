@@ -14,7 +14,7 @@ Agree on one process ("how a request becomes a booked job"). Ask for the person 
 6. **What happens to the ones that never answer?** Who notices?
 7. **What comes back to be done again?** How often, and why?
 8. **How did you know what to do there?** (price, exception, judgement). Who else could do it if you were ill?
-9. **How many of these do you get in a normal month?** And in a busy one?
+9. **How many of these do you get in a normal month?** And in a busy one? **What is one of them worth to you,** roughly?
 10. **What do you type twice?**
 11. **If one part of this disappeared tomorrow, which part should it be?**
 12. **What must never go wrong?** What should a machine never decide here?
