@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Checks the kit itself: every example map is clean, and every snippet in the instructions can be read.
+/* Checks the kit itself: every example map is clean, every snippet in the instructions can be read, and the scripts run where others put them.
    node skills/test.js */
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..'), kit = path.join(__dirname, 'flowform', 'scripts', 'kit');
@@ -75,11 +75,16 @@ is('numbers counts what gets lost by the month', /Hour stays empty, dropped\s+67
 is('look asks why work gets lost', /"Hour stays empty" does not say why/.test(seen));
 is('the message asks what the author asks', /1\. How many do you try\?/.test(confirm(m)));
 
-// the folder of the skill on its own, copied into a project that calls all its scripts modules: it draws a map and makes the live page
-const away = path.join(tmp, 'project', '.claude', 'skills', 'flowform'), go = (...a) => spawnSync(process.execPath, [path.join(away, 'scripts', 'flowform.js'), ...a], { cwd: path.join(tmp, 'project'), encoding: 'utf8' });
-fs.cpSync(path.join(__dirname, 'flowform'), away, { recursive: true }); fs.writeFileSync(path.join(tmp, 'project', 'package.json'), '{ "type": "module" }'); fs.copyFileSync(small, path.join(tmp, 'project', 'small.flow'));
-const seen1 = go('look', 'small.flow'), seen2 = go('play', 'small.flow', 'live.html'), live = path.join(tmp, 'project', 'live.html');
-is(`works when only its folder is copied into a project of modules${seen1.stderr || seen2.stderr ? `: ${(seen1.stderr || seen2.stderr).trim().split('\n').slice(0, 5).join(' ')}` : ''}`, !seen1.status && fs.existsSync(path.join(tmp, 'project', 'small.svg')) && !seen2.status && fs.existsSync(live) && fs.readFileSync(live, 'utf8').includes('Fill a free hour'));
+// Others copy these scripts into their own projects, and many of those say that every script in them is a module.
+const project = path.join(tmp, 'project'), away = path.join(project, '.claude', 'skills', 'flowform'), go = (...a) => spawnSync(process.execPath, a, { cwd: project, encoding: 'utf8' }), made = f => fs.existsSync(path.join(project, f)), why = r => (r.status || r.error ? `: ${String(r.stderr || r.error).trim().split('\n').slice(0, 5).join(' ')}` : '');
+fs.cpSync(path.join(__dirname, 'flowform'), away, { recursive: true }); fs.writeFileSync(path.join(project, 'package.json'), '{ "type": "module" }'); fs.copyFileSync(small, path.join(project, 'process.flow'));
+// the folder of the skill, and nothing else, draws a map and makes the live page
+const kitJs = path.join(away, 'scripts', 'flowform.js'), one = go(kitJs, 'look', 'process.flow'), two = go(kitJs, 'play', 'process.flow', 'live.html');
+is(`the skill works on its own in a project of modules${why(one) || why(two)}`, !one.status && made('process.svg') && !two.status && made('live.html') && fs.readFileSync(path.join(project, 'live.html'), 'utf8').includes('Fill a free hour'));
+// the template for pull requests, copied as README.md says, runs the command of its workflow
+fs.cpSync(path.join(root, 'tools'), path.join(project, '.flowform'), { recursive: true }); fs.writeFileSync(path.join(project, 'base.flow'), '');
+const job = (fs.readFileSync(path.join(root, 'templates/pr-diff/.github/workflows/flowform.yml'), 'utf8').match(/^\s*node (\.flowform\/cli\.js diff .*)$/m) || ['', ''])[1].replace('/tmp/base/process.flow', 'base.flow').replace('/tmp/ff', 'ff').split(' '), three = go(...job);
+is(`the template for pull requests works in a project of modules${why(three)}`, !three.status && ['ff/diff.html', 'ff/after.svg', 'ff/summary.md'].every(made));
 
 fs.rmSync(tmp, { recursive: true, force: true });
 if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
