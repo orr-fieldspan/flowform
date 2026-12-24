@@ -42,12 +42,12 @@ function header(g, R, W, was, diff) {
 }
 
 // ---- only what this map uses and does not already say in words ----
-function legend(g, nodes, links, { status: S, crew, known, way, by, R, rest }, W, k) {
-  const items = [], roads = links.filter(q => q.road && !q.quiet), out = id => new Set(roads.filter(q => q.from === id).map(q => q.to)).size;
+function legend(g, nodes, links, { status: S, crew, known, way, by, R, rest, apart, place }, W, k, { said = 0 } = {}) {
+  const items = [], roads = links.filter(q => q.road && !q.quiet);
   const news = ['added', 'changed'].some(s => Object.values(S).includes(s)), some = n => cards(k, news ? ['#8a90a3', '#15803d'] : ['#e2445c', '#1f9d57'], 4, n, true, 10 + (n - 1) * 2, 10.5, .55);
   if (roads.some(q => by[q.from].kind !== 'gate')) items.push([`the work: each step fills in a line${news ? ', a new one in green' : ''}`, 26, some(1)]);
   if (roads.some(q => rest(by[q.to]))) items.push(['work that waits: more cards, a longer wait', 36, some(3)]);
-  if (nodes.some(n => n.kind !== 'gate' && out(n.id) > 1)) items.push(['a split without a question: all at the same time', 44, crossing()]);
+  if (apart.filter(t => t.fork).length && said < apart.length) items.push(['a split without a question: all at the same time', 44, crossing()]);
   if (roads.some(q => q.flow > .001 && q.flow < .9) && R.paths.every(p => p.share != null)) items.push([`the wider the road, the more ${many(g.unit || 'run')}`, 44, crossing(true)]);
   for (const t of Object.keys(LINE)) if (links.some(q => !q.road && look(q.l.type) === t && q.st !== 'removed')) items.push([LINE[t].name, 51, sample(LINE[t])]);
   // one product can do several jobs, and one model can stand behind several agents: that is said here, because on the map each has a tile

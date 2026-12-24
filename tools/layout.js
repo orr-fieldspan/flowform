@@ -80,7 +80,7 @@ function fold(pos, held, wide, hang) {
   let best = null; const n = pos.length, all = pos[n - 1] + 1;
   for (let per = Math.min(all, 3); per <= Math.min(all, 6); per++) {
     const row = foldRows(pos, held, per), rows = row[n - 1] + 1, cols = [], low = Array(rows).fill(0); row.forEach((r, k) => { const c = pos[k] - pos[row.indexOf(r)]; cols[c] = Math.max(cols[c] || 0, wide[k]); low[r] = Math.max(low[r], hang[k]); });
-    const W = Math.max(1120, Array.from(cols, w => w || 168).reduce((t, w) => t + w + 116, -44)), H = low.reduce((t, h) => t + 300 + h, 60), v = 1.1 * Math.abs(Math.log(W / H / 1.6)) + (W - 1120) / 450 + .4 * (rows * cols.length - all) / cols.length + .1 * rows;
+    const W = Math.max(1120, Array.from(cols, w => w || 168).reduce((t, w) => t + w + 130, -58) + BEND * Math.min(2, rows - 1)), H = low.reduce((t, h) => t + 270 + h, 60), v = 1.1 * Math.abs(Math.log(W / H / 1.6)) + (W - 1120) / 450 + .4 * (rows * cols.length - all) / cols.length + .1 * rows;
     if (!best || v < best.v) best = { v, row, per: cols.length };
   }
   return best;
@@ -103,7 +103,7 @@ function place(g, opt) {
   // two versions of a map drawn together can want the same place: the first one keeps it, the other is placed freely
   nodes.forEach((n, i) => { if (n.a.at) { const [c, r] = n.a.at.split(',').map(Number); if (hit(c, r, i) < 0) { put(i, c, r); still[i] = 1; } } });
   // ---- the main way, folded into rows of about the same length that run to the right and back in turn ----
-  const F = 8; let folds = 0; // F: rows kept free under each fold until we know how many are needed
+  const F = 8, round = new Map(); let folds = 0; // F: rows kept free under each fold until we know how many are needed; round: where the road turns round, and to which side
   const mine = new Set([...way.segments.flatMap(s => s.keys), ...way.told.map(linkKey), ...(way.gone || []).flatMap(s => s.keys)]), chain = byHand ? [] : spine(R, way, nodes), { pos, held, ways } = beside(way, chain, by, nodes), next = new Set([...chain, ...ways.flatMap(w => w.way)]);
   chain.forEach((id, k) => { if (nodes[by[id]].kind === 'gate' && way.segments.filter(s => s.from === id && s.to in by).length > 1) held.add(k + 1); }); // a row does not end where ways part
   const hang = chain.map(id => Math.max(way.segments.some(s => s.from === id && s.to in by && !next.has(s.to)) ? 260 : 0, g.links.some(l => !mine.has(linkKey(l)) && ((l.from === id && l.to in by && !next.has(l.to)) || (l.to === id && l.from in by && !next.has(l.from)))) ? 190 : 0));
@@ -112,7 +112,7 @@ function place(g, opt) {
   if (chain.length) {
     const row = plan.row, first = row.map(r => pos[row.indexOf(r)]), from = [0]; folds = row[row.length - 1] + 1;
     const col = k => from[row[k]] + (row[k] % 2 ? -1 : 1) * (pos[k] - first[k]);
-    chain.forEach((id, k) => { if (k && row[k] !== row[k - 1]) from[row[k]] = col(k - 1); });
+    chain.forEach((id, k) => { if (k && row[k] !== row[k - 1]) { from[row[k]] = col(k - 1); if (!opt.portrait) round.set(by[chain[k - 1]] + '>' + by[id], row[k] % 2 ? 1 : -1); } });
     const left = Math.min(...chain.map((id, k) => col(k))), stay = (id, c, r) => { put(by[id], c - left, r); still[by[id]] = 1; };
     for (const { way, k, to, nth } of ways) if (row[k] === row[to]) { const d = row[k] % 2 ? -1 : 1; let r = row[k] * F + nth; while (way.some((_, j) => hit(col(k) + d * (j + 1) - left, r, -1) >= 0)) r++; way.forEach((id, j) => stay(id, col(k) + d * (j + 1), r)); }
     chain.forEach((id, k) => { if (!on[by[id]]) stay(id, col(k), row[k] * F); });
@@ -122,7 +122,7 @@ function place(g, opt) {
   // home: a way back to somebody the run has already met, which has to go against the reading direction
   const dim = l => gone(l.from, opt) || gone(l.to, opt) || (opt.status || {})['l:' + linkKey(l)] === 'removed';
   const links = [...way.segments.map(s => ({ from: s.from, to: s.to, flow: true, w: dim(s.l) ? .2 : 1 })), ...(way.gone || []).map(s => ({ from: s.from, to: s.to, flow: true, w: .2 })), ...g.links.filter(l => !mine.has(linkKey(l))).flatMap(l => (l.a.via ? [{ ...l, to: l.a.via }, { ...l, from: l.a.via }] : [l])).map(l => ({ from: l.from, to: l.to, flow: dim(l) && FLOW.includes(l.type), w: dim(l) ? .2 : l.type === 'rework' ? .4 : 1 }))]
-    .filter(l => l.from in by && l.to in by && l.from !== l.to).map(l => ({ a: by[l.from], b: by[l.to], flow: l.flow, home: met[l.to] < met[l.from], w: l.w })), faint = nodes.map(n => gone(n.id, opt));
+    .filter(l => l.from in by && l.to in by && l.from !== l.to).map(l => ({ a: by[l.from], b: by[l.to], flow: l.flow, home: met[l.to] < met[l.from], w: l.w, round: l.flow ? round.get(by[l.from] + '>' + by[l.to]) : 0 })), faint = nodes.map(n => gone(n.id, opt));
   const sign = nodes.map(n => n.kind === 'gate'), known = facts(g), zone = nodes.map(n => 1 + g.zones.findIndex(q => q.id === known[n.id].on));
   const turn = (a, b, c) => Math.sign((cx[b] - cx[a]) * (lv[c] - lv[a]) - (lv[b] - lv[a]) * (cx[c] - cx[a]));
   const lowest = Math.floor(Math.min(0, ...cy)), used = new Float64Array(4 * (Math.max(0, ...cy) - lowest + folds * F + 2 * N + 4)); let rows = [], edge = 99; // edge: the last column of what is still there; nothing removed makes a picture wider
@@ -139,13 +139,15 @@ function place(g, opt) {
       const p = opt.prev && opt.prev[nodes[i].id]; if (p) s += .5 * Math.min(3, Math.abs(p[0] - cx[i]) + Math.abs(p[1] - lv[i]));
     }
     for (let k = 0; k < links.length; k++) {
-      const { a, b, flow, home, w } = links[k]; if (!on[a] || !on[b]) continue;
+      const { a, b, flow, home, w, round } = links[k]; if (!on[a] || !on[b]) continue;
       const dx = cx[b] - cx[a], dy = lv[b] - lv[a];
       let v = Math.abs(dx) * (flow ? 1 : 1.3) + Math.abs(dy) * 1.1 + (dx && dy ? .45 : 0);
       if (flow && !home && dx * dir(cy[a]) < 0) v += (opt.portrait ? 3 : 1.1) + .6 * Math.abs(dx); // against the direction of its row; on a phone that is up
       if (!flow && !dy) v += .3;
       if (sign[a] && flow && !home && dy < 0) v += 2.5; // out of a gate the way goes on or down
-      if (!dx || !dy) for (let i = 0; i < N; i++) { if (!on[i] || i === a || i === b) continue; if (!dy ? Math.abs(lv[i] - lv[a]) < .5 && (cx[i] - cx[a]) * (cx[i] - cx[b]) < 0 : Math.abs(cx[i] - cx[a]) < .5 && (lv[i] - lv[a]) * (lv[i] - lv[b]) < 0) v += flow ? 6 : 1.4; } // somebody stands on the line
+      // a road that turns round goes by on the outer side of both, so that is where nobody else may stand
+      if (round && !dx) { for (let i = 0; i < N; i++) if (on[i] && i !== a && i !== b && (cx[i] - cx[a]) * round > .5 && lv[i] > lv[a] - .5 && lv[i] < lv[b] + .5) v += 4; }
+      else if (!dx || !dy) for (let i = 0; i < N; i++) { if (!on[i] || i === a || i === b) continue; if (!dy ? Math.abs(lv[i] - lv[a]) < .5 && (cx[i] - cx[a]) * (cx[i] - cx[b]) < 0 : Math.abs(cx[i] - cx[a]) < .5 && (lv[i] - lv[a]) * (lv[i] - lv[b]) < 0) v += flow ? 6 : 1.4; } // somebody stands on the line
       for (let m = 0; m < k; m++) { const q = links[m]; if (!on[q.a] || !on[q.b] || q.a === a || q.a === b || q.b === a || q.b === b) continue; if (turn(a, b, q.a) * turn(a, b, q.b) < 0 && turn(q.a, q.b, a) * turn(q.a, q.b, b) < 0) v += flow && q.flow ? 1.6 : 1; } // two lines cross
       s += v * w;
     }
@@ -196,14 +198,14 @@ function layout(g, opt = {}) {
   if (opt.portrait) for (const id of ids) C[id] = [C[id][1], C[id][0]];
   if (!ids.length) return { P: table(), S: table(), W: 400, H: 200 };
   const size = opt.size || (() => ({ l: 84, r: 84, t: 86, b: 104 })), S = table(g.nodes.filter(n => C[n.id]).map(n => [n.id, size(n, C)]));
-  const gapX = opt.gapX || (opt.portrait ? 36 : 84), gapY = opt.gapY || (opt.portrait ? 96 : 64);
+  const gapX = opt.gapX || (opt.portrait ? 36 : 84), gapY = opt.gapY || (opt.portrait ? 96 : 44);
   // room for the road where it turns round, and for one that goes back over a row
   const turn = opt.portrait ? table() : turns(g, way, C), wider = (id, k, v) => { S[id] = { ...S[id], [k]: S[id][k] + v }; };
   for (const s of way.segments) if (turn[s.key]) for (const id of [s.from, s.to]) wider(id, turn[s.key] > 0 ? 'r' : 'l', BEND);
   for (const l of g.links) if (l.type === 'rework' && !opt.portrait && C[l.from] && C[l.to] && l.from !== l.to && C[l.from][1] === C[l.to][1]) for (const id of ids) if (C[id][1] === C[l.to][1] && (C[id][0] - C[l.from][0]) * (C[id][0] - C[l.to][0]) <= 0) wider(id, 't', opt.back || 0);
   // room for the head of a stage above the first row it takes, and for the rim around it
-  const stages = way.stages.map(q => { const on = q.on.filter(i => C[i]); return { id: q.id, on, top: Math.min(...on.map(i => C[i][1])), ...(opt.head ? opt.head(q) : { w: 260, h: 84 }) }; }).filter(q => q.on.length);
-  for (const q of stages) for (const i of q.on) { const s = S[i]; S[i] = { l: s.l + RIM, r: s.r + RIM, t: s.t + RIM + (C[i][1] === q.top ? q.h : 0), b: s.b + RIM }; }
+  const stages = way.stages.map(q => { const on = q.on.filter(i => C[i]); return { id: q.id, on, top: Math.min(...on.map(i => C[i][1])), ...(opt.head ? opt.head(q) : { w: 260, h: 84, x: 46, y: 12, up: 0 }) }; }).filter(q => q.on.length);
+  for (const q of stages) for (const i of q.on) { const s = S[i]; S[i] = { l: s.l + RIM, r: s.r + RIM, t: s.t + RIM + (C[i][1] === q.top ? q.h + q.up : 0), b: s.b + RIM }; }
   // rows given by hand that nearly agree become one line, as long as nobody stands in the same column
   const lines = []; for (const r of [...new Set(ids.map(i => C[i][1]))].sort((p, q) => p - q)) {
     const here = ids.filter(i => C[i][1] === r), last = lines[lines.length - 1];
@@ -223,7 +225,7 @@ function layout(g, opt = {}) {
     }
     X[c] = up(x);
   });
-  const tall = {}; if (opt.room) for (const l of [...way.segments, ...g.links]) tall[[l.from, l.to].sort()] = Math.max(tall[[l.from, l.to].sort()] || 0, opt.room(l).h);
+  const tall = {}; if (opt.room) for (const l of [...way.segments, ...g.links]) tall[[l.from, l.to].sort()] = Math.max(tall[[l.from, l.to].sort()] || 0, opt.room(l, !!turn[l.key]).h);
   const Y = {}; lines.forEach((ln, i) => {
     let y = Math.max(...ln.ids.map(k => S[k].t)) + margin - 8;
     for (let j = 0; j < i; j++) for (const a of lines[j].ids) for (const b of ln.ids) {
@@ -234,7 +236,7 @@ function layout(g, opt = {}) {
   });
   const row = table(); for (const ln of lines) for (const i of ln.ids) row[i] = Y[ln.r];
   const P = table(); for (const id of ids) P[id] = [X[C[id][0]], row[id]];
-  for (const q of stages) { const row = q.on.filter(i => C[i][1] === q.top); P[q.id] = [Math.min(...row.map(i => P[i][0] - S[i].l)) + 46, Math.min(...row.map(i => P[i][1] - S[i].t)) + q.h - 12]; S[q.id] = { l: 46, r: q.w - 46, t: q.h - 12, b: 12 }; }
-  return { P, S, W: Math.max(...ids.map(i => P[i][0] + S[i].r), ...stages.map(q => P[q.id][0] - 46 + q.w)) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin };
+  for (const q of stages) { const row = q.on.filter(i => C[i][1] === q.top); P[q.id] = [Math.min(...row.map(i => P[i][0] - S[i].l)) + q.x, Math.min(...row.map(i => P[i][1] - S[i].t)) + q.up + q.h - q.y]; S[q.id] = { l: q.x, r: q.w - q.x, t: q.h - q.y, b: q.y }; }
+  return { P, S, W: Math.max(...ids.map(i => P[i][0] + S[i].r), ...stages.map(q => P[q.id][0] - q.x + q.w)) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin };
 }
 module.exports = { layout, cells, drawn, turns, U, RIM, BEND };

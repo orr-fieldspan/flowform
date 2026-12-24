@@ -7,7 +7,7 @@ const S = require('./solid.js'), { Q, tone, mix, ramp, contrast, luminance, apar
 // five tones each, from deep shade to catch-light
 const C = {
   person: ['#9c2f1a', '#d2452a', '#f3623f', '#ff9676', '#ffd6c8'],
-  agent: ['#1a2288', '#2c37c4', '#4754f4', '#8391ff', '#d6dcff'],
+  agent: ['#232b66', '#3a4494', '#5a67c4', '#97a3e6', '#dfe4fb'],
   model: ['#06564e', '#0a7c70', '#13a393', '#55cfc0', '#c4f4ec'],
   system: ['#353843', '#5b5f6c', '#8b8f9c', '#c3c6ce', '#f4f5f7'],
   store: ['#8f5a08', '#c27e05', '#eda90f', '#fbcd57', '#ffefc0'],
