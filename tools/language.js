@@ -12,7 +12,7 @@ const KINDS = {
 };
 const TAKES_PART = Object.keys(KINDS).slice(0, 13);
 const VERB = {
-  '->': 'work moves on', starts: 'a trigger begins a run', runs: 'an agent has a step or another agent do something, and stays in charge', calls: 'somebody uses a tool and carries on',
+  '->': 'work moves on; the words in quotes say what it is by then', starts: 'a trigger begins a run', runs: 'an agent has a step or another agent do something, and stays in charge', calls: 'somebody uses a tool and carries on',
   assigns: 'work is given to a person or role', asks: 'somebody is asked, and the answer is waited for', escalates: 'the case leaves the normal way',
   reads: 'data is looked up', writes: 'data is stored', back: 'work is sent back and done again; `p:` says how often', pays: 'money moves', checks: 'somebody watches the work of another',
 };
@@ -53,18 +53,19 @@ end  sent        "Answered"         status: done
 end  spam        "Thrown away"      status: aside
 
 mail starts sort
-sort -> kind
+sort -> kind     "sorted mail"
 kind -> draft    "a question"       p: 90%
 kind -> spam     "spam"             p: 10%
 draft reads answers
-draft -> send
+draft -> send    "draft"
 send back draft  "wrong answer"     p: 15%?
 send -> sent
 `;
 const RULES = [
   'An agent is one job. Claude Code that sorts, writes and checks is three agent lines with the same runtime. Gemini is a model, so it goes on model:.',
-  'Work is a step, and by: says who does it. Times, costs and repeats go on the step. An arrow carries a share, a wait or a few words.',
-  'A choice is a gate. Every way out has a share, p: 40% or p: unknown, and leads to an end.',
+  'Follow one piece of work from its trigger to an end. Everything on its way is a step, and by: says who does it: not clerk -> boss, but step approve "Approve it" by: boss. Its ct: and wait: stand on the step.',
+  'An arrow out of a step says what the work is by then: write -> check "draft", check -> send "checked draft".',
+  'A choice is a gate. Every way out says the answer, has a share, p: 40% or p: unknown, and leads to an end.',
   'Several arrows out of one step go at the same time. Where arrows meet, the run waits for all of them.',
   'Do not fill in what you do not know: 15m? is a guess to confirm, unknown is a question to ask.',
   'Keep the short names when something is renamed, so that a comparison shows one change.',

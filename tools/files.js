@@ -26,6 +26,6 @@ function load(file, opt = {}, seen = [], known = new Map()) {
   }
   m.R = run(g, m.children); known.set(full, m); return m;
 }
-// The map this one is compared with, `baseline: ./today.flow`: null when there is none, and undefined when the file is not there.
-const baseline = (m, opt) => { if (!m.g.baseline) return null; const f = path.join(path.dirname(m.file), m.g.baseline); return there(f) && isMap(f) ? load(f, opt) : undefined; };
+// The map this one is compared with, `baseline: ./today.flow`: null when there is none, and false when the file is not there.
+const baseline = (m, opt) => { if (!m.g.baseline) return null; const f = path.join(path.dirname(m.file), m.g.baseline); return there(f) && isMap(f) ? load(f, opt) : false; };
 module.exports = { load, baseline };

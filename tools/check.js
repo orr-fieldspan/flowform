@@ -39,7 +39,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
       err(`"${k}: ${v}" does nothing on ${thing(x)}; it belongs on ${list(KEYS[k][0].split(' ').map(w => GROUP[w]))}${move ? `: write it on line ${who.line}, ${who.kind} ${who.id}` : ''}`, x); continue;
     }
     if (k === 'status') oneOf(k, v, VALUES.status[x.kind], x); else if (k === 'step') { oneOf(k, v, VALUES.step, x); if (VALUES.step.includes(v)) { const to = `review: ${v === 'check' ? 'rule' : 'human'}`; warn(`"step: ${v}" is an older spelling; write ${to}`, x, value(x, 'step', v, to)); } } else if (VALUES[k]) oneOf(k, v, VALUES[k], x);
-    if (k === 'on' && !g.zones.some(z => z.id === v)) { const n = W.near(v, g.zones.map(z => z.id)); err(`on: ${v} names no zone; ${n ? `did you mean ${n}?` : 'add a line for it'}`, x, n ? value(x, 'on', v, `on: ${n}`) : rows.length && /^\w+$/.test(v) ? { after: 0, new: `zone ${v} "${v}" kind: cloud` } : undefined); }
+    if (k === 'on' && !g.zones.some(z => z.id === v)) { const n = W.near(v, g.zones.map(z => z.id)); err(`on: ${v} names no zone; ${n ? `did you mean ${n}?` : 'add a line for it'}`, x, n ? value(x, 'on', v, `on: ${n}`) : rows.length && /^\w+$/.test(v) ? { after: 0, new: `zone ${v} "${v}"` } : undefined); }
     if (k === 'icon' && icons && !icons.includes(v)) { const n = W.near(v, icons); err(`there is no icon called ${v}; ${n ? `did you mean ${n}?` : `use ${list(icons.slice(0, 30))}${icons.length > 30 ? ', a product such as gmail' : ''}, or initials: AB`}`, x, n && value(x, 'icon', v, `icon: ${n}`)); }
     if (k === 'image' && !/^(https:\/\/|data:image\/)/i.test(v)) err('image: takes an address that starts with https://, or a data:image', x);
   }
@@ -79,7 +79,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   }
   const bare = agents.filter(n => !F[n.id].runtime && !F[n.id].model); if (bare.length) note(`the map does not say what runs ${list(bare.map(n => nm(n.id)), 'and')} or which model ${bare.length > 1 ? 'they use' : 'it uses'}; write runtime: and model:`, bare[0]);
   for (const f of lost) (f.why ? err : warn)(`${f.key}: ${f.name} ${f.why || 'is not there'}`, f);
-  if (base === undefined && g.baseline) warn(`baseline: ${g.baseline} is not there`);
+  if (base === false && g.baseline) warn(`baseline: ${g.baseline} is not there`);
 
   // ---- choices ----
   for (const n of g.nodes) {
@@ -141,7 +141,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   // ---- ways in, ways back, ways that end nowhere ----
   if (odd.starts) (odd.starts.known ? err : warn)(odd.starts.known ? `the shares of the ways in add to ${+(odd.starts.sum * 100).toFixed(1)}%, not 100%` : `a run starts with ${list(odd.starts.ids.map(nm))}, and the map does not say how often each; write p: 60% on their arrows`, by[odd.starts.ids[0]]);
   odd.endless.forEach(l => err(`every run goes back from ${arrow(l)} every time, so none gets past it; write a smaller share, or add max: 3`, l));
-  odd.astray.forEach(l => err(`${nm(l.from)} sends work back to ${nm(l.to)}, but no run has been there by then, so the extra round does not count`, l));
+  odd.astray.forEach(l => err(`${nm(l.from)} sends work back to ${nm(l.to)}, but ${nm(l.to)} does not come before it, so the extra round does not count. If the work moves on there, write: ${l.from} -> ${l.to}`, l, swap(l, `${l.from} back ${l.to}`, `${l.from} -> ${l.to}`)));
   odd.again.forEach(l => err(`the arrow from ${arrow(l)} leads to something that has had its turn. To send work back write: ${l.from} back ${l.to} p: ${l.a.p || '20%'}. If ${nm(l.to)} does something new, make that a step: step next "What it does" by: ${by[l.to].a.by || l.to}`, l, ['step', 'gate'].includes(by[l.to].kind) && l.type === 'hand' ? swap(l, `${l.from} -> ${l.to}`, `${l.from} back ${l.to}`) : undefined));
   odd.unsure.filter(l => !said(l) && by[l.from].kind !== 'gate').forEach(l => warn(`the map does not say how often work goes back from ${arrow(l)}; write p: 20%, or p: unknown`, l));
   if (R.main.total) odd.idle.forEach(l => warn(`going back from ${arrow(l)} repeats nothing that has a time; put the ct: on the steps that are done again`, l));
@@ -149,6 +149,12 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   if (!g.nodes.some(n => n.kind === 'trigger') && g.links.some(isFlow)) { const id = (g.links.find(l => isFlow(l) && !g.links.some(x => isFlow(x) && x.to === l.from)) || g.links.find(isFlow)).from; warn(`nothing says what sets a run off; add: trigger start "What sets it off" and: start starts ${id}`); }
   if (stops.length) warn(`a run can stop after ${list(stops.map(nm))} without an end; lead it to an end line, such as: end finished "Finished" status: done`, by[stops[0]]);
   if (R.cut) warn('there are more than 1,024 ways through this map, and the times count the 1,024 most common ones; move some gates into a map of their own with drill:');
+
+  // ---- can a reader follow the work? ----
+  const passes = l => isFlow(l) && ![...WITHIN, 'runs', 'money'].includes(l.type), bareArrows = g.links.filter(l => passes(l) && by[l.from].kind === 'step' && by[l.to].kind !== 'end' && !l.label);
+  if (bareArrows.length) { const l = bareArrows[0], more = bareArrows.length > 1; note(`${more ? `${bareArrows.length} arrows out of a step do` : 'an arrow out of a step does'} not say what the work is by then: ${list(bareArrows.map(x => `${x.from} -> ${x.to}${more ? ` (line ${x.line})` : ''}`), 'and')}. Write it in quotes behind the arrow, as in: write -> check "draft"`, l); }
+  const onWay = g.nodes.filter(n => [...TEAM, ...AGENTS, 'model', 'system'].includes(n.kind) && g.links.some(l => l.from === n.id && passes(l)));
+  if (onWay.length) { const n = onWay[0]; note(`${list(onWay.map(x => nm(x.id)), 'and')} ${onWay.length > 1 ? 'stand' : 'stands'} on the way of the work, so the map does not show what happens to it there. Write what they do as a step, as in: step approve "Approve it" by: ${n.id}`, n); }
 
   const spot = {}; for (const n of g.nodes) if (n.a.at) { const k = n.a.at.replace(/\s+/g, ''); if (spot[k]) warn(`${nm(spot[k].id)} and ${nm(n.id)} stand on the same place, at: ${k}`, n); else spot[k] = n; }
 
@@ -187,7 +193,7 @@ function mend(text, findings) {
   const rows = text.split('\n'), more = [];
   for (const { fix: f } of findings) {
     if (!f) continue;
-    if (f.after != null) more.push(f);
+    if (f.after != null) { if (!more.some(x => x.after === f.after && x.new === f.new)) more.push(f); }
     else if (f.old === '') { const m = rows[f.line - 1].match(/^((?:[^"#]|"[^"]*"|#(?=\S))*?)(\s*)(\s#(?:\s.*)?)?$/); if (m) rows[f.line - 1] = `${m[1]}  ${f.new}${m[3] ? '  ' + m[3].trim() : ''}`; }
     else if (rows[f.line - 1].includes(f.old)) rows[f.line - 1] = rows[f.line - 1].replace(f.old, () => f.new).trimEnd();
   }

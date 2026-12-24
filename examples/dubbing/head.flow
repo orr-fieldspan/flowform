@@ -39,20 +39,20 @@ step approve      "Review the flagged lines"  by: owner       ct: 10m?  wait: 2h
 end done          "Episode approved"          status: done
 
 night starts lead
-lead runs separate       "video"
-separate -> transcribe   "voices"
+lead runs separate       "raw episode"
+separate -> transcribe   "voices alone"
 transcribe -> translate  "Hebrew lines"
 translate reads profile  "names, style"
 translate -> check       "English script"
 check back translate     "meaning lost"     p: 20%?
 check -> speak           "checked script"
 speak reads voices
-speak -> mix             "takes"
+speak -> mix             "6 takes a line"
 mix back speak           "flagged lines"    p: 10%?
-mix -> premium           "weakest 210 s"
-premium -> listen        "whole episode"
+mix -> premium           "mixed episode"
+premium -> listen        "polished episode"
 listen writes dashboard  "flagged lines"
-listen -> approve
+listen -> approve        "episode and its flags"
 approve reads dashboard
 approve back mix         "feedback"         p: 15%?
-approve -> done          "approved"
+approve -> done

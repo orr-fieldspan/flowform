@@ -52,6 +52,11 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
     const r = run(parse(`step a "Enter" ct: 60m\nstep b "Check" ct: 6m\nstep c "File" ct: 10m\na -> b\nb back a rework: 40%\nb -> c`));
     near(r.main.work, 66 / 0.6 + 10);
   },
+  'a run that came in further on goes back to a step it has skipped'() {
+    // 60% come in at the check. A tenth of all is sent back to the desk and goes on from there, whatever way it came in.
+    const r = run(parse(`trigger ring "Call"\ntrigger web "Form"\nstep note "Write it down" ct: 5m\nstep look "Check" ct: 2m\ngate ok "Complete?"\nend sent "Sent"\nring starts note p: 40%\nweb starts look p: 60%\nnote -> look\nlook -> ok\nok -> sent p: 90%\nok back note p: 10%`));
+    near(r.paths.reduce((s, p) => s + p.share, 0), 1); near(r.expected.work, .4 * 5 + 2 + (.1 / .9) * 7); assert.deepEqual(r.odd.astray, []);
+  },
   'unknown shares give no average'() {
     const r = run(parse(`step a "A" ct: 1m\ngate g "?"\nend x "X"\nend y "Y"\na -> g\ng -> x p: unknown\ng -> y p: unknown`));
     assert.equal(r.average, null);
