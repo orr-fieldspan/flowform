@@ -41,7 +41,12 @@ const KCOL = { person: K.person, role: K.person, agent: BLUE, supervisor: BLUE, 
 const ST = { added: '#16a34a', removed: '#dc2626', changed: '#d97706' };
 const ZONE = { cloud: ['#0284c7', 'cloud'], local: ['#78716c', 'laptop'], vendor: ['#b45309', 'user', 1], customer: ['#b45309', 'user', 1] };
 
-const brand = a => (a.icon || a.image || a.initials ? { icon: a.icon, image: a.image, text: a.initials, tint: a.tint || '#444', fg: a.fg } : null);
+// a map can come from anyone, so nothing in it may reach the page as markup
+const colour = c => (/^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%/deg]+\))$/i.test(c || '') ? c : undefined);
+const brand = a => {
+  const icon = Object.hasOwn(IC, a.icon || '') ? a.icon : undefined, image = /^(https:\/\/|data:image\/(png|jpe?g|webp|gif|svg\+xml)[;,])[^"'<>\s]+$/i.test(a.image || '') ? a.image : undefined;
+  return icon || image || a.initials ? { icon, image, text: a.initials && esc(a.initials), tint: colour(a.tint) || '#444', fg: colour(a.fg) } : null;
+};
 function glyph(n, x, y, by) {
   const p = n.kind === 'step' && n.a.by ? by[n.a.by] : n, a = p.a, s = +(n.a.scale || 1), o = brand(a);
   switch (p.kind) {
@@ -96,7 +101,7 @@ function linkText(l) {
 
 function render(g, opt = {}) {
   const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), S = opt.status || {}, L = opt.layout || layout(g, opt), P = L.P, nodes = drawn(g).filter(n => P[n.id]);
-  const order = opt.order || {}, W = Math.max(L.W, 1120), dx = (W - L.W) / 2, top = 84, H = L.H, box = {}, art = {};
+  const order = opt.order || {}, W = Math.max(L.W, opt.minW ?? 1120), dx = (W - L.W) / 2, top = opt.bare ? 0 : 84, H = L.H, box = {}, art = {};
   // ---- nodes ----
   for (const n of nodes) {
     const x = P[n.id][0] + dx, y = P[n.id][1] + top, gl = glyph(n, x, y, by), cap = caption(n, by, { ...opt, hub: L.hub, detail: S['d:' + n.id] });
@@ -125,6 +130,15 @@ function render(g, opt = {}) {
       zoneTags.push([x, y - 10, x + w, y + 11]);
     }
   }
+  // ---- maps opened in place: a frame round the inner map, whose button closes it again ----
+  let frames = '';
+  for (const f of opt.frames || []) {
+    const x = f.x0 + dx, y = f.y0 + top, w = f.x1 - f.x0, h = f.y1 - f.y0, c = ST[f.status] || '#4f46e5', nm = wrap(f.name, 13, w - 60, 1)[0], sub = f.title && f.title !== f.name ? wrap(f.title, 13, w - 74 - tw(nm, 13, 1))[0] : '';
+    frames += `<g class="ff-frame" data-id="${esc(f.id)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="20" fill="${CARD}" fill-opacity=".72"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="20" fill="${c}" fill-opacity=".05" stroke="${c}" stroke-opacity=".7" stroke-width="1.6"${f.status === 'removed' ? ' stroke-dasharray="7 5"' : ''}/>` +
+      `<g class="ff-minus" data-id="${esc(f.id)}" data-name="${esc(f.name)}"><rect x="${x}" y="${y}" width="${tw(nm, 13, 1) + tw(sub || '', 13) + (sub ? 62 : 52)}" height="38" fill="transparent"/><circle cx="${x + 21}" cy="${y + 20}" r="10" fill="${c}" stroke="#fff" stroke-width="2"/><path d="M${x + 16.5},${y + 20}h9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>` +
+      text(x + 38, y + 24.5, nm, 13, { w: 800, c }) + (sub ? text(x + 48 + tw(nm, 13, 1), y + 24.5, sub, 13, { c: MUTE }) : '') + '</g></g>';
+    zoneTags.push([x, y, x + tw(nm, 13, 1) + tw(sub || '', 13) + 62, y + 34]);
+  }
   // ---- links: data flows the way the arrow points, so a read runs from the store to its reader ----
   const links = [];
   for (const l of g.links) {
@@ -139,7 +153,7 @@ function render(g, opt = {}) {
   links.forEach((k, i) => {
     const st = S['l:' + linkKey(k.l)], v = { ...k.look, ...(st ? { col: ST[st], ...(st === 'removed' ? { dash: '6 5', dots: 0 } : {}) } : {}) }, q = routes[i], id = `r${opt.uid || ''}${i}`, n = q.pts.length, e = q.pts[n - 1];
     const back = q.pts[Math.max(0, n - 4)], ang = Math.atan2(e[1] - back[1], e[0] - back[0]) * 180 / Math.PI, z = 6 + v.w * 1.7;
-    lines += `<g${st === 'removed' ? ' opacity=".6"' : ''}><path id="${id}" d="${q.d}" fill="none" stroke="${CARD}" stroke-width="${v.w + 5}" stroke-opacity=".85"/><path d="${q.d}" fill="none" stroke="${v.col}" stroke-width="${v.w}" stroke-linecap="round"${v.dash ? ` stroke-dasharray="${v.dash}"` : ''}/>` +
+    lines += `<g class="ff-link" data-key="${esc(linkKey(k.l))}"${st === 'removed' ? ' opacity=".6"' : ''}><path id="${id}" d="${q.d}" fill="none" stroke="${CARD}" stroke-width="${v.w + 5}" stroke-opacity=".85"/><path d="${q.d}" fill="none" stroke="${v.col}" stroke-width="${v.w}" stroke-linecap="round"${v.dash ? ` stroke-dasharray="${v.dash}"` : ''}/>` +
       `<path d="M${-z},${-z * .55}L0,0L${-z},${z * .55}${v.head === 'full' ? 'Z' : ''}" transform="translate(${e[0].toFixed(1)},${e[1].toFixed(1)}) rotate(${ang.toFixed(1)})" ${v.head === 'full' ? `fill="${v.col}"` : `fill="none" stroke="${v.col}" stroke-width="${Math.max(1.8, v.w)}" stroke-linecap="round" stroke-linejoin="round"`}/>`;
     for (let d = 0; d < v.dots; d++) lines += `<circle r="${v.w > 2.5 ? 3.4 : 2.8}" fill="${v.col}" class="anim"><animateMotion dur="2.8s" begin="${(-d * 2.8 / v.dots).toFixed(2)}s" repeatCount="indefinite"><mpath href="#${id}"/></animateMotion></circle>`;
     lines += '</g>';
@@ -147,8 +161,10 @@ function render(g, opt = {}) {
   });
   for (const t of tags) {
     const s = spots[t.i], c = links[t.i].col;
+    words += `<g class="ff-words" data-key="${esc(linkKey(links[t.i].l))}">`;
     if (s.box) t.T.forEach((x, j) => { words += text(((s.box[0] + s.box[2]) / 2).toFixed(1), (s.box[1] + 12.5 + j * 14.5).toFixed(1), x[0], x[1], { w: x[2], c, a: 'middle', halo: 1 }); });
     if (t.num) { const w = Math.max(11, tw(t.num, 11.5, 1) / 2 + 5); words += `<rect x="${(s.p[0] - w).toFixed(1)}" y="${(s.p[1] - 11).toFixed(1)}" width="${(2 * w).toFixed(1)}" height="22" rx="11" fill="${CARD}" stroke="${c}" stroke-width="2"/>${text(s.p[0].toFixed(1), (s.p[1] + 4.2).toFixed(1), t.num, 11.5, { w: 800, c, a: 'middle' })}`; }
+    words += '</g>';
   }
   // ---- draw nodes ----
   let body = '', under = '';
@@ -162,6 +178,12 @@ function render(g, opt = {}) {
     const b = box[n.id];
     body += `<g class="ff-node" data-id="${n.id}" data-name="${esc(n.name)}"${n.a.drill ? ` data-drill="${esc(n.a.drill)}"` : ''}><g${st === 'removed' ? ' opacity=".35" style="filter:grayscale(1)"' : ''}>${gl.svg}${cap.draw(x, y + (n.kind === 'trigger' || n.kind === 'end' ? 24 : 32))}</g>${plus}${mark}<rect class="ff-hit" x="${Math.min(b.glyph[0], b.text[0])}" y="${b.glyph[1]}" width="${Math.max(b.glyph[2], b.text[2]) - Math.min(b.glyph[0], b.text[0])}" height="${b.text[3] - b.glyph[1]}" rx="14" fill="transparent"/></g>`;
   }
+  // ---- only the picture: a page that shows the title, legend and times itself ----
+  if (opt.bare) {
+    const w = Math.ceil(W), h = Math.ceil(top + H);
+    if (opt.report) Object.assign(opt.report, { w, h, box, legend: legend(g, nodes, links, S, opt.legendW || W, by) });
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(g.title || 'Process map')}">${STYLE}${F.DEFS}${frames}${zones}${under}${lines}${body}<g pointer-events="none">${words}</g></svg>`;
+  }
   // ---- title ----
   const state = { 'as-is': ['As it works today', '#57534e'], proposed: ['Proposed', '#7c3aed'] }[g.state] || (g.state ? [g.state, '#57534e'] : null);
   let head = text(32, 41, g.title || 'Process map', 22, { w: 800 }), hx = 32;
@@ -174,9 +196,9 @@ function render(g, opt = {}) {
   for (const r of rows) { foot += `<path d="M32,${y}H${W - 32}" stroke="var(--line)"/><g transform="translate(0,${y})">${r.svg}</g>`; y += r.h; }
   if (g.source) { foot += text(32, y + 16, 'Source: ' + g.source, 11.5, { c: MUTE }); y += 28; }
   const h = Math.ceil(y + 6), w = Math.ceil(W);
-  const report = { w, h, crossings: routes.reduce((s, q) => s + q.hits, 0), covered: tags.filter(t => spots[t.i].hit > 0).map(t => linkKey(links[t.i].l)) };
+  const report = { w, h, crossings: routes.reduce((s, q) => s + q.hits, 0), covered: tags.filter(t => spots[t.i].hit > 0).map(t => linkKey(links[t.i].l)), box };
   if (opt.report) Object.assign(opt.report, report);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(g.title || 'Process map')}">${STYLE}${F.DEFS}<rect width="${w}" height="${h}" fill="${CARD}"/><g><clipPath id="fl${opt.uid || ''}"><rect y="${top}" width="${w}" height="${H}"/></clipPath><g clip-path="url(#fl${opt.uid || ''})" transform="translate(0,0)">${floor(w, top + H)}</g></g>${head}${zones}${under}${lines}${body}<g pointer-events="none">${words}</g>${foot}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(g.title || 'Process map')}">${STYLE}${F.DEFS}<rect width="${w}" height="${h}" fill="${CARD}"/><g><clipPath id="fl${opt.uid || ''}"><rect y="${top}" width="${w}" height="${H}"/></clipPath><g clip-path="url(#fl${opt.uid || ''})" transform="translate(0,0)">${floor(w, top + H)}</g></g>${head}${frames}${zones}${under}${lines}${body}<g pointer-events="none">${words}</g>${foot}</svg>`;
 }
 const STYLE = `<style>svg{--card:#fff;--ink:#151514;--mute:#6f6d67;--line:#e3e2dd;--floor:#efeee9;--grid:#f3f2ee;--edge:#1a1a19;--agent:#3d4cf0;--risk:#e5482d;--rework:#d61f69;--paper:#fbfaf7}text{font-family:"Hanken Grotesk",system-ui,sans-serif}</style>`;
 
@@ -254,23 +276,23 @@ function diff(a, b) {
   const an = Object.fromEntries(a.nodes.map(n => [n.id, n])), bn = Object.fromEntries(b.nodes.map(n => [n.id, n])), nm = id => (bn[id] || an[id]).name, none = v => v ?? 'none';
   for (const n of b.nodes) {
     U.nodes.push(n); const o = an[n.id];
-    if (!o) { S['n:' + n.id] = 'added'; changes.push(['+', `${n.kind} ${n.name}`]); continue; }
+    if (!o) { S['n:' + n.id] = 'added'; changes.push(['+', `${n.kind} ${n.name}`, 'n:' + n.id]); continue; }
     const x = real(o.a), y = real(n.a), keys = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(k => x[k] !== y[k]);
     if (o.kind !== n.kind) keys.unshift('kind'); if (o.name !== n.name) keys.unshift('name');
     if (!keys.length) continue;
     S['n:' + n.id] = 'changed'; S['d:' + n.id] = keys.slice(0, 2).join(', ');
-    changes.push(['~', `${n.name}: ` + keys.map(k => (k === 'kind' ? `${o.kind} → ${n.kind}` : k === 'name' ? `"${o.name}" → "${n.name}"` : `${k} ${none(x[k])} → ${none(y[k])}`)).join('; ')]);
+    changes.push(['~', `${n.name}: ` + keys.map(k => (k === 'kind' ? `${o.kind} → ${n.kind}` : k === 'name' ? `"${o.name}" → "${n.name}"` : `${k} ${none(x[k])} → ${none(y[k])}`)).join('; '), 'n:' + n.id]);
   }
-  for (const n of a.nodes) if (!bn[n.id]) { U.nodes.push(n); S['n:' + n.id] = 'removed'; changes.push(['−', `${n.kind} ${n.name}`]); }
+  for (const n of a.nodes) if (!bn[n.id]) { U.nodes.push(n); S['n:' + n.id] = 'removed'; changes.push(['−', `${n.kind} ${n.name}`, 'n:' + n.id]); }
   for (const z of a.zones) if (!U.zones.some(x => x.id === z.id)) U.zones.push(z);
   const al = Object.fromEntries(a.links.map(l => [linkKey(l), l])), bl = Object.fromEntries(b.links.map(l => [linkKey(l), l]));
   const vb = { hand: 'hands to', event: 'starts', wait: 'waits on', escalate: 'escalates to', money: 'pays', rework: 'sends back to' }, say = l => `${nm(l.from)} ${vb[l.type] || l.type} ${nm(l.to)}`;
   for (const l of b.links) {
     U.links.push(l); const o = al[linkKey(l)];
-    if (!o) { S['l:' + linkKey(l)] = 'added'; changes.push(['+', say(l) + (l.label ? ` "${l.label}"` : '')]); }
-    else if (o.label !== l.label || sig(o.a) !== sig(l.a)) { S['l:' + linkKey(l)] = 'changed'; changes.push(['~', `${say(l)}: ` + [o.label !== l.label ? `"${o.label}" → "${l.label}"` : '', ...Object.keys({ ...o.a, ...l.a }).filter(k => o.a[k] !== l.a[k]).map(k => `${k} ${none(o.a[k])} → ${none(l.a[k])}`)].filter(Boolean).join('; ')]); }
+    if (!o) { S['l:' + linkKey(l)] = 'added'; changes.push(['+', say(l) + (l.label ? ` "${l.label}"` : ''), 'l:' + linkKey(l)]); }
+    else if (o.label !== l.label || sig(o.a) !== sig(l.a)) { S['l:' + linkKey(l)] = 'changed'; changes.push(['~', `${say(l)}: ` + [o.label !== l.label ? `"${o.label}" → "${l.label}"` : '', ...Object.keys({ ...o.a, ...l.a }).filter(k => o.a[k] !== l.a[k]).map(k => `${k} ${none(o.a[k])} → ${none(l.a[k])}`)].filter(Boolean).join('; '), 'l:' + linkKey(l)]); }
   }
-  for (const l of a.links) if (!bl[linkKey(l)]) { U.links.push(l); S['l:' + linkKey(l)] = 'removed'; changes.push(['−', say(l)]); }
+  for (const l of a.links) if (!bl[linkKey(l)]) { U.links.push(l); S['l:' + linkKey(l)] = 'removed'; changes.push(['−', say(l), 'l:' + linkKey(l)]); }
   return { union: U, status: S, changes };
 }
 module.exports = { parse, layout, render, diff, run, fmt, pct, mins, ST, esc };

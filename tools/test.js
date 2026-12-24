@@ -69,6 +69,28 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
     const r = run(parse(`step a "A" ct: 10m?\nstep b "B" ct: 5m\na -> b`));
     near(r.main.work, 15); assert.equal(r.guessed, true); assert.deepEqual(r.main.steps.map(x => x.est), [true, false]);
   },
+  'an editor can keep going past lines that cannot be read'() {
+    const errors = [], g = parse('person a "A"\nrobot x "X"\na -> nobody "work"\nperson b "B" at: 2\nperson c "C"\na -> c "go"\nperson a "Again"', errors);
+    assert.deepEqual(g.nodes.map(n => [n.id, n.line]), [['a', 1], ['c', 5]]);
+    assert.deepEqual(g.links.map(l => [l.to, l.line]), [['c', 6]]);
+    assert.deepEqual(errors.map(e => e.line).sort(), [2, 3, 4, 7]);
+    assert.throws(() => parse('person a "A"\nrobot x "X"'), /cannot read line/);
+  },
+  'a page can ask for the bare picture, and find every link and node in it'() {
+    const ff = require('./flowform.js'), g = parse('person a "A"\nagent b "B"\nsystem c "C"\na -> b "x" ct: 5m\nb calls c'), report = {}, svg = ff.render(g, { bare: true, minW: 0, report, order: run(g).order, frames: [{ id: 'b', name: 'B', title: 'Inside', x0: 10, y0: 10, x1: 300, y1: 200 }] });
+    for (const k of ['a|hand|b', 'b|calls|c']) assert(svg.includes(`class="ff-link" data-key="${k}"`));
+    assert(svg.includes('class="ff-words" data-key="a|hand|b"') && svg.includes('class="ff-minus" data-id="b"'));
+    assert.deepEqual(Object.keys(report.box), ['a', 'b', 'c']);
+    assert(report.w < 1120 && report.legend.svg && !svg.includes('Process map</text>'));
+  },
+  'a map from a stranger cannot carry markup into the page'() {
+    const ff = require('./flowform.js'), svg = ff.render(parse(`person a "<b>A" tint: "#fff<x" initials: "<i" icon: constructor image: "x' onerror=alert(1)"\nperson b "B" tint: "red' onload='x"\na -> b "<script>"`));
+    assert(!/<script|<b>|<i[ >&]|onerror|onload/.test(svg));
+  },
+  'portrait turns the run downwards'() {
+    const { layout } = require('./layout.js'), g = parse('step a "A" at: 0,0\nstep b "B" at: 1,0\nstep c "C" at: 1,1\na -> b\nb -> c'), P = layout(g, { portrait: true }).P;
+    assert(P.b[1] > P.a[1] && P.b[0] === P.a[0] && P.c[1] === P.b[1] && P.c[0] > P.b[0]);
+  },
   'times read the same everywhere'() { assert.deepEqual([1440, 1457, 90, 0.5, 10080, 24 * 60 * 24].map(fmt), ['1d', '1d', '1h 30m', '30s', '7d', '24d']); },
 };
 let bad = 0;

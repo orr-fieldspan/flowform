@@ -1,5 +1,6 @@
 // Where nodes stand. Work reads left to right and wraps like a snake; branches of a gate go to the rows below;
 // stores and knowledge stand next to whoever uses them. `at: column,row` on a node overrides its place.
+// `portrait` turns the picture on its side for a phone: the run goes down and its branches go across.
 // A map with a conductor (`orchestrator: true`, or any `runs` link) is a ring: conductor in the middle, steps clockwise in run order.
 const { FLOW, DATA } = require('./parse.js');
 const { share, starts } = require('./time.js');
@@ -65,7 +66,9 @@ function cells(g, opt = {}) {
 function layout(g, opt = {}) {
   const hub = opt.hub === undefined ? hubOf(g) : opt.hub, th = opt.textHeight || (() => 60);
   if (hub && !g.nodes.some(n => n.a.at)) return ring(g, hub, opt);
-  const C = cells(g, opt), rows = [...new Set(Object.values(C).map(c => c[1]))].sort((a, b) => a - b), minC = Math.min(...Object.values(C).map(c => c[0]));
+  const C = cells(g, opt.portrait ? { perRow: 14, ...opt } : opt);
+  if (opt.portrait) for (const id in C) C[id].reverse();
+  const rows = [...new Set(Object.values(C).map(c => c[1]))].sort((a, b) => a - b), minC = Math.min(...Object.values(C).map(c => c[0]));
   const DX = opt.dx || 238, Y = {}; let y = 128;
   rows.forEach((r, i) => {
     Y[r] = y;
@@ -86,7 +89,7 @@ function ring(g, hub, opt) {
   spokes.forEach(l => add(l.from === hub ? l.to : l.from));
   for (let go = true; go; ) { go = false; for (const l of g.links.filter(isFlow)) for (const [a, b] of [[l.from, l.to], [l.to, l.from]]) if (seq.includes(a) && b !== hub && !seq.includes(b) && !sat.has(b)) { seq.splice(seq.indexOf(a) + 1, 0, b); go = true; } }
   nodes.forEach(n => add(n.id));
-  const n = seq.length, R = Math.max(400, n * 62), Ry = R * .66, cx = R + 170, cy = Ry + 150, P = { [hub]: [cx, cy] };
+  const n = seq.length, R = Math.max(400, n * 62) * (opt.portrait ? .66 : 1), Ry = R * (opt.portrait ? 1.5 : .66), cx = R + 170, cy = Ry + 150, P = { [hub]: [cx, cy] };
   seq.forEach((id, i) => { const t = -Math.PI * .62 + 2 * Math.PI * i / n; P[id] = [cx + R * Math.cos(t), cy + Ry * Math.sin(t)]; });
   const used = {};
   for (const id of sat) {
@@ -98,4 +101,4 @@ function ring(g, hub, opt) {
   for (const k in P) P[k] = [P[k][0] - x0, P[k][1] - y0];
   return { P, W: Math.max(...xs) - x0 + 150, H: Math.max(...nodes.map(n => P[n.id][1] + th(n))) + 90, hub };
 }
-module.exports = { layout, drawn, hubOf };
+module.exports = { layout, cells, drawn, hubOf };
