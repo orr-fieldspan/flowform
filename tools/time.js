@@ -50,9 +50,10 @@ function run(g, drills = {}) {
     const sure = x.ends.filter(e => e.N.n >= 1), ends = sure.length ? sure : x.ends, late = (a, b) => (over.get(b) > over.get(a) ? b : a);
     const last = ends.length ? ends.map(e => e.N).reduce(late) : x.items.length ? x.items.reduce(late) : null, end = ends.reduce((a, b) => (!a || rank(b) > rank(a) || (rank(b) === rank(a) && over.get(b.N) > over.get(a.N)) ? b : a), null);
     const { chain, busy } = longest(x, last, begun, over), all = last ? over.get(last) : 0;
+    const clock = new Map(x.items.map(i => [i.id, [begun.get(i), over.get(i)]]));
     const stretches = [...x.items.map(i => [i, n(i)]), ...x.extra.flatMap(e => e.visits.flatMap(v => [...v.xs, v.N].filter(Boolean).map(i => [i, e.n(i)])))], cost = {};
     for (const [i, k] of stretches) for (const c in i.cost) cost[c] = (cost[c] || 0) + i.cost[c] * k;
-    const items = listed(x, chain), staff = items.filter(i => ['person', 'role'].includes(i.kind));
+    const items = listed(x, chain, i => clock.get(i.id)), staff = items.filter(i => ['person', 'role'].includes(i.kind));
     return {
       end: end && { id: end.node.id, name: end.node.name, status: end.node.a.status || 'done' }, items, steps: items.filter(i => i.wait || i.ct),
       marks: x.visits.filter(v => v.N && v.node.a.mark).map(v => ({ name: v.node.a.mark, at: over.get(v.N) })).sort((a, b) => a.at - b.at),
@@ -62,21 +63,22 @@ function run(g, drills = {}) {
   }
   // The time table in run order. Extra rounds are added to the row they repeat; a step that only happens in extra rounds gets a
   // row of its own, after the choice that sends runs back.
-  function listed(x, chain) {
-    const list = x.visits.flatMap(v => rows(v, i => x.n.get(i), i => chain.has(i)).map(r => ({ r, at: (v.N || v.xs[v.xs.length - 1]).id }))), same = new Map(list.map(q => [`${q.r.key} ${q.r.name}`, q.r]));
-    for (const e of x.extra) for (const v of e.visits) for (const r of rows(v, e.n, () => chain.has(e.at))) {
+  function listed(x, chain, when) {
+    const list = x.visits.flatMap(v => rows(v, i => x.n.get(i), i => chain.has(i), when).map(r => ({ r, at: (v.N || v.xs[v.xs.length - 1]).id }))), same = new Map(list.map(q => [`${q.r.key} ${q.r.name}`, q.r]));
+    for (const e of x.extra) for (const v of e.visits) for (const r of rows(v, e.n, () => chain.has(e.at), () => when(e.at))) {
       const have = same.get(`${r.key} ${r.name}`);
       if (!have) { same.set(`${r.key} ${r.name}`, r); list.push({ r, at: e.at.id + .5 }); } else for (const k of ['wait', 'inside', 'ct', 'work', 'times', 'turns']) have[k] += r[k];
     }
     return list.sort((a, b) => a.at - b.at).map(q => q.r);
   }
   // The rows for one arrival: two when the sender and the receiver both have work there.
-  function rows({ node, xs, N, data }, n, on) {
+  function rows({ node, xs, N, data }, n, on, when) {
     const who = performer(by, node), link = x => x && x.l;
     const row = (parts, l, more) => {
       const add = k => sum(parts.map(i => i[k] * n(i))), w = parts.find(i => i.ct) || parts[parts.length - 1], from = w.l && w.ct ? by[w.l.from] : null, p = from ? performer(by, from) : who, ct = add('ct'), wait = add('wait');
       return {
         from: l ? l.from : null, to: node.id, key: l ? linkKey(l) : null, link: l || null, name: from ? (from.kind === 'step' ? from.name : l.label || from.name) : node.name, who: p.name, kind: p.kind, doer: p.id, mark: node.a.mark,
+        begin: Math.min(...parts.map(i => when(i)[0])), over: Math.max(...parts.map(i => when(i)[1])), // on the clock, minutes after the start
         wait, inside: add('inside'), ct, work: add('work'), rolled: parts.some(i => i.rolled), times: n(w), turns: n(parts.find(i => i.wait) || w),
         est: parts.some(i => i.ct && i.estWork), estWait: parts.some(i => i.wait && i.estWait), // marked as a guess: the work, the wait
         waitAfter: !!(from && ct && wait), meanwhile: parts.some(i => i.wait || i.ct) && !parts.some(i => (i.wait || i.ct) && on(i)), quiet: QUIET.includes(node.kind) || !!(l && toolCall(g, l)), ...more,
@@ -87,7 +89,7 @@ function run(g, drills = {}) {
     if (!N) return xs.map(x => row([x], x.l));
     if (xs.length === 1 && !(xs[0].ct && N.ct)) return [row([xs[0], N], link(xs[0]))];
     // the sender's work, then the wait and the receiver's work
-    if (xs.length === 1) return [row([{ ...xs[0], wait: 0, estWait: false }], xs[0].l, { times: n(xs[0]), turns: 1, ct: xs[0].ct * n(xs[0]), work: xs[0].work * n(xs[0]), meanwhile: !on(xs[0]) }), row([N], xs[0].l, { wait: N.wait * n(N) + xs[0].wait * n(xs[0]), estWait: (!!N.wait && N.estWait) || (!!xs[0].wait && xs[0].estWait), turns: n(xs[0].wait ? xs[0] : N) })];
+    if (xs.length === 1) return [row([{ ...xs[0], wait: 0, estWait: false }], xs[0].l, { times: n(xs[0]), turns: 1, ct: xs[0].ct * n(xs[0]), work: xs[0].work * n(xs[0]), meanwhile: !on(xs[0]), over: when(xs[0])[0] + xs[0].ct * n(xs[0]) }), row([N], xs[0].l, { begin: when(xs[0])[0] + xs[0].ct * n(xs[0]), wait: N.wait * n(N) + xs[0].wait * n(xs[0]), estWait: (!!N.wait && N.estWait) || (!!xs[0].wait && xs[0].estWait), turns: n(xs[0].wait ? xs[0] : N) })];
     return [...xs.map(x => row([x], x.l)), ...(N.wait || N.ct ? [row([N], null)] : [])];
   }
   // People whose work has no time on the map. Machines are left out, and so are people who are only asked something.
