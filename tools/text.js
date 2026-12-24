@@ -193,7 +193,7 @@ function faults(text, errors, g) {
     if (first) { held.set(first, (held.get(first) || 0) + 1); continue; }
     if (id) asked[id] = e; out.push(e);
   }
-  return out.map(e => { const { text: t, fix } = explain(L[e.line - 1] || '', e, g, L), n = held.get(e); return { ...e, text: n ? `${t} ${n > 1 ? `${n} more lines wait` : 'One more line waits'} for it.` : t, fix }; });
+  return out.map(e => { const { text: t, fix } = explain(L[e.line - 1] || '', e, g, L), n = held.get(e); return { ...e, text: n ? `${t}${/[.?!]$/.test(t) ? '' : '.'} ${n > 1 ? `${n} more lines wait` : 'One more line waits'} for it.` : t, fix }; });
 }
 
 // ---- what people type for a time or a share, the way the language writes it; null when it is neither ----

@@ -153,6 +153,8 @@ async function setView(v, { ms = 620, film = false, tour: guided = false, redraw
 }
 // whatever plays by itself ends as soon as somebody picks something
 let reel = 0; const rolling = me => me === reel;
+// whoever does something first is not interrupted by the walk that starts by itself
+let idle = false; for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, () => { idle = false; }, { capture: true, passive: true });
 function cut() { if (trip.on) trip.stop({ quiet: true }); return ++reel; }
 { // the version switch is also a slider: drag it to fade from before to after
   const seg = $('#seg'); let hold = null, dragged = false; const at = e => { const r = seg.getBoundingClientRect(), w = r.width / 3; return Math.max(0, Math.min(1, (e.clientX - r.left - w / 2) / (2 * w))); };
@@ -216,8 +218,8 @@ function sheet(to) {
 // how much of the map the things on top of it hide
 function inset() {
   if (!M) return; const t = $('#top').hidden || (!wide() && ['tall', 'full'].includes(S.sheet)) ? 8 : Math.max(8, $('#top').offsetHeight - 18), card = $('#player'), race = card.hidden ? 0 : card.offsetHeight + 12;
-  const ride = trip.on ? $('#trip').offsetHeight : 0;
-  stage.insets({ t, b: wide() ? (race || (ride && ride + 14) || (tour.on ? 0 : 56)) + 14 : tour.on || ride ? ride || $('#tour').offsetHeight : race ? heights().low + race + 12 : Math.min(heights()[S.sheet], heights().tall) + (S.sheet === 'low' && !app0.classList.contains('deciding') && side().g.nodes.length ? 62 : 8) }); looked();
+  const beside = trip.on && LOW.matches, ride = trip.on && !beside ? $('#trip').offsetHeight : 0;
+  stage.insets({ t, b: wide() ? (race || (ride && ride + 14) || (tour.on || beside ? 0 : 56)) + 14 : tour.on || ride ? ride || $('#tour').offsetHeight : race ? heights().low + race + 12 : Math.min(heights()[S.sheet], heights().tall) + (S.sheet === 'low' && !app0.classList.contains('deciding') && side().g.nodes.length ? 62 : 8) }); looked();
 }
 {
   let d = null; const start = e => { if (wide()) return; d = { y: e.clientY, h: sideEl.offsetHeight, id: e.pointerId, t: performance.now(), v: 0, last: e.clientY }; dragged = false; };
@@ -254,7 +256,7 @@ $('#blank').addEventListener('change', e => { if (e.target.id === 'call') rename
 $('#blank').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'call') e.target.blur(); });
 $('#blank').addEventListener('click', e => {
   const b = pressed(e, 'b'); if (b === 'first') return form.palette({}); if (b !== 'seed') return; const t = ($('#call') || {}).value;
-  edit(f => { f[now().main] = `title: ${(t || '').trim() || 'How we do it'}\nunit: case\n\ntrigger ask "Somebody asks"\nrole team "The team"\ngate ok "Can we do it?"\nend done "Done"  status: done\nend no "Turned down"  status: aside\n\nask starts team\nteam -> ok "looks at it"  ct: 10m?\nok -> done "yes"  p: 80%?\nok -> no "no"  p: 20%?\n`; }, { fit: 'fit' });
+  edit(f => { f[now().main] = `title: ${(t || '').trim() || 'How we do it'}\nunit: case\n\nrole team "The team"\n\ntrigger ask "Somebody asks"\nstep look "Look at it"  by: team  ct: 10m?\ngate ok "Can we do it?"\nstep make "Do it"  by: team  ct: 1h?\nend done "Done"  status: done\nend no "Turned down"  status: aside\n\nask starts look\nlook -> ok "what they need"\nok -> make "yes"  p: 80%?\nok -> no "no"  p: 20%?\nmake -> done "finished work"\n`; }, { fit: 'fit' });
 });
 
 // ---- small things ----
@@ -273,7 +275,7 @@ function open(d, { opened = [], view } = {}) {
   if (!wide() && !d.at && !d.start) d = { ...d, before: slim(d.before), after: slim(d.after) }; if (run) run.stop(); if (tour) tour.stop({ quiet: true }); cut();
   const old = S.own && S.after ? M.B.g.title || 'Your map' : ''; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, pending: null, said: null, agent: false, answer: null, opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
   past = []; future = []; lastKey = ''; talk.show(''); S.view = view || 'after'; S.tab = 'flow'; trip.clear(); if (d.own && !d.id) { S.own = false; mine(); } if (live) live.sign(); if (!wide()) sheet('low');
-  stage.still = true; mixed(STOP[S.view]); const up = refresh({ fit: 'fit', mix: STOP[S.view] }); if (old && !d.start) toast(`${iso(old)} is under Your maps`); if (!view && !calm()) { const me = reel; up.then(() => setTimeout(() => { if (rolling(me) && !S.sel && !S.pending && !$('#menu').open) trip.start({ first: true }); }, 1100)); } return up;
+  stage.still = true; mixed(STOP[S.view]); const up = refresh({ fit: 'fit', mix: STOP[S.view] }); if (old && !d.start) toast(`${iso(old)} is under Your maps`); if (!view && !calm()) { const me = reel; idle = true; up.then(() => setTimeout(() => { if (idle && rolling(me) && !S.sel && !S.pending && !$('#menu').open) trip.start({ first: true }); }, 1100)); } return up;
 }
 const state = () => ({ v: 2, id: S.id, own: S.own, title: S.title, before: S.before, start: S.start, after: S.after, pending: S.pending, said: S.said, view: S.view, opened: [...S.opened], tab: S.tab }); let saving = 0;
 function save() { if (S.id === 'live') return live && live.save(); clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }

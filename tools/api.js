@@ -1,7 +1,7 @@
 // What an agent can ask of a map, as data: what it says, what is wrong with it, what changed. The page hands these out as
 // functions and as WebMCP tools, and the command line prints them with --json, so an agent meets the same words everywhere.
 // A version is { files: { name: text }, main }.
-const N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), { check, mend } = require('./check.js'), { icons } = require('./flowform.js');
+const N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), { check, mend } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), Read = require('./read.js');
 
 const load = m => { const errors = []; return { lv: N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors }), errors }; };
 const round = n => Math.round(n * 10) / 10, time = w => ({ minutes: round(w.total), work: round(w.work), waiting: round(w.wait) });
@@ -24,6 +24,22 @@ function gaps(m, { lv } = load(m)) {
 const findings = (m, loaded = load(m)) => [...unreadable(m, loaded), ...gaps(m, loaded)];
 // the way of one piece of work in words, one line for each stop, with the maps inside told where they belong
 const journey = lv => Story.itinerary(lv, lv.R.main, { opened: new Set(N.openable(lv)) });
+
+// Who does the work, in this map and in every map inside it. An agent is one job; what runs it and the model it thinks with are
+// facts about the job, so the jobs that share one stand together under shared.
+function workers(lv) {
+  const all = team(lv, Story.minutes), name = p => { const at = N.find(lv, p); return at ? at.x.name : p; }, KIND = { job: 'agent', people: 'person', tool: 'tool', outside: 'outside' };
+  const both = k => shares(all, k).filter(g => g.key && g.jobs.length > 1).map(g => ({ [k]: g.name, jobs: g.jobs.map(j => j.name) }));
+  return {
+    team: all.map(j => ({ id: j.at, name: j.name, is: KIND[j.type], ...(j.goal && { goal: j.goal }), ...(j.limits && { limits: j.limits }), ...(j.runtime && { runtime: j.runtime.name }), ...(j.model && { model: j.model.name }), does: j.steps.map(name), minutes: round(j.minutes), ...(j.opens.length && { opens: j.opens }) })),
+    shared: [...both('runtime'), ...both('model')],
+  };
+}
+// What one of them has to know to do the job, as text: goal, limits, steps, where the work comes from and where it goes.
+function brief(lv, who) {
+  const all = team(lv, Story.minutes), low = String(who).trim().toLowerCase(), j = all.find(j => j.at === who || j.id === who) || all.find(j => j.name.toLowerCase() === low) || all.find(j => j.name.toLowerCase().includes(low));
+  if (!j) return null; const at = N.find(lv, j.at); return { id: j.at, name: j.name, brief: Read.brief(Read.read(at.level), at.x.id).text };
+}
 
 const MARK = { '+': 'added', '−': 'removed', '~': 'changed' };
 // What became of each part from one version to the next, with the place where it stands (for something that is gone, where it stood)
@@ -55,4 +71,4 @@ function revise(m, { files, edits, main } = {}) {
   return { next: { files: out, main: to }, wrong, loose: given.filter(f => !all || !Object.hasOwn(all, f)) };
 }
 
-module.exports = { load, times, journey, unreadable, gaps, findings, mend, changes, revise };
+module.exports = { load, times, journey, workers, brief, unreadable, gaps, findings, mend, changes, revise };

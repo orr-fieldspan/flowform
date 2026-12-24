@@ -135,7 +135,7 @@ function createStage(root, on = {}) {
     if (!was) born = performance.now(); scene = next; els = layers; if (opt.mix != null) t = opt.mix;
     wrap.classList.add('now'); world.append(wrap); for (const n in layers) clock(layers[n]);
     if (!was || opt.fit) {
-      halt(); if (old) old.remove(); touched = false; laid = 1; size(); Object.assign(cam, fitted(false)); laid = cam.k; size(); paint(); mix(t); mark(); if (!still()) enter(lead(layers)); later(); return;
+      halt(); if (old) old.remove(); touched = false; laid = 1; size(); Object.assign(cam, fitted(false)); laid = cam.k; size(); paint(); mix(t); mark(); if (!still()) enter(lead(layers)); if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: 0, near: opt.near, far: opt.far }); later(); return;
     }
     const v = view(), shared = Object.keys(next.box).concat(next.frames.map(f => f.id)).filter(id => at(was, id) && at(next, id));
     const mid = [(v.x + v.w / 2 - cam.x) / cam.k, (v.y + v.h / 2 - cam.y) / cam.k], far = id => { const p = at(was, id); return Math.hypot(p[0] - mid[0], p[1] - mid[1]); };

@@ -239,10 +239,12 @@ function parse(text, errors) {
 const same = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 function facts(g) {
   const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), out = {}, work = {};
-  const named = (v, kinds) => { if (!v) return undefined; const n = by[v] || g.nodes.find(x => kinds.includes(x.kind) && same(x.name) === same(v)); return n ? { id: n.id, name: n.name } : { name: v }; };
+  // in a map inside another one, a program or a model can be named on a map around it: g.outer
+  const far = (v, kinds) => (v && (g.outer || []).find(x => kinds.includes(x.kind) && (x.id === v || same(x.name) === same(v)))) || { name: v, a: {} };
+  const named = (v, kinds) => { if (!v) return undefined; const n = by[v] || g.nodes.find(x => kinds.includes(x.kind) && same(x.name) === same(v)); return n ? { id: n.id, name: n.name } : { name: far(v, kinds).name }; };
   for (const n of g.nodes) if (n.kind === 'step' && by[n.a.by]) (work[n.a.by] ??= []).push(n.id);
   const pick = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-  const own = n => { const r = AGENTS.includes(n.kind) ? named(n.a.runtime, ['system']) : undefined, up = r && r.id ? by[r.id].a : {}; return pick({ who: n.id, runtime: r, model: named(n.a.model ?? up.model, ['model']), on: n.a.on ?? up.on, as: n.a.as ?? up.as, limits: n.a.limits, drill: n.a.drill, cost: n.a.cost }); };
+  const own = n => { const r = AGENTS.includes(n.kind) ? named(n.a.runtime, ['system']) : undefined, up = r && r.id ? by[r.id].a : { ...far(r && n.a.runtime, ['system']).a, on: undefined }; return pick({ who: n.id, runtime: r, model: named(n.a.model ?? up.model, ['model']), on: n.a.on ?? up.on, as: n.a.as ?? up.as, limits: n.a.limits, drill: n.a.drill, cost: n.a.cost }); };
   for (const n of g.nodes) if (n.kind !== 'step') out[n.id] = own(n);
   // the map of an agent that does one step is the map of that step
   for (const n of g.nodes) if (n.kind === 'step') { const w = by[n.a.by], o = w ? out[w.id] : {}; out[n.id] = pick({ ...o, on: n.a.on ?? o.on, as: n.a.as ?? o.as, limits: n.a.limits ?? o.limits, drill: n.a.drill ?? (w && work[w.id].length < 2 ? o.drill : undefined) }); }

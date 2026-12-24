@@ -1,6 +1,6 @@
 // The selected step or line: first a card to read, then a form to change it. Adding, removing and going deeper live here too.
 function createForm(app) {
-  const { S, stage, N, T, P, Time, Story } = app, { ends } = app, { linkKey, KINDS, VERBS, FLOW, AGENTS, facts: factsOf } = P, { studio } = FF('solid'), { piece, coin } = FF('pieces'), { face, crew, actor, REVIEW } = FF('nodes'), { read, brief } = FF('read'), say = Story.time;
+  const { S, stage, N, T, P, Time, Story } = app, { ends } = app, { linkKey, KINDS, VERBS, FLOW, AGENTS, facts: factsOf } = P, { studio } = FF('solid'), { piece, coin, setsOff } = FF('pieces'), { face, crew, actor, REVIEW } = FF('nodes'), { read, brief } = FF('read'), say = Story.time;
   const KIND = { person: 'Person', role: 'Role or team', agent: 'AI agent', model: 'AI model', supervisor: 'AI supervisor', system: 'Software', store: 'Data store', knowledge: 'Knowledge', external: 'Outside party', item: 'Work item', resource: 'Resource', queue: 'Queue', pool: 'Pool of cases', trigger: 'What starts it', step: 'Step', gate: 'Decision', end: 'End' };
   const SAY = { '->': 'hands work to', starts: 'starts', runs: 'runs', calls: 'uses', assigns: 'gives work to', asks: 'asks', escalates: 'escalates to', reads: 'reads', writes: 'writes to', back: 'sends back to', waits: 'waits for', pays: 'pays', checks: 'checks' }, VERB = Object.fromEntries(Object.entries(VERBS).filter(([v]) => v !== 'hands').map(([v, t]) => [t, v]));
   const WAS = { added: 'new', removed: 'gone', changed: 'changed' }, FREE = ['trigger', 'gate', 'end'], isFlow = l => FLOW.includes(l.type);
@@ -10,7 +10,7 @@ function createForm(app) {
   const DY = { gate: 38, end: 24, trigger: 10, model: -4 };
   function art(n, who) {
     try {
-      const k = studio(`art${++no}`), x = { name: '', ...n, id: 'x', a: { ...n.a, drill: undefined, by: undefined } }, svg = piece(k, x.kind, face(x, who), x.a), [l, t, r, b] = actor(x, { by: {}, known: { x: {} }, status: {}, opt: {}, hub: null, share: () => null, z: 1 }).piece;
+      const k = studio(`art${++no}`), x = { name: '', ...n, id: 'x', a: { ...n.a, drill: undefined, by: undefined, ...(n.kind === 'trigger' && { sign: setsOff({ name: '', ...n }) }) } }, svg = piece(k, x.kind, face(x, who), x.a), [l, t, r, b] = actor(x, { by: {}, known: { x: {} }, status: {}, opt: {}, hub: null, share: () => null, z: 1 }).piece;
       return `<svg class="gl" viewBox="${l - 8} ${t - 8} ${r - l + 16} ${b - t + 18}" aria-hidden="true"><g transform="translate(0,${DY[x.kind] ?? 3})">${svg}</g>${k.defs()}</svg>`;
     } catch { return ''; }
   }
@@ -82,7 +82,7 @@ function createForm(app) {
     el.innerHTML = `${head}
       ${field('Name', inp('name', n.name))}
       ${ways.length ? `<fieldset class="f"><legend>How often each way is taken</legend><div class="ways">${ways.map(l => `<label for="p-${esc(linkKey(l))}" dir="auto">${esc(l.label || name(lv, l.to))}${l.label ? ` <span class="muted">to ${bdi(name(lv, l.to))}</span>` : ''}</label>${inp('p', bare(l.a.p), '40%', `id="p-${esc(linkKey(l))}" data-l="${esc(linkKey(l))}" inputmode="decimal"`)}`).join('')}</div><p class="${!open && Math.abs(sum - 1) > .005 ? 'why' : 'muted small'}">${open ? `Adds up to ${+(sum * 100).toFixed(1)}% so far, the rest is not known` : `Adds up to ${+(sum * 100).toFixed(1)}%${Math.abs(sum - 1) > .005 ? ', it should be 100%' : ''}`}</p></fieldset>` : ''}
-      <div class="two">${field('What it is', sel('kind', KINDS.map(k => [k, KIND[k]]), n.kind))}${n.kind === 'end' ? field('How it ended', sel('status', [['done', 'Done'], ['dropped', 'Dropped'], ['aside', 'Ends elsewhere']], a.status || 'done')) : n.kind === 'step' ? field('Who does it', sel('by', [['', 'Nobody yet'], ...lv.g.nodes.filter(x => ![...FREE, 'step', 'item'].includes(x.kind)).map(x => [x.id, x.name])], a.by)) : ['gate', 'trigger'].includes(n.kind) ? '' : field('Checked by', sel('review', REV, a.review))}</div>
+      <div class="two">${field('What it is', sel('kind', KINDS.map(k => [k, KIND[k]]), n.kind))}${n.kind === 'end' ? field('How it ended', sel('status', [['done', 'Done'], ['dropped', 'Dropped'], ['aside', 'Ends elsewhere']], a.status || 'done')) : n.kind === 'step' && born.has(w.pre + a.by) ? field('Who does it', inp('doer', name(lv, a.by), 'Bill reader')) : n.kind === 'step' ? field('Who does it', sel('by', [['', 'Nobody yet'], ...lv.g.nodes.filter(x => ![...FREE, 'step', 'item'].includes(x.kind)).map(x => [x.id, x.name])], a.by)) : ['gate', 'trigger'].includes(n.kind) ? '' : field('Checked by', sel('review', REV, a.review))}</div>
       ${FREE.includes(n.kind) ? '' : `<div class="two">${work.many ? `<div class="f"><span>Working time</span><p class="small muted" dir="auto">${esc(many(work.many))}. Tap a line of this step to change it.</p></div>` : field('Working time', inp('ct', clock(work.x.a.ct), '15 min'))}${wait.many ? `<div class="f"><span>Waiting before it</span><p class="small muted" dir="auto">${esc(many(wait.many))}</p></div>` : field('Waiting before it', inp('wait', clock(wait.x.a.wait), '1 day'))}</div>${guessBox([work.x, wait.x].filter(Boolean))}`}
       ${AGENTS.includes(n.kind) ? `${field('Its goal', inp('goal', a.goal, 'every bill is typed in, without mistakes'))}<div class="two">${field('Runs on', named(lv, 'runtime', a.runtime, n.id))}${field('Thinks with', named(lv, 'model', a.model, n.id))}</div>` : ''}
       ${['agent', 'model', 'supervisor'].includes(n.kind) ? field('What it may not do alone', inp('limits', a.limits, 'never pays, only drafts')) : ''}
@@ -125,6 +125,7 @@ function createForm(app) {
     const k = f.dataset.k; if (!k || !s) return; const w = s.link ? app.locateLink(s.link) : app.locate(s.node); if (!w) return;
     const key = `form:${s.link || s.node}:${k}${f.dataset.l || ''}`, put = (line, fn, o = {}) => app.lines(w.file, L => { L[line - 1] = fn(L[line - 1]); }, { key, ...o }), x = w.l || w.n; let v = f.type === 'checkbox' ? f.checked : f.value.trim();
     if (k === 'name') { if (!v) return refuse(f, 'It needs a name'); put(w.line, r => T.setName(r, v)); return done && baptize(w, v); }
+    if (k === 'doer') { if (!v) return refuse(f, 'Give it a name'); const p = w.lv.g.nodes.find(x => x.id === w.n.a.by); if (!p) return; put(p.line, r => T.setName(r, v)); return done && baptize({ ...w, n: p, path: w.pre + p.id }, v); }
     if (k === 'label') return put(w.line, r => T.setLabel(r, v));
     if (k === 'kind') return put(w.line, r => T.setKind(r, v));
     if (k === 'after') return v && app.lines(w.file, L => L.push(`${v} -> ${w.n.id}`));
@@ -142,7 +143,7 @@ function createForm(app) {
   }
   // A change is saved after the pointer or the Tab key has arrived, so the press that ends the typing still counts.
   let typing = 0, late = false, down = false; addEventListener('pointerdown', () => { down = true; }, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { down = false; }, true);
-  const settled = fn => (down ? addEventListener('pointerup', () => setTimeout(fn), { once: true }) : setTimeout(fn)), LIVE = ['name', 'label', 'role', 'limits', 'goal', 'instructions'];
+  const settled = fn => (down ? addEventListener('pointerup', () => setTimeout(fn), { once: true }) : setTimeout(fn)), LIVE = ['name', 'doer', 'label', 'role', 'limits', 'goal', 'instructions'];
   el.addEventListener('input', e => { e.target.removeAttribute('aria-invalid'); const why = e.target.parentElement.querySelector('.why[role]'); if (why) why.remove(); if (LIVE.includes(e.target.dataset.k)) { clearTimeout(typing); const t = e.target, s = S.sel; typing = setTimeout(() => setField(t, s), 240); } });
   el.addEventListener('change', e => { clearTimeout(typing); const t = e.target, s = S.sel; settled(() => setField(t, s, true)); });
   el.addEventListener('focusout', () => { settled(() => { if (late && S.sel) inspect(); }); });
@@ -160,29 +161,40 @@ function createForm(app) {
   const born = new Set(), ID = { trigger: 'start', end: 'done', gate: 'split', step: 'work', person: 'somebody', role: 'team', agent: 'bot', model: 'ai', supervisor: 'watch', external: 'partner', system: 'app', store: 'data', knowledge: 'know' };
   const NEW = { person: 'New person', role: 'New role', agent: 'AI helper', model: 'AI model', system: 'Software', store: 'Data store', knowledge: 'What people know', external: 'Outside party', step: 'New step', gate: 'A question?', end: 'Done', trigger: 'What starts it', supervisor: 'AI supervisor' };
   const GROUPS = [['Who does it', ['person', 'role', 'agent', 'external', 'supervisor']], ['What happens', ['trigger', 'step', 'gate', 'end']], ['What they use', ['system', 'store', 'knowledge', 'model']]];
-  const usable = lv => new Set(lv.g.nodes.map(n => n.id).concat(lv.g.zones.map(z => z.id)));
+  const usable = lv => new Set(lv.g.nodes.map(n => n.id).concat(lv.g.zones.map(z => z.id))), DOERS = ['person', 'role', 'agent', 'supervisor', 'external'], HINT = { trigger: 'an order, a mail, a date', gate: 'the work goes one way or the other', end: 'where the work ends', system: 'a program it works in', store: 'a place data lives', knowledge: 'what people know' }, NEWBY = { agent: 'AI agent', role: 'Person or team', external: 'Outside party', system: 'Software' };
+  // a decision with nothing said yet starts with yes, then no
+  const answer = ({ n, lv }) => { const said = lv.g.links.filter(l => l.from === n.id && isFlow(l)).map(l => l.label.toLowerCase()); return !said.length ? 'yes' : said.length === 1 && said[0] === 'yes' ? 'no' : 'another way'; };
   function palette(where = {}) {
     if (app.locked()) return app.refuse(); const { after, on } = where, d = $('#palette'), lv = (after || on || {}).lv || app.side(), empty = !lv.g.nodes.length;
-    const no = k => (on && ['end', 'trigger'].includes(k)) || (after && k === 'trigger'), near = after ? lv.g.nodes.filter(n => n.id !== after.n.id && n.kind !== 'trigger' && !lv.g.links.some(l => l.from === after.n.id && l.to === n.id)) : [];
+    const no = k => (on && ['end', 'trigger'].includes(k)) || (after && k === 'trigger'), flows = n => [...FREE, 'step'].includes(n.kind) || lv.g.links.some(l => isFlow(l) && [l.from, l.to].includes(n.id)), near = after ? lv.g.nodes.filter(n => n.id !== after.n.id && n.kind !== 'trigger' && flows(n) && !lv.g.links.some(l => l.from === after.n.id && l.to === n.id)) : [];
+    // a map written in steps goes on in steps, each done by somebody; one of hand-overs between people goes on with people
+    const stepwise = empty || lv.g.nodes.some(n => n.kind === 'step'), doers = lv.g.nodes.filter(n => DOERS.includes(n.kind) || (n.kind !== 'step' && lv.g.nodes.some(s => s.a.by === n.id))), pick = (k, v, svg, t, small) => `<button type="button" data-${k}="${esc(v)}">${svg}${t}<small>${small}</small></button>`;
+    const groups = !stepwise ? GROUPS : [['Or', empty ? ['trigger'] : ['gate', 'end', 'trigger']], ...(empty ? [] : [['What it uses', ['system', 'store', 'knowledge']]])];
     d.innerHTML = `<div class="dlg"><header><h2>${after ? `After ${bdi(after.n.name)}` : on ? 'A step in between' : empty ? 'The first step' : 'Add to the map'}</h2><button type="button" class="ib" data-x aria-label="Close" title="Close">${icon('close')}</button></header>
       ${near.length ? field('Connect to a step that is there', `<select id="there">${opts([['', 'Choose a step'], ...near.map(n => [n.id, n.name])], '')}</select>`) : ''}${near.length ? '<h3>Or add a new one</h3>' : ''}
-      ${(empty ? [GROUPS[1], GROUPS[0], GROUPS[2]] : GROUPS).map(([t, ks]) => `<h3>${t}</h3><div class="kinds">${ks.filter(k => !no(k)).map(k => `<button type="button" data-kind="${k}">${art({ kind: k, a: {} })}${KIND[k]}<small>${esc(T.WHAT.kind[k])}</small></button>`).join('')}</div>`).join('')}</div>`;
-    d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) return d.close(); const k = pressed(e, 'kind'); if (k) { d.close(); place(k, where); } };
-    d.onchange = e => { if (e.target.id !== 'there' || !e.target.value) return; const to = e.target.value; d.close(); app.lines(after.lv.file, L => L.push(`${after.n.id} -> ${to}${after.n.kind === 'gate' ? ' "another way" p: unknown' : ''}`)); app.toast('Connected', 'Undo', app.undo); };
+      ${stepwise ? `<h3>A step, done by</h3><div class="kinds">${doers.map(n => pick('doer', n.id, art(n, crewOf(lv)[n.id]), bdi(n.name), KIND[n.kind])).join('')}${Object.entries(NEWBY).map(([k, t]) => pick('new', k, art({ kind: k, a: {} }), t, k === 'agent' ? 'New, for one job' : 'New')).join('')}</div>` : ''}
+      ${groups.map(([t, ks]) => `<h3>${t}</h3><div class="kinds">${ks.filter(k => !no(k)).map(k => pick('kind', k, art({ kind: k, a: {} }), KIND[k], esc((stepwise && HINT[k]) || T.WHAT.kind[k]))).join('')}</div>`).join('')}</div>`;
+    d.onclick = e => { if (e.target === d || e.target.closest('[data-x]')) return d.close(); const k = pressed(e, 'kind'), by = pressed(e, 'doer'), kind = pressed(e, 'new'); if (!k && !by && !kind) return; d.close(); if (k) place(k, where); else place('step', where, by ? { by } : { kind }); };
+    d.onchange = e => { if (e.target.id !== 'there' || !e.target.value) return; const to = e.target.value; d.close(); app.lines(after.lv.file, L => L.push(`${after.n.id} -> ${to}${after.n.kind === 'gate' ? ` "${answer(after)}" p: unknown` : ''}`)); app.toast('Connected', 'Undo', app.undo); };
     d.showModal(); d.scrollTop = 0;
   }
-  function place(kind, { after, on } = {}) {
-    const lv = (after || on || {}).lv || app.side(), id = T.freshId(usable(lv), ID[kind] || kind), pre = (after || on || {}).pre || '', line = `${kind} ${id} "${NEW[kind] || KIND[kind]}"${kind === 'end' ? ' status: done' : ''}`, data = ['store', 'knowledge'].includes(kind);
-    app.aside(); S.sel = { node: pre + id }; S.edit = true; born.add(pre + id);
+  // who: { by: a participant that is there } or { kind: of a new one }, for a step
+  function place(kind, { after, on } = {}, who) {
+    const lv = (after || on || {}).lv || app.side(), used = usable(lv), id = T.freshId(used, ID[kind] || kind), pre = (after || on || {}).pre || '', data = ['store', 'knowledge'].includes(kind) || (kind === 'system' && after && after.n.kind === 'step'), first = who && !lv.g.nodes.length; used.add(id);
+    const by = who && (who.by || T.freshId(used, ID[who.kind])), line = `${kind} ${id} "${NEW[kind] || KIND[kind]}"${by ? `  by: ${by}` : ''}${kind === 'end' ? ' status: done' : ''}`;
+    app.aside(); S.sel = { node: pre + id }; S.edit = true; born.add(pre + id); if (who && who.kind) born.add(pre + by);
     app.lines(lv.file, L => {
       // the old line now ends at the new step, and what it said about the way stays with it
       const cut = (l, to) => { L[l.line - 1] = T.setEnd(L[l.line - 1], 'to', id); L.splice(l.line, 0, `${id} -> ${to}`); };
       if (on) cut(on.l, on.l.to);
       else if (after) {
         const outs = lv.g.links.filter(l => l.from === after.n.id && isFlow(l) && l.type !== 'calls'), gate = after.n.kind === 'gate';
-        if (data) L.push(`${after.n.id} reads ${id}`); else if (gate) L.splice(outs.length ? outs[outs.length - 1].line : L.length, 0, `${after.n.id} -> ${id} "another way" p: unknown`); else if (outs.length === 1 && kind !== 'end') cut(outs[0], outs[0].to); else L.push(`${after.n.id} ${after.n.kind === 'trigger' ? 'starts' : '->'} ${id}`);
+        if (data) L.push(`${after.n.id} reads ${id}`); else if (gate) L.splice(outs.length ? outs[outs.length - 1].line : L.length, 0, `${after.n.id} -> ${id} "${answer(after)}" p: unknown`); else if (outs.length === 1 && kind !== 'end') cut(outs[0], outs[0].to); else L.push(`${after.n.id} ${after.n.kind === 'trigger' ? 'starts' : '->'} ${id}`);
       }
       const nodes = lv.g.nodes, near = after || (on && { n: nodes.find(n => n.id === on.l.from) }), i = near ? near.n.line : nodes.length ? Math.max(...nodes.map(n => n.line)) : L.length; L.splice(i, 0, line);
+      // somebody new stands with the others, above the steps; a first step gets something that starts it
+      if (first) { L.splice(i, 0, `trigger start "What starts it"`); L.push('', `start starts ${id}`); }
+      if (who && who.kind) { const team = nodes.filter(n => ![...FREE, 'step'].includes(n.kind)).map(n => n.line), work = nodes.filter(n => [...FREE, 'step'].includes(n.kind)).map(n => n.line), k = team.length ? Math.max(...team) : work.length ? Math.min(...work) - 1 : i; L.splice(k, 0, `${who.kind} ${by} "${NEW[who.kind]}"`, ...(team.length ? [] : [''])); }
     }, { show: [pre + id], near: .7 });
     app.select({ node: pre + id }, { quiet: true, edit: wide() ? 'name' : true });
   }

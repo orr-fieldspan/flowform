@@ -10,9 +10,9 @@ function createTeam(app) {
   }
   // one sentence for somebody who reads nothing else
   function gist() {
-    const J = here(jobs), P = here(people), T = here(rest), n = J.length, of = k => shares(J, k).filter(g => g.key), all = x => (x === n ? `all ${n} jobs` : x), R = of('runtime'), M = of('model'), join = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l.join('')); if (!n && !P.length && !T.length) return '';
+    const J = here(jobs), P = here(people), T = here(rest), n = J.length, of = k => shares(J, k).filter(g => g.key), all = x => (x !== n ? x : n === 2 ? 'both jobs' : `all ${n} jobs`), R = of('runtime'), M = of('model'), join = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l.join('')); if (!n && !P.length && !T.length) return '';
     const who = join([n && count(n, 'AI job'), ...(P.length > 2 ? [count(P.length, 'person or team', 'people and teams')] : P.map(p => bdi(p.name))), T.length && count(T.length, 'tool')].filter(Boolean)), one = n + (P.length > 2 ? P.length : 2 * (P.length > 1) + P.length) + T.length === 1;
-    const runs = n > 1 && R.length && R[0].jobs.length > 1 ? `${bdi(R[0].name)} runs ${all(R[0].jobs.length)}${R.length === 2 ? `, ${bdi(R[1].name)} ${R[1].jobs.length}` : ''}.` : '', think = n > 1 && M.length && M[0].jobs.length > 1 ? (M[0].jobs.length === n ? `They all think with ${bdi(M[0].name)}.` : M.length > 3 ? `They think with ${M.length} models.` : `${cap(join(M.map((g, i) => `${g.jobs.length} ${i ? '' : g.jobs.length > 1 ? 'think ' : 'thinks '}with ${bdi(g.name)}`)))}.`) : '';
+    const runs = n > 1 && R.length && R[0].jobs.length > 1 ? `${bdi(R[0].name)} runs ${all(R[0].jobs.length)}${R.length === 2 ? `, ${bdi(R[1].name)} ${R[1].jobs.length}` : ''}.` : '', think = n > 1 && M.length && M[0].jobs.length > 1 ? (M[0].jobs.length === n ? `${n === 2 ? 'Both' : 'They all'} think with ${bdi(M[0].name)}.` : M.length > 3 ? `They think with ${M.length} models.` : `${cap(join(M.map((g, i) => `${g.jobs.length} ${i ? '' : g.jobs.length > 1 ? 'think ' : 'thinks '}with ${bdi(g.name)}`)))}.`) : '';
     return [`${who} ${one ? 'does' : 'do'} this work.`, runs, think].filter(Boolean).join(' ');
   }
   const row = j => {

@@ -23,8 +23,8 @@ function doors(g) {
   return out;
 }
 // read(name) returns the text of a file, or null when there is none. With `errors`, trouble is listed there as { file, line, text, fix }.
-function load(read, file, { errors, seen = [] } = {}) {
-  const bad = errors && [], text = read(file) || '', g = parse(text, bad), children = {}, maps = {}, inside = {}, missing = [], door = doors(g);
+function load(read, file, { errors, seen = [], outer = [] } = {}) {
+  const bad = errors && [], text = read(file) || '', g = Object.assign(parse(text, bad), { outer }), children = {}, maps = {}, inside = {}, missing = [], door = doors(g);
   if (errors) for (const e of bad) if (!errors.some(x => x.file === file && x.line === e.line && x.text === e.text)) errors.push({ file, ...e });
   for (const n of g.nodes) if (n.a.drill) {
     const f = join(dir(file), n.a.drill), way = [...seen, file];
@@ -34,7 +34,7 @@ function load(read, file, { errors, seen = [] } = {}) {
       errors.push({ file, line: n.line, text }); continue;
     }
     if (read(f) == null) { missing.push(n.a.drill); continue; }
-    const m = maps[n.a.drill] = maps[n.a.drill] || load(read, f, { errors, seen: way });
+    const m = maps[n.a.drill] = maps[n.a.drill] || load(read, f, { errors, seen: way, outer: [...g.nodes.filter(x => ['system', 'model'].includes(x.kind)), ...outer] });
     children[n.a.drill] = m.R;
   }
   for (const n of g.nodes) if (maps[door[n.id]]) inside[n.id] = maps[door[n.id]];
@@ -204,19 +204,6 @@ function draw(level, { opened, like, ...opt } = {}) {
   return { svg, report, opened: o };
 }
 
-// One way through a level as the links to follow, with the time spent at each. Opened maps are walked along their main way.
-function trace(level, way, opened, pre = '') {
-  const o = pre ? null : open(level, opened);
-  const walk = (lv, w, p) => w.items.flatMap(x => {
-    const id = p + x.to, step = { at: 'l:' + (x.key ? under(p, x.key) : ''), node: id, from: x.from && p + x.from, name: x.name, who: x.who, kind: x.kind, wait: x.wait, ct: x.ct, est: x.est, quiet: x.quiet }, m = lv.inside[x.to];
-    if (!x.key) delete step.at;
-    if (!m || !m.g.nodes.length || !opened.has(id)) return [step];
-    // the time of an opened step is spent by the steps inside it
-    return [{ ...step, wait: Math.max(0, x.wait - (x.inside || 0)), ct: x.rolled ? 0 : x.ct, node: null }, ...walk(m, m.R.main, id + '/')];
-  });
-  return walk(level, way, '').map(s => ({ ...s, key: s.at && o.moved[s.at.slice(2)] }));
-}
-
 // What changed, in Markdown, for a pull request or a message
 function summary(d, notes = []) {
   const line = R => { const m = R.main; return `${fmt(m.total)} (${fmt(m.work)} work, ${fmt(m.wait)} waiting)`; }, dl = d.R.main.total - d.before.main.total;
@@ -227,4 +214,4 @@ function summary(d, notes = []) {
   return time + (!d.changes.length ? '_No change to the process map._' : d.changes.length > 10 ? `${head}\n\n<details><summary>All changes</summary>\n\n${list}\n</details>` : `${head}\n\n${list}`) + found;
 }
 
-module.exports = { load, join, collect, reach, pack, levels, find, openable, compare, changedInside, under, open, draw, trace, summary, mins };
+module.exports = { load, join, collect, reach, pack, levels, find, openable, compare, changedInside, under, open, draw, summary, mins };
