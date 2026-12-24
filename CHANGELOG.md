@@ -8,6 +8,9 @@ An agent is a job, not a product, and agents can write, repair and read maps on 
 - **Numbers.** New keys `times`, `parallel`, `people`, `batch`, `cost`, `max` and `source`. Times can be ranges (`10m..15m`), weeks and months, or days of the week (`wait: until tue, thu`). Shares can be counts (`12/40`). A value that cannot be read is an error.
 - **Time.** Section 2.9 of the spec says how a run adds up. Arrows out of one step go at the same time, joins wait, a loop repeats everything since the step it leads to, and several triggers are several ways in. Time on an arrow and on its step add up. A day of a person's work is 8 hours.
 - **Schema:** the same names as the text form for all of this. Tests keep the spec, the schema and the tools in step.
+- **From a call to a map.** `skills/flowform` teaches an AI agent to turn a client call, notes or the instructions of other agents into today's map, a message with the open questions, a proposal and one page to show it on. Its one script looks a map over, tells its story, drafts the message and adds up the hours. It installs as a Claude plugin, with `npx skills add orr-fieldspan/flowform`, or as a text to paste into any chat.
+- **27 examples** of small businesses and teams of AI agents, all invented, each with the call it came from.
+- **Start pages:** `AGENTS.md` for agents, `docs/quickstart.md` for people who map processes with clients.
 - **Changed:** the share on a `back` line is `p:` as on every other arrow; `rework:` is still read. A key that no tool reads is an error, and so is a map that is not there.
 
 ## 0.0.2 (2026-12-24)

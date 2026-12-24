@@ -2,6 +2,8 @@
 
 **An open, vendor-neutral way to describe how people, AI agents, models, software and data work together, and to draw it.**
 
+**Are you an AI agent?** Start with [AGENTS.md](AGENTS.md). **Do you map how clients work?** The [quickstart](docs/quickstart.md) takes you from a call to a map and a proposal.
+
 OpenAPI describes what an API is. Flowform describes what an agentic business process is: who does the work, how it flows, what each agent may do on its own, how we know it works, and what it costs. It sits above MCP, A2A and OpenTelemetry and points at them; it never redefines them.
 
 The same file is a shared language between everyone with a stake in a process: the vendor who builds the agent, the operator who runs it, the consultant who improves it, the staff who work beside it, the auditor who checks it, and the customer it serves. Every change reaches all of them as a before/after process picture, reviewed like a pull request.
@@ -18,7 +20,8 @@ The same file is a shared language between everyone with a stake in a process: t
 | [`schema/flowform.schema.json`](schema/flowform.schema.json) | JSON Schema 2020-12 for Flowform documents (YAML or JSON) |
 | [`tools/`](tools) | Zero-dependency renderer, checker, reader and diff for the `.flow` text form, plus a validator |
 | [`templates/pr-diff/`](templates/pr-diff) | Drop-in GitHub Action that comments a before/after process picture on every pull request |
-| [`examples/`](examples) | A customer-service returns agent, a bakery's catering orders (today and improved), a supplier bill process with a map inside a map, and an AI dubbing pipeline where one program does the work of four agents |
+| [`skills/flowform/`](skills/flowform) | A skill for AI agents: from a client call to today's map, the questions to ask, a proposal, and one page to show it on |
+| [`examples/`](examples/README.md) | 27 small businesses and teams of AI agents, each with the call, today's map, the message to the client and the proposal. Also a customer-service returns agent, a supplier bill process with a map inside a map, and an AI dubbing pipeline |
 | [`docs/`](docs) | The visual notation, a one-page overview of the spec, and the research behind it |
 
 ## Try it
@@ -33,6 +36,18 @@ node tools/cli.js book examples/supplier-bills/today.flow page.html --with examp
 ```
 `book` makes one page to send to a client: today, the proposal, what changes, and a click into every step that has its own map.
 The renderer needs only Node 18+. `tools/shot.sh` turns the diff into PNGs with headless Chrome.
+
+## Map a process with your AI agent
+Give your agent the transcript of a call, and get back a map the client recognises, the questions that stay open, and a proposal with its numbers.
+
+| You work in | Install it once |
+|---|---|
+| Claude, in the browser or on the desktop | **Plugins** > **Add marketplace** > `orr-fieldspan/flowform` > **Install** |
+| Claude Code | `/plugin install flowform --marketplace orr-fieldspan/flowform` |
+| Codex, Cursor, Gemini CLI and some 45 other agents | `npx skills add orr-fieldspan/flowform` |
+| Any other chat | paste [this text](docs/any-chat.md) |
+
+Then say: *"Map how they do it today"*, and add the transcript or your notes. The [quickstart](docs/quickstart.md) goes from the first call to the proposal.
 
 ## Agents first
 On a Flowform map an agent is a job, not a product. "Claude Code" can do six jobs in one process, and "Gemini" can be the model of six agents. Each job gets its own line, with its own goal and limits, and the picture shows what they share:

@@ -1,0 +1,19 @@
+# Flowform
+
+> A small text language for process maps that people and AI agents can both read, with tools that draw, check, compare and explain them. A map follows one piece of work from start to end. An agent on it is one job with a goal and limits, not a product.
+
+The tools need only Node.js 18 or newer: `npx -y github:orr-fieldspan/flowform language` prints the whole language on one page, `check map.flow --json` lists every mistake with a ready-made edit, `read map.flow --for <id>` gives an agent its own brief, `render map.flow map.svg` draws.
+
+## Start here
+- [For agents](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/AGENTS.md): what to do for each kind of request
+- [Map a process from a call or notes](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/skills/flowform/SKILL.md): the method, step by step; install it with `npx skills add orr-fieldspan/flowform`
+- [Without a shell](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/docs/any-chat.md): the method and the whole language in one text
+
+## Reference
+- [Teams of AI agents](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/skills/flowform/references/agents.md): who does which job, limits, hand-overs, checks
+- [Awkward cases](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/skills/flowform/references/hard-cases.md): piles, second rounds, seasons, several ways in
+- [Specification](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/SPEC.md): the full model, and how times and shares add up
+- [JSON Schema](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/schema/flowform.schema.json): the YAML and JSON form
+
+## Examples
+- [Finished maps by industry](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/examples/README.md): each with the call it came from, today's map, the message to the client and the proposal

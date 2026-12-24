@@ -4,6 +4,7 @@
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..'), kit = path.join(__dirname, 'flowform', 'scripts', 'kit');
 const { lint } = require(path.join(kit, 'lint.js')), { parse } = require('../tools/parse.js');
+const { load } = require('../tools/files.js'), check = f => require('../tools/check.js').check(load(f, { tolerant: true })).filter(x => x.level !== 'note');
 const bad = [], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-'));
 
 // the example library: nothing to fix, in any map
@@ -42,6 +43,14 @@ for (const d of docs) {
     try { parse([...new Set(used)].filter(x => !known.has(x)).map(x => `role ${x} "${x}"\n`).join('') + body); } catch (e) { bad.push(`${d}: ${e.message.replace('flowform: ', '')} in the snippet that starts "${body.trim().split('\n')[0]}"`); }
   }
 }
+// the pages that lead people and agents to all this: no link into nowhere, and an example that is right
+const start = ['README.md', 'AGENTS.md', 'llms.txt', 'examples/README.md', ...fs.readdirSync(path.join(root, 'docs')).filter(f => f.endsWith('.md')).map(f => 'docs/' + f)];
+for (const f of start) for (const [, to] of fs.readFileSync(path.join(root, f), 'utf8').replace(/^(`{3,})[^\n]*\n[\s\S]*?^\1$/gm, '').matchAll(/\]\(([^)#\s]+)/g)) {
+  const own = to.replace(/^https:\/\/raw\.githubusercontent\.com\/orr-fieldspan\/flowform\/main\//, '/'), at = own.startsWith('/') ? path.join(root, own) : path.join(root, path.dirname(f), own);
+  if (!/^\w+:/.test(own) && !fs.existsSync(at)) bad.push(`${f} links to ${to}, which is not there`);
+}
+for (const [, body] of fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8').matchAll(/^```\n(title:[\s\S]*?)^```$/gm)) { const f = path.join(tmp, 'agents.flow'); fs.writeFileSync(f, body); for (const x of check(f)) bad.push(`AGENTS.md, its example: ${x.text}`); }
+
 // what the kit makes of a map: the reasons and notes it asks for, the count of what gets lost, and what stands below the picture
 const { read } = require(path.join(kit, 'read.js')), { dress } = require(path.join(kit, 'page.js')), { table } = require(path.join(kit, 'numbers.js')), { confirm } = require(path.join(kit, 'confirm.js'));
 const small = path.join(tmp, 'small.flow'), is = (what, ok) => { if (!ok) bad.push(`the kit: ${what}`); };

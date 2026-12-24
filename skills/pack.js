@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Keeps the skill self-contained, so that it works wherever only its own folder is copied.
-   node skills/pack.js                     copies the tools and the example maps into skills/flowform/scripts
+   node skills/pack.js                     copies the tools and the example maps into skills/flowform/scripts, and renews
+                                           what docs/any-chat.md and examples/README.md take from the tools and the library
    node skills/pack.js --check             fails if those copies are out of date (part of npm test)
    node skills/pack.js --zip out/x.zip     also makes the file to upload in the Claude app */
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -28,16 +29,29 @@ const lib = list.map(e => {
 });
 want['scripts/library.json'] = JSON.stringify(lib, null, 1) + '\n';
 
+// two pages for readers without the skill: the text to paste into any chat holds the example map of the skill and the sheet of the
+// language, and the list of examples holds one row for each entry of the library
+const doc = f => fs.readFileSync(path.join(root, f), 'utf8');
+const between = (f, text, from, to, body) => { const i = text.indexOf(from), j = text.indexOf(to, i + from.length); if (i < 0 || j < 0) throw new Error(`${f} has lost its line "${(i < 0 ? from : to).trim()}"`); return text.slice(0, i + from.length) + body.trim() + '\n' + text.slice(j); };
+const example = doc('skills/flowform/SKILL.md').match(/^```\n(title:[\s\S]*?)^```$/m)[1], chat = 'docs/any-chat.md', shelf = 'examples/README.md';
+const row = e => `| **${e.industry[0].toUpperCase()}${e.industry.slice(1).replace(', AI agents', '')}** | ${e.title} | ${e.summary} | ${['today', 'proposed', 'message', 'call', 'setup'].filter(k => e.files[k]).map(k => `[${{ today: 'today', proposed: 'proposal', message: 'message', call: 'call', setup: 'their files' }[k]}](${path.posix.normalize(`${e.name}/${e.files[k]}`)})`).join(' · ')} |`;
+const rows = ai => ['| Business | What goes through | What the map shows | Read |', '|---|---|---|---|', ...list.filter(e => /AI agents/.test(e.industry) === ai).sort((a, b) => a.industry.localeCompare(b.industry)).map(row)].join('\n');
+const pages = {
+  [chat]: between(chat, between(chat, doc(chat), '\n## A whole map\n', '\n## Rules\n', example), '\n## The language\n', '````', require('../tools/language.js').sheet()),
+  [shelf]: between(shelf, between(shelf, doc(shelf), '<!-- people -->\n', '<!-- /people -->', rows(false)), '<!-- agents -->\n', '<!-- /agents -->', rows(true)),
+};
+
 const same = f => { try { return fs.readFileSync(path.join(skill, f)).equals(Buffer.from(want[f])); } catch { return false; } };
 const toolDir = path.join(skill, 'scripts', 'tools'), extra = fs.existsSync(toolDir) ? walkDir(toolDir).map(f => 'scripts/tools/' + f).filter(f => !want[f]) : [];
-const stale = Object.keys(want).filter(f => !same(f)).concat(extra);
+const stale = Object.keys(want).filter(f => !same(f)).concat(extra), old = Object.keys(pages).filter(f => pages[f] !== doc(f));
 if (argv.includes('--check')) {
-  if (stale.length) { console.error(`The skill's copies are out of date: ${stale.join(', ')}\nRun: npm run pack`); process.exit(1); }
+  if (stale.length || old.length) { console.error(`Out of date: ${stale.map(f => 'skills/flowform/' + f).concat(old).join(', ')}\nRun: npm run pack`); process.exit(1); }
   console.log(`The skill holds the current tools and ${lib.length} example maps`);
 } else {
   for (const f of extra) fs.rmSync(path.join(skill, f));
   for (const f of stale) if (want[f]) { fs.mkdirSync(path.dirname(path.join(skill, f)), { recursive: true }); fs.writeFileSync(path.join(skill, f), want[f]); }
-  console.log(stale.length ? `Updated ${stale.length} file${stale.length > 1 ? 's' : ''} in skills/flowform/scripts` : 'Nothing to update');
+  for (const f of old) fs.writeFileSync(path.join(root, f), pages[f]);
+  console.log([stale.length && `Updated ${stale.length} file${stale.length > 1 ? 's' : ''} in skills/flowform/scripts`, ...old.map(f => `Renewed ${f}`)].filter(Boolean).join('\n') || 'Nothing to update');
 }
 
 const out = argv.includes('--zip') && argv[argv.indexOf('--zip') + 1];
