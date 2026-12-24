@@ -1,6 +1,6 @@
 # Invented example: a three-person bakery taking catering orders, today and with two improvements.
 # Shows the Improvement profile: approximate and sourced values, an absent step, defect severity, money edges.
-flowform: 0.0.1
+flowform: 0.0.2
 id: example.bakery.catering
 title: Take a catering order
 profiles: [improvement]

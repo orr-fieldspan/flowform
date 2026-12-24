@@ -1,0 +1,27 @@
+title: Pay a supplier bill
+state: as-is
+volume: Fictional bakery chain, 6 shops. ~400 bills a month
+unit: bill
+source: made-up example
+
+zone office "Our cloud"      kind: cloud
+zone bank   "The bank"       kind: vendor
+
+trigger bill    "Supplier bill"        at: 0,0  role: arrives by email
+role    books   "Bookkeeper"           at: 1,0  initials: B tint: #9a3412  holders: 1
+system  ledger  "Accounting system"    at: 1,1.3  icon: table tint: #0f766e  on: office
+gate    match   "Matches the order?"   at: 2,0
+role    manager "Shop manager"         at: 3,0.9  initials: M tint: #7c2d12  holders: 6  drill: ./query.flow
+external pay    "Bank portal"          at: 3,0  form: system  icon: laptop tint: #1f2937  on: bank  api: none
+end     paid    "Bill paid"            at: 4,0  status: done
+end     asked   "Paid after a check"   at: 4,0.9  status: done
+end     late    "Forgotten in a mailbox"  at: 3,1.8  status: dropped
+
+bill starts books
+books writes ledger    "types it in"      ct: 6m?
+books -> match         "compares"         ct: 4m?
+match -> pay           "yes"              p: 80%
+pay -> paid            "pays"             ct: 3m?
+match -> manager       "price or count differs"  p: 17%?
+manager -> asked       "paid by hand"     ct: 3m?
+match -> late          "no answer"        p: 3%?

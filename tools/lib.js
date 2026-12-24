@@ -111,6 +111,27 @@ const GL={
    `<path d="${bolt}" transform="translate(${2.5*s},${2.5*s*Q})" fill="#7a5600"/><path d="${bolt}" fill="${K.amber}"/><path d="${bolt}" fill="none" ${HAIR}/>`;
   return G(body,[x,y-24*s],r,30*s,[x-r,y-52*s,x+r,y+r*Q],o,s)}
 };
+// ---- 0.0.2 glyphs: seats, outsiders, knowledge, gates, end states ----
+const OUT='#64748b',INK='#3a3936';
+// recolour a glyph that is not ours: same shape, slate instead of the kind colour, on a dashed base
+const outside=(g,x,y,s)=>({...g,svg:`<ellipse cx="${x}" cy="${y}" rx="${34*s}" ry="${34*s*Q}" fill="var(--card)" stroke="${OUT}" stroke-width="1.6" stroke-dasharray="5 4"/>`+g.svg.split(K.person).join(OUT)});
+GL.role=(x,y,s=1,o,n=1)=>{const seat=`<ellipse cx="${x}" cy="${y+1}" rx="${27*s}" ry="${27*s*Q}" fill="${K.person}" fill-opacity=".14" stroke="${K.person}" stroke-opacity=".7" stroke-width="1.4"/>`;
+ if(n<2){const g=GL.person(x,y,s,o);return {...g,svg:seat+g.svg}}
+ const back=GL.person(x-13*s,y-7*s,s*.86),g=GL.person(x+5*s,y+1*s,s,o);return {...g,svg:seat+back.svg+g.svg,rx:g.rx+6*s,bb:[back.bb[0],Math.min(back.bb[1],g.bb[1]),g.bb[2],g.bb[3]]}};
+GL.external=(x,y,s=1,o,form,noapi)=>outside(form=='system'?GL.system(x,y,s,o,noapi):GL.person(x,y,s,o),x,y,s);
+GL.supervisor=(x,y,s=1,o)=>GL.agent(x,y,s,o||{icon:'check',tint:'#1e293b'});
+GL.knowledge=(x,y,s=1,o)=>{const a=25*s,h=9*s,b=a*Q;let body=shadow(x,y,36*s);[['#7c4a21',0],['#b7791f',2],['#8a5a2b',-2]].forEach(([c,dx],i)=>{body+=box(x+dx*s,y-i*(h+1.5*s),a,h,c)+`<path d="M${x+dx*s-a*.92},${y-i*(h+1.5*s)-h*.5+b*.08}L${x+dx*s},${y-i*(h+1.5*s)-h*.5+b}" stroke="#fff" stroke-opacity=".75" stroke-width="${2.4*s}"/>`});
+ const top=y-3*(h+1.5*s);return G(body,[x,y-15*s],a+3*s,b+15*s,[x-a,top-b,x+a,y+b],o||{icon:'doc',tint:'#7c4a21'},s)};
+// a gate is a standing diamond: the run takes exactly one way out
+GL.gate=(x,y,s=1,o)=>{const a=22*s,h=28*s,c=y-h-5*s,b=a*.3,f=(p,op)=>`<path d="M${p}Z" fill="#fff"/><path d="M${p}Z" fill="${INK}" fill-opacity="${op}"/>`;
+ const body=shadow(x,y,26*s)+f(`${x},${c-h}L${x-a},${c}L${x},${c+b}`,.06)+f(`${x},${c-h}L${x+a},${c}L${x},${c+b}`,.26)+f(`${x},${c+h}L${x-a},${c}L${x},${c+b}`,.16)+f(`${x},${c+h}L${x+a},${c}L${x},${c+b}`,.42)+
+  `<path d="M${x},${c-h}L${x+a},${c}L${x},${c+h}L${x-a},${c}ZM${x-a},${c}L${x},${c+b}L${x+a},${c}M${x},${c-h}V${c+h}" fill="none" ${HAIR}/>`;
+ return G(body,[x,c],a+3*s,h+3*s,[x-a,c-h,x+a,y+6*s],o,s)};
+const ENDS={done:{col:K.ok,d:'M-8 0l5.5 5.5L8 -6'},dropped:{col:K.risk,d:'M-6.5 -6.5l13 13M6.5 -6.5l-13 13'},aside:{col:'#78716c',d:'M-7 0h14M2 -5l5 5l-5 5'}};
+GL.end=(x,y,s=1,o,st)=>{const e=ENDS[st]||ENDS.done,r=26*s;
+ const body=shadow(x,y+3*s,40*s)+cyl(x,y,r,9*s,e.col,1)+`<ellipse cx="${x}" cy="${y-9*s}" rx="${r*.8}" ry="${r*.8*Q}" fill="#fff"/><path d="${e.d}" transform="translate(${x},${y-9*s}) scale(${1.05*s},${.8*s})" fill="none" stroke="${e.col}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+ return G(body,[x,y-6*s],r+2*s,r*Q+7*s,[x-r,y-9*s-r*Q,x+r,y+r*Q],null,s)};
+GL.step=(x,y,s=1)=>G(shadow(x,y,34*s)+box(x,y,22*s,20*s,'#cfccc4'),[x,y-10*s],24*s,24*s,[x-22*s,y-20*s-22*s*Q,x+22*s,y+22*s*Q],null,s);
 // ---- links between glyphs: ends sit on each glyph's silhouette, arrow at the target ----
 const edgePt=(g,tx,ty,gap)=>{const dx=tx-g.c[0],dy=ty-g.c[1],L=Math.hypot(dx/g.rx,dy/g.ry)||1;const px=g.c[0]+dx/L,py=g.c[1]+dy/L,l=Math.hypot(dx,dy)||1;return [px+dx/l*gap,py+dy/l*gap]};
 function link(A,B,o={}){const lift=o.lift??40;const lx_=o.liftx||0,mx0=(A.c[0]+B.c[0])/2-lx_,my0=(A.c[1]+B.c[1])/2-lift;

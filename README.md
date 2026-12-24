@@ -8,7 +8,7 @@ The same file is a shared language between everyone with a stake in a process: t
 
 ![A pull request's process diff: green added, red removed, amber changed](docs/img/diff.png)
 
-> Status: **v0.0.1**, the first public draft. Everything is at stability level *development*. Expect breaking changes before 0.1.0.
+> Status: **v0.0.2**, a public draft. Everything is at stability level *development*. Expect breaking changes before 0.1.0.
 
 ## What is in this repository
 
@@ -16,9 +16,9 @@ The same file is a shared language between everyone with a stake in a process: t
 |---|---|
 | [`SPEC.md`](SPEC.md) | The specification: model, profiles, conformance levels, extensions, versioning, mappings, governance |
 | [`schema/flowform.schema.json`](schema/flowform.schema.json) | JSON Schema 2020-12 for Flowform documents (YAML or JSON) |
-| [`tools/`](tools) | Zero-dependency renderer and diff for the `.flow` text form, plus a validator |
+| [`tools/`](tools) | Zero-dependency renderer, checker and diff for the `.flow` text form, plus a validator |
 | [`templates/pr-diff/`](templates/pr-diff) | Drop-in GitHub Action that comments a before/after process picture on every pull request |
-| [`examples/`](examples) | A customer-service returns agent, a bakery's catering orders (today and improved), and an AI dubbing pipeline |
+| [`examples/`](examples) | A customer-service returns agent, a bakery's catering orders (today and improved), a supplier bill process with a map inside a map, and an AI dubbing pipeline |
 | [`docs/`](docs) | The visual notation, a one-page overview of the spec, and the research behind it |
 
 ## Try it
@@ -26,9 +26,12 @@ The same file is a shared language between everyone with a stake in a process: t
 ```bash
 npm install                 # only needed for the validator
 npm run validate            # checks examples/*.yaml against the schema
+node tools/cli.js check examples/*/*.flow      # lost time, shares that miss 100%, dead ends
 node tools/cli.js render examples/dubbing/head.flow out.svg
 node tools/cli.js diff examples/dubbing/base.flow examples/dubbing/head.flow out/
+node tools/cli.js book examples/supplier-bills/today.flow page.html --with examples/supplier-bills/proposed.flow
 ```
+`book` makes one page to send to a client: today, the proposal, what changes, and a click into every step that has its own map.
 The renderer needs only Node 18+. `tools/shot.sh` turns the diff into PNGs with headless Chrome.
 
 ## Add the process diff to your own repository

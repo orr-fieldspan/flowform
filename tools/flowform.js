@@ -1,115 +1,276 @@
-// Flowform: parse .flow text, lay it out, render SVG, and diff two versions.
-const F=require('./lib.js');const {Q,K,E,GL,link,label,floor,plate,zone,actsAs,badge}=F;
-const KINDS=['person','agent','model','system','store','item','resource','queue','pool','trigger'];
-const VERBS={'->':'hand','hands':'hand','reads':'reads','writes':'writes','back':'rework','starts':'event','waits':'wait','runs':'runs'};
-function attrs(s){const o={};s=(s||'').trim();if(!s)return o;for(const part of s.split(/\s+(?=[\w-]+:(?:\s|$))/)){const m=part.match(/^([\w-]+):\s*(.*)$/);if(!m)throw new Error('flowform: cannot read "'+part+'"');o[m[1]]=m[2].replace(/^"|"$/g,'').trim()}return o}
-function parse(text){const g={zones:[],nodes:[],links:[],title:''};
- for(let raw of (text||'').split('\n')){const line=raw.replace(/\s+#(\s.*)?$/,'').replace(/^#.*$/,'').trim();if(!line)continue;
-  let m;
-  if((m=line.match(/^title:\s*(.+)$/))){g.title=m[1];continue}
-  if((m=line.match(/^zone\s+(\w+)\s+"([^"]+)"\s*(.*)$/))){g.zones.push({id:m[1],name:m[2],...attrs(m[3])});continue}
-  if((m=line.match(/^(\w+)\s+(\w+)\s+"([^"]+)"\s*(.*)$/))&&KINDS.includes(m[1])){g.nodes.push({id:m[2],kind:m[1],name:m[3],a:attrs(m[4])});continue}
-  if((m=line.match(/^(\w+)\s+(->|hands|reads|writes|back|starts|waits|runs)\s+(\w+)\s*(?:"([^"]*)")?\s*(.*)$/))){g.links.push({from:m[1],type:VERBS[m[2]],to:m[3],label:m[4]||'',a:attrs(m[5]||'')});continue}
-  throw new Error('flowform: cannot read line: '+raw)}
- const ids=new Set(g.nodes.map(n=>n.id));for(const l of g.links)for(const k of [l.from,l.to,l.a.via])if(k&&!ids.has(k))throw new Error(`flowform: link names unknown actor "${k}"`);
- return g}
-// ---- layout: work flows left to right and wraps into rows; stores sit under whoever uses them ----
-function layout(g,opt={}){const hub=g.links.find(l=>l.type=='runs')?.from;if(hub)return ring(g,hub,opt);const per=opt.perRow||5,DX=250,DY=200;
- const sat=new Set(g.nodes.filter(n=>['store','resource','pool'].includes(n.kind)&&g.links.every(l=>(l.from!=n.id&&l.to!=n.id)||l.type=='reads'||l.type=='writes')).map(n=>n.id));
- const core=g.nodes.map(n=>n.id).filter(i=>!sat.has(i));const E2=[];
- for(const l of g.links){if(l.type=='rework'||sat.has(l.from)||sat.has(l.to))continue;const e=l.type=='reads'?[l.to,l.from]:[l.from,l.to];if(e[0]!==e[1])E2.push(e)}
- const st={},keep=[];const visit=u=>{st[u]=1;for(const [a,b] of E2.filter(e=>e[0]==u)){if(st[b]==1)continue;keep.push([a,b]);if(!st[b])visit(b)}st[u]=2};
- core.filter(i=>!E2.some(e=>e[1]==i)).concat(core).forEach(i=>{if(!st[i])visit(i)});
- const inn={};core.forEach(i=>inn[i]=[]);keep.forEach(([a,b])=>inn[b].includes(a)||inn[b].push(a));
- const rank={};const R=i=>rank[i]??(rank[i]=inn[i].length?Math.max(...inn[i].map(R))+1:0);
- // time order wins: rank = first appearance in the ordered hand-offs (file order); the rest fall back to flow depth
- const seq=opt.seq?opt.seq.filter(k=>!sat.has(k)&&g.nodes.some(n=>n.id==k)):[];if(!opt.seq)for(const l of g.links)if(['hand','event','wait'].includes(l.type))for(const k of [l.from,l.to])if(!sat.has(k)&&!seq.includes(k))seq.push(k);
- seq.forEach((k,i)=>rank[k]=i);core.forEach(i=>{if(rank[i]==null){const nb=g.links.filter(l=>l.from==i||l.to==i).map(l=>l.from==i?l.to:l.from).filter(k=>rank[k]!=null);rank[i]=nb.length?Math.max(...nb.map(k=>rank[k])):0}});
- const cols=[];core.forEach(i=>{(cols[rank[i]]=cols[rank[i]]||[]).push(i)});for(let r=0;r<cols.length;r++)cols[r]=cols[r]||[];
- const satOf={};for(const id of sat){const l=g.links.find(l=>(l.from==id||l.to==id)&&!sat.has(l.from==id?l.to:l.from));const host=l?(l.from==id?l.to:l.from):core[0];(satOf[host]=satOf[host]||[]).push(id)}
- const rows=Math.ceil(cols.length/per),P={};let y0=150;
- for(let r=0;r<rows;r++){const cs=cols.slice(r*per,(r+1)*per),h=Math.max(...cs.map(c=>c.length));const hasSat=cs.some(c=>c.some(i=>satOf[i]));
-  cs.forEach((c,k)=>c.forEach((id,m)=>{const kk=r%2?per-1-k:k,x=150+kk*DX,y=y0+m*DY+kk*14;P[id]=[x,y];(satOf[id]||[]).forEach((sid,q)=>{P[sid]=[x+(kk==per-1?-110:110)+(q%2?70:0),y+DY*.62+Math.floor(q/2)*90]})}));
-  y0+=h*DY+(hasSat?DY*.8:0)+40}
- const xs=Object.values(P).map(p=>p[0]),ys=Object.values(P).map(p=>p[1]);const top=Math.min(...ys)-150;for(const k in P)P[k][1]-=top;return {P,W:Math.max(...xs)+170,H:Math.max(...ys)-top+130}}
-// ---- time: "~5h", "40m", "1h10m", "2d" -> minutes ----
-const mins=t=>{if(!t)return 0;let m=0,r=/(\d+(?:\.\d+)?)\s*(d|h|m|s)/g,x;while((x=r.exec(t)))m+=+x[1]*({d:1440,h:60,m:1,s:1/60})[x[2]];return m};
-const fmt=m=>{m=Math.round(m);if(m<60)return m+'m';const h=Math.floor(m/60),r=m%60;return h>=48?`${(h/24).toFixed(1).replace(/\.0$/,'')}d`:h+'h'+(r?` ${r}m`:'')};
-// the ordered run: file order of hand-offs, triggers and waits; each visit = wait before + work by the receiver
-function run(g){const by=Object.fromEntries(g.nodes.map(n=>[n.id,n]));const hub=g.links.find(l=>l.type=='runs')?.from,ran=new Set(g.links.filter(l=>l.type=='runs').map(l=>l.to));const seq=hub?g.links.filter(l=>l.type=='runs'||(['hand','event','wait'].includes(l.type)&&!ran.has(l.to)&&l.from!==hub)):g.links.filter(l=>['hand','event','wait'].includes(l.type));const v=[];
- if(seq.length){const f=by[seq[0].from];if(f.kind!=='trigger')v.push({id:f.id,name:f.name,kind:f.kind,wait:0,ct:mins(f.a.ct)})}
- seq.forEach((l,i)=>{const n=by[l.to];v.push({id:n.id,name:n.name,kind:n.kind,wait:mins(l.a.wait),ct:mins(l.a.ct||n.a.ct),num:i+1,key:`${l.from}|${l.type}|${l.to}`})});
- const rw=g.links.filter(l=>l.type=='rework'&&l.a.rework);return {v,total:v.reduce((s,x)=>s+x.wait+x.ct,0),work:v.reduce((s,x)=>s+x.ct,0),rw}}
-const KC={person:K.person,agent:'#3d4cf0',model:K.model,system:K.system,store:K.store,trigger:'#a8a29e',item:'#a8a29e',queue:'#a8a29e',pool:'#a8a29e',resource:'#a8a29e'};
-function ribbon(R,x,y,w,title,scaleMax,hl,noNum){const tot=scaleMax||R.total||1,k=w/tot;let s=`<text x="${x}" y="${y-12}" font-size="14" font-weight="800" fill="var(--ink)">${title}</text><text x="${x+w}" y="${y-12}" text-anchor="end" font-size="14" font-weight="800" fill="var(--ink)">${fmt(R.total)} end to end<tspan font-weight="500" fill="var(--mute)">  ·  ${fmt(R.work)} working, ${fmt(R.total-R.work)} waiting</tspan></text>`;
- s+=`<rect x="${x}" y="${y}" width="${w}" height="34" rx="6" fill="var(--floor)"/>`;let cx=x;const pid='h'+Math.random().toString(36).slice(2,8);s+=`<defs><pattern id="${pid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--floor)"/><path d="M0,0V6" stroke="#a8a29e" stroke-width="2"/></pattern></defs>`;
- for(const v of R.v){if(v.wait){const ww=v.wait*k;s+=`<rect x="${cx}" y="${y+6}" width="${ww}" height="22" fill="url(#${pid})" rx="3"/>`+(ww>70?`<text x="${cx+ww/2}" y="${y+21}" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--mute)" paint-order="stroke" stroke="var(--floor)" stroke-width="4">waiting ${fmt(v.wait)}</text>`:'');cx+=ww}
-  if(v.ct){const ww=Math.max(2,v.ct*k),c=KC[v.kind]||'#888',h=hl&&hl[v.key];s+=`<rect x="${cx}" y="${y}" width="${ww}" height="34" rx="4" fill="${c}" opacity=".9"${h?` stroke="${h}" stroke-width="3"`:''}/>`;
-   const lab=`${v.num&&!noNum?v.num+' ':''}${v.name} · ${fmt(v.ct)}`;if(ww>lab.length*6.6+10)s+=`<text x="${cx+6}" y="${y+21.5}" font-size="11.5" font-weight="700" fill="#fff">${lab}</text>`;else if(ww>16&&v.num&&!noNum)s+=`<text x="${cx+ww/2}" y="${y+21.5}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fff">${v.num}</text>`;cx+=ww}}
- if(R.rw.length)s+=`<text x="${x}" y="${y+54}" font-size="12" font-weight="700" fill="var(--rework)">+ rework not shown: ${R.rw.map(l=>`${l.a.rework} sent back`).join(', ')}</text>`;
- return s}
-// ---- orchestrated: the conductor in the middle, every step on an iso ring around it, clockwise in time order ----
-function ring(g,hub,opt){const sat=new Set(g.nodes.filter(n=>['store','resource','pool'].includes(n.kind)&&g.links.every(l=>(l.from!=n.id&&l.to!=n.id)||l.type=='reads'||l.type=='writes')).map(n=>n.id));
- let seq=opt.seq||order(g);seq=seq.filter(k=>k!==hub&&!sat.has(k)&&g.nodes.some(n=>n.id==k));g.nodes.forEach(n=>{if(n.id!==hub&&!sat.has(n.id)&&!seq.includes(n.id))seq.push(n.id)});
- const n=seq.length,R=Math.max(380,n*50),rx=R,ry=R*.58,cx=rx+230,cy=ry+200,P={[hub]:[cx,cy+10]};
- seq.forEach((id,i)=>{const t=-Math.PI*.62+2*Math.PI*i/n;P[id]=[cx+rx*Math.cos(t),cy+ry*Math.sin(t)]});
- const used={};for(const id of sat){const l=g.links.find(l=>(l.from==id||l.to==id)&&!sat.has(l.from==id?l.to:l.from));const h=l?(l.from==id?l.to:l.from):hub;const [hx,hy]=P[h];const k=used[h]=(used[h]||0)+1;
-  const dx=hx-cx,dy=(hy-cy)/.58,L=Math.hypot(dx,dy)||1;P[id]=h==hub?[cx+150*k,cy+60]:(()=>{const d=170+110*Math.abs(dy/L);return [hx+dx/L*d+(k-1)*70,hy+dy/L*d*.58+(k-1)*20]})()}
- const xs=Object.values(P).map(p=>p[0]),ys=Object.values(P).map(p=>p[1]),x0=Math.min(...xs)-170,y0=Math.min(...ys)-150;for(const k in P){P[k]=[P[k][0]-x0,P[k][1]-y0]}
- return {P,W:Math.round(Math.max(...xs)-x0+180),H:Math.round(Math.max(...ys)-y0+130),hub,c:[cx-x0,cy+10-y0]}}
-// ---- render ----
-const ST={added:'#16a34a',removed:'#dc2626',changed:'#d97706'};
-function glyph(n,x,y){const a=n.a,o=(a.icon||a.image||a.initials)?{icon:a.icon,image:a.image,text:a.initials,tint:a.tint||'#444',fg:a.fg}:null;
- const s=+(a.scale||1);switch(n.kind){case 'system':return GL.system(x,y,s,o,a.api=='none');case 'resource':return GL.resource(x,y,s,o,+(a.load||2),+(a.capacity||4));default:return GL[n.kind](x,y,s,o)}}
-const LT={runs:{col:'var(--agent)',w:1.6,op:.55,head:'open',dots:1,dur:1.8},reads:{col:'var(--agent)',head:'open',w:1.3,op:.6,tap:1,dots:3},writes:{col:'var(--agent)',w:2.6,op:.95,dots:2},hand:{col:E,w:3,dots:2,op:.85},
- rework:{col:'var(--rework)',w:2.2,dots:2,dur:3,op:.9},event:{col:E,w:1.6,dots:1,dash:'5 4',op:.7},wait:{col:K.thing,w:2,dots:0,dash:'0.1 6',op:.95},bridge:{col:K.person,w:2.2,dots:2}};
-const actorCol=n=>n?.kind=='agent'?'var(--agent)':n?.kind=='person'?K.person:n?.kind=='system'?K.system:null;
-function chip(x,y,t,col,sub){const w=sub?Math.max(30,sub.length*6.6+34):26;return `<g transform="translate(${x},${y})"><rect x="-13" y="-13" width="${w}" height="26" rx="13" fill="${col}"/><text x="0" y="5" text-anchor="middle" font-size="17" font-weight="800" fill="#fff">${t}</text>${sub?`<text x="10" y="4.5" font-size="11.5" font-weight="700" fill="#fff">${sub}</text>`:''}</g>`}
-function render(g,opt={}){const L=opt.layout||layout(g),P=L.P,S=opt.status||{},byId=Object.fromEntries(g.nodes.map(n=>[n.id,n]));
- let zones='',plates='',nodes='',links='',labels='',marks='';
- const zc={cloud:'#0284c7',local:'#78716c'},zi={cloud:'cloud',local:'laptop'};
- for(const n of g.nodes){const z=g.zones.find(z=>z.id==n.a.on);if(!z||!P[n.id])continue;const [x,y]=P[n.id],c=zc[z.kind]||zc.local,r=58;
-  zones+=`<path d="M${x},${y-r*Q}L${x+r},${y}L${x},${y+r*Q}L${x-r},${y}Z" fill="${c}" fill-opacity=".09" stroke="${c}" stroke-opacity=".5" stroke-width="1.3"/>`+
-   `<g transform="translate(${x-r-2},${y-9})"><circle cx="9" cy="9" r="10" fill="${c}"/><path d="${F.IC[zi[z.kind]||'laptop']}" transform="translate(3.6,3.6) scale(.68)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`}
- if(L.hub){const [hx,hy]=P[L.hub];const c='#3d4cf0';let t='';for(let i=0;i<24;i++){const a=i*Math.PI/12,r1=70,r2=i%2?78:84;t+=`M${hx+r1*Math.cos(a)},${hy+r1*Q*Math.sin(a)}L${hx+r2*Math.cos(a)},${hy+r2*Q*Math.sin(a)}`}
-  plates+=`<ellipse cx="${hx}" cy="${hy}" rx="96" ry="${96*Q}" fill="${c}" opacity=".08"/><ellipse cx="${hx}" cy="${hy}" rx="66" ry="${66*Q}" fill="${c}" fill-opacity=".1" stroke="${c}" stroke-opacity=".5"/><path d="${t}" stroke="${c}" stroke-opacity=".45" stroke-width="1.4"/>`}
- const G={};for(const n of g.nodes){const [x,y]=P[n.id];const st=S['n:'+n.id];
-  if(n.a.step)plates+=plate(n.a.step,x,y,1.1);
-  if(st=='added')plates+=`<ellipse cx="${x}" cy="${y}" rx="64" ry="${64*Q}" fill="${ST.added}" opacity=".16"/><ellipse cx="${x}" cy="${y}" rx="64" ry="${64*Q}" fill="none" stroke="${ST.added}" stroke-width="2"/>`;
-  if(st=='removed')plates+=`<ellipse cx="${x}" cy="${y}" rx="64" ry="${64*Q}" fill="none" stroke="${ST.removed}" stroke-width="2" stroke-dasharray="6 5"/>`;
-  if(st=='changed')plates+=`<ellipse cx="${x}" cy="${y}" rx="64" ry="${64*Q}" fill="${ST.changed}" opacity=".12"/><ellipse cx="${x}" cy="${y}" rx="64" ry="${64*Q}" fill="none" stroke="${ST.changed}" stroke-width="2"/>`;
-  const gl=glyph(n,x,y);G[n.id]=gl;nodes+=st=='removed'?`<g opacity=".3" style="filter:grayscale(1)">${gl.svg}</g>`:gl.svg;
-  const sub=n.a.role||({person:'Person',agent:'AI agent',model:'AI model',system:'Software',store:'Data store',item:'Work item',resource:'Resource',queue:'Queue',pool:'Pool',trigger:'Trigger'})[n.kind];
-  labels+=label(x,y+46,n.name,(n.id==L.hub?'orchestrator · ':'')+sub+(n.a.ct?` · ${n.a.ct}`:''),n.kind=='agent'?'var(--agent)':null);if(n.a.as)labels+=actsAs(x,y+74,g.nodes.some(p=>p.kind=='person'&&p.id==n.a.as)?'human':'service','as '+n.a.as);
-  if(st)marks+=chip(x+40,y+22,st=='added'?'+':st=='removed'?'−':'~',ST[st],st=='changed'?S['d:'+n.id]:'')}
- const LS=[...g.links.filter(l=>l.type=='runs'),...g.links.filter(l=>l.type!=='runs')];for(const l of LS){const st=S[`l:${l.from}|${l.type}|${l.to}`];const A=G[l.from],B=G[l.to];
-  const base={...(l.a.via?LT.bridge:LT[l.type])},c=actorCol(byId[l.type=='reads'?l.from:l.from]);if((l.type=='reads'||l.type=='writes')&&c)base.col=c;
-  if(st=='added')Object.assign(base,{col:ST.added,op:1,w:Math.max(base.w,2.6)});if(st=='removed')Object.assign(base,{col:ST.removed,op:.5,dash:'6 5',dots:0});if(st=='changed')Object.assign(base,{col:ST.changed,op:1});
-  const lab=(l.label||'')+(l.a.rework?` · ${l.a.rework}`:'')+(l.a.wait?` · waits ${l.a.wait}`:'');
-  let liftx=0,olx=null,oly=0;let lift=l.type=='rework'?-60:(A.c[0]>B.c[0]?-36:36);if(L.hub){if(l.type=='runs'||l.type!=='rework'&&(l.from==L.hub||l.to==L.hub))lift=0;else if(l.from!==L.hub&&l.to!==L.hub){const mx_=(A.c[0]+B.c[0])/2-L.c[0],my_=((A.c[1]+B.c[1])/2-L.c[1])/.58,ln=Math.hypot(mx_,my_)||1,m=l.type=='rework'?90:55;lift=-my_/ln*m*.58;liftx=-mx_/ln*m;olx=mx_/ln*34;oly=my_/ln*20+4}}
-  if(l.a.via&&G[l.a.via]){const V=G[l.a.via];links+=link(A,V,{...base,lift:24})+link(V,B,{...base,lift:24,label:lab})}
-  else links+=link(A,B,{...base,lift,liftx,label:lab,ly:olx!=null?oly:lift<0?22:-10,lx:olx,num:st=='removed'?undefined:(opt.order||{})[`${l.from}|${l.type}|${l.to}`]})}
- const W=opt.width||L.W,rb=opt.ribbons||[],RH=rb.length?rb.length*96+30:0,H=L.H+RH;let rib='';
- const mx=Math.max(...rb.map(r=>r.R.total),1);rb.forEach((r,i)=>{rib+=ribbon(r.R,40,L.H+40+i*96,W-80,r.title,mx,r.hl,r.noNum)});
- if(rb.length)rib=`<rect x="0" y="${L.H}" width="${W}" height="${RH}" fill="var(--card)"/><path d="M40,${L.H}H${W-40}" stroke="var(--line)"/>`+rib;
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Hanken Grotesk,system-ui,sans-serif">${STYLE}${F.DEFS}<rect width="${W}" height="${H}" fill="var(--card)"/>${floor(W,H)}${zones}${plates}${nodes}${links}${labels}${marks}${rib}</svg>`}
-const STYLE=`<style>svg{--card:#fff;--ink:#151514;--mute:#6f6d67;--line:#e3e2dd;--floor:#efeee9;--grid:#efeee9;--edge:#1a1a19;--agent:#3d4cf0;--risk:#e5482d;--rework:#d61f69;--paper:#fbfaf7}text{font-family:"Hanken Grotesk",system-ui,sans-serif}</style>`;
+// Flowform renderer: a parsed map -> SVG (title, zones, nodes, routed links, legend, time per path), and the diff of two maps.
+const F = require('./lib.js'), { Q, K, GL, IC, actsAs, badge, floor } = F;
+const { parse, linkKey, FLOW, DATA } = require('./parse.js');
+const { run, fmt, mins, pct, share, guess } = require('./time.js');
+const { layout: place, drawn, hubOf } = require('./layout.js');
+const { routeAll, placeTags } = require('./route.js');
+
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const INK = 'var(--ink)', MUTE = 'var(--mute)', CARD = 'var(--card)', BLUE = '#3d4cf0', DATACOL = '#a16207', OUT = '#64748b';
+// ---- text ----
+const tw = (t, fs, bold) => [...String(t)].reduce((s, c) => s + (/[ilj.,:;'|!()\[\] ]/.test(c) ? .3 : /[mwMW@%]/.test(c) ? .9 : /[A-Z0-9]/.test(c) ? .64 : .53), 0) * fs * (bold ? 1.05 : 1);
+function wrap(t, fs, max, bold) {
+  const out = []; let cur = '';
+  for (const w of String(t).split(/\s+/)) { const n = cur ? cur + ' ' + w : w; if (cur && tw(n, fs, bold) > max) { out.push(cur); cur = w; } else cur = n; }
+  if (cur) out.push(cur);
+  return out;
+}
+const text = (x, y, t, fs, o = {}) => `<text x="${x}" y="${y}" font-size="${fs}" font-weight="${o.w || 500}" fill="${o.c || INK}"${o.a ? ` text-anchor="${o.a}"` : ''}${o.halo ? ` paint-order="stroke" stroke="${CARD}" stroke-width="4" stroke-linejoin="round"` : ''}>${esc(t)}</text>`;
+const pillW = t => tw(t, 11, 1) + 18;
+const pill = (x, y, t, bg, fg = '#fff', line) => `<g transform="translate(${x},${y})"><rect width="${pillW(t)}" height="19" rx="9.5" fill="${bg}"${line ? ` stroke="${line}" stroke-width="1.3"` : ''}/>${text(pillW(t) / 2, 13.4, t, 11, { w: 700, c: fg, a: 'middle' })}</g>`;
+
+// ---- the grammar: one look per meaning ----
+const LINE = {
+  hand: { name: 'hands work on', col: 'var(--edge)', w: 2.8, head: 'full', dots: 2 },
+  event: { name: 'starts', col: 'var(--edge)', w: 1.7, head: 'full', dash: '6 5', dots: 1 },
+  wait: { name: 'waits on', col: '#a8a29e', w: 2, head: 'open', dash: '0.1 6', dots: 0 },
+  control: { name: 'asks, assigns or runs', col: BLUE, w: 1.8, head: 'open', dots: 1 },
+  escalate: { name: 'escalates', col: '#c2410c', w: 2.6, head: 'full', dots: 2 },
+  money: { name: 'pays', col: '#15803d', w: 2.6, head: 'full', dots: 2 },
+  checks: { name: 'checks', col: '#1e293b', w: 1.6, head: 'open', dash: '2 4', dots: 0 },
+  reads: { name: 'reads data', col: DATACOL, w: 1.5, head: 'open', dots: 1, data: 1 },
+  writes: { name: 'writes data', col: DATACOL, w: 2.8, head: 'full', dots: 1, data: 1 },
+  rework: { name: 'sent back, done again', col: 'var(--rework)', w: 2.2, head: 'full', dots: 1 },
+};
+const look = t => (['runs', 'calls', 'assigns', 'asks'].includes(t) ? 'control' : t);
+const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v);
+const REVIEW = { rule: ['Auto check', '#0f766e'], model: ['AI check', BLUE], human: ['Human sign-off', '#b45309'] };
+const KIND = { person: 'Person', role: 'Role', agent: 'AI agent', model: 'AI model', supervisor: 'Supervisor', system: 'Software', store: 'Data store', knowledge: 'Knowledge', external: 'Outside party', item: 'Work item', resource: 'Resource', queue: 'Queue', pool: 'Pool', trigger: 'Trigger', step: 'Step', gate: 'Split: one way out', end: 'End' };
+const ENDNAME = { done: 'Done', dropped: 'Dropped', aside: 'Ends elsewhere' };
+const KCOL = { person: K.person, role: K.person, agent: BLUE, supervisor: BLUE, model: K.model, system: '#78766f', store: K.store, knowledge: '#8a5a2b', external: OUT };
+const ST = { added: '#16a34a', removed: '#dc2626', changed: '#d97706' };
+const ZONE = { cloud: ['#0284c7', 'cloud'], local: ['#78716c', 'laptop'], vendor: ['#b45309', 'user', 1], customer: ['#b45309', 'user', 1] };
+
+const brand = a => (a.icon || a.image || a.initials ? { icon: a.icon, image: a.image, text: a.initials, tint: a.tint || '#444', fg: a.fg } : null);
+function glyph(n, x, y, by) {
+  const p = n.kind === 'step' && n.a.by ? by[n.a.by] : n, a = p.a, s = +(n.a.scale || 1), o = brand(a);
+  switch (p.kind) {
+    case 'system': return GL.system(x, y, s, o, a.api === 'none');
+    case 'external': return GL.external(x, y, s, o, a.form, a.api === 'none');
+    case 'role': return GL.role(x, y, s, o, +(a.holders || 1));
+    case 'resource': return GL.resource(x, y, s, o, +(a.load || 2), +(a.capacity || 4));
+    case 'end': return GL.end(x, y, s, o, a.status);
+    default: return GL[p.kind](x, y, s, o);
+  }
+}
+// caption under a node: name, who does it, what it is, times, pills
+function caption(n, by, opt) {
+  const a = n.a, L = [], P = [], p = a.by && by[a.by], c = opt.children && opt.children[a.drill];
+  wrap(n.name, 14.5, 178, 1).forEach(t => L.push([t, 14.5, { w: 750 }]));
+  const small = (t, o = {}) => wrap(t, 12.2, 182).forEach(x => L.push([x, 12.2, { c: MUTE, ...o }]));
+  if (p) small(p.name + (a.channel ? `, by ${a.channel}` : ''), { c: { person: '#b93a1c', role: '#b93a1c', agent: BLUE, model: '#0f766e', external: OUT }[p.kind] || '#57534e', w: 700 });
+  const kind = n.kind === 'end' ? (a.status && a.status !== 'done' ? ENDNAME[a.status] : '') : ['step', 'gate', 'trigger'].includes(n.kind) ? '' : KIND[n.kind] + (n.kind === 'external' && a.form === 'system' ? "'s system" : '');
+  const lead = [n.id === opt.hub ? 'Conductor' : '', kind].filter(Boolean).join(' · ');
+  small([lead, a.role].filter(Boolean).join(': ') || '');
+  const time = [a.wait && `waits ${show(a.wait)}`, a.ct ? `${show(a.ct)} work` : c && c.expected.work && `${fmt(c.expected.work)}${c.guessed ? ' est.' : ''} work inside`, c && c.expected.wait && `${fmt(c.expected.wait)}${c.guessed ? ' est.' : ''} waiting inside`].filter(Boolean).join(' · ');
+  if (time) small(time, { c: INK, w: 700 });
+  if (a.limits) small('Limits: ' + a.limits, { c: '#b45309', w: 600 });
+  if (opt.detail) small('changed: ' + opt.detail, { c: ST.changed, w: 700 });
+  const rv = a.review || { check: 'rule', judge: 'human' }[a.step];
+  if (rv && REVIEW[rv]) P.push(REVIEW[rv]);
+  if (a.api === 'none') P.push(['No API', '#fff', '#b91c1c', '#b91c1c']);
+  if (a.mode === 'deterministic') P.push(['Scripted, no AI', '#fff', '#57534e', '#a8a29e']);
+  if (opt.security && a.as) P.push(['acts as ' + a.as, '#334155']);
+  const lines = L.filter(l => l[0]), pw = P.reduce((s, q) => s + pillW(q[0]) + 5, -5);
+  const stack = pw > 200 ? P.length : P.length ? 1 : 0;
+  const h = lines.reduce((s, l) => s + (l[1] > 13 ? 17.5 : 15.5), 0) + stack * 23;
+  const w = Math.max(...lines.map(l => tw(l[0], l[1], (l[2].w || 0) > 600)), stack > 1 ? Math.max(...P.map(q => pillW(q[0]))) : P.length ? pw : 0);
+  return { h, w, draw(x, y) {
+    let s = '', yy = y;
+    for (const [t, fs, o] of lines) { yy += fs > 13 ? 17.5 : 15.5; s += text(x, yy - 4, t, fs, { a: 'middle', halo: 1, ...o }); }
+    if (stack === 1) { let px = x - pw / 2; for (const q of P) { s += pill(px, yy + 3, q[0], q[1], q[2], q[3]); px += pillW(q[0]) + 5; } }
+    else P.forEach((q, i) => { s += pill(x - pillW(q[0]) / 2, yy + 3 + i * 23, q[0], q[1], q[2], q[3]); });
+    return s;
+  } };
+}
+const layout = (g, opt = {}) => { const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), hub = opt.hub === undefined ? hubOf(g) : opt.hub; return place(g, { ...opt, hub, textHeight: n => caption(n, by, { ...opt, hub, detail: opt.status && opt.status['d:' + n.id] }).h }); };
+
+// words that travel with a link
+function linkText(l) {
+  const p = l.a.p ? (share(l.a.p) == null ? 'share unknown' : show(l.a.p)) : '';
+  const head = [l.label, l.a.channel && `by ${l.a.channel}`].filter(Boolean).join(', ');
+  const again = l.a.rework && !String(l.label).includes(l.a.rework) ? `${show(l.a.rework)} redone` : '';
+  const meta = [p, l.a.wait && `waits ${show(l.a.wait)}`, l.a.ct && `${show(l.a.ct)} work`, again, l.a.review && REVIEW[l.a.review] && REVIEW[l.a.review][0].toLowerCase()].filter(Boolean).join(' · ');
+  return [...wrap(head, 12, 122, 1).map(t => [t, 12, 700]), ...wrap(meta, 11.5, 122, 1).map(t => [t, 11.5, 600])].filter(x => x[0]);
+}
+
+function render(g, opt = {}) {
+  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), S = opt.status || {}, L = opt.layout || layout(g, opt), P = L.P, nodes = drawn(g).filter(n => P[n.id]);
+  const order = opt.order || {}, W = Math.max(L.W, 1120), dx = (W - L.W) / 2, top = 84, H = L.H, box = {}, art = {};
+  // ---- nodes ----
+  for (const n of nodes) {
+    const x = P[n.id][0] + dx, y = P[n.id][1] + top, gl = glyph(n, x, y, by), cap = caption(n, by, { ...opt, hub: L.hub, detail: S['d:' + n.id] });
+    const base = n.kind === 'trigger' || n.kind === 'end' ? 24 : 32, b = gl.bb;
+    art[n.id] = { x, y, gl, cap };
+    box[n.id] = { cx: x, glyph: [Math.min(b[0], x - 28) - 3, b[1] - 6, Math.max(b[2] + 9, x + 28), y + base], text: [x - cap.w / 2 - 3, y + base, x + cap.w / 2 + 3, y + base + cap.h + 4] };
+  }
+  // ---- zones: a named panel round neighbours that run in the same place ----
+  let zones = ''; const zoneTags = [];
+  for (const z of g.zones) {
+    const mem = nodes.filter(n => ((n.a.by && by[n.a.by].a.on) || n.a.on) === z.id), rect = ids => ids.reduce((r, i) => { const { glyph: a, text: t } = box[i]; return [Math.min(r[0], a[0], t[0]), Math.min(r[1], a[1]), Math.max(r[2], a[2], t[2]), Math.max(r[3], t[3])]; }, [1e9, 1e9, -1e9, -1e9]);
+    let groups = mem.map(n => [n.id]);
+    for (let go = true; go; ) {
+      go = false;
+      outer: for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
+        const both = [...groups[i], ...groups[j]], r = rect(both);
+        if (nodes.some(n => !both.includes(n.id) && [box[n.id].glyph, box[n.id].text].some(b => b[0] < r[2] + 8 && b[2] > r[0] - 8 && b[1] < r[3] + 6 && b[3] > r[1] - 26))) continue;
+        groups[i] = both; groups.splice(j, 1); go = true; break outer;
+      }
+    }
+    const [c, ic, ext] = ZONE[z.kind] || ZONE.local;
+    for (const m of groups) {
+      const r = rect(m), x = r[0] - 9, y = r[1] - 25, w = tw(z.name, 11.5, 1) + 34;
+      zones += `<rect x="${x}" y="${y}" width="${Math.max(r[2] - r[0] + 18, w + 8)}" height="${r[3] - y + 7}" rx="14" fill="${c}" fill-opacity="${ext ? .07 : .06}" stroke="${c}" stroke-opacity=".65" stroke-width="1.4"${ext ? ' stroke-dasharray="7 5"' : ''}/>` +
+        `<g transform="translate(${x},${y - 10})"><rect width="${w}" height="21" rx="10.5" fill="${c}"/><path d="${IC[ic]}" transform="translate(8,4.2) scale(.78)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${text(26, 14.6, z.name, 11.5, { w: 700, c: '#fff' })}</g>`;
+      zoneTags.push([x, y - 10, x + w, y + 11]);
+    }
+  }
+  // ---- links: data flows the way the arrow points, so a read runs from the store to its reader ----
+  const links = [];
+  for (const l of g.links) {
+    if (!box[l.from] || !box[l.to]) continue;
+    const ends = l.type === 'reads' ? [l.to, l.from] : [l.from, l.to], b = { l, look: LINE[look(l.type)], data: DATA.includes(l.type) };
+    if (l.a.via) links.push({ ...b, from: ends[0], to: l.a.via }, { ...b, from: l.a.via, to: ends[1], quiet: 1 }); else links.push({ ...b, from: ends[0], to: ends[1] });
+  }
+  const frame = [14, top - 8, W - 14, top + H - 8], routes = routeAll(links, box, frame, zoneTags);
+  const tags = links.map((k, i) => { const T = k.quiet ? [] : linkText(k.l), num = k.quiet ? '' : S['l:' + linkKey(k.l)] === 'removed' ? '' : order[linkKey(k.l)] || ''; return { i, T, num, w: T.length ? Math.max(...T.map(t => tw(t[0], t[1], 1))) + 8 : 0, h: T.length * 14.5 + 3 }; }).filter(t => t.T.length || t.num);
+  const spots = placeTags(tags, routes, [...Object.values(box).flatMap(b => [b.glyph, b.text]), ...zoneTags], frame);
+  let lines = '', words = '';
+  links.forEach((k, i) => {
+    const st = S['l:' + linkKey(k.l)], v = { ...k.look, ...(st ? { col: ST[st], ...(st === 'removed' ? { dash: '6 5', dots: 0 } : {}) } : {}) }, q = routes[i], id = `r${opt.uid || ''}${i}`, n = q.pts.length, e = q.pts[n - 1];
+    const back = q.pts[Math.max(0, n - 4)], ang = Math.atan2(e[1] - back[1], e[0] - back[0]) * 180 / Math.PI, z = 6 + v.w * 1.7;
+    lines += `<g${st === 'removed' ? ' opacity=".6"' : ''}><path id="${id}" d="${q.d}" fill="none" stroke="${CARD}" stroke-width="${v.w + 5}" stroke-opacity=".85"/><path d="${q.d}" fill="none" stroke="${v.col}" stroke-width="${v.w}" stroke-linecap="round"${v.dash ? ` stroke-dasharray="${v.dash}"` : ''}/>` +
+      `<path d="M${-z},${-z * .55}L0,0L${-z},${z * .55}${v.head === 'full' ? 'Z' : ''}" transform="translate(${e[0].toFixed(1)},${e[1].toFixed(1)}) rotate(${ang.toFixed(1)})" ${v.head === 'full' ? `fill="${v.col}"` : `fill="none" stroke="${v.col}" stroke-width="${Math.max(1.8, v.w)}" stroke-linecap="round" stroke-linejoin="round"`}/>`;
+    for (let d = 0; d < v.dots; d++) lines += `<circle r="${v.w > 2.5 ? 3.4 : 2.8}" fill="${v.col}" class="anim"><animateMotion dur="2.8s" begin="${(-d * 2.8 / v.dots).toFixed(2)}s" repeatCount="indefinite"><mpath href="#${id}"/></animateMotion></circle>`;
+    lines += '</g>';
+    k.col = v.col;
+  });
+  for (const t of tags) {
+    const s = spots[t.i], c = links[t.i].col;
+    if (s.box) t.T.forEach((x, j) => { words += text(((s.box[0] + s.box[2]) / 2).toFixed(1), (s.box[1] + 12.5 + j * 14.5).toFixed(1), x[0], x[1], { w: x[2], c, a: 'middle', halo: 1 }); });
+    if (t.num) { const w = Math.max(11, tw(t.num, 11.5, 1) / 2 + 5); words += `<rect x="${(s.p[0] - w).toFixed(1)}" y="${(s.p[1] - 11).toFixed(1)}" width="${(2 * w).toFixed(1)}" height="22" rx="11" fill="${CARD}" stroke="${c}" stroke-width="2"/>${text(s.p[0].toFixed(1), (s.p[1] + 4.2).toFixed(1), t.num, 11.5, { w: 800, c, a: 'middle' })}`; }
+  }
+  // ---- draw nodes ----
+  let body = '', under = '';
+  if (L.hub && art[L.hub]) { const { x, y } = art[L.hub]; let t = ''; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, r2 = i % 2 ? 60 : 65; t += `M${x + 54 * Math.cos(a)},${y + 54 * Q * Math.sin(a)}L${x + r2 * Math.cos(a)},${y + r2 * Q * Math.sin(a)}`; } under += `<ellipse cx="${x}" cy="${y}" rx="50" ry="${50 * Q}" fill="${BLUE}" fill-opacity=".1" stroke="${BLUE}" stroke-opacity=".5"/><path d="${t}" stroke="${BLUE}" stroke-opacity=".45" stroke-width="1.4"/>`; }
+  for (const n of nodes) {
+    const { x, y, gl, cap } = art[n.id], st = S['n:' + n.id], ell = (r, o) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * Q}" ${o}/>`;
+    if (n.kind === 'step' && !st) under += `<path d="M${x},${y - 46 * Q}L${x + 46},${y}L${x},${y + 46 * Q}L${x - 46},${y}Z" fill="var(--floor)" stroke="var(--edge)" stroke-opacity=".28"/>`;
+    if (st) under += ell(52, `fill="${ST[st]}" fill-opacity="${st === 'removed' ? 0 : .15}" stroke="${ST[st]}" stroke-width="2"${st === 'removed' ? ' stroke-dasharray="6 5"' : ''}`);
+    const mark = st ? `<g transform="translate(${box[n.id].glyph[0] - 4},${box[n.id].glyph[1] + 8})"><circle r="12" fill="${ST[st]}"/>${text(0, 5.5, { added: '+', removed: '−', changed: '~' }[st], 17, { w: 800, c: '#fff', a: 'middle' })}</g>` : '';
+    const plus = n.a.drill ? `<g class="ff-plus" transform="translate(${box[n.id].glyph[0] + 2},${y + 10})"><circle r="10" fill="#4f46e5" stroke="#fff" stroke-width="2"/><path d="M-4.5,0H4.5M0,-4.5V4.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></g>` : '';
+    const b = box[n.id];
+    body += `<g class="ff-node" data-id="${n.id}" data-name="${esc(n.name)}"${n.a.drill ? ` data-drill="${esc(n.a.drill)}"` : ''}><g${st === 'removed' ? ' opacity=".35" style="filter:grayscale(1)"' : ''}>${gl.svg}${cap.draw(x, y + (n.kind === 'trigger' || n.kind === 'end' ? 24 : 32))}</g>${plus}${mark}<rect class="ff-hit" x="${Math.min(b.glyph[0], b.text[0])}" y="${b.glyph[1]}" width="${Math.max(b.glyph[2], b.text[2]) - Math.min(b.glyph[0], b.text[0])}" height="${b.text[3] - b.glyph[1]}" rx="14" fill="transparent"/></g>`;
+  }
+  // ---- title ----
+  const state = { 'as-is': ['As it works today', '#57534e'], proposed: ['Proposed', '#7c3aed'] }[g.state] || (g.state ? [g.state, '#57534e'] : null);
+  let head = text(32, 41, g.title || 'Process map', 22, { w: 800 }), hx = 32;
+  if (state) { head += pill(hx, 53, state[0], state[1]); hx += pillW(state[0]) + 10; }
+  if (g.volume) head += text(hx, 67, g.volume, 13, { c: MUTE });
+  // ---- legend and time ----
+  const leg = legend(g, nodes, links, S, W, by), rows = (opt.ribbons || []).map(r => timeBlock(r, W, g.unit));
+  let y = top + H + 6, foot = `<path d="M32,${y}H${W - 32}" stroke="var(--line)"/>` + `<g transform="translate(0,${y})">${leg.svg}</g>`;
+  y += leg.h;
+  for (const r of rows) { foot += `<path d="M32,${y}H${W - 32}" stroke="var(--line)"/><g transform="translate(0,${y})">${r.svg}</g>`; y += r.h; }
+  if (g.source) { foot += text(32, y + 16, 'Source: ' + g.source, 11.5, { c: MUTE }); y += 28; }
+  const h = Math.ceil(y + 6), w = Math.ceil(W);
+  const report = { w, h, crossings: routes.reduce((s, q) => s + q.hits, 0), covered: tags.filter(t => spots[t.i].hit > 0).map(t => linkKey(links[t.i].l)) };
+  if (opt.report) Object.assign(opt.report, report);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(g.title || 'Process map')}">${STYLE}${F.DEFS}<rect width="${w}" height="${h}" fill="${CARD}"/><g><clipPath id="fl${opt.uid || ''}"><rect y="${top}" width="${w}" height="${H}"/></clipPath><g clip-path="url(#fl${opt.uid || ''})" transform="translate(0,0)">${floor(w, top + H)}</g></g>${head}${zones}${under}${lines}${body}<g pointer-events="none">${words}</g>${foot}</svg>`;
+}
+const STYLE = `<style>svg{--card:#fff;--ink:#151514;--mute:#6f6d67;--line:#e3e2dd;--floor:#efeee9;--grid:#f3f2ee;--edge:#1a1a19;--agent:#3d4cf0;--risk:#e5482d;--rework:#d61f69;--paper:#fbfaf7}text{font-family:"Hanken Grotesk",system-ui,sans-serif}</style>`;
+
+// Only what this map uses, in one or more rows
+function legend(g, nodes, links, S, W, by) {
+  const items = [], kinds = [...new Set(nodes.map(n => (n.kind === 'step' && n.a.by ? by[n.a.by] : n)).map(n => (n.kind === 'end' ? 'end:' + (n.a.status || 'done') : n.kind === 'external' && n.a.form === 'system' ? 'external:system' : n.kind)))];
+  for (const k of kinds) {
+    const [kd, st] = k.split(':'), s = .4;
+    const gl = kd === 'end' ? GL.end(0, 6, s, null, st) : kd === 'external' ? GL.external(0, 11, s, null, st) : GL[kd](0, 11, s, {});
+    items.push([kd === 'end' ? ENDNAME[st] : KIND[kd] + (st ? "'s system" : ''), 38, `<g transform="translate(15,3)">${gl.svg}</g>`]);
+  }
+  for (const k of Object.keys(LINE)) if (links.some(l => look(l.l.type) === k)) {
+    const v = LINE[k], z = 5 + v.w * 1.2;
+    items.push([v.name, 46, `<path d="M0,0H34" stroke="${v.col}" stroke-width="${v.w}" stroke-linecap="round"${v.dash ? ` stroke-dasharray="${v.dash}"` : ''}/><path d="M${38 - z},${-z * .55}L38,0L${38 - z},${z * .55}${v.head === 'full' ? 'Z' : ''}" ${v.head === 'full' ? `fill="${v.col}"` : `fill="none" stroke="${v.col}" stroke-width="1.8"`}/>`]);
+  }
+  if (nodes.some(n => n.a.drill)) items.push(['opens a map inside', 24, `<circle cx="9" r="8" fill="#4f46e5"/><path d="M5.4,0H12.6M9,-3.6V3.6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`]);
+  for (const s of ['added', 'removed', 'changed']) if (Object.values(S).includes(s)) items.push([s, 24, `<circle cx="9" r="8" fill="${ST[s]}"/>`]);
+  let x = 32, y = 28, svg = '';
+  for (const [t, w, d] of items) { const full = w + tw(t, 12.2) + 24; if (x + full > W - 20) { x = 32; y += 34; } svg += `<g transform="translate(${x},${y})">${d}${text(w, 4.3, t, 12.2, { c: MUTE })}</g>`; x += full; }
+  return { svg, h: y + 26 };
+}
+
+// One row per way the run can go. Boxes are steps, not to scale: hatched is waiting, solid is work.
+function timeBlock({ R, title, hl = {}, seq = 0 }, W, unit) {
+  const one = unit || 'run'; title = title || `Time for one ${one}`;
+  const rows = R.paths, many = rows.length > 1, LW = many ? 236 : 0, RW = 150, x0 = 32 + LW, room = W - 64 - LW - RW, max = Math.max(1, ...rows.map(r => r.steps.length)), cw = Math.min(210, room / max), pid = 'ht' + title.replace(/\W/g, '') + seq;
+  let s = `<defs><pattern id="${pid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--floor)"/><path d="M0,0V6" stroke="#c4c0b8" stroke-width="2"/></pattern></defs>`;
+  const m = R.main, big = [];
+  if (!rows.some(r => r.steps.length)) return { svg: s + text(32, 30, `${title}: no times recorded yet`, 14, { w: 700, c: MUTE }), h: 50 };
+  const ok = rows.filter(r => !r.end || r.end.status === 'done').map(r => r.total), lo = fmt(Math.min(...ok)), hi = fmt(Math.max(...ok)), spread = many && m.share == null && ok.length && lo !== hi;
+  big.push([!ok.length ? `${fmt(m.total)} per ${one}` : many && m.share != null ? `${pct(m.share)} finish in ${fmt(m.total)}` : spread ? `${lo} to ${hi} end to end` : `${fmt(m.total)} end to end`, 1]);
+  if (!many) big.push([`${m.work ? fmt(m.work) + ' work' : 'work not recorded'}, ${m.wait ? fmt(m.wait) + ' waiting' : 'no waiting recorded'}`]);
+  if (R.average) big.push([`average ${fmt(R.average.total)} per finished ${one}`]);
+  if (R.finishes != null && R.finishes < .9995) big.push(R.dropped ? [`${pct(1 - R.finishes)} not recorded as finished`, 2] : [`${pct(1 - R.finishes)} end elsewhere`]);
+  if (many && R.finishes === 1) big.push(['no work dropped']);
+  s += text(32, 32, title, 14.5, { w: 800 }) + (R.guessed ? pill(32 + tw(title, 14.5, 1) + 14, 18.5, 'Includes estimates to confirm', '#fff', '#b45309', '#d97706') : '') + `<text x="${W - 32}" y="32" text-anchor="end" font-size="14.5" fill="${MUTE}">${big.map(([t, k], i) => `<tspan font-weight="${k ? 800 : 500}" fill="${k === 1 ? INK : k ? '#b91c1c' : MUTE}">${i ? ' · ' : ''}${esc(t)}</tspan>`).join('')}</text>`;
+  let y = 48;
+  const twin = r => rows.filter(q => q.end && r.end && q.end.id === r.end.id).length > 1;
+  for (const r of rows) {
+    const col = r.end ? { done: K.ok, dropped: K.risk, aside: '#78716c' }[r.end.status] || K.ok : '#78716c';
+    if (many) {
+      const br = r.branches.map(l => `${R.names[l.from]} ${l.label}`), nm = twin(r) && br.length ? br.join(', ') : r.end ? r.end.name : 'Runs to the end';
+      const L2 = wrap(nm, 13, LW - 24, 1).slice(0, 2);
+      s += `<circle cx="38" cy="${y + 13}" r="5.5" fill="${col}"/>` + L2.map((t, i) => text(51, y + 17 + i * 15, t, 13, { w: 700 })).join('') + text(51, y + 17 + L2.length * 15, r.share == null ? (r.atMost < 1 ? `share unknown, at most ${pct(r.atMost)}` : 'share unknown') : `${pct(r.share)} of ${one}s`, 11.8, { c: MUTE });
+    }
+    r.steps.forEach((x, i) => {
+      const cx = x0 + i * cw, w = cw - 5, a = x.wait ? (x.ct ? .5 : 1) : 0, c = KCOL[x.kind] || '#78766f', ring = hl[x.key];
+      s += `<rect x="${cx}" y="${y}" width="${w}" height="26" rx="6" fill="${c}"/>` + (a ? `<path d="M${cx + 6},${y}H${cx + w * a - (a === 1 ? 6 : 0)}${a === 1 ? `a6,6 0 0 1 6,6v14a6,6 0 0 1 -6,6` : 'v26'}H${cx + 6}a6,6 0 0 1 -6,-6v-14a6,6 0 0 1 6,-6Z" fill="url(#${pid})"/>` : '') + (ring ? `<rect x="${cx}" y="${y}" width="${w}" height="26" rx="6" fill="none" stroke="${ring}" stroke-width="3"/>` : '');
+      // the longest wording that fits its half of the box
+      const fit = (room, ...t) => t.find(v => tw(v, 11.5, 1) <= room - 6) || t[t.length - 1], est = x.est ? ' est.' : '';
+      if (a) s += text(cx + w * a / 2, y + 17.5, fit(w * a, `wait ${fmt(x.wait)}${est}`, `wait ${fmt(x.wait)}`, fmt(x.wait)), 11.5, { w: 700, c: '#44423d', a: 'middle', halo: 1 });
+      if (x.ct) s += text(cx + w * (1 + a) / 2, y + 17.5, fit(w * (1 - a), fmt(x.ct) + (est || ' work'), fmt(x.ct)), 11.5, { w: 700, c: '#fff', a: 'middle' });
+      const num = R.order[x.key]; let nm = (num ? num + ' ' : '') + x.name;
+      const two = wrap(nm, 11.2, w - 2); if (two.length > 2) { two.length = 2; two[1] = two[1].replace(/.?$/, '…'); }
+      two.forEach((t, k) => { s += text(cx + 1, y + 40 + k * 13, t, 11.2, { c: MUTE }); });
+    });
+    if (!r.steps.length) s += text(x0, y + 17, 'no times recorded on this way', 12, { c: MUTE });
+    s += text(W - 32, y + 14, r.steps.length ? fmt(r.total) : '', 14.5, { w: 800, a: 'end' }) + (r.steps.length ? text(W - 32, y + 31, r.work ? `${fmt(r.work)} work` : 'work not recorded', 11.8, { c: MUTE, a: 'end' }) : '');
+    y += 62;
+    if (r.marks.length) { s += text(x0, y - 1, r.marks.map(k => `${k.name} after ${fmt(k.at)}`).join(' · '), 12, { w: 700, c: '#15803d' }); y += 16; }
+  }
+  const gaps = [...new Set(rows.flatMap(r => r.untimed))], notes = ['Boxes show order, not length'];
+  if (R.rework.length) notes.push(`repeat work is included (${R.rework.map(l => show(l.a.rework)).join(', ')} sent back)`);
+  if (gaps.length) notes.push(`no time recorded for: ${gaps.join(', ')}`);
+  for (const t of wrap(notes.map(t => t[0].toUpperCase() + t.slice(1)).join('. ') + '.', 11.8, W - 80)) { s += text(32, y + 8, t, 11.8, { c: MUTE }); y += 16; }
+  return { svg: s, h: y + 12 };
+}
+
 // ---- diff ----
-const sig=o=>JSON.stringify(o);
-function diff(a,b){const S={},changes=[],U={zones:[...b.zones],nodes:[],links:[],title:b.title||a.title};
- const an=Object.fromEntries(a.nodes.map(n=>[n.id,n])),bn=Object.fromEntries(b.nodes.map(n=>[n.id,n]));
- for(const n of b.nodes){U.nodes.push(n);const o=an[n.id];if(!o){S['n:'+n.id]='added';changes.push(['+',`${n.kind} ${n.name}`])}
-  else if(sig([o.kind,o.name,o.a])!==sig([n.kind,n.name,n.a])){S['n:'+n.id]='changed';const keys=[...new Set([...Object.keys(o.a),...Object.keys(n.a)])].filter(k=>o.a[k]!==n.a[k]);if(o.kind!==n.kind)keys.unshift('kind');if(o.name!==n.name)keys.unshift('name');S['d:'+n.id]=keys.slice(0,2).join(', ');
-   changes.push(['~',`${n.name}: `+keys.map(k=>k=='kind'?`${o.kind} → ${n.kind}`:k=='name'?`"${o.name}" → "${n.name}"`:`${k} ${o.a[k]??'∅'} → ${n.a[k]??'∅'}`).join('; ')])}}
- for(const n of a.nodes)if(!bn[n.id]){U.nodes.push(n);S['n:'+n.id]='removed';changes.push(['−',`${n.kind} ${n.name}`])}
- for(const z of a.zones)if(!U.zones.some(x=>x.id==z.id))U.zones.push(z);
- const K2=l=>`${l.from}|${l.type}|${l.to}`,al=Object.fromEntries(a.links.map(l=>[K2(l),l])),bl=Object.fromEntries(b.links.map(l=>[K2(l),l]));
- const nm=id=>(bn[id]||an[id]).name,vb={runs:'runs',hand:'hands to',reads:'reads',writes:'writes',rework:'sends back to',event:'starts',wait:'waits on'};
- for(const l of b.links){U.links.push(l);const o=al[K2(l)];if(!o){S['l:'+K2(l)]='added';changes.push(['+',`${nm(l.from)} ${vb[l.type]} ${nm(l.to)}${l.label?` "${l.label}"`:''}`])}
-  else if(sig([o.label,o.a])!==sig([l.label,l.a])){S['l:'+K2(l)]='changed';changes.push(['~',`${nm(l.from)} ${vb[l.type]} ${nm(l.to)}: `+[o.label!==l.label?`"${o.label}" → "${l.label}"`:'',...Object.keys({...o.a,...l.a}).filter(k=>o.a[k]!==l.a[k]).map(k=>`${k} ${o.a[k]??'∅'} → ${l.a[k]??'∅'}`)].filter(Boolean).join('; ')])}}
- for(const l of a.links)if(!bl[K2(l)]){U.links.push(l);S['l:'+K2(l)]='removed';changes.push(['−',`${nm(l.from)} ${vb[l.type]} ${nm(l.to)}`])}
- return {union:U,status:S,changes}}
-const order=g=>{const s=[];for(const l of g.links)if(['hand','event','wait','runs'].includes(l.type))for(const k of [l.from,l.to])if(!s.includes(k))s.push(k);return s};
-// merged time order for a diff: the new order, with nodes that only exist before slotted in after their old predecessor
-const mergeOrder=(A,B)=>{const a=order(A),m=order(B);a.forEach((k,i)=>{if(m.includes(k))return;let j=i-1;while(j>=0&&!m.includes(a[j]))j--;m.splice(j<0?0:m.indexOf(a[j])+1+m.slice(m.indexOf(a[j])+1).filter(x=>!a.includes(x)).length*0,0,k)});return m};
-module.exports={parse,layout,render,diff,run,fmt,mergeOrder};
+const sig = o => JSON.stringify(Object.entries(o).sort());
+const HINTS = ['at', 'icon', 'tint', 'fg', 'image', 'initials', 'scale'];
+const real = a => Object.fromEntries(Object.entries(a).filter(([k]) => !HINTS.includes(k)));
+function diff(a, b) {
+  const S = {}, changes = [], U = { ...b, title: b.title || a.title, zones: [...b.zones], nodes: [], links: [] };
+  const an = Object.fromEntries(a.nodes.map(n => [n.id, n])), bn = Object.fromEntries(b.nodes.map(n => [n.id, n])), nm = id => (bn[id] || an[id]).name, none = v => v ?? 'none';
+  for (const n of b.nodes) {
+    U.nodes.push(n); const o = an[n.id];
+    if (!o) { S['n:' + n.id] = 'added'; changes.push(['+', `${n.kind} ${n.name}`]); continue; }
+    const x = real(o.a), y = real(n.a), keys = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(k => x[k] !== y[k]);
+    if (o.kind !== n.kind) keys.unshift('kind'); if (o.name !== n.name) keys.unshift('name');
+    if (!keys.length) continue;
+    S['n:' + n.id] = 'changed'; S['d:' + n.id] = keys.slice(0, 2).join(', ');
+    changes.push(['~', `${n.name}: ` + keys.map(k => (k === 'kind' ? `${o.kind} → ${n.kind}` : k === 'name' ? `"${o.name}" → "${n.name}"` : `${k} ${none(x[k])} → ${none(y[k])}`)).join('; ')]);
+  }
+  for (const n of a.nodes) if (!bn[n.id]) { U.nodes.push(n); S['n:' + n.id] = 'removed'; changes.push(['−', `${n.kind} ${n.name}`]); }
+  for (const z of a.zones) if (!U.zones.some(x => x.id === z.id)) U.zones.push(z);
+  const al = Object.fromEntries(a.links.map(l => [linkKey(l), l])), bl = Object.fromEntries(b.links.map(l => [linkKey(l), l]));
+  const vb = { hand: 'hands to', event: 'starts', wait: 'waits on', escalate: 'escalates to', money: 'pays', rework: 'sends back to' }, say = l => `${nm(l.from)} ${vb[l.type] || l.type} ${nm(l.to)}`;
+  for (const l of b.links) {
+    U.links.push(l); const o = al[linkKey(l)];
+    if (!o) { S['l:' + linkKey(l)] = 'added'; changes.push(['+', say(l) + (l.label ? ` "${l.label}"` : '')]); }
+    else if (o.label !== l.label || sig(o.a) !== sig(l.a)) { S['l:' + linkKey(l)] = 'changed'; changes.push(['~', `${say(l)}: ` + [o.label !== l.label ? `"${o.label}" → "${l.label}"` : '', ...Object.keys({ ...o.a, ...l.a }).filter(k => o.a[k] !== l.a[k]).map(k => `${k} ${none(o.a[k])} → ${none(l.a[k])}`)].filter(Boolean).join('; ')]); }
+  }
+  for (const l of a.links) if (!bl[linkKey(l)]) { U.links.push(l); S['l:' + linkKey(l)] = 'removed'; changes.push(['−', say(l)]); }
+  return { union: U, status: S, changes };
+}
+module.exports = { parse, layout, render, diff, run, fmt, pct, mins, ST, esc };

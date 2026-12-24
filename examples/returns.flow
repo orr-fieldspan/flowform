@@ -1,0 +1,18 @@
+title: Resolve a return
+unit: case
+zone eu "EU cloud" kind: vendor
+trigger ask "Customer asks"
+agent helper "Returns helper" on: eu limits: "refunds up to 200 EUR per case"
+supervisor guard "Refund guard" on: eu role: can block or escalate
+system oms "Order system"
+gate window "Within 30 days?" mode: deterministic
+role tier2 "Tier 2" role: may stop the agent
+end resolved "Case closed" status: done
+end handed "With a person" status: aside
+ask starts helper
+helper reads oms "order" ct: 40s
+guard checks helper
+helper -> window
+window -> resolved "refund" p: unknown review: rule
+window -> tier2 "late return, warm handoff" p: unknown
+tier2 -> handed

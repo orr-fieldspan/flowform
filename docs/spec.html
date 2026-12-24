@@ -54,7 +54,7 @@ pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:v
 
 <header class="band"><div class="in hero">
 <div>
-<span class="tag">v0.0.1 · 17 Dec 2026 · first public draft</span>
+<span class="tag">v0.0.2 · 22 Dec 2026 · public draft</span>
 <h1>Flowform: one open file for how humans and AI agents work together</h1>
 <p class="lede">OpenAPI says what an API is. Flowform says what an agentic process is: who does the work, how it flows, what each agent may do alone, how we know it works, and what it costs. It sits above MCP, A2A and OpenTelemetry and points at them, never redefines them.</p>
 <p><b>Committee verdict:</b> it is a shared language between the stakeholders of a process: vendors, operators, consultants, staff, auditors and customers each read it at their own depth. Vendors keep internals sealed; every change reaches the others as a visual process diff, and every reviewer's adoption score rose.</p>
@@ -112,9 +112,9 @@ pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:v
 
 <section class="band" id="example"><div class="in">
 <h2>One returns agent, written once, read by any tool</h2>
-<p class="mute">Canonical JSON or YAML (JSON Schema 2020-12) and the .flow text syntax, lossless for the core. Sample company and URLs.</p>
+<p class="mute">Canonical JSON or YAML (JSON Schema 2020-12) and the .flow text syntax, which covers the map. Sample company and URLs.</p>
 <div class="two">
-<div class="code"><button class="copy" data-t="y">Copy</button><pre id="y"><span class="k">flowform:</span> 0.0.1
+<div class="code"><button class="copy" data-t="y">Copy</button><pre id="y"><span class="k">flowform:</span> 0.0.2
 <span class="k">id:</span> acme.returns
 <span class="k">version:</span> 14
 <span class="k">profiles:</span> [cx, assurance]
@@ -135,7 +135,8 @@ pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:v
     steps:
       - { id: find,  type: do,   mode: reasoning, by: helper, ct: PT40S }
       - { id: check, type: gate, mode: deterministic, rule: window_30d,
-          branches: { ok: pay, late: h_late } }
+          branches: { ok: { to: pay, share: unknown },
+                      late: { to: h_late, share: unknown } } }
       - { id: pay,   type: do,   mode: reasoning, by: helper, verify: rule }
 <span class="k">handoffs:</span>  { h_late: { to: tier2, triggers: [rule:window_30d, customer_asks], warm: true } }
 <span class="k">disclosure:</span> { first_contact: { en: <span class="s">"I'm an AI assistant"</span> } }
@@ -145,14 +146,24 @@ pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:v
 <span class="k">release:</span>  { id: r-2026-12-17, hash: sha256:51ab…,
             evals_passed: [late-return@pass^4=0.92], approver: role:cx_head }</pre></div>
 <div>
-<div class="code"><button class="copy" data-t="t">Copy</button><pre id="t"><span class="k">agent</span> helper <span class="s">"Returns helper"</span> route: r1
-<span class="k">supervisor</span> guard <span class="s">"Refund guard"</span> scope: refund
-<span class="k">system</span> oms <span class="s">"Order system"</span> interface: mcp
-<span class="k">role</span> tier2 <span class="s">"Tier 2"</span> authority: stop
-helper reads oms <span class="s">"order"</span>
-helper -> oms <span class="s">"refund ≤ 200 EUR"</span> report: log
+<div class="code"><button class="copy" data-t="t">Copy</button><pre id="t"><span class="k">title</span>: Resolve a return
+<span class="k">unit</span>: case
+<span class="k">zone</span> eu <span class="s">"EU cloud"</span> kind: vendor
+<span class="k">trigger</span> ask <span class="s">"Customer asks"</span>
+<span class="k">agent</span> helper <span class="s">"Returns helper"</span> on: eu limits: <span class="s">"refunds up to 200 EUR per case"</span>
+<span class="k">supervisor</span> guard <span class="s">"Refund guard"</span> on: eu role: can block or escalate
+<span class="k">system</span> oms <span class="s">"Order system"</span>
+<span class="k">gate</span> window <span class="s">"Within 30 days?"</span> mode: deterministic
+<span class="k">role</span> tier2 <span class="s">"Tier 2"</span> role: may stop the agent
+<span class="k">end</span> resolved <span class="s">"Case closed"</span> status: done
+<span class="k">end</span> handed <span class="s">"With a person"</span> status: aside
+ask starts helper
+helper reads oms <span class="s">"order"</span> ct: 40s
 guard checks helper
-helper escalate tier2 <span class="s">"late return"</span> warm</pre></div>
+helper -&gt; window
+window -&gt; resolved <span class="s">"refund"</span> p: unknown review: rule
+window -&gt; tier2 <span class="s">"late return, warm handoff"</span> p: unknown
+tier2 -&gt; handed</pre></div>
 <div class="card" style="margin-top:14px"><h3>What a validator rejects here</h3><ul><li>A customer-facing action with <code>report: none</code></li><li>No AI disclosure at first contact</li><li>An oversight role without stop authority</li><li>An unpinned model or a route without fallback</li><li>A number without a source, under the Improvement profile</li></ul></div>
 </div></div>
 </div></section>

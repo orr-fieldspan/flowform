@@ -1,4 +1,4 @@
-flowform: 0.0.1
+flowform: 0.0.2
 id: acme.returns
 version: 14
 profiles: [cx, assurance]
@@ -17,8 +17,9 @@ procedures:
     action_limits: [{ action: oms.refund, max: "200 EUR", per: case, else: tier2, report: log }]
     steps:
       - { id: find,  type: do,   mode: reasoning, by: helper, ct: PT40S }
-      - { id: check, type: gate, kind: decision, mode: deterministic, rule: window_30d, branches: { ok: pay, late: h_late } }
+      - { id: check, type: gate, kind: decision, mode: deterministic, rule: window_30d, branches: { ok: { to: pay, share: unknown }, late: { to: h_late, share: unknown } } }
       - { id: pay,   type: do,   mode: reasoning, by: helper, verify: rule }
+      - { id: closed, type: end, status: done }
 handoffs:  { h_late: { to: tier2, triggers: [rule:window_30d, customer_asks], warm: true } }
 disclosure: { first_contact: { en: "I'm an AI assistant", he: "אני עוזר דיגיטלי" } }
 outcomes:  { resolved: { predicate: "oms.case.status == 'closed' and no handoff", window: P7D, unit: case } }

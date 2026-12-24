@@ -1,31 +1,35 @@
 title: Dub an episode
-zone mac   "Laptop"   kind: local
+unit: episode
+source: example; times marked ? are estimates
+zone mac   "Laptop"      kind: local
 zone cloud "Cloud APIs"  kind: cloud
 
-trigger nightly  "New episode"         role: every night
-agent  claude    "Claude Code"         icon: spark tint: #f4efe6 fg: #d97757  on: mac  as: owner  role: runs the line
-model  separator "Voice separator"     icon: wave tint: #0f766e  on: mac
-model  asr       "Hebrew transcriber"  icon: chat tint: #0f766e  on: mac
-agent  gemini    "Gemini"              icon: star4 tint: #1a73e8  on: cloud  as: svc-dub  step: check  role: translates, checks speakers
-store  profile   "Show profile"        icon: doc tint: #1f1f1f  on: mac
-model  higgs     "Higgs TTS"           icon: wave tint: #0f766e  on: mac  role: 6 takes per line
-store  voices    "Voice library"       icon: wave tint: #92400e  on: mac
-system scripts   "Scoring + mix"       icon: flow tint: #57534e  on: mac  step: check
-model  eleven    "ElevenLabs"          initials: XI tint: #111  on: cloud  role: premium lines
-person owner       "Owner"                 initials: O tint: #9a3412  step: judge  role: approves
+trigger nightly   "New episode"         role: every night
+agent   claude    "Claude Code"         icon: spark tint: #f4efe6 fg: #d97757  on: mac  as: owner  role: runs the line  limits: "never publishes; stays inside the credit budget"
+model   separator "Voice separator"     icon: wave tint: #0f766e  on: mac
+model   asr       "Hebrew transcriber"  icon: chat tint: #0f766e  on: mac
+agent   gemini    "Gemini"              icon: star4 tint: #1a73e8  on: cloud  as: svc-dub  review: model  role: translates, checks speakers  limits: "writes text only"
+store   profile   "Show profile"        icon: doc tint: #1f1f1f  on: mac
+model   higgs     "Higgs TTS"           icon: wave tint: #0f766e  on: mac  role: 6 takes per line
+store   voices    "Voice library"       icon: wave tint: #92400e  on: mac
+system  scripts   "Scoring + mix"       icon: flow tint: #57534e  on: mac  review: rule
+model   eleven    "ElevenLabs"          initials: XI tint: #111  on: cloud  role: premium lines
+system  dash      "Review dashboard"    icon: table tint: #6d28d9  on: cloud
+person  owner     "Owner"               initials: O tint: #9a3412  review: human  role: approves
+end     done      "Episode approved"    status: done
 
 nightly starts claude
 claude -> separator   "video"
-separator -> asr      "voice stem"
-asr -> gemini         "Hebrew lines"
+separator -> asr      "voice stem"      ct: 40m?
+asr -> gemini         "Hebrew lines"    ct: 30m?
 gemini reads profile  "names, style"
-gemini -> higgs       "checked script"
+gemini -> higgs       "checked script"  ct: 5m?
 higgs reads voices
-higgs -> scripts      "takes"
-scripts back higgs    "flagged lines"  rework: 10%
-scripts -> eleven     "weakest 210 s"
-eleven -> claude      "premium takes"
-system dash "Review dashboard" icon: table tint: #6d28d9  on: cloud
+higgs -> scripts      "takes"           ct: 6h?
+scripts back higgs    "flagged lines"   rework: 10%?
+scripts -> eleven     "weakest 210 s"   ct: 25m?
+eleven -> claude      "premium takes"   ct: 5m?
 scripts -> dash       "flagged lines only"
-dash -> owner           "review"  wait: ~2h
-owner back scripts      "feedback"  rework: 15%
+dash -> owner         "review"          wait: 2h?
+owner back scripts    "feedback"        rework: 15%?
+owner -> done         "approved"        ct: 10m?

@@ -74,7 +74,7 @@ pre{margin:0;font-size:13.5px;line-height:1.7;background:var(--card);border:1px 
  <div class="grid w" id="links"></div>
 </div></section>
 <section class="band alt"><div class="in">
- <div class="sec"><h2>Plates: what kind of step</h2><p>The plate under an actor says what the step does. A check is crisp because a rule decides it. A judgment glows because it needs someone to sign off.</p></div>
+ <div class="sec"><h2>Splits, ends and reviews</h2><p>A split sends each run one way, so its ways are never added together. Every way finishes at an end, and an end says whether the work was done or dropped. A tag says who reviews a step: a rule, a model or a person.</p></div>
  <div class="grid" id="plates"></div>
 </div></section>
 <script>
@@ -191,6 +191,27 @@ const GL={
    `<path d="${bolt}" transform="translate(${2.5*s},${2.5*s*Q})" fill="#7a5600"/><path d="${bolt}" fill="${K.amber}"/><path d="${bolt}" fill="none" ${HAIR}/>`;
   return G(body,[x,y-24*s],r,30*s,[x-r,y-52*s,x+r,y+r*Q],o,s)}
 };
+// ---- 0.0.2 glyphs: seats, outsiders, knowledge, gates, end states ----
+const OUT='#64748b',INK='#3a3936';
+// recolour a glyph that is not ours: same shape, slate instead of the kind colour, on a dashed base
+const outside=(g,x,y,s)=>({...g,svg:`<ellipse cx="${x}" cy="${y}" rx="${34*s}" ry="${34*s*Q}" fill="var(--card)" stroke="${OUT}" stroke-width="1.6" stroke-dasharray="5 4"/>`+g.svg.split(K.person).join(OUT)});
+GL.role=(x,y,s=1,o,n=1)=>{const seat=`<ellipse cx="${x}" cy="${y+1}" rx="${27*s}" ry="${27*s*Q}" fill="${K.person}" fill-opacity=".14" stroke="${K.person}" stroke-opacity=".7" stroke-width="1.4"/>`;
+ if(n<2){const g=GL.person(x,y,s,o);return {...g,svg:seat+g.svg}}
+ const back=GL.person(x-13*s,y-7*s,s*.86),g=GL.person(x+5*s,y+1*s,s,o);return {...g,svg:seat+back.svg+g.svg,rx:g.rx+6*s,bb:[back.bb[0],Math.min(back.bb[1],g.bb[1]),g.bb[2],g.bb[3]]}};
+GL.external=(x,y,s=1,o,form,noapi)=>outside(form=='system'?GL.system(x,y,s,o,noapi):GL.person(x,y,s,o),x,y,s);
+GL.supervisor=(x,y,s=1,o)=>GL.agent(x,y,s,o||{icon:'check',tint:'#1e293b'});
+GL.knowledge=(x,y,s=1,o)=>{const a=25*s,h=9*s,b=a*Q;let body=shadow(x,y,36*s);[['#7c4a21',0],['#b7791f',2],['#8a5a2b',-2]].forEach(([c,dx],i)=>{body+=box(x+dx*s,y-i*(h+1.5*s),a,h,c)+`<path d="M${x+dx*s-a*.92},${y-i*(h+1.5*s)-h*.5+b*.08}L${x+dx*s},${y-i*(h+1.5*s)-h*.5+b}" stroke="#fff" stroke-opacity=".75" stroke-width="${2.4*s}"/>`});
+ const top=y-3*(h+1.5*s);return G(body,[x,y-15*s],a+3*s,b+15*s,[x-a,top-b,x+a,y+b],o||{icon:'doc',tint:'#7c4a21'},s)};
+// a gate is a standing diamond: the run takes exactly one way out
+GL.gate=(x,y,s=1,o)=>{const a=22*s,h=28*s,c=y-h-5*s,b=a*.3,f=(p,op)=>`<path d="M${p}Z" fill="#fff"/><path d="M${p}Z" fill="${INK}" fill-opacity="${op}"/>`;
+ const body=shadow(x,y,26*s)+f(`${x},${c-h}L${x-a},${c}L${x},${c+b}`,.06)+f(`${x},${c-h}L${x+a},${c}L${x},${c+b}`,.26)+f(`${x},${c+h}L${x-a},${c}L${x},${c+b}`,.16)+f(`${x},${c+h}L${x+a},${c}L${x},${c+b}`,.42)+
+  `<path d="M${x},${c-h}L${x+a},${c}L${x},${c+h}L${x-a},${c}ZM${x-a},${c}L${x},${c+b}L${x+a},${c}M${x},${c-h}V${c+h}" fill="none" ${HAIR}/>`;
+ return G(body,[x,c],a+3*s,h+3*s,[x-a,c-h,x+a,y+6*s],o,s)};
+const ENDS={done:{col:K.ok,d:'M-8 0l5.5 5.5L8 -6'},dropped:{col:K.risk,d:'M-6.5 -6.5l13 13M6.5 -6.5l-13 13'},aside:{col:'#78716c',d:'M-7 0h14M2 -5l5 5l-5 5'}};
+GL.end=(x,y,s=1,o,st)=>{const e=ENDS[st]||ENDS.done,r=26*s;
+ const body=shadow(x,y+3*s,40*s)+cyl(x,y,r,9*s,e.col,1)+`<ellipse cx="${x}" cy="${y-9*s}" rx="${r*.8}" ry="${r*.8*Q}" fill="#fff"/><path d="${e.d}" transform="translate(${x},${y-9*s}) scale(${1.05*s},${.8*s})" fill="none" stroke="${e.col}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+ return G(body,[x,y-6*s],r+2*s,r*Q+7*s,[x-r,y-9*s-r*Q,x+r,y+r*Q],null,s)};
+GL.step=(x,y,s=1)=>G(shadow(x,y,34*s)+box(x,y,22*s,20*s,'#cfccc4'),[x,y-10*s],24*s,24*s,[x-22*s,y-20*s-22*s*Q,x+22*s,y+22*s*Q],null,s);
 // ---- links between glyphs: ends sit on each glyph's silhouette, arrow at the target ----
 const edgePt=(g,tx,ty,gap)=>{const dx=tx-g.c[0],dy=ty-g.c[1],L=Math.hypot(dx/g.rx,dy/g.ry)||1;const px=g.c[0]+dx/L,py=g.c[1]+dy/L,l=Math.hypot(dx,dy)||1;return [px+dx/l*gap,py+dy/l*gap]};
 function link(A,B,o={}){const lift=o.lift??40;const mx0=(A.c[0]+B.c[0])/2,my0=(A.c[1]+B.c[1])/2-lift;
@@ -207,13 +228,6 @@ function link(A,B,o={}){const lift=o.lift??40;const mx0=(A.c[0]+B.c[0])/2,my0=(A
  return s}
 const label=(x,y,t,sub,col)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)" paint-order="stroke" stroke="var(--card)" stroke-width="5" stroke-linejoin="round">${t}</text>`+(sub?`<text x="${x}" y="${y+18}" text-anchor="middle" font-size="13" fill="${col||'var(--mute)'}" paint-order="stroke" stroke="var(--card)" stroke-width="5" stroke-linejoin="round">${sub}</text>`:'');
 const floor=(w,h,st=56)=>{let s='';const k=1/Q;for(let i=-Math.ceil(h*k/st);i<Math.ceil(w/st)+2;i++){s+=`<path d="M${i*st},0L${i*st+h*k},${h}M${i*st},${h}L${i*st+h*k},0" stroke="var(--grid)" stroke-width="1"/>`}return s};
-// plates: one iso diamond footprint, four treatments
-function plate(k,x,y,s=1){const r=46*s,d=`M${x},${y-r*Q}L${x+r},${y}L${x},${y+r*Q}L${x-r},${y}Z`,cx=x+r*.62,cy=y+r*Q*.38+6*s;
- if(k=='do')return `<path d="${d}" fill="var(--floor)" stroke="${E}" stroke-opacity=".25"/>`;
- if(k=='check')return `<path d="${d}" fill="var(--card)" stroke="${E}" stroke-opacity=".9" stroke-width="${1.6*s}"/>`+badge(cx,cy,{icon:'check',tint:K.ok},s*.8);
- if(k=='judge')return `<ellipse cx="${x}" cy="${y}" rx="${r*1.25}" ry="${r*1.25*Q}" fill="${K.judge}" opacity=".1"/><path d="${d}" fill="${K.judge}" fill-opacity=".14" stroke="${K.judge}" stroke-opacity=".7"/><path d="M${x},${y-r*Q*1.14}L${x+r*1.14},${y}L${x},${y+r*Q*1.14}L${x-r*1.14},${y}Z" fill="none" stroke="${K.judge}" stroke-opacity=".35"/>`+badge(cx,cy,{text:'?',tint:K.judge},s*.8);
- return `<path d="${d}" fill="none" stroke="${E}" stroke-opacity=".55" stroke-dasharray="5 4"/>`+badge(cx,cy,{icon:'clock',tint:'#fff',fg:'#57534e'},s*.8)}
-
 // ---- where it runs: an iso zone on the floor, tagged at its back corner ----
 const ZONE={cloud:{col:'#0284c7',icon:'cloud'},local:{col:'#78716c',icon:'laptop'}};
 function zone(kind,x,y,u,v,name){const z=ZONE[kind],P=(a,b)=>[x+a+b,y+(a-b)*Q].join(','),r=10;
@@ -241,11 +255,11 @@ const ID={
  docs:{icon:'doc',tint:'#1f1f1f'},table:{icon:'table',tint:'#6d28d9'},forms:{icon:'form',tint:'#57534e'},make:{icon:'flow',tint:'#7c3aed'},
  adv:{text:'O',tint:'#9a3412'},ops:{image:photo,tint:'#5b8aa6'},client:{text:'C',tint:'#57534e'},tts:{icon:'wave',tint:'#0f766e'}
 };
-// line grammar: colour = who acts. reads: thin, open head. writes: medium, filled. handoff: thick ink. bridge: coral dotted. rework: red dashed.
-const AG='var(--agent)',RW='var(--rework)',RK='var(--risk)';
+// line grammar: the look follows the verb. reads: thin brown, open head. writes: heavy brown, filled. handoff: thick ink. bridge: coral dotted. rework: magenta.
+const DC='#a16207',AG='var(--agent)',RW='var(--rework)',RK='var(--risk)';
 const L={
- reads:o=>({col:AG,head:'open',w:1.3,op:.6,tap:1,dots:4,...o}),
- writes:o=>({col:AG,w:2.6,op:.95,dots:3,...o}),
+ reads:o=>({col:DC,head:'open',w:1.5,op:.9,dots:4,...o}),
+ writes:o=>({col:DC,w:2.6,op:.95,dots:3,...o}),
  hand:o=>({col:E,w:3.5,dots:2,op:.85,...o}),
  bridge:o=>({col:K.person,w:2.2,dots:3,r:2.6,...o}),
  rework:o=>({col:RW,w:2.4,dots:2,dur:3,op:.9,...o}),
@@ -269,7 +283,7 @@ claude  <span class="kw">writes</span>  docs   <span class="cm"># draft reply</s
  $('key').innerHTML=mk(s1.svg+a1.svg,'Shape','What kind of thing it is.')+
  mk(b.svg,'Badge','Which one it is: Claude, not Acme Bot.')+
  mk(pa.svg+pb.svg+link(pa,pb,L.hand({lift:24})),'Line','How work passes, and which way.')+
- mk(plate('judge',110,96,.95)+GL.agent(110,96,.6).svg,'Plate','What kind of step: do, check, judge, wait.');}
+ mk(GL.gate(110,112,.95).svg,'Split','Where the run takes one of several ways.');}
 // ---------- glyph cards: one ground line, one scale ----------
 {const GY=122,card=(g,h,col,m,code)=>`<div class="card"><svg viewBox="0 22 240 136" aria-hidden="true">${DEFS}<path d="M120,${GY-50*Q}L170,${GY}L120,${GY+50*Q}L70,${GY}Z" fill="var(--floor)"/>${g}</svg><h3>${col?`<i style="background:${col};box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)"></i>`:''}${h}</h3><p class="m">${m}</p><code>${code}</code></div>`;
  const C=[
@@ -295,7 +309,7 @@ claude  <span class="kw">writes</span>  docs   <span class="cm"># draft reply</s
   `<text x="700" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="var(--mute)">two data stores</text><path d="M560,56H840" stroke="var(--line)"/>`+
   `<text x="1035" y="44" text-anchor="middle" font-size="13" font-weight="700" fill="var(--mute)">two people</text><path d="M910,56H1160" stroke="var(--line)"/>`;
  $('idCode').innerHTML=`<span class="kw">agent</span>   claude    <span class="st">"Claude"</span>             icon: spark            tint: #f4efe6  fg: #d97757
-<span class="kw">agent</span>   acmebot  <span class="st">"Acme Bot"</span>           image: ./logos/acmebot.svg
+<span class="kw">agent</span>   acmebot   <span class="st">"Acme Bot"</span>           image: ./logos/acmebot.svg
 <span class="kw">agent</span>   scanner   <span class="st">"Inbox scanner"</span>   icon: chat             tint: #334155
 <span class="kw">person</span>  adv       <span class="st">"Owner"</span>                initials: O            tint: #9a3412
 <span class="kw">person</span>  ops       <span class="st">"Ops"</span>                image: ./people/ops.jpg   <span class="cm"># any logo or photo</span>`;}
@@ -304,7 +318,7 @@ claude  <span class="kw">writes</span>  docs   <span class="cm"># draft reply</s
  const run=GL.system(730,250,1.1,{icon:'flow',tint:'#1a73e8'}),gem=GL.model(930,190,1.1,ID.gemini),gcs=GL.store(960,350,1,{icon:'doc',tint:'#1a73e8'});
  $('runs').innerHTML=DEFS+floor(1200,470)+zone('local',290,260,120,92,"Laptop")+zone('cloud',850,265,170,120,'Google Cloud')+
   mac.svg+ag2.svg+run.svg+gem.svg+gcs.svg+
-  link(mac,run,L.hand({lift:60,label:'deploys the pipeline'}))+link(run,gem,L.hand({lift:24,w:2.4,label:'translates',lx:-6}))+link(run,gcs,L.writes({col:K.system,lift:-16,label:'writes audio',lx:40,ly:-8}))+
+  link(mac,run,L.hand({lift:60,label:'deploys the pipeline'}))+link(run,gem,L.hand({lift:24,w:2.4,label:'translates',lx:-6}))+link(run,gcs,L.writes({lift:-16,label:'writes audio',lx:40,ly:-8}))+
   label(200,302,'Claude Code','AI agent',AG)+actsAs(200,334,'human','as owner')+
   label(370,322,'Terminal','Software')+actsAs(370,354,'human','as owner')+
   label(730,310,'Dubbing pipeline','Cloud Run')+actsAs(730,342,'service','as svc-dub')+
@@ -319,22 +333,27 @@ claude  <span class="kw">writes</span>  docs   <span class="cm"># draft reply</s
  const S=x=>GL.store(x,GY,.6),A=x=>GL.agent(x,GY,.6),P=(x,o)=>GL.person(x,GY,.7,o),X=x=>GL.system(x,GY,.6,null,true),T=x=>GL.trigger(x,GY,.7);
  const two=(a,b,o)=>a.svg+b.svg+link(a,b,o);
  $('links').innerHTML=[
-  [two(S(60),A(260),L.reads({lift:40})),'Reads','Thin line from a hollow tap, open arrow. Reads and writes take the actor colour: blue for an agent, grey for a system.','claude reads docs'],
-  [two(A(60),S(260),L.writes({lift:40})),'Writes','Heavy line, solid arrow: a result lands in the store. A system writing is grey.','claude writes docs'],
+  [two(S(60),A(260),L.reads({lift:40})),'Reads','Thin brown line, open arrow, from the store to the reader. Brown always means data, whoever reads it.','claude reads docs'],
+  [two(A(60),S(260),L.writes({lift:40})),'Writes','Heavy brown line, solid arrow: a result lands in the store.','claude writes docs'],
   [two(P(60),A(260),L.hand({lift:36})),'Hands off','Thick ink line: the work changes owner.','adv -> claude  "proposal"'],
   [(()=>{const a=X(50),b=S(270),p=P(160,{text:'O',tint:'#b45309'});return a.svg+b.svg+p.svg+link(a,p,L.bridge({lift:30}))+link(p,b,L.bridge({lift:30,from:[168,112]}))})(),'Bridged by a person','Coral line through a person: work copied by hand where no API exists.','forms -> docs  via: ops'],
   [(()=>{const a=P(36,ID.adv),q=GL.queue(160,GY,.55,null,'v'),b=P(284,ID.client);return a.svg+q.svg+b.svg+link(a,q,L.hand({lift:10,w:2,dots:1,to:q.tail}))+link(q,b,L.wait({lift:10,from:q.head}))})(),'Waits','Work enters the queue at its tail and leaves at the arrow. Dotted grey: nothing moves until someone acts.','adv -> client  wait: ~5d  chaser: none'],
   [(()=>{const a=A(70),b=P(250);return a.svg+b.svg+link(a,b,L.hand({lift:30,w:2.4}))+link(b,a,L.rework({lift:-40,label:'sent back · 30%',ly:26}))})(),'Rework','Magenta line going back. Each loop is work paid for twice.','review -> draft  rework: 30%',176],
-  [two(T(60),A(260),L.event({lift:30,label:'new report'})),'Triggers','Dashed line from an amber event: no person starts this work.','daily -> claude  on: new report']
+  [two(T(60),A(260),L.event({lift:30,label:'new report'})),'Triggers','Dashed line from an amber event: no person starts this work.','daily starts claude  "new report"']
  ].map(x=>card(...x)).join('');}
-// ---------- plates: same actor, four footprints ----------
+// ---------- splits, ends, reviews ----------
 {const card=(g,h,m,code)=>`<div class="card"><svg viewBox="0 0 240 160" aria-hidden="true">${DEFS}${g}</svg><h3>${h}</h3><p class="m">${m}</p><code>${code}</code></div>`;
- const pl=k=>plate(k,120,118,1.25)+GL.agent(120,118,.75,ID.claude).svg;
+ const tag=(t,c)=>{const w=t.length*7.2+22;return `<rect x="${120-w/2}" y="132" width="${w}" height="21" rx="10.5" fill="${c}"/><text x="120" y="147" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">${t}</text>`};
  $('plates').innerHTML=[
-  [pl('do'),'Do','Changes the work: translate, generate, merge.','do translate  by: claude'],
-  [pl('check'),'Check','A rule decides, so it is safe to automate fully.','check ids  rule: match source'],
-  [plate('judge',120,118,1.25)+GL.person(120,118,1,ID.adv).svg,'Judgment','Taste or risk decides. A person signs off; the plate glows until then.','judge proposal  by: adv'],
-  [pl('wait'),'Wait','One step idling. When items pile up, use a queue instead.','wait signature  ~3d']
+  [GL.gate(120,122,1.3).svg,'Split','Each run takes one way. Shares on the ways add to 100%, or say unknown.','gate ok "Matches the order?"'],
+  [GL.end(120,112,1.3,null,'done').svg,'Done','The outcome the process is for.','end paid "Bill paid"  status: done'],
+  [GL.end(120,112,1.3,null,'dropped').svg,'Dropped','Work that stops with no result. Its share shows in red above the time bars.','end lost "Forgotten"  status: dropped'],
+  [GL.end(120,112,1.3,null,'aside').svg,'Ends elsewhere','This run stops here, but the work goes on outside the map.','end other "Sent to legal"  status: aside'],
+  [GL.system(120,116,1,ID.make).svg+tag('Auto check','#0f766e'),'Rule review','A rule decides, so it is safe to automate fully.','system score "Scoring"  review: rule'],
+  [GL.agent(120,116,.85,ID.gemini).svg+tag('AI check','#3d4cf0'),'Model review','A model judges against a rubric.','agent judge "Judge"  review: model'],
+  [GL.person(120,116,1,ID.adv).svg+tag('Human sign-off','#b45309'),'Human review','Taste or risk decides, so a person signs off.','person adv "Owner"  review: human'],
+  [GL.role(120,118,1.05,{text:'S',tint:'#9a3412'},2).svg,'Role','A seat, not a named person. Two figures mean more than one person holds it.','role shop "Shop manager"  holders: 6'],
+  [GL.external(120,118,1.05,{text:'S',tint:'#57534e'}).svg,'Outside party','Someone you do not control, on a dashed base.','external supplier "Supplier"']
  ].map(x=>card(...x)).join('');}
 if(reduce)document.querySelectorAll('.anim').forEach(e=>e.remove());
 }

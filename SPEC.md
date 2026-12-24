@@ -1,6 +1,6 @@
-# Flowform Open Process Specification v0.0.1
+# Flowform Open Process Specification v0.0.2
 
-Status: v0.0.1, the first public draft. Every element is at stability level *development*: expect breaking changes before 0.1.0. Comments and proposals are welcome as issues and pull requests.
+Status: v0.0.2, a public draft. Every element is at stability level *development*: expect breaking changes before 0.1.0. Comments and proposals are welcome as issues and pull requests.
 License: spec CC-BY 4.0, schemas and tools Apache-2.0, patent non-assert (OWFa 1.0).
 
 ## 0. Pitch
@@ -38,9 +38,12 @@ Core is small and universal. Profiles add required fields for a context. Binding
 
 ### 2.3 Procedures and steps
 A `procedure` (journey, SOP, AOP, playbook) has goal, activation, instructions (natural language), conditions, tools, and optional steps. Procedures need not be flowcharts; steps are added where order matters.
-Steps: do, move, wait, store, plus two first-class control steps:
+Steps: do, move, wait, store, `end`, plus two first-class control steps:
 - `gate` with `kind`: decision (branch on rule or model output), approval (named role must sign before the action; records approver and time), release (eval thresholds must pass before a change ships).
 - `review` with `by`: rule (automated check), model (judge with rubric and threshold), human (sign-off; options `four_eyes`, `sample` rate). `judge` from earlier drafts is a human review.
+- `end` closes a way through the process, with `status`: done, dropped (work that stops with no result) or aside (it goes on outside this map). Every way out of a gate leads to an end.
+A gate is an exclusive choice. Each branch may carry a `share` of the runs; known shares of one gate add to 100%, and a share nobody knows is written `unknown`, never left out.
+A step may point at a more detailed map with `drill`. The child's work and waiting roll up into the parent, and work the child drops must be visible in the parent.
 Each step has:
 - `mode`: deterministic, reasoning, or human (one name everywhere).
 - `verify`: how the output is checked (rule, model judge, human, none).
@@ -48,8 +51,8 @@ Each step has:
 - `status`: live, partial, experiment, absent (holes are findings).
 - `wait`: {timeout, retries, escalate_to}.
 - `defects`: classes with severity (cosmetic, technical, fatal) and rate.
-- numbers (optional): `ct` cycle time, `wait` time, `cost`, `yield` first-pass, `volume`. ISO 8601 durations, ISO 4217 currency. Process roll-ups: lead time, throughput, bottleneck, cost per outcome.
-Edges: handoff, reads, writes, trigger, rework, escalate, money (revenue, commission, fee). Edges carry data classes.
+- numbers (optional): `ct` cycle time, `wait` time, `cost`, `yield` first-pass, `volume`. ISO 8601 durations, ISO 4217 currency. `rework` is the share sent back; it multiplies the work inside the loop by 1/(1 - rework). Process roll-ups are computed per way through the gates, never summed across them: lead time, throughput, bottleneck, cost per outcome.
+Edges: handoff, reads, writes, trigger, rework, escalate, money (revenue, commission, fee), and four that say how work is given: runs (an orchestrator starts a step), calls (uses a tool), assigns (gives work to a person or role), asks (waits for an answer), plus checks (a supervisor watches). Edges carry data classes.
 
 ### 2.4 Control
 - Policies in three tiers: instruction (text), rule (code; id appears in traces), supervisor (participant above).
@@ -65,7 +68,7 @@ Edges: handoff, reads, writes, trigger, rework, escalate, money (revenue, commis
 - `conformance check`: design vs observed, with a declared deviation threshold.
 
 ### 2.6 Values: uncertain and sourced
-Any number may be exact, approximate (`~20k`), a range (`3..5`), or `unknown`, with optional `source` (document, transcript + timestamp, system) and `confidence`. Validators reject unsourced numbers in documents that claim the Improvement profile.
+Any number may be exact, approximate (`~20k`, the source said "about"), a range (`3..5`), a guess by the map's author (`15m?`, shown as "est."), or `unknown`, with optional `source` (document, transcript + timestamp, system) and `confidence`. Validators reject unsourced numbers in documents that claim the Improvement profile.
 
 ### 2.7 Releases
 `release`: immutable id, content hash over procedures, instructions, model versions and knowledge snapshot; eval runs that passed; approver and change-record reference; environment; traffic split; rollback target; signature (in-toto / Sigstore). A model swap is a new release.
@@ -102,18 +105,60 @@ Technical levels, independent of profiles:
 Claims are self-tested with the open conformance suite; from 1.0, certification by third parties accredited by the steering group (audit firms, test labs). A claim reads "Flowform 1.x L3 + Assurance + CX, certified".
 
 ## 6. Serialization
-Canonical JSON with JSON Schema 2020-12; YAML equivalent; `.flow` text syntax with a published grammar, lossless for core. Header: `flowform: 0.0.1`, `id`, `version`. Repo layout is a SHOULD; a document may point at an existing agent folder (Unity, AGENTS.md, Agent Script) instead.
+Canonical JSON with JSON Schema 2020-12; YAML equivalent; `.flow` text syntax (6.1), which covers the map, not the contract. Header: `flowform: 0.0.2`, `id`, `version`. Repo layout is a SHOULD; a document may point at an existing agent folder (Unity, AGENTS.md, Agent Script) instead.
 
-### 6.1 Text syntax in v0.0.1
-The reference renderer (`tools/`) reads this subset, one statement per line, `#` starts a comment:
+### 6.1 Text syntax
+One statement per line. `#` starts a comment, except inside quotes and colours. The reference tools (`tools/`) read exactly this, and stop with an error on anything else.
 ```
-title: <text>
-zone <id> "<Name>" kind: local|cloud|vendor|customer
-<kind> <id> "<Name>" [key: value ...]        # kind: person agent model system store item resource queue pool trigger
-<from> <verb> <to> ["label"] [key: value ...] # verb: -> (hands to)  reads  writes  back (rework)  starts  waits  runs
+title: <text>                                  # also: state: as-is|proposed, volume:, unit:, source:, baseline: ./today.flow
+zone <id> "<Name>" [key: value ...]            # kind: local|cloud|vendor|customer
+<kind> <id> "<Name>" [key: value ...]
+<from> <verb> <to> ["label"] [key: value ...]
 ```
-Common keys: `on:` zone, `as:` identity, `role:`, `step: do|check|judge|wait`, `ct:` and `wait:` durations, `rework:` share, `icon:`, `tint:`, `initials:`.
-File order is run order: the n-th hand-off is drawn as step n. The full YAML model (section 2) is the source of truth; later versions will make the text form lossless for the core.
+Quote a value that contains `word:`, such as `limits: "never pays: only drafts"`.
+
+| Kinds | |
+|---|---|
+| who and what | person, role, agent, model, supervisor, system, store, knowledge, external, resource, item, queue, pool, trigger |
+| flow | step (needs `by:`), gate, end |
+
+| Verb | Edge | Use it when |
+|---|---|---|
+| `->` or `hands` | handoff | work moves on |
+| `starts` | trigger | an event begins a run |
+| `runs` | runs | an orchestrator starts a step; the step does the work |
+| `calls` | calls | a step uses a tool and carries on |
+| `assigns` | assigns | work is given to a person or role |
+| `asks` | asks | someone waits for an answer |
+| `escalates` | escalate | the case leaves the normal way |
+| `reads`, `writes` | reads, writes | data access |
+| `back` | rework | work is sent back, with `rework: 10%` |
+| `waits` | wait on the next step | nothing happens until something else does |
+| `pays` | money | money moves |
+| `checks` | checks | a supervisor watches |
+
+| Keys | On | Meaning |
+|---|---|---|
+| `ct`, `wait` | both | working time and waiting time: `2d`, `3h`, `15m`, `40s`. On a link, `ct` is the sender's work (with `runs`, the step's) and `wait` is the time before the receiver gets it |
+| `p` | link out of a gate | share of runs: `40%`, `~40%` or `unknown` |
+| `review` | both | `rule`, `model` or `human` |
+| `limits` | agent | what it may not do alone |
+| `mode: deterministic` | system, step | scripted; an `agent` always decides |
+| `on`, `as` | actor | zone, and whose login it uses |
+| `by`, `via`, `channel` | step, link | who does the step, who carries the link, how |
+| `holders` | role | how many people fill the seat |
+| `status` | end | `done`, `dropped`, `aside` |
+| `drill` | any actor or step | a more detailed map, `./child.flow` |
+| `at` | actor | place on the picture, `column,row` |
+| `orchestrator: true` | one actor | the conductor, drawn at the centre |
+| `api: none` | system, external | only a person or a screen robot can use it |
+| `role`, `icon`, `tint`, `fg`, `initials`, `form: system`, `mark` | display | short description and badge |
+
+A `?` after any number marks the author's own guess. `step: check` and `step: judge` from 0.0.1 still work and are deprecated; use `review: rule` and `review: human`.
+
+File order is run order, and gates split it. `flowform check` reports what a map gets wrong: shares that miss 100%, time that no run reaches, ways with no end, a child map that disagrees with its parent, a scripted "agent", a step with no performer.
+
+What the text form does not carry: instructions, bindings, typed policies, evals, outcomes and releases. The YAML model (section 2) is the source of truth for those. There is no automatic converter between the two yet.
 
 ## 7. Extensions
 Reverse-DNS namespaces owned by their vendor; the vendor controls its namespace forever. Unknown extensions are preserved. The steering group may add an equivalent core field once two independent implementations exist; it never takes over a vendor namespace. Anything regulation-relevant must have a core or Assurance field, not only an extension.
@@ -125,14 +170,20 @@ SemVer for the spec; per-element stability (stable, beta, development); 12-month
 BPMN 2.0 (steps, gateways, lanes), CMMN (procedures without fixed order), ArchiMate (structure), OTel GenAI (telemetry), MCP (tools), A2A (agents and delegation), Open Agent Spec (agent internals), OpenAPI/Arazzo (system calls), tau-bench (evals), EU AI Act / DORA / ISO 42001 / NIST AI RMF (Assurance fields). Published import profiles with declared loss for Agent Script, Decagon AOPs, Fin Procedures, ElevenLabs workflows, CX Agent Studio export; round-trip tests in the suite.
 
 ## 10. Visual notation
-The Flowform visual language is the reference notation (SHOULD for tools; MUST only for tools that claim "Flowform Viewer").
+The Flowform visual language ([docs/notation.html](docs/notation.html)) is the reference notation (SHOULD for tools; MUST only for tools that claim "Flowform Viewer").
+- Shape says what kind of thing it is; the badge says which one.
+- The look of a line follows its verb, never its actor, so the same line always means the same thing. A read points from the store to the reader.
+- Numbers show run order. After a gate they split (4a, 4b) and resume where the ways meet.
+- Every picture has a title, a legend of the symbols it uses, and one time row per way through the gates.
+- Guessed numbers are marked. Dropped work is shown.
+- Logins (`as:`) are hidden unless the reader asks for the security view, and always shown in a diff.
 
 ## 11. Governance
 Neutral steering group from day one; seats for platform vendors (max one per company, max 40% of seats combined), buyers, consultants and independents. Proposals (FEPs) as pull requests with a sponsor. Target: Linux Foundation AAIF, alongside MCP and A2A, once two independent implementations pass the suite.
 
 ## 12. Worked example (normative)
 ```yaml
-flowform: 0.0.1
+flowform: 0.0.2
 id: acme.returns
 version: 14
 profiles: [cx, assurance]
@@ -151,24 +202,35 @@ procedures:
     action_limits: [{ action: oms.refund, max: "200 EUR", per: case, else: tier2, report: log }]
     steps:
       - { id: find,  type: do,   mode: reasoning, by: helper, ct: PT40S }
-      - { id: check, type: gate, kind: decision, mode: deterministic, rule: window_30d, branches: { ok: pay, late: h_late } }
+      - { id: check, type: gate, kind: decision, mode: deterministic, rule: window_30d, branches: { ok: { to: pay, share: unknown }, late: { to: h_late, share: unknown } } }
       - { id: pay,   type: do,   mode: reasoning, by: helper, verify: rule }
+      - { id: closed, type: end, status: done }
 handoffs:  { h_late: { to: tier2, triggers: [rule:window_30d, customer_asks], warm: true } }
 disclosure: { first_contact: { en: "I'm an AI assistant", he: "אני עוזר דיגיטלי" } }
 outcomes:  { resolved: { predicate: "oms.case.status == 'closed' and no handoff", window: P7D, unit: case } }
 evals:     [evals/late-return.tau.json]
 release:   { id: r-2026-12-17, hash: sha256:51ab..., evals_passed: [late-return@pass^4=0.92], approver: role:cx_head }
 ```
-Text form of the same map:
-```
-agent helper "Returns helper" route: r1
-supervisor guard "Refund guard" scope: refund
-system oms "Order system" interface: mcp
-role tier2 "Tier 2" authority: stop
-helper reads oms "order"
-helper -> oms "refund <= 200 EUR" report: log
+The map part of it in text form (`examples/returns.flow`):
+```flow
+title: Resolve a return
+unit: case
+zone eu "EU cloud" kind: vendor
+trigger ask "Customer asks"
+agent helper "Returns helper" on: eu limits: "refunds up to 200 EUR per case"
+supervisor guard "Refund guard" on: eu role: can block or escalate
+system oms "Order system"
+gate window "Within 30 days?" mode: deterministic
+role tier2 "Tier 2" role: may stop the agent
+end resolved "Case closed" status: done
+end handed "With a person" status: aside
+ask starts helper
+helper reads oms "order" ct: 40s
 guard checks helper
-helper escalate tier2 "late return" warm
+helper -> window
+window -> resolved "refund" p: unknown review: rule
+window -> tier2 "late return, warm handoff" p: unknown
+tier2 -> handed
 ```
 
 ## 13. Roadmap
