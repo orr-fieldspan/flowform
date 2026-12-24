@@ -16,3 +16,6 @@ const mark = m => `<span class="mk ${m}" aria-label="${MARK[m][1]}">${MARK[m][0]
 const pressed = (e, name) => { const b = e.target.closest(`[data-${name}]`); return b && !b.disabled ? b.dataset[name] : null; };
 // the colour of a participant, as on the map
 const TONE = { person: 'person', role: 'person', agent: 'agent', supervisor: 'agent', model: 'model', store: 'store', external: 'outside', gate: 'system', end: 'added' }, tone = kind => `var(--p-${TONE[kind] || 'system'})`;
+// the words on a card fade out at the bottom while there is more to scroll to
+const fade = e => { if (e) e.classList.toggle('cut', e.scrollHeight - e.clientHeight - e.scrollTop > 8); };
+addEventListener('scroll', e => { if (e.target.matches && e.target.matches('.said')) fade(e.target); }, true); addEventListener('resize', () => $$('.said').forEach(fade));

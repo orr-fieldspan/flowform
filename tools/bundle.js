@@ -34,8 +34,8 @@ function example(id, dir, after, before, more) {
 function examples() {
   const at = f => path.join(root, 'examples', f); if (!['supplier-bills/today.flow', 'dubbing/head.flow', 'returns.flow'].every(f => fs.existsSync(at(f)))) return [];
   const list = [
+    example('newsletter', 'newsletter', 'newsletter.flow', 'today.flow', { title: 'Send a weekly newsletter', industry: 'Media', summary: 'Six AI jobs in one Claude Code. The fact checker gets a browser, so the editor no longer opens every link.' }),
     example('supplier-bills', 'supplier-bills', 'proposed.flow', 'today.flow', { title: 'Pay a supplier bill', industry: 'Bakery chain', summary: 'A bookkeeper types in 400 bills a month. An AI reader takes over the typing.' }),
-    example('newsletter', 'newsletter', 'newsletter.flow', null, { title: 'Send a weekly newsletter', industry: 'Media', summary: 'Six AI jobs in one Claude Code find, write, check, draw, translate and send. An editor approves.' }),
     example('dubbing', 'dubbing', 'head.flow', 'base.flow', { title: 'Dub an episode', industry: 'Media', summary: 'An AI dubbing line gets a dashboard, so the owner reviews only flagged lines.' }),
     example('returns', '.', 'returns.flow', null, { title: 'Resolve a return', industry: 'Online shop', summary: 'A returns agent with a guard, a spending limit and a person to hand over to.' }),
   ];

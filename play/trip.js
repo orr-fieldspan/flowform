@@ -65,11 +65,11 @@ function createTrip(app) {
   }
 
   // ---- the card ----
-  const EMPTY = { wait: 0, ways: [] };
+  const EMPTY = { wait: 0, ways: [], turns: 1 }; // the card shows these in its own way
   function draw() {
     const { list, i } = T, s = list[i], n = list.length, end = i === n - 1, two = app.pair() && S.view !== 'before', u = unit(), alone = s.who === s.name, wasIt = s.was, M = app.M, at = !s.opens && !S.opened.has(s.id) && app.locate(s.id), inside = at && at.lv.inside[at.n.id] && at.lv.inside[at.n.id].g.nodes, inner = inside ? inside.filter(n => n.kind === 'step').length : 0;
     const by = [s.runtime && `runs on ${bdi(s.runtime)}`, s.model && `thinks with ${bdi(s.model)}`].filter(Boolean).join(', '), was = !wasIt ? '' : [wasIt.other && `by ${iso(wasIt.who)}`, wasIt.longer && [wasIt.ct && say(wasIt.ct), wasIt.wait && `${wasIt.ct ? 'after ' : ''}waiting ${say(wasIt.wait)}`].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    const took = [s.wait && `<li class="lies">${icon('time')}waits ${say(s.wait)}${s.estWait ? ' <small>est.</small>' : ''}</li>`, s.ct && `<li class="does">${say(s.ct / s.turns)} of work${s.est ? ' <small>est.</small>' : ''}</li>`].filter(Boolean).join('');
+    const took = [s.wait && `<li class="lies">${icon('time')}waits ${say(s.wait)}${s.estWait ? ' <small>est.</small>' : ''}</li>`, s.ct && `<li class="does">${say(s.ct / s.turns)} of work${s.est ? ' <small>est.</small>' : ''}</li>`, s.ct && !s.back.length && Math.round(s.turns * 10) > 10 && `<li>${Math.round(s.turns * 10) / 10} rounds on average</li>`].filter(Boolean).join('');
     const sub = s.kind === 'trigger' ? [s.role, M.B.g.volume].filter(Boolean).map(t => esc(cap(t))).join('. ') || `This is where one ${bdi(u)} begins` : s.kind === 'gate' ? 'The work goes one way or the other' : s.kind === 'end' ? '' : [alone ? esc(app.form.KIND[s.by] || '') : `<b>${bdi(s.who)}</b>`, by].filter(Boolean).join(', ');
     const more = Story.tell({ ...s, ...EMPTY, meets: s.meets.length > 1 ? s.meets : [] }, u), ways = s.kind === 'gate' && s.ways.length > 1 ? s.ways : [], turnsInto = !['gate', 'end', 'trigger'].includes(s.kind) && s.gives && s.gives !== s.work;
     // a word at the start on which of the ways this is
@@ -86,7 +86,7 @@ function createTrip(app) {
         ${ways.length ? `<ul class="fork">${ways.map((w, k) => `<li><button type="button" data-w="${k}"${w.taken ? ' class="on" aria-current="true"' : ''}${s.depth ? ' disabled' : ''}><b>${w.p == null ? '?' : esc(Story.often(w.p))}</b><span dir="auto">${esc(w.words || w.name)}</span>${w.words ? `<small dir="auto">${esc(w.name)}</small>` : ''}</button></li>`).join('')}</ul>` : ''}
         ${others.length ? `<ul class="fork ends">${others.slice(0, 4).map(w => `<li><button type="button" data-end="${esc(taken(w).join(' '))}"><b>${w.share == null ? '?' : esc(Story.often(w.share))}</b><span dir="auto">${esc(w.end.name)}</span>${w.total ? `<small>${say(w.total)}</small>` : ''}</button></li>`).join('')}</ul>` : ''}</div>
       <div class="go2">${i ? `<button type="button" class="btn sq" data-f="back" aria-label="Back" title="Back">${icon('back')}</button>` : ''}${end ? `${two && M.beats.length ? '<button type="button" class="btn main" data-f="changes">What changed</button>' : ''}<button type="button" class="btn${two && M.beats.length ? '' : ' main'}" data-f="stop">Done</button>` : `${calm() ? '' : `<button type="button" class="btn sq" data-f="pause"></button>`}<button type="button" class="btn main" data-f="next">Next${icon('go')}</button>`}</div>`;
-    hold(T.paused); clock(T.at || 0); app.inset();
+    hold(T.paused); clock(T.at || 0); app.inset(); fade($('.said', card));
   }
   // stands still, or goes on
   function hold(v = true) { if (!T) return; T.paused = v; const b = $('[data-f=pause]', card), t = v ? 'Go on' : 'Pause'; if (b) { b.innerHTML = icon(v ? 'play' : 'pause'); b.setAttribute('aria-label', t); b.title = t; } }

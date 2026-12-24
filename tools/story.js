@@ -1,6 +1,6 @@
 // A map in plain words: how one piece of work moves from start to end, how long that takes, and what a new version changes. The
 // page, the pull request and an agent all get their sentences here. Everything said is read off the map, and a guess stays one.
-const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND } = require('./nodes.js');
+const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND } = require('./nodes.js');
 
 // ---- numbers, the way people say them ----
 const time = m => {
@@ -134,7 +134,7 @@ function journeys(D, way, opt = {}) {
   const out = nth(now).map(([k, s]) => {
     const o = was[k], st = status(s.id); if (!o) return { ...s, mark: st === 'added' ? 'added' : null };
     const other = o.doer !== s.doer && o.who !== s.who, longer = !QUIET.includes(s.kind) && per(s).some((v, i) => Math.abs(v - per(o)[i]) > .05 + per(o)[i] * .02);
-    return other || longer || o.name !== s.name || o.model !== s.model || o.runtime !== s.runtime ? { ...s, mark: 'changed', was: { name: o.name, who: o.who, ct: o.ct, wait: o.wait, model: o.model, runtime: o.runtime, other, longer } } : { ...s, mark: null };
+    return other || longer || o.name !== s.name || o.model !== s.model || o.runtime !== s.runtime ? { ...s, mark: 'changed', was: { name: o.name, who: o.who, ct: o.ct / o.turns, wait: o.wait, model: o.model, runtime: o.runtime, other, longer } } : { ...s, mark: null };
   });
   old.forEach((s, i) => {
     if (is.has(s.id) || status(s.id) !== 'removed') return; let k = i - 1, at = -1;
@@ -213,6 +213,32 @@ const back = l => share(l.a.p ?? l.a.rework), does = (l, by) => act(l, by) + (l.
 const got = (l, by) => iso((by[l.from].kind !== 'trigger' && l.label) || by[l.from].name), part = (l, unit) => { const p = share(l.a.p); return p == null ? '' : (guess(l.a.p) ? 'about ' : '') + of(p, unit); };
 const gets = (l, by, unit) => got(l, by) + (by[l.from].kind !== 'trigger' && part(l, unit) ? ` (${part(l, unit)})` : '');
 
+// ---- how somebody does the job ----
+const COUNTS = v => !!v && !/^\s*(none|unknown)\s*$/i.test(v), toolsOf = v => (COUNTS(v) ? items(v).map(t => { const [, name, note = ''] = t.match(/^(.*?)\s*(?:\(([^()]*)\))?$/); return { name: name || t, note }; }) : []);
+const calledTool = t => iso(t.name) + (t.note ? ` (${iso(t.note)})` : ''), asks = l => l.every(t => /[?\u061f\uff1f]$/.test(t));
+// points in one line, as `how:` has them
+const inOne = l => l.reduce((s, p) => (s ? `${s}${asks([s]) ? ' ' : '; '}${p}` : p), '');
+// what is new about it from one set of keys to the next; from nothing it is an introduction, which stops after a few points
+function manner(a, b) {
+  const out = [];
+  if (a.tools !== b.tools) {
+    const x = toolsOf(a.tools), y = toolsOf(b.tools), at = (l, t) => l.find(s => same(s.name) === same(t.name)), plus = y.filter(t => !at(x, t)), minus = x.filter(t => !at(y, t));
+    if (plus.length) out.push(`${COUNTS(a.tools) || /none/i.test(a.tools || '') ? 'Can now' : 'Can'} use ${list(plus.map(calledTool))}`);
+    if (!y.length) out.push(!b.tools ? 'What it can use is not said any more' : /none/i.test(b.tools) ? 'Works only with what it gets' : 'Nobody knows what it can use'); else if (minus.length) out.push(`Can no longer use ${list(minus.map(calledTool))}`);
+    for (const t of y) { const o = at(x, t); if (o && o.note !== t.note) out.push(`${cap(iso(t.name))}: ${o.note ? iso(o.note) : 'everything'} → ${t.note ? iso(t.note) : 'everything'}`); }
+  }
+  if (a.how !== b.how) {
+    const x = points(a.how).map(p => p.text), y = points(b.how).map(p => p.text), plus = y.filter(t => !x.includes(t)), minus = x.filter(t => !y.includes(t)), say = l => `${asks(l) ? ' asks' : ''}: ${iso(inOne(l))}`;
+    if (!y.length) out.push('How it is done is not said any more'); else if (!x.length) out.push(`${asks(y) ? 'Asks' : 'Goes through'}: ${iso(inOne(y.slice(0, y.length > 4 ? 3 : 4)))}${y.length > 4 ? ` and ${y.length - 3} more` : ''}`);
+    else { if (plus.length) out.push(`Now also${say(plus)}`); if (minus.length) out.push(`No longer${say(minus)}`); if (!plus.length && !minus.length) out.push('Goes through it in another order'); }
+  }
+  if (a.instructions !== b.instructions) {
+    const x = items(a.instructions), y = items(b.instructions), plus = y.filter(t => !x.includes(t)), minus = x.filter(t => !y.includes(t)), what = l => `the ${l.every(t => address(t).skill) ? (l.length > 1 ? 'skills' : 'skill') : 'instructions'} ${list(l.map(t => iso(address(t).name)))}`;
+    if (plus.length) out.push(`Follows ${what(plus)}${minus.length ? `, not ${what(minus)}` : ''}`); else if (minus.length) out.push(`No longer follows ${what(minus)}`);
+  }
+  return out;
+}
+
 // ---- what a new version changes ----
 const NUM = [['ct', 'Work'], ['wait', 'Waiting'], ['times', 'Times'], ['parallel', 'At once'], ['people', 'People together'], ['batch', 'Done together'], ['cost', 'Cost'], ['income', 'Income']];
 // What changed about a participant itself; how it looks and where it stands is not news. o and n are { n: node, f: facts }.
@@ -225,7 +251,7 @@ function news(o, n, by, intro = () => []) {
   if (a.goal !== b.goal && b.goal) out.push(`Goal: ${iso(b.goal)}`);
   if (a.review !== b.review) out.push({ human: 'A person signs off', model: 'An AI check was added', rule: 'An automatic check was added' }[b.review] || 'Is no longer checked');
   if (a.limits !== b.limits) out.push(b.limits ? `Limits: ${iso(b.limits)}` : 'Has no limits any more');
-  if (a.instructions !== b.instructions && b.instructions) out.push(`New instructions: ${iso(b.instructions)}`);
+  out.push(...manner(a, b));
   for (const [k, w] of [['runtime', 'Runs on'], ['model', 'Thinks with']]) { const x = name(o.f[k]), y = name(n.f[k]); if (x !== y && a.by === b.by) out.push(y ? `${w} ${y}${x ? `, not ${x}` : ''}` : `No longer ${w.toLowerCase()} ${x}`); }
   for (const [k, w] of NUM) if (a[k] !== b[k]) out.push(`${w}: ${a[k] ? spell(a[k]) : 'none'} → ${b[k] ? spell(b[k]) : 'none'}`);
   if (a.on !== b.on) out.push(b.on ? `Runs in ${iso((n.zones.find(z => z.id === b.on) || { name: b.on }).name)}` : 'Where it runs is not said any more');
@@ -254,7 +280,7 @@ function change(D, pre = '', inside = []) {
   const at = (id, spot = id) => (beats[id] ??= { key: up(id), id: up(spot), name: by[id].name, kind: by[id].kind, mark: st(id) || 'changed', effect: '', lines: [], nodes: [up(spot)], links: [], inside, now: [], gone: [], got: [], lost: [], more: [], own: [] });
   const fresh = (id, intro) => (a[id] && b[id] ? news({ n: a[id], f: fa[id] || {} }, { n: b[id], f: fb[id] || {}, zones }, by, intro) : []);
   // an agent that is new with its steps is introduced at the first of them
-  const intro = id => { const n = b[id], f = fb[id] || {}; if (!n || told.has(id) || a[id]) return []; told.add(id); const run = [f.runtime && `runs on ${iso(f.runtime.name)}`, f.model && `thinks with ${iso(f.model.name)}`].filter(Boolean).join(', '); return [[KIND[n.kind], run].filter(Boolean).join(', '), n.a.goal && `Goal: ${iso(n.a.goal)}`, n.a.limits && `Limits: ${iso(n.a.limits)}`].filter(Boolean); };
+  const intro = id => { const n = b[id], f = fb[id] || {}; if (!n || told.has(id) || a[id]) return []; told.add(id); const run = [f.runtime && `runs on ${iso(f.runtime.name)}`, f.model && `thinks with ${iso(f.model.name)}`].filter(Boolean).join(', '); return [[KIND[n.kind], run].filter(Boolean).join(', '), n.a.goal && `Goal: ${iso(n.a.goal)}`, n.a.limits && `Limits: ${iso(n.a.limits)}`, ...manner({}, n.a)].filter(Boolean); };
   for (const n of D.g.nodes) {
     if (!st(n.id)) continue;
     if (hidden.has(n.id)) {
@@ -274,6 +300,10 @@ function change(D, pre = '', inside = []) {
       // the way now goes through a step that is new, or no longer through one that is gone: those steps tell it
       const want = s === 'removed' ? 'added' : 'removed', pass = L.some(x => x.s === want && x.l.from === l.from && hop(x.l) && !calm(x.l.to)) && L.some(x => x.s === want && x.l.to === l.to && !calm(x.l.from));
       if (pass) continue;
+    }
+    // how often each answer comes out of a decision is news about the decision, not about the step behind it
+    if (quiet && s === 'changed' && by[l.from].kind === 'gate' && calm(l.from) && act(al[k], by) === act(l, by) && cost(al[k]) === cost(l)) {
+      const n = q => part(q, unit) || 'nobody knows how often'; if (n(al[k]) === n(l)) continue; const t = at(l.from); t.more.push(`${cap(iso(l.label || by[l.to].name))}: ${n(al[k])} → ${n(l)}`); t.links.push(keyIn(pre, l)); t.nodes.push(up(l.to)); continue;
     }
     if (step && s !== 'changed' && calm(l.from) && calm(l.to)) {
       const t = at(id); t.more.push(s === 'added' ? `Then: ${iso(by[l.to].name)}` : `No longer goes on to ${iso(by[l.to].name)}`); t.links.push(keyIn(pre, l)); if (s === 'added') t.nodes.push(up(other)); continue;
@@ -305,4 +335,4 @@ function change(D, pre = '', inside = []) {
   }
   return out;
 }
-module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary };
+module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, inOne };

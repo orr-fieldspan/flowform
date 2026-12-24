@@ -93,6 +93,7 @@ small,.small{font-size:14px}
 .tour .at ol{flex:1;display:flex;gap:4px;list-style:none;margin:0;padding:0}
 .tour .at li{flex:1;height:4px;border-radius:2px;background:var(--line)}
 .tour .at li.on{background:var(--accent)}
+.said.cut{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
 .tour .said{outline:none;overflow:auto;min-height:104px;flex:0 1 auto;overscroll-behavior:contain}
 .tour h2{font-size:20px;line-height:25px;margin:0 0 4px;font-weight:750;letter-spacing:-.01em;display:flex;gap:9px;align-items:flex-start}
 .tour h2 .mk{margin-top:1px}
@@ -109,7 +110,7 @@ small,.small{font-size:14px}
 .tour .go2 .btn:first-child:not(:only-child){flex:0 1 auto}
 
 /* one piece of work on its way: who has it, how long, what it has become */
-.trip{max-height:min(62%,440px)}
+.trip{max-height:min(64%,460px)}
 .trip .at li{transition:background .3s}
 .trip .clk{font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;min-width:84px;text-align:right;white-space:nowrap}
 .trip .said{min-height:172px}
@@ -265,7 +266,7 @@ h3 small{font-weight:600;color:var(--mute);margin-left:8px}
 .crew .face .gl{width:50px;height:46px}
 .crew .nm{min-width:0;overflow-wrap:anywhere}.crew .nm strong{display:flex;gap:8px;font-weight:700;line-height:1.25}
 .crew .gone .nm strong{text-decoration:line-through;color:var(--mute)}
-.coin{display:block;width:30px;height:31px;flex:none;overflow:visible}.coin.none{display:grid;place-items:center;width:28px;height:28px;margin:1px;border-radius:50%;border:1.5px dashed var(--field);color:var(--mute);font-weight:800;font-size:14px}
+.coin{display:block;width:30px;height:31px;flex:none;overflow:visible}.coin.tool{display:grid;place-items:center;color:var(--mute)}.coin.tool .i{width:22px;height:22px}.coin.none{display:grid;place-items:center;width:28px;height:28px;margin:1px;border-radius:50%;border:1.5px dashed var(--field);color:var(--mute);font-weight:800;font-size:14px}
 .shares{display:grid;gap:6px;margin:0 0 12px}
 .chip{display:flex;align-items:center;gap:9px;min-height:44px;padding:5px 12px 5px 8px;border-radius:14px;border:1px solid var(--line);text-align:left;font-size:14px;line-height:1.3}
 .chip.dive{margin:2px 0 6px;color:var(--accent);font-weight:650;padding-right:14px}.chip b{font-weight:700}.chip:disabled{opacity:1}
@@ -311,10 +312,19 @@ h3 small{font-weight:600;color:var(--mute);margin-left:8px}
 @media (pointer:coarse){.kit button,.kit a{min-height:44px}}
 .how h3{margin:14px 0 6px}.how>.muted{margin:0 0 12px}
 .unsaid{margin:0 0 12px;padding:12px 14px 14px;border-radius:14px;border:1px dashed var(--field)}.unsaid p{margin:0 0 10px;color:var(--mute);font-size:14px;line-height:20px}
-.trip .way{margin:0 0 4px}.trip .way li{padding-top:2px;padding-bottom:2px;font-size:14px;line-height:20px;margin:0}.trip .way li::before{top:2px}
-.trip .how{margin:0 0 6px}.trip .how .row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}.trip .how .row>*{margin:0}.trip .how .muted{align-self:center;font-size:14px}
-.trip .kit li{margin:0}
-.link{min-height:32px;padding:2px 0 2px 30px;font-size:14px;font-weight:650;color:var(--accent);text-align:left}
+.trip .way,.tour .way{margin:0 0 4px}.trip .way li,.tour .said .way li{padding-top:2px;padding-bottom:2px;font-size:14px;line-height:20px;margin:0}.trip .way li::before,.tour .way li::before{top:2px}
+.trip .how,.tour .how{margin:0 0 6px}.tour .said .kit{margin:0 0 6px}.tour .said .kit li{margin:0}
+.trip .how .row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin:2px 0 0;padding-left:30px}.trip .row .as,.trip .row a,.link{display:inline-flex;align-items:center;gap:6px;min-height:36px;font-size:14px;font-weight:650;color:var(--accent);text-decoration:none;text-align:left}
+.trip .row .as{color:var(--mute)}.trip .row .i{width:17px;height:17px}.trip .row a .i:last-child{width:14px;height:14px;margin-left:-2px}
+.can{display:flex;flex-wrap:wrap;gap:2px 12px;margin:0 0 6px!important;font-size:14px;line-height:22px}
+.can .k,.can em{font-style:normal;color:var(--mute)}.can .t{display:inline-flex;gap:5px;font-weight:600}.can em{font-weight:500}.can .i{width:16px;height:16px;margin-top:3px;flex:none;color:var(--mute)}
+@media (pointer:coarse){.trip .row a,.link{min-height:44px;margin:-3px 0}}
+
+/* next to an earlier version: what is new about it, and what is gone */
+.way .added::before{content:"+";background:var(--p-added);color:var(--panel);font-weight:800;font-size:15px}
+.way .removed{counter-increment:none;color:var(--mute);text-decoration:line-through}.way .removed::before{content:"−";background:var(--p-removed);color:var(--panel);font-weight:800;font-size:15px;display:inline-block;text-decoration:none}
+.kit .mk,.tour .how .mk{width:18px;height:18px;font-size:13px}.kit .added,.trip a.added{box-shadow:inset 0 0 0 1.5px var(--p-added)}.trip a.added{box-shadow:none}.can .mk{margin-top:2px}
+.kit .removed,.can .removed,.trip .row .removed{color:var(--mute);text-decoration:line-through}
 
 /* the selected step: a card to read, then a form to change it */
 .item header{display:flex;align-items:center;gap:12px;margin:-2px -8px 8px 0}
