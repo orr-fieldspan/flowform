@@ -1,7 +1,7 @@
 // What stands around the picture: the title with the numbers people ask for first, the legend, one time row for each way
 // through the map, and the whole map in words for people who hear it instead of seeing it.
 const { linkKey, facts } = require('./parse.js'), { fmt, labour, money, pct, many, volume, people } = require('./time.js'), { n1 } = require('./solid.js');
-const { C, piece, coin } = require('./pieces.js'), { LINE, look, sample } = require('./lines.js'), { text, width, wrap } = require('./type.js');
+const { C, piece, coin } = require('./pieces.js'), { LINE, look, sample } = require('./lines.js'), { text, width, wrap, esc } = require('./type.js');
 const { face, plank, pill, pillW, hatch, badge, plus, show, KIND, ENDNAME, STATUS } = require('./nodes.js');
 const { rows: named } = require('./diff.js');
 const EDGE = 32, mute = 'var(--mute)', narrow = W => W < 700; // a narrow page puts below each other what a wide one puts side by side
@@ -45,11 +45,11 @@ function legend(g, nodes, links, { status: S, crew, known }, W, k) {
   const here = nodes.filter(n => crew[n.id] && S['n:' + n.id] !== 'removed'), team = {};
   for (const n of here) { const c = crew[n.id]; for (const [as, q] of [['runs', c.host === c.model ? null : c.host], ['model', c.model]]) if (q) (team[as + (q.id || q.name)] ??= { as, q, jobs: new Set() }).jobs.add(`${n.a.by || n.id} ${c.hat ? c.hat.job : ''}`); }
   const one = here.find(n => crew[n.id].hat); if (one) items.push(["an agent's hat shows its job", 27, `<g transform="translate(10,11) scale(.29)">${piece(k, 'agent', { hat: crew[one.id].hat })}</g>`]);
-  for (const { as, q, jobs } of Object.values(team)) if (jobs.size > 1) items.push([as === 'runs' ? `${q.name} does ${jobs.size} jobs` : `${q.name} is the model of ${jobs.size} agents`, 27, coin(k, q.mark, 10, 0, 9.5)]);
+  for (const { as, q, jobs } of Object.values(team)) if (jobs.size > 1) items.push([as === 'runs' ? `${q.name} does ${jobs.size} jobs` : `${q.name} is the model of ${jobs.size} agents`, 27, coin(k, q.mark, 10, 0, 9.5), `class="ff-team" data-${as === 'runs' ? 'runtime' : 'model'}="${esc(q.id || q.name)}"`]);
   if (nodes.some(n => known[n.id].drill)) items.push(['has a map inside', 27, `<g transform="translate(10,0) scale(.86)">${plus(0, 0)}</g>`]);
   for (const s of ['added', 'changed', 'removed']) if (Object.entries(S).some(([key, v]) => v === s && /^[nl]:/.test(key))) items.push([STATUS[s][0].toLowerCase(), 27, badge(10, 0, s, 9)]);
   let x = EDGE, y = 20, svg = '';
-  for (const [t, w, d] of items) { const full = w + width(t, 12.2, 500); if (x > EDGE && x + full > W - EDGE + 4) { x = EDGE; y += 30; } svg += `<g transform="translate(${n1(x)},${y})">${d}${text(w, 4.3, t, 12.2, { c: mute })}</g>`; x += full + 28; }
+  for (const [t, w, d, more = ''] of items) { const full = w + width(t, 12.2, 500); if (x > EDGE && x + full > W - EDGE + 4) { x = EDGE; y += 30; } svg += `<g ${more} transform="translate(${n1(x)},${y})">${d}${text(w, 4.3, t, 12.2, { c: mute })}</g>`; x += full + 28; }
   return { svg, h: items.length ? y + 24 : 0 };
 }
 
@@ -65,16 +65,18 @@ function ways(r, fold) {
   for (const k in out) { const all = out[k].sort((a, b) => (b === r.main) - (a === r.main) || b.mass - a.mass), p = all[0], sum = f => all.reduce((t, q) => t + q[f], 0); out[k] = { p, more: all.slice(1), name: twins(p) ? p.branches.map(answer).join(', ') : p.end ? p.end.name : 'Runs to the end', end: p.end, mass: sum('mass'), atMost: sum('atMost'), share: all.some(q => q.share == null) ? null : sum('share'), digits: r.digits }; }
   return out;
 }
+// what a row says, to tell whether a change touched it
+const told = p => JSON.stringify(p.steps.map(q => [q.name, q.doer, n1(q.ct), n1(q.wait), n1(q.times), q.meanwhile]));
 function timeBlock(k, { R, title, hl = {} }, W, unit, by, was, crew = {}) {
   const one = unit || 'run', name = title || `Time for one ${one}`;
   if (![R, was].some(r => r && r.paths.some(p => p.steps.length))) return { svg: text(EDGE, 32, `${name}: no times recorded yet`, 14, { w: 700, c: mute }), h: 50 };
   // ---- which ways: the same way before and after stands together, few enough to read ----
   const fold = [R, was].some(r => r && r.paths.length > 5), after = ways(R, fold), before = ways(was, fold), rows = [...new Set([...Object.keys(after), ...Object.keys(before)])].map(k => ({ now: after[k], was: before[k], name: (after[k] || before[k]).name, end: (after[k] || before[k]).end }));
   const size = r => Math.max(r.now ? r.now.mass : 0, r.was ? r.was.mass : 0), first = r => !!r.now && r.now.p === R.main; rows.sort((a, b) => first(b) - first(a) || size(b) - size(a));
-  const shown = rows.slice(0, rows.length > 6 ? 5 : 6), rest = rows.slice(shown.length), wide = rows.length > 1, two = !!was, slim = narrow(W), x0 = EDGE + (wide && !slim ? 236 : 0) + (two ? 54 : 0), room = W - x0 - EDGE;
+  const shown = rows.slice(0, rows.length > 6 ? 5 : 6), rest = rows.slice(shown.length), wide = rows.length > 1, same = r => !!(r.now && r.was) && told(r.now.p) === told(r.was.p), two = !!was && !shown.every(same), slim = narrow(W), x0 = EDGE + (wide && !slim ? 236 : 0) + (two ? 54 : 0), room = W - x0 - EDGE;
   // ---- heading ----
   let s = text(EDGE, 32, name, 16, { w: 800 }) + (R.guessed || (was && was.guessed) ? pill(EDGE + width(name, 16, 800) + 14 + pillW('Includes estimates to confirm') / 2, 18, 'Includes estimates to confirm', { ink: mute }) : ''), y = 58;
-  for (const t of was ? wrap(shift(R, was, one), 13, W - 2 * EDGE, 500) : []) { s += text(EDGE, y - 2, t, 13, { c: mute }); y += 18; }
+  for (const t of was ? wrap(two ? shift(R, was, one) : 'The change does not touch the times.', 13, W - 2 * EDGE, 500) : []) { s += text(EDGE, y - 2, t, 13, { c: mute }); y += 18; }
   // ---- one way, one run: the bar and its steps ----
   const colour = x => { const c = C[{ role: 'person', supervisor: 'agent', external: 'outside', knowledge: 'book' }[x.kind] || x.kind] || C.system; return c[2]; };
   // before and after of one way have the same scale; without a change all ways share one
@@ -122,7 +124,7 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, by, was, crew = {}) {
       s += k.stamp(`end${st}`, () => piece(k, r.end ? 'end' : 'trigger', null, { status: st }), EDGE + 14, y + 26, .46) + nm.map((t, j) => text(EDGE + 38, y + 12 + j * 16, t, 13.5, { w: 700 })).join('') + text(EDGE + 38, y + 12 + nm.length * 16, of2, 12, { c: mute });
       if (slim) y += 24 + nm.length * 16;
     }
-    for (const [q, tag] of was ? [[r.was, 'Before'], [r.now, 'After']] : [[r.now, '']]) {
+    for (const [q, tag] of !was || same(r) ? [[r.now, two ? 'Same' : '']] : [[r.was, 'Before'], [r.now, 'After']]) {
       if (tag) s += text(x0 - 54, y + 11.6, tag, 12, { w: 700, c: tag === 'After' ? 'var(--ink)' : mute });
       if (!q) { s += text(x0, y + 11.6, tag === 'Before' ? 'did not exist' : 'does not happen any more', 12.4, { c: mute }); y += 26; continue; }
       const p = q.p; s += bar(tag === 'Before' ? { ...p, old: 1 } : p, x0, y, top); y += 24;

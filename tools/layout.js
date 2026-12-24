@@ -38,6 +38,36 @@ function spine(g, nodes, side) {
   return all.reduce((a, c) => (c.length > a.length ? c : a), []).filter(i => ids.has(i));
 }
 
+// Work that a step hands to several others at once. A branch that comes back to the main way gets a row of its own right below it,
+// so that the picture reads as a fork and a join, in the order of their numbers. pos: the column of everyone on the main way, as if
+// it were one row; held: who may not begin a new row, because that would tear a fork from its join; ways: the branches, from place
+// k to place `to`, nth rows below
+function beside(g, chain, by, nodes) {
+  const at = Object.fromEntries(chain.map((id, k) => [id, k])), pos = [], held = new Set(), ways = [], used = new Set(), outs = id => g.links.filter(l => l.from === id && isFlow(l) && l.to in by), gate = id => nodes[by[id]].kind === 'gate';
+  chain.forEach((id, k) => {
+    pos[k] = Math.max(k ? pos[k - 1] + 1 : 0, pos[k] || 0); if (gate(id)) return;
+    const mine = [];
+    for (const l of outs(id)) {
+      const way = []; let x = l.to; while (!(x in at) && !used.has(x) && !gate(x) && outs(x).length === 1) { used.add(x); way.push(x); x = outs(x)[0].to; }
+      const to = at[x]; if (!way.length || !(to > k)) { way.forEach(w => used.delete(w)); if (at[l.to] === k + 1) mine.push({ main: 1, k }); continue; }
+      mine.push({ way, k, to }); pos[to] = Math.max(pos[to] || 0, pos[k] + way.length + 1); for (let j = k + 1; j <= to; j++) held.add(j);
+    }
+    // the main way takes its turn among them, unless something else goes off from it before they meet again
+    const all = mine.filter(m => m.way), end = Math.max(...all.map(m => m.to)), inner = chain.slice(k + 1, end); if (!all.length) return;
+    const plain = all.every(m => m.to === end) && inner.length && inner.every(i => !gate(i) && outs(i).length === 1); let nth = plain ? 0 : 1;
+    for (const m of mine) { if (!m.main) ways.push({ ...m, nth: nth++ }); else if (plain) ways.push({ way: inner, k, to: end, nth: nth++ }); }
+  });
+  return { pos, held, ways };
+}
+// The row of everyone on the main way: full rows and what is left in the last one, unless a fork stands where a row would end.
+function foldRows(pos, held, per) {
+  const n = pos.length, all = pos[n - 1] + 1, w = Math.ceil(all / Math.ceil(all / per)), best = [{ v: 0 }];
+  for (let i = 1; i <= n; i++) for (let j = 0; j < i; j++) {
+    const len = pos[i - 1] - pos[j] + 1, v = best[j].v + (i === n && len < w ? 0 : (w - len) ** 2) + 40 * Math.max(0, len - per) + (held.has(j) ? 30 : 0); if (!best[i] || v < best[i].v) best[i] = { v, j };
+  }
+  const row = []; for (let i = n, cut = []; ; ) { cut.unshift(best[i].j); i = best[i].j; if (!i) { for (let k = 0, r = -1; k < n; k++) { if (cut.includes(k)) r++; row[k] = r; } return row; } }
+}
+
 // Grid places: { id: [column, row] }. Same map, same places: the search below is seeded, and remembered for the next drawing.
 const memo = new Map();
 const gone = (id, opt) => (opt.status || {})['n:' + id] === 'removed';
@@ -56,8 +86,12 @@ function place(g, opt) {
   // ---- the main way, folded into rows of about the same length ----
   const F = 8, byHand = still.some(Boolean); let folds = 0; // F: rows kept free under each fold until we know how many are needed
   // six in a row still read well on a laptop; what is longer than that goes into rows of five
-  const chain = byHand ? [] : spine(g, nodes, side).map(i => by[i]), per = opt.perRow || (chain.length > 6 ? 5 : 6);
-  if (chain.length) { folds = Math.ceil(chain.length / per); const w = Math.ceil(chain.length / folds); chain.forEach((i, k) => { put(i, k % w, Math.floor(k / w) * F); still[i] = 1; }); }
+  const chain = byHand ? [] : spine(g, nodes, side), { pos, held, ways } = beside(g, chain, by, nodes), long = chain.length ? pos[chain.length - 1] + 1 : 0, per = opt.perRow || (long > 6 ? 5 : 6);
+  if (chain.length) {
+    const row = foldRows(pos, held, per), first = row.map(r => pos[row.indexOf(r)]), stay = (id, c, r) => { put(by[id], c, r); still[by[id]] = 1; }; folds = row[row.length - 1] + 1;
+    for (const { way, k, to, nth } of ways) if (row[k] === row[to]) { const c = pos[k] - first[k] + 1; let r = row[k] * F + nth; while (way.some((_, j) => hit(c + j, r, -1) >= 0)) r++; way.forEach((id, j) => stay(id, c + j, r)); }
+    chain.forEach((id, k) => { if (!on[by[id]]) stay(id, pos[k] - first[k], row[k] * F); });
+  }
   // ---- what makes a picture hard to read, as one number ----
   const met = {}; for (const p of run(g).paths) for (const x of p.items) for (const i of [x.from, x.to]) if (i && !(i in met)) met[i] = Object.keys(met).length;
   // home: a way back to somebody the run has already met, which has to go against the reading direction
