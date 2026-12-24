@@ -65,11 +65,24 @@ function look(file) {
   const pic = drawTo(file, stem), changes = pic && g.baseline && f.base ? drawTo(file, stem + '-changes', '--changes') : null;
   if (pic) say(/png$/.test(pic) ? `\n  Picture: ${pic}\n  Open it and look before anyone else does.` : `\n  Drawing: ${pic}\n  Nothing here can turn it into a .png, so go by the list above, and open the drawing in a browser if you can.`);
   if (changes) say(`  What changes: ${changes}`);
+  const apart = f.base ? against(f.base, f.m) : null;
+  if (apart) {
+    const rows = [['New', apart.new.join(', ')], ['Gone', apart.gone.join(', ')], ['Changed', apart.changed.join(`\n${' '.repeat(13)}`)]].filter(([, l]) => l);
+    say(`\n  Different from today's map${rows.length ? '' : ': nothing'}`); rows.forEach(([head, l]) => say(`    ${pad(head, 9)}${l}`));
+    if (rows.length) say("    Is something here that you do not propose? Then today's map was corrected and this one was not: carry it over.");
+  }
   // what comes after a clean map, because it is easily forgotten
   const next = fix ? '' : g.state === 'proposed' ? (f.base ? `book ${path.join(path.dirname(file), g.baseline)} map.html --with ${file}` : '') : `missed ${file} <the call> shows what was said and is not on the map, then confirm ${file} drafts the message to the client`;
   if (next) say(`  Next: ${next}`);
-  if (json) data({ map: file, title: g.title, ok: !fix, findings: f.all, story: tale ? tale.story : [], ...require('./kit/numbers.js').data(f.m).today, picture: pic, changes });
+  if (json) data({ map: file, title: g.title, ok: !fix, findings: f.all, story: tale ? tale.story : [], ...require('./kit/numbers.js').data(f.m).today, picture: pic, changes, against_today: apart });
   return fix;
+}
+
+// What a proposal does differently, in words: what is new, what is gone, and each thing that stays with what is new about it.
+// Arrows only where their numbers are different; where they lead is told by the steps
+function against(base, m) {
+  const { changes } = tool('diff.js').diff(base.g, m.g), arrow = c => c[2].startsWith('l:'), pick = (mark, keep) => changes.filter(c => c[0] === mark && keep(c)).map(c => c[1]);
+  return { new: pick('+', c => !arrow(c)), gone: pick('−', c => !arrow(c)), changed: pick('~', c => !arrow(c) || /share|waiting|work/.test(c[1])) };
 }
 
 // Notes are found by the id of the thing they are about. A wrong id shows nothing on the page, so say it here.

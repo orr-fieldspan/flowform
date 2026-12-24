@@ -207,6 +207,15 @@ Copy `today.flow` to `proposed.flow`, set `state: proposed` and add `baseline: .
 
 A tap on a step of the page shows what it takes to know there, where that lives and whether anybody learns from the result, if you say so in `notes.json`. Two to four steps are enough; the format is at the end of `references/proposal.md`.
 
+## When the client answers
+
+Their corrections are the best facts you get, and the easiest to lose: today's map changes, and the proposal or the page still says what it said before.
+
+1. **Change `today.flow`.** The new number loses its `?` and gets their words: `# "three days, not five", their mail of 12 Dec`. Take out the `# ask:` that it settles. A new fact gets its place like any other. Their answer beats what was said on the call, but a feeling still does not beat a count: then keep the count, and say so kindly.
+2. **Carry it over into `proposed.flow`,** wherever that line is still as it is today. `look proposed.flow` ends with everything that is different from today's map: only what you propose may stand there.
+3. **Make the page again, and look up every number that you told them before.** A wait that shrinks from five days to three can take the point out of a proposal. Say so when it does.
+4. **Write back in a few lines:** what is different on the map because of them, what that does to the numbers, and what is still open (`confirm today.flow` lists it). Answer what they asked, and when nobody has settled a thing, such as a price, say that instead of a guess. What they wish for beyond this process goes on a list for later.
+
 ## Handing over
 
 Say, in a few lines: what you mapped and what you left out, the one finding that matters most (with its number, a month: `numbers` has it), what you guessed, and what to ask next. Give hours or money only from `numbers`, with "about" while anything is an estimate. Then list the files, with the detail maps if there are any.

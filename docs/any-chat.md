@@ -97,6 +97,9 @@ reply -> silent       "no answer"   p: 45%   # the other 18 of 40; "honestly I j
 ## The proposal
 Copy today.flow to proposed.flow, set state: proposed, add baseline: ./today.flow, and keep the id of everything that stays. Change two or three things, starting with what hurts and what gets lost, not with what AI can do. Every new number is a target and gets a ?. Where a mistake costs money, trust or safety, a person signs off: review: human on their step. If an agent does something, show where the cases go that it cannot do. A reminder or a fixed rule is a system, and cheaper. Stay modest: of those who never answered, count on a few. What they have tried without effect comes back only with a # note: that says what is different this time. A check that comes weeks after the moment they wait for makes the whole longer: give that moment a mark: "Sign is up" in both maps.
 
+## When the client answers
+Their corrections are the best facts you get. Change today.flow: the new number loses its ? and gets their words behind it, and the question it settles goes. Carry the same change over into proposed.flow, wherever that line is still as it is today. Give me both maps again in full, and a few lines to send back: what is different on the map because of them, what that does to the numbers you told them before, what is still open, and an answer to what they asked. Their answer beats what was said on the call, but a feeling does not beat a count. What they wish for beyond this process goes on a list for later.
+
 ## Before you answer
 - Tell the story from the map alone, as if you had never heard the call. Is it what they told you?
 - Does every step have by:, and does every way lead to an end?

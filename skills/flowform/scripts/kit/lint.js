@@ -143,12 +143,18 @@ function lint(file) {
     // the last way out of a gate is what the others leave over
     const [gate] = key.split('|'), others = k === 'p' && isLink(key) ? g.links.filter(l => l.from === gate && keyOf(l) !== key && l.a.p) : [];
     const rest = others.length && others.every(l => !guess(l.a.p) && share(l.a.p) != null && at[keyOf(l)] && at[keyOf(l)].said.length > 3) && Math.abs(others.reduce((t, l) => t + share(l.a.p), share(v)) - 1) < .001;
-    if (proposed) { if (base && was(key, k) !== v && !carried) say('fix', key, `${k}: ${v} on ${what} is new, and nobody has measured it yet. Mark it as a target: ${v}?`); }
+    if (proposed) { const old = base && was(key, k); if (base && old !== v && !carried) say('fix', key, old ? `${k}: ${v} on ${what} is ${old} in today's map. Did the client correct that one? Then write ${k}: ${old} here too. Is it your target? Then mark it: ${v}?` : `${k}: ${v} on ${what} is new, and nobody has measured it yet. Mark it as a target: ${v}?`); }
     else if (at[key] && !rest && !a.source) {
       const said = at[key].said, words = said.replace(/["“][^"”]*["”]/g, '').trim();
       if (said.length < 4 || (said === words && !/\s/.test(said))) bare.push([at[key].no, `${what} ${k}: ${v}`]);
       else if (said === words && ADMITS.test(words)) say('fix', key, `${k}: ${v} stands as fact, but the comment calls it a guess. Mark it: ${v}?`);
     }
+  }
+  // a target that is worse than today, on a step where nothing else is new: today's map was corrected since, and the proposal was not
+  const does = (x, id) => JSON.stringify([x.g.links.filter(l => l.from === id && ['reads', 'writes', 'calls'].includes(l.type)).map(keyOf).sort(), ...['name', 'by', 'role', 'channel', 'review'].map(k => (k === 'name' ? x.byId[id].name : x.byId[id].a[k]) || '')]);
+  if (base) for (const { key, a, what } of every) for (const k of ['ct', 'wait']) {
+    const old = was(key, k); if (!guess(a[k]) || !old || old === 'unknown' || mins(a[k]) <= mins(old) * 1.05 || m.notes.some(n => n.key === key)) continue;
+    if (isLink(key) || does(m, key) === does(base, key)) say('look', key, `${k}: ${a[k]} on ${what} is more than today's ${old}, and nothing else changes there. Did the client correct today's map? Then write ${k}: ${old} here too. Does it really take longer in the proposal? Then say why, in a # note: right below this line`);
   }
   for (const n of m.notes) if (n.text.length > 220) out.push({ level: 'look', line: n.no, text: `this note has ${n.text.length} letters, and the client reads it below the picture. One or two short sentences will do; the rest can wait for the next talk` });
   if (bare.length) out.push({ level: 'fix', line: bare[0][0], text: `${bare.length} number${bare.length > 1 ? 's stand' : ' stands'} as fact with no words behind ${bare.length > 1 ? 'them' : 'it'}. End the line with what was said (ct: 90m  # "an hour and a half") or how you worked it out (p: 45%  # the other 18 of 40), or mark the number as a guess (ct: 90m?):${bare.map(b => `\n         line ${b[0]}  ${b[1]}`).join('')}` });
