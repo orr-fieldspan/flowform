@@ -1,0 +1,69 @@
+title: From "we want a sign" to the bill
+state: proposed
+baseline: ./today.flow
+volume: Sign maker. ~24 signs a month
+unit: sign
+source: call with both owners, 8 December 2026; new figures are targets
+
+role      office  "Drawings and office"   initials: D
+role      fitter  "Measuring and fitting" initials: M
+role      shop    "Workshop"              initials: W
+external  client  "Customer"              initials: C
+external  council "Council"
+system    board   "Job board"                    role: each sign's stage, and the proof with a Yes button
+
+trigger   ask      "Sign is wanted"       role: mostly email, some walk in
+step      read     "Read the request"     by: office   wait: ~12h  ct: unknown   # "half a day before anybody looks at it"
+step      measure  "Measure the front"    by: fitter   wait: 3d..4d  ct: 40m   role: always the same one person   # "three or four days" / "forty with the drive"
+# note: during the three weeks off in August nobody measures, requests pile up and get a nice mail
+step      draw     "Draw the proof"       by: office   wait: 4d  ct: 90m   # "It's four days" / "Hour and a half"
+step      look     "Look at the proof"    by: client   wait: 2d  channel: email  role: taps Yes on the phone   # "Those who answer do it in two days, mostly"
+gate      reply    "What comes back?"
+step      ring     "Ring about the proof" by: office   wait: 5d?  ct: 5m?  channel: phone  role: the board lists who is due
+gate      now      "And now?"
+end       silent   "Still no answer"      status: dropped   role: stays on the board, marked
+# note: the March mail asked people to reply and nobody did; this time the proof has a button, and after that a person rings
+# note: when somebody does ring, people say they thought they had said yes
+gate      permit   "Needs a permit?"      role: old building, or over the pavement
+step      apply    "Apply for the permit" by: office   ct: 30m   # "Half an hour"
+step      decide   "Decide on the permit" by: council  wait: 6w   # "that's six weeks"
+step      make     "Make the sign"        by: shop     wait: 1w  ct: 5h   role: ready or not is on the board   # "A week, usually" / "five hours"
+# note: the workshop taps each sign along on the board, so "is mine ready?" (about five times a day) needs no walk
+step      fit      "Fit the sign"         by: fitter   wait: until thu, fri  ct: 2h  people: 2  role: "with the workshop, listed on Monday"   mark: "Sign is up"   # "Two hours, both of us" / "Thursdays and Fridays"
+# note: signs over three metres need a hired scaffold (two or three a month) and go up a week later
+step      bill     "Send the bill"        by: office   wait: 15d?  ct: 2h  batch: 20   # "Last day of the month... Two hours for the twenty"; half a month on average
+step      call     "Ring after a month"   by: office   wait: 2w?  ct: 5m?  channel: phone  role: straight? light? van lettering?
+end       billed   "Up and billed"        status: done   role: firms pay after 30 days
+# note: "up and billed" looks two weeks later here only because the call now happens; the sign is up as fast as today
+# note: the call after a month brings in a lot; it needs one name, and the board shows when it is due
+
+knowledge colours  "Office's colour memory"  role: what colour each regular has
+# note: the stock list is never opened: the workshop looks on the shelf, and vinyl is counted for an hour every Friday to order on Monday
+
+ask starts read
+read -> measure     "request"
+measure -> draw     "sizes"
+draw reads colours
+draw -> look        "proof (PDF)"
+look back draw      "changes"  p: 10/24  max: 2  ct: 20m  wait: 2d   # "Ten came back with something... three of those ten came back a second time" / "Twenty minutes" / "another two days"
+look -> reply       "their answer"
+reply -> permit     "yes"            p: 20/24
+reply -> ring       "nothing"        p: 4/24   # "Four of the twenty-four never said another word"
+ring -> now         "what they say"
+now -> permit       "yes"            p: 25%?   # target: one of the four
+now -> silent       "nothing"        p: 75%?
+permit -> apply     "yes"            p: ~1/6   # "One in six, about"
+permit -> make      "no"             p: ~5/6
+apply -> decide     "form, drawings"
+decide -> make      "permit"
+make -> fit         "new sign"
+fit -> bill         "sign on wall"
+bill -> call        "bill sent"
+call -> billed
+look calls board    "yes or change"
+ring reads board    "who is due"
+make writes board   "ready"
+fit reads board     "Thursday's list"
+
+# ask: who makes the call after a month, Mel or Jo?
+# ask: can the workshop tap a sign along on a phone or a screen as it goes?

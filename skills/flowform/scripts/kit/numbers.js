@@ -29,14 +29,16 @@ function average(m) {
   const span = f => { const v = C.map(f).filter(x => x != null && isFinite(x)); return v.length ? [Math.min(...v), Math.max(...v)] : null; };
   const mean = (f, keep = () => true) => span(W => { let t = 0, s = 0; for (const p of W) if (keep(p)) { t += f(p) * (p.share ?? 0); s += p.share ?? 0; } return !s ? null : Math.abs(s - 1) < 1e-9 ? t : t / s; }), part = keep => mean(p => +keep(p));
   const who = [...new Set(P.flatMap(p => own(p).filter(s => s.work).map(s => s.who)))], names = f => [...new Set(P.flatMap(p => f(p).map(x => x.name)))];
+  // the usual way to a place: the one with the time at the top of the picture, or else the most common of those that get there
+  const usual = (here, at) => { const p = here.includes(m.R.main) ? m.R.main : here.reduce((a, b) => ((b.share ?? 0) > (a.share ?? 0) ? b : a)); return { total: at(p), guessed: guessed(p), open: bare(p).length > 0 }; };
   const ends = [...new Map(P.map(p => [endOf(p), p.end || { id: '', name: 'no end', status: 'done' }])).values()], roughly = P.some(p => p.branches.some(l => guess(l.a.p)));
   return {
     known: P.every(p => p.share != null), untimed: names(bare), unworked: names(p => open(p).filter(x => PEOPLE.includes(x.kind))),
     guessed: roughly || P.some(p => own(p).some(s => s.est)), people: mean(p => add(own(p), s => s.work)), outside: mean(p => add(p.steps.filter(s => s.kind === 'external'), s => s.work)),
     dropped: part(p => status(p) === 'dropped'),
-    ends: ends.map(e => { const at = p => endOf(p) === e.id, here = P.filter(at); return { ...e, share: part(at), roughly: here.some(p => p.branches.some(l => guess(l.a.p))), total: mean(p => p.total, at), guessed: here.some(guessed), open: here.some(p => bare(p).length > 0) }; }),
+    ends: ends.map(e => { const at = p => endOf(p) === e.id, here = P.filter(at); return { ...e, share: part(at), roughly: here.some(p => p.branches.some(l => guess(l.a.p))), total: mean(p => p.total, at), guessed: here.some(guessed), open: here.some(p => bare(p).length > 0), usual: usual(here, p => p.total) }; }),
     // what a step's mark: says is reached on the way, such as "Patient has them", long before the last check
-    marks: [...new Set(P.flatMap(p => p.marks.map(k => k.name)))].map(name => { const at = p => (p.marks.find(k => k.name === name) || {}).at, here = P.filter(p => at(p) != null); return { name, total: mean(at, p => at(p) != null), guessed: here.some(guessed) }; }),
+    marks: [...new Set(P.flatMap(p => p.marks.map(k => k.name)))].map(name => { const at = p => (p.marks.find(k => k.name === name) || {}).at, here = P.filter(p => at(p) != null); return { name, total: mean(at, p => at(p) != null), guessed: here.some(guessed), usual: usual(here, at) }; }),
     each: who.map(w => [w, mean(p => add(own(p).filter(s => s.who === w), s => s.work))]),
     ...Object.fromEntries(['cost', 'income'].map(m => [m, [...new Set(P.flatMap(p => Object.keys(p[m])))].map(k => [k, mean(p => p[m][k] || 0)])])),
     ways: P.map(p => ({ name: way(p, P), share: p.share, total: p.total, work: add(own(p), s => s.work), status: p.end ? p.end.status : 'no end', guessed: guessed(p), open: bare(p).length > 0 })),
@@ -57,10 +59,16 @@ const part = v => (!v ? 'unknown' : per(v[0]) === per(v[1]) ? per(v[0]) : v[0] >
 // a share of the month as a number of cases: ", 18 a month", ", up to 26 a month", ", 4 a year"
 const often = (s, v) => { if (!s || s[1] * v.month * 12 < 1) return ''; const [a, b] = s.map(x => x * v.month), y = b < 1, n = x => Math.round(y ? x * 12 : x); return `, ${n(a) === n(b) ? n(b) : n(a) ? `${n(a)} to ${n(b)}` : `up to ${n(b)}`} a ${y ? 'year' : 'month'}`; };
 
-// what gets lost, as a number of cases, where the shares are known: [{ end: 'Nobody follows up', often: 'about 18 requests a month' }]
-function lost(m) {
+// the share of all runs that get to one place on the map, or null while that depends on a share that nobody knows
+function reach(m, id) {
+  const v = cases(m).map(P => P.filter(p => p.items.some(x => x.to === id)).reduce((t, p) => t + (p.share ?? 0), 0));
+  return v.length && Math.max(...v) - Math.min(...v) < 1e-6 ? v[0] : null;
+}
+
+// what gets lost, as a number of cases, where the shares are known: [{ end: 'Nobody follows up', often: 'about 18 requests a month', share: .45 }]
+function lost(m, status = 'dropped') {
   const v = volume(m.g.volume, m.g.unit), known = s => s && s[0] > 0 && per(s[0]) === per(s[1]);
-  return v ? average(m).ends.filter(e => e.status === 'dropped' && known(e.share)).map(e => { const [n, per] = often(e.share, v).slice(2).split(' a '); return n && { end: e.name, often: `${e.roughly || v.about ? 'about ' : ''}${count(+n, m.g.unit || 'case')} a ${per}` }; }).filter(Boolean) : [];
+  return v ? average(m).ends.filter(e => e.status === status && known(e.share)).map(e => { const [n, per] = often(e.share, v).slice(2).split(' a '); return n && { end: e.name, share: e.share[0], often: `${e.roughly || v.about ? 'about ' : ''}${count(+n, m.g.unit || 'case')} a ${per}` }; }).filter(Boolean) : [];
 }
 
 // everything as plain data: times in minutes of the clock, work in minutes, every number as [lowest, highest]
@@ -81,8 +89,10 @@ function sheet(today, next) {
   const goals = ends.filter(e => two.some(a => (at(a, e.id) || {}).status === 'done'));
   const marks = [...new Set(two.flatMap(a => a.marks.map(k => k.name)))], mark = (a, n) => a.marks.find(k => k.name === n);
   if (goals.length || marks.length) head('Time from the start until');
-  for (const n of marks) row(`  ${n}, on the way`, a => (mark(a, n) ? time(mark(a, n)) : '-'));
-  if (goals.length) { for (const e of goals.slice(0, 4)) row(label(e, x => x.name), a => (at(a, e.id) ? time(at(a, e.id)) : '-')); }
+  // two times where they differ: the usual way, as at the top of the picture, and the average, which has the slow ways in it as well
+  const until = (name, of) => { const avg = a => (of(a) ? time(of(a)) : '-'), top = a => (of(a) ? time({ ...of(a).usual, total: [of(a).usual.total, of(a).usual.total] }) : '-'); if (two.every(a => avg(a) === top(a))) row(name, avg); else { row(`${name}, the usual way`, top); row(`${name}, on average`, avg); } };
+  for (const n of marks) until(`  ${n}`, a => mark(a, n));
+  for (const e of goals.slice(0, 4)) until(label(e, x => x.name), a => at(a, e.id));
   head('Work of your own people');
   row(`  one ${unit}, on average`, a => (none(a) ? 'not known' : est(range(a.people, hand), a.guessed)));
   if (v) {
@@ -104,6 +114,7 @@ function table(today, next) {
   const out = rows.map((r, i) => (i && r.length === 1 ? '\n' : '') + (pad(r[0], width) + r.slice(1).map(c => pad(c, wide)).join('')).trimEnd());
   if (v) notes.push(`A month = the work on one ${unit}, averaged over every way it can end, times ${v.about ? 'about ' : ''}${count(+v.month.toFixed(1), unit)}${v.per === 'month' ? '' : ` (${v.n} a ${v.per}${v.per === 'day' ? ', 21 working days' : ''})`}.`);
   else notes.push(`No work a month, because the volume: line does not say how many. Use the word of the unit: line, and a day, a week, a month or a year: volume: ~40 ${many(unit)} a month`);
+  if (rows.some(r => / the usual way$/.test(r[0]))) notes.push(`The usual way is the most common one, and its time is the one at the top of the picture. The average has every way in it that gets there, the slow ones too. Tell the client one of the two, and the same one each time.`);
   if (two.some(a => !a.known)) notes.push(`Nobody knows some of the shares${two.every(a => !a.known) ? '' : A.known ? ' in the proposal' : ' today'}. A number with "to" in it is the lowest and the highest it can be: ask for the shares before you quote it.`);
   for (const [n, a] of [['today', A], ['in the proposal', B]]) if (a && a.unworked.length) notes.push(`Nobody said how much work these are ${n}, so the real total is higher: ${a.unworked.join('; ')}.`);
   const plus = [...new Set(two.filter(a => a.ends.some(e => goals.some(g => g.id === e.id) && e.open)).flatMap(a => a.untimed))];
@@ -133,4 +144,4 @@ function compare(today, next, A, B, v, w, goals, unit) {
   notes.push(`Set-up time${B.cost.length ? '' : ', running cost'} and the price of a mistake are not on the map. Add them before you promise a saving.`);
   return notes;
 }
-module.exports = { table, sheet, data, average, lost, per, dur, time, range, pad };
+module.exports = { table, sheet, data, average, lost, reach, per, dur, time, range, pad };

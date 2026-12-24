@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: sign-maker-answers
+expected_outcome: |
+  Every answer reaches both maps, not only today's: five minutes for a request, two to three days in the workshop's queue, and bills written by
+  the sister. A feeling (every second sign needs a permit) loses against a count (four of 24). Three of the four silent ones said yes when somebody
+  rang, so the proposal may hope for more, still as a target. The reply says what is different now and makes up no price.
+context:
+  scaffold_script: place-files.sh

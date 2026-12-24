@@ -1,7 +1,7 @@
 // A draft of the message to the client after the first map: what nobody said and what we guessed, short enough to answer on a phone.
 // Below it, for the consultant: what was left out, and the words behind every number.
-const { tool } = require('./where.js'), { quotes } = require('./read.js'), { an, many, spell, part } = require('./words.js');
-const { guess, share, mins, volume } = tool('time.js'), { FLOW, AGENTS } = tool('parse.js'), { list } = tool('words.js'), { story, short } = require('./story.js'), { lost } = require('./numbers.js');
+const { tool } = require('./where.js'), { quotes } = require('./read.js'), { an, all, many, spell, part } = require('./words.js');
+const { guess, share, mins, volume, fmt } = tool('time.js'), { FLOW, AGENTS, linkKey } = tool('parse.js'), { list } = tool('words.js'), { story, short } = require('./story.js'), { lost, average, dur } = require('./numbers.js');
 
 // a message holds six questions at most, and those that would hardly change the picture only fill it up to four
 const MOST = 6, ENOUGH = 4;
@@ -9,12 +9,12 @@ const say = v => spell(String(v).replace(/\?$/, ''), '').trim(), about = v => `a
 // "nobody knows", "I've never counted": asking again gives nothing, a tally does
 const UNCOUNTED = /\b(nobody|no one|never|don'?t|doesn'?t|couldn'?t|not)\b.{0,24}\b(know|knows|count|counts|counted|tell|track|written)\b/i;
 // the author asks for it already: what the AI can open, or its instructions
-const asksHow = m => m.asks.some(a => /\b(instructions|prompts?|settings)\b|\bopen\b.*\b(web|mail|files?|data)\b/i.test(a.text));
+const asksHow = m => m.asks.some(a => /\b(instructions|prompts?|settings)\b|\bopen\b.*\b(web|mail|files?|data)\b/i.test(a.text) || (/\b(open|looks? at|use|reach|goes? through)\b/i.test(a.text) && m.g.nodes.some(n => AGENTS.includes(n.kind) && (a.key === n.id || a.text.toLowerCase().includes(n.name.toLowerCase())))));
 // "in the same call", "straight away": it does not lie there first
 const ATONCE = /\b(same (call|visit|moment|morning|afternoon|evening|night|day)|that (morning|afternoon|evening|night)|straight away|on the spot|right away|at once|immediately|there and then|while they (wait|are there)|no wait)\b/i;
 
 function parts(m) {
-  const { g, at, byId, R, asks } = m, unit = g.unit || 'case', v = volume(g.volume, g.unit), key = l => `${l.from}|${l.type}|${l.to}`;
+  const { g, at, byId, R, asks } = m, unit = g.unit || 'case', v = volume(g.volume, g.unit), key = linkKey;
   const ask = [], minor = [], guesses = [], heard = [], waits = [], works = [], theirs = [], asked = new Set(asks.map(a => a.key).filter(Boolean));
   const who = n => byId[n.a.by], name = n => `${n.name}${who(n) ? ` (${who(n).name})` : ''}`, flow = l => FLOW.includes(l.type), words = k => (at[k] ? at[k].said : '');
   const from = (...keys) => { const q = [...new Set(keys.flatMap(k => quotes(words(k))))]; return q.length ? `. From: ${q.map(x => `"${x}"`).join(', ')}` : ''; };
@@ -78,9 +78,13 @@ function parts(m) {
   }
   // the first thing anybody asks about an AI on a map: what can it open, what does it go through, where is that written down?
   const does = n => [n, ...g.nodes.filter(s => s.kind === 'step' && s.a.by === n.id)].map(x => m.facts[x.id]), ai = g.state === 'proposed' || asksHow(m) ? [] : g.nodes.filter(n => AGENTS.includes(n.kind));
-  const blind = ai.filter(n => { const u = m.facts[n.id].uses; return !u || u.said === 'unknown'; }), mute = ai.filter(n => !does(n).some(f => f.way || f.links || f.drill)), them = l => (l.length > 1 ? list(l.map(n => `"${n.name}"`), 'and') : `"${l[0].name}"`);
-  if (blind.length) ask.push(`What can ${them(blind)} open by ${blind.length > 1 ? 'themselves' : 'itself'}, such as the web, your mail or your files?${mute.length ? ` And may I see the instructions${mute.length === blind.length ? '' : ` of ${them(mute)}`}?` : ''}`);
-  else if (mute.length) ask.push(`What ${mute.length > 1 ? 'do' : 'does'} ${them(mute)} look at before ${mute.length > 1 ? 'they are' : 'it is'} done? May I see the instructions?`);
+  const blind = ai.filter(n => { const u = m.facts[n.id].uses; return !u || u.said === 'unknown'; }), mute = ai.filter(n => !does(n).some(f => f.way || f.links || f.drill));
+  // they know their AI by the name of the program, such as ChatGPT, and never heard ours for its jobs. Where one program has
+  // several jobs here, the steps say which of them is meant
+  const runs = n => (m.facts[n.id].runtime || {}).name, jobs = r => g.nodes.filter(n => AGENTS.includes(n.kind) && runs(n) === r).length, steps = (r, l) => g.nodes.filter(s => s.kind === 'step' && l.some(n => runs(n) === r && s.a.by === n.id)).map(s => `"${s.name}"`);
+  const them = l => [...new Set(l.map(n => runs(n) || `"${n.name}"`))].map(r => (jobs(r) > 1 && steps(r, l).length ? `${r} (for ${list(steps(r, l), 'and')})` : r)), called = l => list(them(l), 'and'), some = l => them(l).length > 1;
+  if (blind.length) ask.push(`What can ${called(blind)} open by ${some(blind) ? 'themselves' : 'itself'}, such as the web, your mail or your files?${mute.length ? ` And may I see the instructions${mute.length === blind.length ? '' : ` of ${called(mute)}`}?` : ''}`);
+  else if (mute.length) ask.push(`What ${some(mute) ? 'do' : 'does'} ${called(mute)} look at before ${some(mute) ? 'they are' : 'it is'} done? May I see the instructions?`);
   const these = (to, l, one, more) => l.length && to.push(l.length > 1 ? `${more}: ${l.join('; ')}?` : `${l[0].replace(/^(.*?)( \([^()]*\))?$/, '"$1"$2')}: ${one}?`);
   these(ask, theirs, 'how long does it usually take until this comes back', 'How long does it usually take until each of these comes back');
   these(minor, waits, `how long does ${an(unit)} usually lie there before this starts`, `How long does ${an(unit)} usually lie there before each of these starts`);
@@ -92,21 +96,47 @@ function parts(m) {
     else if (l.a.wait) guess(l.a.wait) ? guesses.push([mins(l.a.wait), `From ${ends}: it lies there ${about(l.a.wait)}`]) : heard.push(`From ${ends}: waits ${say(l.a.wait)}${from(key(l))}`);
   }
   const own = asks.map(a => cap(a.text)), G = guesses.sort((a, b) => b[0] - a[0]).map(x => x[1]);
-  const first = [...own, ...ask.slice(0, Math.max(0, MOST - own.length))], fill = minor.slice(0, Math.max(0, ENOUGH - first.length));
-  return { title: g.title, unit, lost: lost(m), from: /\b(call|calls|talk|talked|meeting|interview|visit|conversation|chat)\b/i.test(g.source || 'call') && !/\bno call\b/i.test(g.source || '') ? 'our call' : 'what you sent me', story: g.nodes.some(n => n.kind === 'step') ? short(story(m)) : [], questions: [...first, ...fill], guesses: G.slice(0, MOST), left_out: [...ask, ...minor].filter(x => !first.includes(x) && !fill.includes(x)).concat(G.slice(MOST)), said: heard };
+  const first = [...own, ...ask.slice(0, Math.max(0, MOST - own.length))], fill = minor.slice(0, Math.max(0, ENOUGH - first.length)), start = g.nodes.find(n => n.kind === 'trigger'), end = R.main && R.main.end;
+  return { title: g.title, unit, way: start && end ? [start.name, end.name] : null, lost: lost(m), from: /\b(call|calls|talk|talked|meeting|interview|visit|conversation|chat)\b/i.test(g.source || 'call') && !/\bno call\b/i.test(g.source || '') ? 'our call' : 'what you sent me', story: g.nodes.some(n => n.kind === 'step') ? short(story(m)) : [], questions: [...first, ...fill], guesses: G.slice(0, MOST), left_out: [...ask, ...minor].filter(x => !first.includes(x) && !fill.includes(x)).concat(G.slice(MOST)), said: heard };
 }
 
 function confirm(m) {
-  const { title, unit, from, story: way, lost: gone, questions: q, guesses, left_out: rest, said } = parts(m), list = t => t.map(x => `- ${x}`).join('\n'), out = ['Hi [name],', `This is how I understood "${title}". The picture is attached.`];
-  if (way.length) out.push(`How one ${unit} moves; the numbers are the ones on the picture\n${list(way)}`);
-  if (gone.length) out.push(`By these numbers, ${gone.map(x => `${x.often} end as "${x.end}"`).join(' and ')}.`);
+  const { title, unit, from, way: ends, story: way, lost: gone, questions: q, guesses, left_out: rest, said } = parts(m), list = t => t.map(x => `- ${x}`).join('\n'), out = ['Hi [name],', `This is how I understood "${title}". The picture is attached.`];
+  if (way.length) out.push(`[Two or three sentences of your own: how one ${unit} moves${ends ? `, from "${ends[0]}" to "${ends[1]}"` : ''}. The list below the line has the facts, and is too long to send]`);
+  // the three biggest; the picture has the others
+  const top = [...gone].sort((a, b) => b.share - a.share).slice(0, 3), per = x => x.often.split(' a ').pop(), brief = x => (per(x) === per(top[0]) ? x.often.match(/^(about )?\S+/)[0] : x.often);
+  if (top.length) out.push(`By these numbers, ${all(top.map((x, i) => `${i ? brief(x) : `${x.often} end`} as "${x.end}"`))}.`);
   if (q.length) out.push(`${q.length > 1 ? 'What' : 'One thing'} I could not tell from ${from}\n${q.map((t, i) => `${i + 1}. ${t}`).join('\n')}`);
   if (guesses.length) out.push(`My own guesses. Correct any that are off\n${list(guesses)}`);
   out.push('If anything else looks wrong, just tell me.', '[your name]');
   out.push('----- For you, not for the message -----');
+  if (way.length) out.push(`How one ${unit} moves; the numbers are the ones on the picture\n${list(way)}`);
   if (q.length > MOST) out.push(`${q.length} questions are a lot for one message. Keep the ones that would change the picture.`);
   if (rest.length) out.push(`Left out, because nobody answers a long list\n${list(rest)}`);
   if (said.length) out.push(`Behind the numbers we took as said\n${list(said)}`);
   return out.join('\n\n');
 }
-module.exports = { confirm, parts, asksHow };
+
+// What the client's corrections do to the numbers they have seen already: the times at the top of the picture, and what gets lost
+function news(was, m) {
+  const a = was.R.main || {}, b = m.R.main || {}, at = (x, n) => ((x.marks || []).find(k => k.name === n) || {}).at, times = [...(b.marks || []).map(k => [k.name, at(a, k.name), k.at]), [b.end && b.end.name, a.total, b.total]].filter(t => t[0] && t[1] && t[2]);
+  const gone = x => Object.fromEntries(lost(x).map(e => [e.end, e.often])), [p, q] = [gone(was), gone(m)];
+  return { times: times.map(([until, before, now]) => ({ until, before: fmt(before), now: fmt(now) })), lost: [...new Set([...Object.keys(p), ...Object.keys(q)])].filter(e => p[e] !== q[e]).map(e => ({ end: e, before: p[e] || 'none', now: q[e] || 'none' })) };
+}
+
+// The reply to a client who corrected the map. was: the map they got, m: the corrected one, diff: what is different, in words
+function reply(was, m, diff) {
+  const { times: [top], lost: gone } = news(was, m), old = parts(was), { questions: q, left_out: rest } = parts(m), list = t => t.map(x => `- ${x}`).join('\n'), known = [...old.questions, ...old.left_out], fresh = q.filter(x => !known.includes(x)), open = q.filter(x => old.questions.includes(x));
+  const a = average(m), avg = top && (a.marks.find(k => k.name === top.until) || a.ends.find(e => e.name === top.until)), mean = avg && avg.total && avg.total[0] === avg.total[1] && dur(avg.total[0]);
+  const long = t => spell(`~${t.replace(/^(\d+d) \d+h$/, '$1')}`), rows = [...diff.changed, ...diff.new.map(x => `New: ${x}`), ...diff.gone.map(x => `Gone: ${x}`), ...gone.map(x => `"${x.end}": ${x.now}, it was ${x.before}`)], out = ['Hi [name],'];
+  out.push('Thank you. [What is different on the picture because of them, in two or three sentences of your own, from the list below the line]');
+  if (top) out.push(top.before === top.now ? `The time stays as it was: ${long(top.now)} from the start until "${top.until}".` : `From the start until "${top.until}" it usually takes ${long(top.now)} now. On the last picture it was ${long(top.before)}.`);
+  out.push('[What they asked you: an answer to each. Where nobody has settled it, such as a price, say what it depends on, or that you will find out]', '[What this does to the proposal, if it does anything]');
+  if (fresh.length) out.push(`${fresh.length > 1 ? 'What I still' : 'One thing I still'} do not know\n${fresh.map((t, i) => `${i + 1}. ${t}`).join('\n')}`);
+  out.push('[your name]', '----- For you, not for the message -----', rows.length ? `Different from the map they got\n${list(rows)}` : 'Nothing is different from the map they got. Did their answers go into this file?');
+  if (top) out.push(`The time is the usual way, as at the top of the picture.${mean && mean !== top.now ? ` On average over all ways, the slow ones too, it is ${mean}; that is the other number that "numbers" shows. Tell them one kind only.` : ''}`);
+  if (open.length) out.push(`Asked before, and still open on the map. Did they answer it? Then take the question out. If not, ask again only for what would change the picture\n${list(open)}`);
+  out.push('Carry each correction over into the proposal as well: look proposed.flow ends with everything that is different from today\'s map. Then make the page again.');
+  return out.join('\n\n');
+}
+module.exports = { confirm, reply, news, parts, asksHow };

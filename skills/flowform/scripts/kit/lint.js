@@ -3,8 +3,8 @@
 // Returns [{ level: 'fix' | 'look' | 'note', line, text, fix }]: fix = the picture says something false; look = judge it; note = good to know.
 const fs = require('fs'), path = require('path');
 const { tool } = require('./where.js'), { read, isLink } = require('./read.js'), { gaps } = require('./story.js'), { asksHow } = require('./confirm.js');
-const { guess, share, volume, many, mins, fmt } = tool('time.js'), { mend } = tool('check.js'), { an } = require('./words.js');
-const { diff } = tool('diff.js'), { risks } = tool('page.js');
+const { guess, share, volume, many, mins, fmt, run } = tool('time.js'), { mend } = tool('check.js'), { an, count } = require('./words.js'), { reach, lost } = require('./numbers.js'), { rates } = require('./call.js');
+const { diff } = tool('diff.js'), { risks } = tool('page.js'), { linkKey, AGENTS, VERBS } = tool('parse.js');
 
 const PEOPLE = ['person', 'role', 'external'];
 // words that admit a guess, in a comment behind a number that is not marked as one
@@ -19,6 +19,10 @@ const DIFFERENT = /\b(this time|differen(t|ce|tly)|unlike|other than (last|the)|
 // a list or a program that nobody goes by any more, in the author's own words
 const UNUSED = /\b(out of date|outdated|not (used|looked at|opened|kept|up to date)|(nobody|no one) (uses|opens|looks|reads|keeps|goes)|never (used|opened|looked at|updated)|no longer (used|kept|updated)|stopped using|given up|hardly (used|looked at|opened))\b/i;
 
+// "Check fit, write reply" and "Fit check and reply" are two jobs; "Check names and dates" and "Price and stock checker" are one
+const JOB = /^(check|compar|classif|decid|draft|(re)?writ|answer|repl|sort|send|translat|scor|rank|summar|extract|publish|review|edit|approv|forward|transcri|schedul|research|pay|pick|choos|propos|verif)/i, THING = /^(quote|price|book|post|fix|rate|test|label|file|plan|estimate|order|call|mark|flag)$/i;
+const jobs = (name, step) => name.split(/,\s*(?:and\s+|then\s+)?|\s+(?:and|&|\+|then)\s+(?:then\s+)?/i).map(p => p.trim().split(/\s+/)).filter(w => (step ? JOB.test(w[0]) || (THING.test(w[0]) && /^(it|them|the|each|every|an?)$/i.test(w[1])) : JOB.test(w[w.length - 1]))).length;
+
 // The first key in the comment of a line that the line itself does not have, with the line as it was meant: { key, says, fix }
 function behind(row, a) {
   const said = row.said.replace(/["“][^"”]*["”]/g, m => '_'.repeat(m.length)), keys = [...said.matchAll(new RegExp(BEHIND, 'g'))].filter(m => !a[m[1]]).map(m => ({ key: m[1], from: m.index + m[0].search(/\w/), start: m.index + m[0].length })); if (!keys.length) return null;
@@ -30,11 +34,20 @@ function behind(row, a) {
   return { key, says, fix: { line: row.no, old: row.raw.trim(), new: `${row.code}  ${says}${rest ? `   # ${rest}` : ''}` } };
 }
 
+// "back check papers": the verb stands between the two
+function first(m) {
+  const ids = new Set(m.text.split('\n').map(l => (l.match(/^\s*[a-z]+\s+(\w+)\s+"/) || [])[1]).filter(Boolean));
+  return m.text.split('\n').flatMap((raw, i) => { const x = raw.trim().match(/^(\w+)\s+(\w+)\s+(?:to\s+|->\s*)?(\w+)\b(.*)$/), to = x && VERBS[x[1]] && !ids.has(x[1]) && ids.has(x[2]) && ids.has(x[3]) && `${x[2]} ${x[1]} ${x[3]}${x[4]}`; return to ? [{ level: 'fix', line: i + 1, text: `the verb stands between the two: ${to}`, fix: { line: i + 1, old: raw.trim(), new: to } }] : []; });
+}
+
+// how many end there, in the words behind an end: "nine or ten a month"
+const counted = (m, id) => rates([(m.at[id] || {}).said || '', ...m.notes.filter(x => x.key === id).map(x => x.text)].join(' . '))[0];
+
 function lint(file) {
   const m = read(file, { tolerant: true }), { g, at, byId, R } = m, out = [], proposed = g.state === 'proposed';
-  if (Object.values(m.maps).concat(m).some(x => x.errors.length)) return { m, base: null, out }; // half a map says nothing
+  if (Object.values(m.maps).concat(m).some(x => x.errors.length)) return { m, base: null, out: first(m) }; // half a map says nothing
   const say = (level, key, text) => out.push({ level, line: at[key] && at[key].no, text });
-  const nm = id => (byId[id] ? byId[id].name : id), keyOf = l => `${l.from}|${l.type}|${l.to}`;
+  const nm = id => (byId[id] ? byId[id].name : id), keyOf = linkKey;
   const isPlace = n => PEOPLE.includes(n.kind) || ['agent', 'system', 'model', 'supervisor'].includes(n.kind), steps = g.nodes.filter(n => n.kind === 'step');
   const from = proposed && g.baseline && path.join(path.dirname(file), g.baseline), base = from && fs.existsSync(from) ? read(from) : null;
 
@@ -43,7 +56,7 @@ function lint(file) {
   if (!g.unit) say('look', 'title:', 'no unit: line. Say what one run of the process is about, such as unit: request, unit: order, unit: patient');
   if (!g.source) say('look', 'title:', 'no source: line. Say where the facts come from, such as source: call with the owner, 3 Dec 2026');
   if (!g.volume) say('note', 'title:', 'no volume: line. "~40 requests a month" lets numbers work out hours a month');
-  else if (g.unit && /\d/.test(g.volume) && !volume(g.volume, g.unit)) say('look', 'volume:', `volume: does not say how many ${many(g.unit)} there are in a day, a week or a month, so nothing can be worked out for a month. Use the word of the unit: line: volume: ~40 ${many(g.unit)} a month`);
+  else if (g.unit && /\d/.test(g.volume) && !volume(g.volume, g.unit)) say('look', 'volume:', `volume: does not say how many ${many(g.unit)} there are in a day, a week or a month, so nothing can be worked out for a month. ${new RegExp(`\\d.*\\b(${many(g.unit)}|${g.unit})\\b`, 'i').test(g.volume) ? `The number has to stand right before "${many(g.unit)}", and "a month" right behind it; what else you know goes behind a #` : 'Use the word of the unit: line'}: volume: ~40 ${many(g.unit)} a month`);
 
   // ---- who stands on the picture ----
   const touched = new Set(g.links.flatMap(l => [l.from, l.to])), performs = new Set(g.nodes.map(n => n.a.by).concat(g.links.map(l => l.a.via)).filter(Boolean));
@@ -77,7 +90,7 @@ function lint(file) {
   const drawn = g.nodes.filter(n => !((performs.has(n.id) || told.has(n.id)) && !touched.has(n.id)));
   // a long process, twelve to fourteen steps on two full rows, may hold a few more
   const things = Math.max(MOST.things, Math.min(14, steps.length) + 8);
-  if (drawn.length > things) say('look', 'title:', `${drawn.length} things on one picture is a lot to take in (${made(drawn)}); up to ${things} read well${things > MOST.things ? ` with ${steps.length} steps` : ''}. Leave out tools that do not matter to the story, join steps that one person does in one go and ends that mean the same, or move the detail of a step into its own map with drill: ./detail.flow`);
+  if (drawn.length > things) say('look', 'title:', `${drawn.length} things on one picture is a lot to take in (${made(drawn)}); up to ${things} read well${things > MOST.things ? ` with ${steps.length} steps` : ''}. Leave out tools that do not matter to the story, join steps that one person does in one go and ends that mean the same, or move the detail of a step into its own map with drill: ./detail.flow. Is each of them needed? Then a few more are fine: never leave out what hurts to make it fit`);
   if (R.paths.length > MOST.ways) say('look', 'title:', `${R.paths.length} ways through this map (every mix of answers is one), and each gets its own row of times. ${drawn.filter(n => n.kind === 'gate').length > 3 ? 'Keep the two or three gates that change the story; a fourth only where work gets lost that nothing else shows' : 'Join answers that lead to the same place and ends that mean the same'}. A small difference fits inside a step: if one in three needs 5 minutes more, that is 2 minutes on average`);
   for (const n of drawn) {
     if (n.name.length > MOST.name) say('look', n.id, `"${n.name}" is long for a picture; aim for 2 to 4 words and put the rest in role:`);
@@ -113,6 +126,30 @@ function lint(file) {
     say('look', keyOf(l), `"${l.label || nm(l.to)}" is ${l.a.p} here and ${Math.round(100 * real[off[0]])}% on the picture, because the ${p} that are sent back meet "${n.name}" again, and some of them leave it this way then. Were these counted over all ${many(g.unit || 'run')}, once each was over? ${came.length === 1
       ? `Then let the way back start one step earlier, and give the answers what comes out in the end: ${came[0].from} back ${back[0].to} "${back[0].label || 'changes'}" p: ${p}, and out of the gate "${ways[good].label || nm(ways[good].to)}" p: ${left}, ${ways.filter((x, i) => i !== good).map(x => `"${x.label || nm(x.to)}" p: ${x.a.p}`).join(', ')}` : `Then let the way back start before this gate, and give its answers what comes out in the end`}`);
   }
+  // without a time of its own, what is sent back takes as long as the first time, again and again
+  if (!proposed && R.main && R.main.total) for (const l of g.links.filter(x => x.type === 'rework' && !x.a.ct && !x.a.wait && !m.asks.some(a => a.key === keyOf(x) || (!a.key && /\b(second|next|extra|another) (round|time)\b|\bagain\b|\b(comes?|sent|goes|gets?) back\b|\bmissing\b/i.test(a.text))))) {
+    const without = run({ ...g, links: g.links.filter(x => x !== l) }, m.children).main, more = R.main.total - (without ? without.total : 0);
+    if (more >= 1440 && more >= .25 * R.main.total) say('look', keyOf(l), `what is sent back here has no time of its own, so the picture does everything from "${nm(l.to)}" to "${nm(l.from)}" once more in full, each time, and that is ${fmt(more)} of the ${fmt(R.main.total)} at the top. What did they say about the second round? "Another three days" is wait: 3d on this line, "a quarter of an hour, I go through it again" is ct: 15m. It comes back once at most? Then max: 1 as well. Nobody said? Then write # ask: right below it`);
+  }
+  // an AI agent is one job. Two in one go: nobody sees which of them went wrong
+  for (const n of g.nodes.filter(x => AGENTS.includes(x.kind))) {
+    const s = steps.find(x => x.a.by === n.id && jobs(x.name, true) > 1); if (!s && jobs(n.name) < 2) continue;
+    const rt = (m.facts[n.id] || {}).runtime; say('look', (s || n).id, `"${(s || n).name}" is two jobs for one AI agent. Could the first go wrong and nobody see it, or does something happen in between, such as putting some aside? Then give each job its own agent line${rt ? ` (runtime: ${rt.id || rt.name} on both)` : ''} and its own step, with the question between them. Is it one job after all? Then name it after what comes out of it`);
+  }
+  // "How does the screen decide?": screen is a short name in this file, and the client has never heard it
+  for (const x of [...m.asks, ...m.notes]) { const n = g.nodes.find(y => AGENTS.includes(y.kind) && new RegExp(`\\bthe ${y.id}\\b`, 'i').test(x.text) && !new RegExp(`\\b${y.id}`, 'i').test(y.name)), rt = n && (m.facts[n.id] || {}).runtime; if (n) out.push({ level: 'look', line: x.no, text: `"the ${n.id}" is your short name for "${n.name}", and the client never heard it. Call it what they call it${rt ? `, such as ${rt.name}` : ''}` }); }
+  // "nine or ten a month", in their words behind an end: do the shares on the way there come to that? A number that is far off counts something else
+  const load = !proposed && volume(g.volume, g.unit), month = (x, per) => volume(`${x} ${g.unit} a ${per}`, g.unit).month;
+  if (load) for (const e of ['done', 'dropped', 'aside'].flatMap(s => lost(m, s))) {
+    const n = g.nodes.find(x => x.kind === 'end' && x.name === e.end), c = counted(m, n.id); if (!c) continue;
+    const got = e.share * load.month, [lo, hi] = [Math.min(...c.of), Math.max(...c.of)].map(x => month(x, c.per)), off = got / Math.min(hi, Math.max(lo, got)), here = got / month(1, c.per);
+    if (Math.max(off, 1 / off) > 1.3 && Math.max(off, 1 / off) < 5) say('look', n.id, `by the shares on this map about ${count(Math.round(here), g.unit)} a ${c.per} get to "${n.name}", and the words behind it say "${c.words}". ${off > 1 ? 'Where do the others go? Look in the call first, for something like "take one of the two": that place needs a question with two answers, and their count gives its share. Or a share on the way is too high' : 'Then a share on the way is too low, or some get there by a way that is not on the map yet'}. Nothing in the call about it? Ask what happens between the two numbers, and not for the count again`);
+  }
+  // "Wednesdays and Saturdays" behind a step: it waits for the next of them, and that is time as well
+  if (!proposed) for (const n of steps.filter(x => !x.a.wait && !(+x.a.batch > 1) && !g.links.some(l => l.to === x.id && /^until\b/i.test(l.a.wait || '')))) {
+    const said = `${(at[n.id] || {}).said || ''} ${n.a.role || ''}`, days = [...said.matchAll(/\b(?:(?:every|each) (mon|tue|wed|thu|fri|sat|sun)[a-z]*day|(mon|tue|wed|thu|fri|sat|sun)[a-z]*days)\b/gi)];
+    if (days.length) say('look', n.id, `"${n.name}" waits for fixed days, by the words on this line (${days.map(d => d[0]).join(', ')}), and the map does not count that. Write wait: until ${[...new Set(days.map(d => (d[1] || d[2]).toLowerCase()))].join(', ')}, which is half the time between two of them. Is it the day for something else? Then leave it`);
+  }
   // twenty invoices in one go: the first of them has been lying there for a while
   for (const n of steps) { const p = byId[n.a.by]; if (p && ['person', 'role'].includes(p.kind) && +n.a.batch > 1 && !n.a.wait && !proposed && !/\b(all|already) (of them )?(there|at once)\b|\bno wait\b/i.test((at[n.id] || {}).said || '') && !steps.some(x => x.a.batch === n.a.batch && (x.a.wait || g.links.some(l => l.to === x.id && l.a.wait)))) say('look', n.id, `"${n.name}" takes ${n.a.batch} at a time, and the map has no wait before it. Do they pile up until then? Every Friday is wait: until fri, once a month is wait: 15d, half a month on average. If they are all there at once, say so in the comment: # all there when it starts`); }
   // a fixed day after another fixed day is a known number of days away, not half a week on average
@@ -120,8 +157,8 @@ function lint(file) {
   for (const p of R.paths) { const l = [...new Set(p.items.map(x => byId[x.to]).filter(day))]; l.slice(1).forEach((n, i) => twice.add(`${l[i].id} ${n.id}`)); }
   for (const x of twice) { const [a, b] = x.split(' ').map(i => byId[i]); say('look', b.id, `"${a.name}" and "${b.name}" both wait for a fixed day, and those days are counted twice. If the later one decides when it goes on, take the wait off "${a.name}"; if not, write the days between the two on "${b.name}", such as wait: 2d`); }
 
-  // "Insurer or owner" pays after 30 days: do both?
-  for (const n of steps) { const p = byId[n.a.by], t = [n, ...g.links.filter(l => l.to === n.id)].find(x => x.a.wait && mins(x.a.wait) >= 1440); if (t && p && / or |\//.test(p.name)) say('look', n.id, `"${p.name}" are two, and wait: ${t.a.wait} counts for both of them here. Was it said of both? If it holds for one, put it on the arrow of that answer, and ask about the other`); }
+  // "Insurer or owner" pays after 30 days: do both? Whoever has several steps is the customer, by whatever name
+  for (const n of steps) { const p = byId[n.a.by], t = [n, ...g.links.filter(l => l.to === n.id)].find(x => x.a.wait && mins(x.a.wait) >= 1440); if (t && p && / or |\//.test(p.name) && steps.filter(x => x.a.by === p.id).length < 2) say('look', n.id, `"${p.name}" are two, and wait: ${t.a.wait} counts for both of them here. Was it said of both? If it holds for one, put it on the arrow of that answer, and ask about the other`); }
   // an arrow says that the step goes by it. What nobody goes by is worth a note, and often a finding
   for (const l of g.links) if (l.type === 'reads' && g.state !== 'proposed') { const t = byId[l.to], why = [t.a.role, (at[t.id] || {}).said, (at[keyOf(l)] || {}).said].find(x => UNUSED.test(x || '')); if (why) say('look', keyOf(l), `"${nm(l.from)}" reads "${t.name}" here, and the map says of it: ${why.replace(/^["“]|["”]$/g, '').slice(0, 60)}. If they do not go by it, delete this arrow and say so in the role: of the step or in a # note:`); }
   const lying = steps.filter(n => ['person', 'role'].includes((byId[n.a.by] || {}).kind) && n.a.wait && !n.a.ct && !n.a.drill && !g.links.some(l => l.a.ct && (l.to === n.id || l.from === n.id)));
@@ -143,12 +180,32 @@ function lint(file) {
     // the last way out of a gate is what the others leave over
     const [gate] = key.split('|'), others = k === 'p' && isLink(key) ? g.links.filter(l => l.from === gate && keyOf(l) !== key && l.a.p) : [];
     const rest = others.length && others.every(l => !guess(l.a.p) && share(l.a.p) != null && at[keyOf(l)] && at[keyOf(l)].said.length > 3) && Math.abs(others.reduce((t, l) => t + share(l.a.p), share(v)) - 1) < .001;
-    if (proposed) { if (base && was(key, k) !== v && !carried) say('fix', key, `${k}: ${v} on ${what} is new, and nobody has measured it yet. Mark it as a target: ${v}?`); }
+    if (proposed) { const old = base && was(key, k); if (base && old !== v && !carried) say('fix', key, old ? `${k}: ${v} on ${what} is ${old} in today's map. Did the client correct that one? Then write ${k}: ${old} here too. Is it your target? Then mark it: ${v}?` : `${k}: ${v} on ${what} is new, and nobody has measured it yet. Mark it as a target: ${v}?`); }
     else if (at[key] && !rest && !a.source) {
       const said = at[key].said, words = said.replace(/["“][^"”]*["”]/g, '').trim();
       if (said.length < 4 || (said === words && !/\s/.test(said))) bare.push([at[key].no, `${what} ${k}: ${v}`]);
       else if (said === words && ADMITS.test(words)) say('fix', key, `${k}: ${v} stands as fact, but the comment calls it a guess. Mark it: ${v}?`);
     }
+  }
+  // a target that is worse than today, on a step where nothing else is new: today's map was corrected since, and the proposal was not
+  const does = (x, id) => JSON.stringify([x.g.links.filter(l => l.from === id && ['reads', 'writes', 'calls'].includes(l.type)).map(keyOf).sort(), ...['name', 'by', 'role', 'channel', 'review'].map(k => (k === 'name' ? x.byId[id].name : x.byId[id].a[k]) || '')]);
+  if (base) for (const { key, a, what } of every) for (const k of ['ct', 'wait']) {
+    const old = was(key, k); if (!guess(a[k]) || !old || old === 'unknown' || mins(a[k]) <= mins(old) * 1.05 || m.notes.some(n => n.key === key)) continue;
+    if (isLink(key) || does(m, key) === does(base, key)) say('look', key, `${k}: ${a[k]} on ${what} is more than today's ${old}, and nothing else changes there. Did the client correct today's map? Then write ${k}: ${old} here too. Does it really take longer in the proposal? Then say why, in a # note: right below this line`);
+  }
+  // a reason that is new in the proposal: a note that today's map does not have
+  const fresh = base ? m.notes.filter(n => !base.notes.some(o => o.text === n.text)) : [];
+  // fewer get lost, and everything that happens before is as it is today
+  const alike = id => base.byId[id] && does(m, id) === does(base, id) && ['wait', 'ct', 'times'].every(k => (byId[id].a[k] || '') === (base.byId[id].a[k] || '')), into = (x, id) => JSON.stringify(x.g.links.filter(l => l.to === id && l.type !== 'rework').map(l => [keyOf(l), l.a.wait || '']).sort());
+  if (base) for (const l of g.links.filter(x => x.type === 'hand' && byId[x.from].kind === 'gate' && byId[x.to].a.status === 'dropped')) {
+    const key = keyOf(l), old = was(key, 'p'), before = new Set([l.from]); if (!guess(l.a.p) || !(share(l.a.p) < .9 * share(old))) continue;
+    for (const id of before) g.links.filter(x => x.to === id && ['hand', 'event'].includes(x.type)).forEach(x => before.add(x.from));
+    if ((byId[l.to].a.role || '') === ((base.byId[l.to] || { a: {} }).a.role || '') && [...before].every(id => alike(id) && into(m, id) === into(base, id)) && !fresh.some(n => !n.key || [key, l.to, ...before].includes(n.key))) say('look', key, `${l.a.p} get lost here instead of ${old}, and everything before "${nm(l.from)}" is as it is today. What will be done about it, such as a reminder the day before, or a quicker answer? Put it on the map where it happens: a step of its own, or the role: of the step it belongs to. It is the first thing they will ask`);
+  }
+  // fewer come back, and nothing on that stretch is done differently
+  if (base) for (const l of g.links.filter(x => x.type === 'rework')) {
+    const key = keyOf(l), p = l.a.p ?? l.a.rework, old = was(key, 'p'), near = [l.from, l.to, ...g.links.filter(x => x.to === l.to && x.type === 'hand').map(x => x.from)];
+    if (guess(p) && share(p) < .9 * share(old) && !fresh.some(n => n.key === key || near.includes(n.key)) && near.every(id => base.byId[id] && does(m, id) === does(base, id))) say('look', key, `${p} come back here instead of ${old}, and nothing on the map says why. What will be done differently? Put it where it happens: a step of its own, or the role: of "${nm(l.to)}". It is the first thing they will ask`);
   }
   for (const n of m.notes) if (n.text.length > 220) out.push({ level: 'look', line: n.no, text: `this note has ${n.text.length} letters, and the client reads it below the picture. One or two short sentences will do; the rest can wait for the next talk` });
   if (bare.length) out.push({ level: 'fix', line: bare[0][0], text: `${bare.length} number${bare.length > 1 ? 's stand' : ' stands'} as fact with no words behind ${bare.length > 1 ? 'them' : 'it'}. End the line with what was said (ct: 90m  # "an hour and a half") or how you worked it out (p: 45%  # the other 18 of 40), or mark the number as a guess (ct: 90m?):${bare.map(b => `\n         line ${b[0]}  ${b[1]}`).join('')}` });
@@ -179,10 +236,11 @@ function lint(file) {
 }
 
 // makes the kit's own repairs in the file, after those of the tools, and returns them: [{ line, old, new }]
-function repair(file) {
+// turn: only the verbs that come first, and before the tools do theirs, which would make a verb of the next word
+function repair(file, turn) {
   const made = [];
   for (let i = 0; i < 9; i++) {
-    const l = lint(file).out.filter(x => x.fix), text = fs.readFileSync(file, 'utf8'), now = l.length ? mend(text, l) : text; if (now === text) break;
+    const l = (turn ? first(read(file, { tolerant: true })) : lint(file).out).filter(x => x.fix), text = fs.readFileSync(file, 'utf8'), now = l.length ? mend(text, l) : text; if (now === text) break;
     fs.writeFileSync(file, now); made.push(...l.map(x => x.fix));
   }
   return made;
@@ -200,11 +258,19 @@ function findings(file, plain) {
   // an AI job that reads five things at once costs nobody's time, so there is no ct: to put anywhere
   const { g, at, byId } = r.m, person = id => PEOPLE.includes((byId[byId[id].a.by] || byId[id]).kind), here = (key, x) => (at[key] || {}).no === x.line;
   const free = x => /has no time or cost to count/.test(x.text) && g.nodes.some(n => n.kind === 'step' && here(n.id, x) && !person(n.id));
-  // How an AI does its job: today that is a question for the client, and the message asks it. In a proposal it is ours to say
-  const HOW = /^the map does not say (how|what) .*(does its job|do their jobs|can open or use);/, ours = g.state === 'proposed', level = x => (HOW.test(x.text) && ours ? 'look' : LEVEL[x.level]);
-  const short = x => { const l = /lie on top of something else/.test(x.text) && g.links.find(l => (at[`${l.from}|${l.type}|${l.to}`] || {}).no === x.line); return l && l.label.length < 14; };
-  const more = x => (HOW.test(x.text) && !ours ? `${x.text}. Did nobody say? Leave it out, and confirm asks the client` : short(x) ? x.text.replace('write fewer of them', 'they are short already, so make room: shorten the names on both sides of it, or take away a tool that stands there')
-    : /^the limits on /.test(x.text) ? `${x.text}. Keep the one or two things it must never do alone; the rest belongs in its instructions` : x.text);
+  // How an AI does its job: today that is a question for the client, and the message asks it. In a proposal it is ours to say,
+  // but for one of theirs that the proposal leaves as it is
+  const HOW = /^the map does not say (how|what) .*(does its job|do their jobs|can open or use);/, proposed = g.state === 'proposed', does = (m, id) => JSON.stringify(m && m.byId[id] ? ['kind', 'how', 'tools', 'instructions'].map(k => (k === 'kind' ? m.byId[id].kind : m.byId[id].a[k])) : id);
+  const asIs = proposed && r.base && g.nodes.filter(n => AGENTS.includes(n.kind) && !(n.a.how || n.a.instructions)).every(n => does(r.m, n.id) === does(r.base, n.id)), ours = proposed && !asIs, level = x => (HOW.test(x.text) && ours ? 'look' : LEVEL[x.level]);
+  const short = x => { const l = /lie on top of something else/.test(x.text) && g.links.find(l => (at[linkKey(l)] || {}).no === x.line); return l && l.label.length < 14; };
+  // how many get as far as the question that nobody has an answer to: what comes out at the end says the rest
+  const known = x => {
+    const gates = g.nodes.filter(n => n.kind === 'gate' && x.text.includes(`"${n.name}"`)), v = volume(g.volume, g.unit), share = !proposed && gates.length === 1 && v && reach(r.m, gates[0].id), end = r.m.R.main && r.m.R.main.end, count = Math.round(share * (v || {}).n);
+    return share && end && count > 1 ? `. About ${count} ${many(g.unit)} a ${v.per} get that far. Did they say how many end as "${end.name}"? Then the shares follow` : '';
+  };
+  const more = x => (HOW.test(x.text) && !ours ? `${x.text}. ${asIs ? 'Today\'s map does not say it either: ask the client for its instructions' : 'Did nobody say? Leave it out, and confirm asks the client'}` : short(x) ? x.text.replace('write fewer of them', 'they are short already, so make room: shorten the names on both sides of it, or take away a tool that stands there')
+    : /^"\w+" is declared twice$/.test(x.text) ? `${x.text}. Steps, agents, people and ends share one list of short names. Rename one of the two, here and on every arrow that means it`
+    : /^nobody knows how often a run takes each way out of/.test(x.text) ? `${x.text}${known(x)}` : /^the limits on /.test(x.text) ? `${x.text}. Keep the one or two things it must never do alone; the rest belongs in its instructions` : x.text);
   // a line that cannot be read takes its short name with it; every arrow that uses the name would be reported as well
   const lines = fs.readFileSync(file, 'utf8').split('\n'), gone = new Set(own.filter(x => x.level === 'error' && x.line).map(x => (lines[x.line - 1].match(/^\s*[a-z]+\s+(\w+)\s+"/) || [])[1]).filter(Boolean));
   const after = x => gone.has((x.text.match(/^link names unknown actor "(\w+)"/) || [])[1]);
@@ -213,10 +279,12 @@ function findings(file, plain) {
   for (const x of own) if (maybe(x)) x.text = `a name takes no question mark. Write who it most likely is, and ask right below the line: by: ${maybe(x)}, and then # ask: who does this?`;
   own = own.filter(x => !(unsure.includes(x.line) && /has no performer/.test(x.text)));
   // "2 days or less" on the answer of a gate is what it decides by, and no time that is missing
-  const rule = x => /has a time in its words/.test(x.text) && g.links.some(l => byId[l.from] && byId[l.from].kind === 'gate' && here(`${l.from}|${l.type}|${l.to}`, x));
+  const rule = x => /has a time in its words/.test(x.text) && g.links.some(l => byId[l.from] && byId[l.from].kind === 'gate' && here(linkKey(l), x));
+  // said better above: how to put the verb between the two
+  const turned = new Set(r.m.errors.length ? r.out.filter(x => x.fix).map(x => x.line) : []); own = own.filter(x => !(turned.has(x.line) && x.level === 'error'));
   for (const x of own) if ((!SAID.test(x.text) || !r.out.length) && !free(x) && !rule(x) && !after(x) && !(HOW.test(x.text) && !ours && asksHow(r.m))) r.out.push({ level: SERIOUS.test(x.text) ? 'fix' : level(x), ...(x.line ? { line: x.line } : {}), text: named(more(x)), ...(x.fix ? { fix: x.fix } : {}) });
   // while a line cannot be read, whatever is said about the rest of the map is a guess
   const broken = r.m.errors.length > 0, all = broken && r.out.some(x => x.level === 'fix') ? r.out.filter(x => x.level === 'fix') : r.out;
   return { ...r, broken, all: all.sort((x, y) => 'fln'.indexOf(x.level[0]) - 'fln'.indexOf(y.level[0]) || (x.line || 0) - (y.line || 0)) };
 }
-module.exports = { lint, findings, repair };
+module.exports = { lint, findings, repair, counted };

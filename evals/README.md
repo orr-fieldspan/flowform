@@ -1,6 +1,6 @@
 # Does an agent still work well with the kit?
 
-`npm test` checks the scripts and the example maps. These four cases check what an agent makes of them: each one is a request with made-up
+`npm test` checks the scripts and the example maps. These six cases check what an agent makes of them: each one is a request with made-up
 material, and pass or fail questions about the result. Run them after a change to `skills/flowform/`.
 
 | Case | The request | What makes it hard |
@@ -8,6 +8,8 @@ material, and pass or fail questions about the result. Run them after a change t
 | [driving-school](driving-school/prompt.md) | a call becomes today's map and a message | the owner says eight, the office counts four, and three rules exist on paper only |
 | [brewery-kegs](brewery-kegs/prompt.md) | a call becomes today's map and a message | times are told for a whole van, orders by the week, losses by the month |
 | [wedding-photos](wedding-photos/prompt.md) | a call becomes a map, a message and a page to show | minutes for one picture, two partners who disagree, things said in confidence |
+| [letting-agency](letting-agency/prompt.md) | a call becomes today's map and a message | two AI jobs in one chat, a second round that is shorter than the first, fewer contracts than the shares seem to give, and a thing that is not for the drawing |
+| [sign-maker-answers](sign-maker-answers/prompt.md) | the client writes back, and both maps, the page and a reply follow | corrections that belong in the proposal too, a feeling against a count, and a question about a price that nobody knows |
 | [weekly-brief](weekly-brief/prompt.md) | the instructions of a team of AI agents become a map | five jobs behind one program, one of them switched off, and a log that says how often it goes wrong |
 
 [Claude Code](https://code.claude.com/docs/en/plugin-evals) runs them, from the folder of this repository:

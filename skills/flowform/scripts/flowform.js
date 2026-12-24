@@ -7,6 +7,7 @@
   missed today.flow call.md            what was said on the call and is nowhere on the map: answers, numbers, programs, line by line; --all with the small talk.
                                        Takes notes as well, more than one call, and the proposal together with today's map
   confirm today.flow                   a draft of the message to the client: what to ask, our guesses, and what stands behind the rest
+          [--before old.flow]          a draft of the reply once the client has answered: old.flow is the map as it was when you sent it
   numbers today.flow [proposed.flow]   time and work for one run, hours a month by person, today against the proposal
   book today.flow page.html [--with proposed.flow] [--notes notes.json]     the page to send: today, proposed, what changes
        [--repo https://github.com/you/repo/blob/main]                       where the folder you are in stands on the web, so that the skill files of agents become links; play takes it too
@@ -27,7 +28,7 @@ const plain = (...a) => spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'),
 const isMap = f => /\.(flow|ya?ml|json)$/i.test(f);
 const MARK = { fix: 'FIX ', look: 'look', note: 'note' };
 
-const findings = file => require('./kit/lint.js').findings(file, plain), repair = file => require('./kit/lint.js').repair(file);
+const findings = file => require('./kit/lint.js').findings(file, plain), repair = (...a) => require('./kit/lint.js').repair(...a);
 const say = (...t) => { if (!json) console.log(...t); }, data = x => console.log(JSON.stringify(x, null, 1));
 const drawTo = (file, stem, ...flags) => {
   const { picture } = require('./kit/picture.js'), r = plain('render', file, stem + '.svg', '--still', ...flags);
@@ -44,6 +45,7 @@ function lookPage(file) {
 function look(file) {
   if (/\.html?$/.test(file)) return lookPage(file);
   if (argv.includes('--fix')) {
+    repair(file, 'turn').forEach(x => say(`Repaired line ${x.line}: ${x.old}   =>   ${x.new}`));
     plain('check', file, '--fix').stdout.split('\n').filter(l => /^\s+repaired/.test(l)).forEach(l => say(l.trim().replace(/^r/, 'R')));
     repair(file).forEach(x => say(`Repaired line ${x.line}: ${x.old}   =>   ${x.new}`));
   }
@@ -59,17 +61,32 @@ function look(file) {
     say(`\n  ${pad(`Ways one ${g.unit || 'run'} can go`, w + 2)}${pad('share', 9)}${pad('start to end', 17)}people's work`);
     list.forEach(x => say(`    ${pad(x.name, w)}${pad(per(x.share), 9)}${pad(time({ ...x, total: [x.total, x.total] }), 17)}${x.work ? labour(x.work) : a.unworked.length ? 'not known' : 'none'}${['', 'done'].includes(x.status) ? '' : `   ${x.status}`}`));
     if (list.length < a.ways.length) say(`    and ${a.ways.length - list.length} smaller ones`);
-    const gone = lost(f.m); if (gone.length) say(`    Lost: ${gone.map(x => `${x.often} end as "${x.end}"`).join(', ')}`);
+    const gone = lost(f.m), good = a.ends.length > 1 && g.state !== 'proposed' ? lost(f.m, 'done').filter(x => f.m.R.main.end && x.end === f.m.R.main.end.name) : []; if (gone.length) say(`    Lost: ${gone.map(x => `${x.often} end as "${x.end}"`).join(', ')}`);
+    const words = good.length && require('./kit/lint.js').counted(f.m, f.m.R.main.end.id);
+    if (good.length) say(`    Got there: ${good[0].often} end as "${good[0].end}"${words ? `, and the words behind it say "${words.words}"` : '. Did they say how many it is? Write it behind that end, such as # "nine or ten a month", and look compares the two'}`);
     if (list.some(x => x.open && x.total)) say(`    + = not all of it: nobody gave a time for ${a.untimed.join('; ')}`);
   }
   const pic = drawTo(file, stem), changes = pic && g.baseline && f.base ? drawTo(file, stem + '-changes', '--changes') : null;
   if (pic) say(/png$/.test(pic) ? `\n  Picture: ${pic}\n  Open it and look before anyone else does.` : `\n  Drawing: ${pic}\n  Nothing here can turn it into a .png, so go by the list above, and open the drawing in a browser if you can.`);
   if (changes) say(`  What changes: ${changes}`);
+  const apart = f.base ? against(f.base, f.m) : null;
+  if (apart) {
+    const rows = [['New', apart.new.join(', ')], ['Gone', apart.gone.join(', ')], ['Changed', apart.changed.join(`\n${' '.repeat(13)}`)]].filter(([, l]) => l);
+    say(`\n  Different from today's map${rows.length ? '' : ': nothing'}`); rows.forEach(([head, l]) => say(`    ${pad(head, 9)}${l}`));
+    if (rows.length) say("    Is something here that you do not propose? Then today's map was corrected and this one was not: carry it over.");
+  }
   // what comes after a clean map, because it is easily forgotten
   const next = fix ? '' : g.state === 'proposed' ? (f.base ? `book ${path.join(path.dirname(file), g.baseline)} map.html --with ${file}` : '') : `missed ${file} <the call> shows what was said and is not on the map, then confirm ${file} drafts the message to the client`;
   if (next) say(`  Next: ${next}`);
-  if (json) data({ map: file, title: g.title, ok: !fix, findings: f.all, story: tale ? tale.story : [], ...require('./kit/numbers.js').data(f.m).today, picture: pic, changes });
+  if (json) data({ map: file, title: g.title, ok: !fix, findings: f.all, story: tale ? tale.story : [], ...require('./kit/numbers.js').data(f.m).today, picture: pic, changes, against_today: apart });
   return fix;
+}
+
+// What a proposal does differently, in words: what is new, what is gone, and each thing that stays with what is new about it.
+// Arrows only where their numbers are different; where they lead is told by the steps
+function against(base, m) {
+  const { changes } = tool('diff.js').diff(base.g, m.g), arrow = c => c[2].startsWith('l:'), pick = (mark, keep) => changes.filter(c => c[0] === mark && keep(c)).map(c => c[1]);
+  return { new: pick('+', c => !arrow(c)), gone: pick('−', c => !arrow(c)), changed: pick('~', c => !arrow(c) || /share|waiting|work/.test(c[1])) };
 }
 
 // Notes are found by the id of the thing they are about. A wrong id shows nothing on the page, so say it here.
@@ -90,7 +107,11 @@ function notes(file, today, next) {
 
 try {
   if (cmd === 'look' && files.length) process.exitCode = files.map(look).some(Boolean) ? 1 : 0;
-  else if (cmd === 'confirm' && files.length === 1) { const { confirm, parts } = require('./kit/confirm.js'), m = require('./kit/read.js').read(files[0]); json ? data(parts(m)) : console.log(confirm(m)); }
+  else if (cmd === 'confirm' && files.length === (argv.includes('--before') ? 2 : 1)) {
+    const { confirm, reply, parts, news } = require('./kit/confirm.js'), { read } = require('./kit/read.js'), old = argv.includes('--before') && argv[argv.indexOf('--before') + 1], m = read(files.find(f => f !== old) || files[0]);
+    if (old) { const was = read(old), diff = against(was, m); json ? data({ ...news(was, m), different: diff, questions: parts(m).questions }) : console.log(reply(was, m, diff)); }
+    else json ? data(parts(m)) : console.log(confirm(m));
+  }
   else if (cmd === 'story' && files.length === 1) { const t = require('./kit/story.js'), s = t.story(require('./kit/read.js').read(files[0])); json ? data(s) : console.log(t.text(s)); }
   else if (cmd === 'missed' && files.some(isMap) && !files.every(isMap)) {
     const c = require('./kit/call.js'), maps = files.filter(isMap), calls = files.filter(f => !isMap(f)), m = maps.map(f => require('./kit/read.js').read(f, { tolerant: true }));

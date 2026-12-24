@@ -1,0 +1,57 @@
+title: From "we want a sign" to the bill
+state: as-is
+volume: Sign maker. ~24 signs a month
+unit: sign
+source: call with both owners, 8 December 2026; counts from November
+
+role      office  "Drawings and office"   initials: D
+role      fitter  "Measuring and fitting" initials: M
+role      shop    "Workshop"              initials: W
+external  client  "Customer"              initials: C
+external  council "Council"
+
+trigger   ask      "Sign is wanted"       role: mostly email, some walk in
+step      read     "Read the request"     by: office   wait: ~12h  ct: unknown   # "half a day before anybody looks at it"
+step      measure  "Measure the front"    by: fitter   wait: 3d..4d  ct: 40m   role: always the same one person   # "three or four days" / "forty with the drive"
+# note: during the three weeks off in August nobody measures, requests pile up and get a nice mail
+step      draw     "Draw the proof"       by: office   wait: 4d  ct: 90m   # "It's four days" / "Hour and a half"
+step      look     "Look at the proof"    by: client   wait: 2d  channel: email   # "Those who answer do it in two days, mostly"
+gate      reply    "What comes back?"
+end       silent   "Never answers"        status: dropped   role: proofs stay in a folder, some since summer
+# note: an automatic "have you had time to look?" mail ran from March to May and nobody answered it
+# note: when somebody does ring, people say they thought they had said yes
+gate      permit   "Needs a permit?"      role: old building, or over the pavement
+step      apply    "Apply for the permit" by: office   ct: 30m   # "Half an hour"
+step      decide   "Decide on the permit" by: council  wait: 6w   # "that's six weeks"
+step      make     "Make the sign"        by: shop     wait: 1w  ct: 5h   role: "customers ring: is it ready?"   # "A week, usually" / "five hours"
+# note: about five times a day somebody rings to ask, and it takes a walk to the workshop to find out
+step      fit      "Fit the sign"         by: fitter   wait: until thu, fri  ct: 2h  people: 2  role: with the workshop   mark: "Sign is up"   # "Two hours, both of us" / "Thursdays and Fridays"
+# note: signs over three metres need a hired scaffold (two or three a month) and go up a week later
+step      bill     "Send the bill"        by: office   wait: 15d?  ct: 2h  batch: 20   # "Last day of the month... Two hours for the twenty"; half a month on average
+end       billed   "Up and billed"        status: done   role: firms pay after 30 days
+# note: the call a month after fitting (is it straight, does the light work, van lettering?) brings in a lot, and each of you thought the other one makes it
+
+knowledge colours  "Office's colour memory"  role: what colour each regular has
+# note: the stock list is never opened: the workshop looks on the shelf, and vinyl is counted for an hour every Friday to order on Monday
+
+ask starts read
+read -> measure     "request"
+measure -> draw     "sizes"
+draw reads colours
+draw -> look        "proof (PDF)"
+look back draw      "changes"  p: 10/24  max: 2  ct: 20m  wait: 2d   # "Ten came back with something... three of those ten came back a second time" / "Twenty minutes" / "another two days"
+look -> reply       "their answer"
+reply -> permit     "yes"            p: 20/24
+reply -> silent     "nothing"        p: 4/24   # "Four of the twenty-four never said another word"
+permit -> apply     "yes"            p: ~1/6   # "One in six, about"
+permit -> make      "no"             p: ~5/6
+apply -> decide     "form, drawings"
+decide -> make      "permit"
+make -> fit         "new sign"
+fit -> bill         "sign on wall"
+bill -> billed
+
+# ask: who makes the call a month after fitting from now on?
+# ask: of the proofs that got no answer, how many turn out to be a yes when somebody rings?
+# ask: how long is one "is mine ready?", walk included?
+# ask: how long do private people and clubs take to pay?

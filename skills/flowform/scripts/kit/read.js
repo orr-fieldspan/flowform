@@ -11,7 +11,7 @@ const verbs = Object.keys(VERBS).join('|');
 const quotes = s => [...String(s || '').matchAll(/["“]([^"”]+)["”]/g)].map(m => m[1].trim().replace(/[.,;]$/, ''));
 
 function lines(text) {
-  const at = {}, all = [], asks = [], notes = [], rows = text.split('\n'), last = rows.reduce((t, raw, i) => (uncomment(raw) ? i : t), -1); let above;
+  const at = {}, all = [], asks = [], notes = [], seen = {}, rows = text.split('\n'), last = rows.reduce((t, raw, i) => (uncomment(raw) ? i : t), -1); let above;
   rows.forEach((raw, i) => {
     const code = uncomment(raw), rest = (code ? raw.trim().slice(code.length) : raw).replace(/^\s*#\s?/, '').trim(), [said, ...more] = rest.split(/(?:^|\s+)(ask|note):\s*/i);
     const keep = key => { for (let k = 0; k < more.length; k += 2) if (more[k + 1].trim()) (/^ask$/i.test(more[k]) ? asks : notes).push({ text: more[k + 1].trim(), key, no: i + 1 }); };
@@ -20,7 +20,7 @@ function lines(text) {
     const row = { no: i + 1, raw, code, said: said.trim() };
     let m;
     if ((m = code.match(/^(\w+)\s+(\w+)\s+"/)) && (KINDS.includes(m[1]) || m[1] === 'zone')) row.key = m[2];
-    else if ((m = code.match(new RegExp(`^(\\w+)\\s+(${verbs})\\s+(\\w+)`)))) row.key = `${m[1]}|${VERBS[m[2]]}|${m[3]}`;
+    else if ((m = code.match(new RegExp(`^(\\w+)\\s+(${verbs})\\s+(\\w+)`)))) { const k = `${m[1]}|${VERBS[m[2]]}|${m[3]}`, n = seen[k] = (seen[k] || 0) + 1; row.key = n > 1 ? `${k}|${n}` : k; } // linkKey() in tools/parse.js
     else if ((m = code.match(/^(\w+):/))) row.key = m[1] + ':';
     if (row.key) at[row.key] ??= row;
     above = row.key; keep(row.key); all.push(row);
