@@ -17,6 +17,7 @@
 
   Add --json to look, story, missed, read, confirm, numbers or examples for the same answer as data.
   language                             the whole language on one page: every kind, verb and key, with an example
+  mermaid chart.mmd today.flow         a map made of a Mermaid flowchart; mermaid today.flow prints the map as a flowchart
   check, render, diff, model           the plain tools: check map.flow [--fix] (or - for a map from standard input) | render map.flow map.svg | diff old.flow new.flow folder | model map.flow */
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const { TOOLS, library, tool } = require('./kit/where.js');
@@ -116,6 +117,6 @@ try {
     fs.writeFileSync(page, require('./kit/page.js').dress(fs.readFileSync(page, 'utf8'), read(files[0]), next && read(next), home));
     console.log(`Page: ${path.resolve(page)}`); lookPage(page);
   } else if (cmd === 'play' && !files.some(f => /\.flow$/i.test(f))) throw new Error('play needs a map: play today.flow live.html');
-  else if (['read', 'check', 'render', 'diff', 'language', 'model', 'play'].includes(cmd)) process.exitCode = spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), cmd, ...argv], { stdio: 'inherit' }).status;
+  else if (['read', 'check', 'render', 'diff', 'language', 'model', 'mermaid', 'play'].includes(cmd)) process.exitCode = spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), cmd, ...argv], { stdio: 'inherit' }).status;
   else usage(cmd && !['help', '--help', '-h'].includes(cmd) ? 2 : 0);
 } catch (e) { console.error(e.message.replace(/^flowform: /, '')); process.exit(1); }

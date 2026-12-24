@@ -1,6 +1,6 @@
 ---
 name: flowform
-description: Turn what people say about their work into a correct, good-looking process map, then into a proposal a business owner can say yes to. Use it whenever there is a client call transcript, discovery notes, an SOP, a voice memo or a description of how something gets done, and someone wants it mapped, drawn, charted, documented, audited or improved. Triggers include process map, workflow, flowchart, swimlane, value stream, as-is and to-be, current and future state, "how do they do it today", "where would AI help", "what should we automate", hours saved, and showing a client a before and after. Use it even if nobody says Flowform and even if a transcript is all there is. Use it too for work done by AI agents, such as mapping which agent does which job from their prompts and settings, splitting "Claude does everything" into jobs with limits, or finding out from a map what your own job in it is. Also use it to read, fix, redraw or compare .flow files.
+description: Turn what people say about their work into a correct, good-looking process map, then into a proposal a business owner can say yes to. Use it whenever there is a client call transcript, discovery notes, an SOP, a voice memo or a description of how something gets done, and someone wants it mapped, drawn, charted, documented, audited or improved. Triggers include process map, workflow, flowchart, swimlane, value stream, as-is and to-be, current and future state, "how do they do it today", "where would AI help", "what should we automate", hours saved, and showing a client a before and after. Use it even if nobody says Flowform and even if a transcript is all there is. Use it too for work done by AI agents, such as mapping which agent does which job from their prompts and settings, splitting "Claude does everything" into jobs with limits, or finding out from a map what your own job in it is. Also use it to read, fix, redraw or compare .flow files, or to make a map of a Mermaid flowchart.
 license: Apache-2.0
 compatibility: Needs Node.js 18 or newer. With Chrome, Edge or an SVG converter on the machine, the map can also be looked at as a picture.
 ---
@@ -36,6 +36,7 @@ If they only asked for the map, stop after today's map, the message and the page
 Other ways in:
 - **You are about to work in a process that has a map:** `node "$KIT" read map.flow --for <id>` prints your own brief: goal, limits, what reaches you, who gets the result. Stay inside the limits, and give a case that fits none of it to a person. Without `--for` you get the whole map in words.
 - **The work is done by AI agents,** or somebody says "Claude does all that": read `references/agents.md` first.
+- **There is a flowchart already,** in Mermaid: `node "$KIT" mermaid chart.mmd today.flow` makes a map of it. It says nothing about who, how long and how often, and often shows what should happen: hold it against the call, and ask for the rest. `mermaid today.flow` goes the other way, for a README or a wiki.
 - **You need the answers as data:** add `--json` to any command. `look` leaves with code 1 while something is to fix.
 
 ## How to work
