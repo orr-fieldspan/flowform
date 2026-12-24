@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /* usage: node flowform.js <command>
 
-  look map.flow [proposed.flow]        check the map, add up its times, and save a picture (map.png) to open and look at
+  look map.flow [proposed.flow]        check the map, add up its times, and save a picture (map.png) to open and look at; --fix repairs what leaves no doubt
   look page.html                       save a picture of the page as the client will open it
   confirm today.flow                   a draft of the message to the client: what to ask, our guesses, and what stands behind the rest
   numbers today.flow [proposed.flow]   time and work for one run, hours a month by person, today against the proposal
   book today.flow page.html [--with proposed.flow] [--notes notes.json]     the page to send: today, proposed, what changes
-  job map.flow [id]                    who does which job; with an id, that one job as a card an agent can work from
+  read map.flow [--for id]             the map in words: who takes part, the steps, the ends; --for gives one of them, such as an agent, its own brief
   examples [words]                     finished maps of small businesses, by industry or kind of work; examples <name> prints one
 
-  Add --json to look, confirm, numbers, job or examples for the same answer as data.
-  check, render and diff               the plain tools: check map.flow | render map.flow map.svg | diff old.flow new.flow folder */
+  Add --json to look, read, confirm, numbers or examples for the same answer as data.
+  check, render and diff               the plain tools: check map.flow [--fix] | render map.flow map.svg | diff old.flow new.flow folder */
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const { TOOLS, library, tool } = require('./kit/where.js');
 const argv = process.argv.slice(2), cmd = argv.shift(), json = argv.includes('--json'), files = argv.filter(x => !x.startsWith('--'));
@@ -18,15 +18,7 @@ const usage = code => { console.log(fs.readFileSync(__filename, 'utf8').match(/\
 const plain = (...a) => spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), ...a], { encoding: 'utf8' });
 const MARK = { fix: 'FIX ', look: 'look', note: 'note' };
 
-// The plain check speaks for the tools; lint adds what they do not notice.
-function findings(file) {
-  const { lint } = require('./kit/lint.js'), r = lint(file), c = plain('check', file), LEVEL = { error: 'fix', warn: 'look', note: 'note' }, all = [...r.out];
-  const nm = id => (r.m.byId[id] ? `"${r.m.byId[id].name}"` : id), plainly = t => t.replace(/\b(\w+)\|(\w+)\|(\w+)\b/g, (x, a, v, b) => (r.m.byId[a] && r.m.byId[b] ? `${nm(a)} to ${nm(b)}` : x));
-  for (const l of c.stdout.split('\n')) { const m = l.match(/^\s+(error|warn|note): (.*)/); if (m) all.push({ level: LEVEL[m[1]], text: plainly(m[2]) }); }
-  if (!/^(ok|FAIL)/m.test(c.stdout)) all.push({ level: 'fix', text: c.stderr.trim().split('\n').pop() || 'the map cannot be drawn' });
-  return { ...r, all: all.sort((x, y) => 'fln'.indexOf(x.level[0]) - 'fln'.indexOf(y.level[0]) || (x.line || 0) - (y.line || 0)) };
-}
-
+const findings = file => require('./kit/lint.js').findings(file, plain);
 const say = (...t) => { if (!json) console.log(...t); }, data = x => console.log(JSON.stringify(x, null, 1));
 const drawTo = (file, stem, ...flags) => {
   const { picture } = require('./kit/picture.js'), r = plain('render', file, stem + '.svg', '--still', ...flags);
@@ -42,23 +34,24 @@ function lookPage(file) {
 
 function look(file) {
   if (/\.html?$/.test(file)) return lookPage(file);
-  const { average, per, dur, pad } = require('./kit/numbers.js'), { labour } = require('./kit/words.js');
-  const f = findings(file), { g, R } = f.m, a = average(R), stem = file.replace(/\.flow$/, ''), count = k => f.all.filter(x => x.level === k).length, fix = count('fix'), eye = count('look');
-  say(`\n${file}  "${g.title}"  ${fix ? `${fix} to fix` : 'nothing to fix'}${eye ? `, ${eye} to look at` : ''}`);
+  if (argv.includes('--fix')) plain('check', file, '--fix').stdout.split('\n').filter(l => /^\s+repaired/.test(l)).forEach(l => say(l.trim().replace(/^r/, 'R')));
+  const { average, per, time, pad } = require('./kit/numbers.js'), { labour } = require('./kit/words.js');
+  const f = findings(file), g = f.m.g, stem = file.replace(/\.flow$/, ''), count = k => f.all.filter(x => x.level === k).length, fix = count('fix'), eye = count('look');
+  say(`\n${file}  ${g.title ? `"${g.title}"  ` : ''}${fix ? `${fix} to fix` : 'nothing to fix'}${eye ? `, ${eye} to look at` : ''}`);
   f.all.forEach(x => say(`  ${MARK[x.level]} ${x.line ? `line ${x.line}: ` : ''}${x.text}`));
+  if (f.broken) { say(`\n  No picture yet: repair these lines first.${f.all.some(x => x.fix) ? ` "look ${file} --fix" makes the repairs that leave no doubt.` : ''}`); if (json) data({ map: file, title: g.title, ok: false, findings: f.all }); return fix; }
+  const a = average(f.m.R);
   if (a.ways.length) {
-    const top = a.ways.slice().sort((x, y) => (y.share ?? 0) - (x.share ?? 0)).slice(0, 8), list = a.ways.length > 9 ? a.ways.filter(x => top.includes(x)) : a.ways, w = Math.max(...list.map(x => x.name.length)) + 3;
-    say(`\n  Ways one ${g.unit || 'run'} can go`);
-    list.forEach(x => say(`    ${pad(x.name, w)}${pad(per(x.share), 9)}${pad(dur(x.total) + (x.open ? ' +' : '') + ' in all', 18)}${pad(labour(x.work) + ' work', 14)}${['', 'done'].includes(x.status) ? '' : x.status}${x.guessed ? ' est.' : ''}`.trimEnd()));
+    const top = a.ways.slice().sort((x, y) => (y.share ?? 0) - (x.share ?? 0)).slice(0, 8), list = a.ways.length > 9 ? a.ways.filter(x => top.includes(x)) : a.ways, w = Math.max(...list.map(x => x.name.length), 18) + 3;
+    say(`\n  ${pad(`Ways one ${g.unit || 'run'} can go`, w + 2)}${pad('share', 9)}${pad('start to end', 17)}people's work`);
+    list.forEach(x => say(`    ${pad(x.name, w)}${pad(per(x.share), 9)}${pad(time({ ...x, total: [x.total, x.total] }), 17)}${x.work ? labour(x.work) : a.unworked.length ? 'not known' : 'none'}${['', 'done'].includes(x.status) ? '' : `   ${x.status}`}`));
     if (list.length < a.ways.length) say(`    and ${a.ways.length - list.length} smaller ones`);
-    if (list.some(x => x.open)) say(`    + = not all of it: nobody gave a time for ${a.untimed.join('; ')}`);
+    if (list.some(x => x.open && x.total)) say(`    + = not all of it: nobody gave a time for ${a.untimed.join('; ')}`);
   }
-  // without a place for everything there is nothing to draw
-  const lost = f.all.some(x => /is not a place/.test(x.text)), pic = lost ? null : drawTo(file, stem), changes = pic && g.baseline && f.base ? drawTo(file, stem + '-changes', '--changes') : null;
-  if (lost) say('\n  No picture yet: put every at: right first.');
+  const pic = drawTo(file, stem), changes = pic && g.baseline && f.base ? drawTo(file, stem + '-changes', '--changes') : null;
   if (pic) say(/png$/.test(pic) ? `\n  Picture: ${pic}\n  Open it and look before anyone else does.` : `\n  Drawing: ${pic}\n  Nothing here can turn it into a .png, so go by the list above, and open the drawing in a browser if you can.`);
   if (changes) say(`  What changes: ${changes}`);
-  if (json) data({ map: file, title: g.title, ok: !fix, findings: f.all.map(x => ({ level: x.level, ...(x.line ? { line: x.line } : {}), text: x.text })), ...require('./kit/numbers.js').data(f.m).today, picture: pic, changes });
+  if (json) data({ map: file, title: g.title, ok: !fix, findings: f.all, ...require('./kit/numbers.js').data(f.m).today, picture: pic, changes });
   return fix;
 }
 
@@ -82,7 +75,6 @@ try {
   if (cmd === 'look' && files.length) process.exitCode = files.map(look).some(Boolean) ? 1 : 0;
   else if (cmd === 'confirm' && files.length === 1) { const { confirm, parts } = require('./kit/confirm.js'), m = require('./kit/read.js').read(files[0]); json ? data(parts(m)) : console.log(confirm(m)); }
   else if (cmd === 'numbers' && files.length && files.length < 3) { const n = require('./kit/numbers.js'), m = files.map(f => require('./kit/read.js').read(f)); json ? data(n.data(...m)) : console.log(n.table(...m)); }
-  else if (cmd === 'job' && files.length && files.length < 3) { const { job, text } = require('./kit/job.js'), m = require('./kit/read.js').read(files[0]); json ? data(job(m, files[1])) : console.log(text(m, files[1])); }
   else if (cmd === 'examples') {
     const list = library(), words = files.join(' ').toLowerCase().split(/[\s,]+/).filter(Boolean), one = list.find(e => e.name === files[0]);
     if (json) data(one || list.map(({ text, ...e }) => e));
@@ -103,6 +95,6 @@ try {
     if (r.status) { console.error(r.stderr.trim()); process.exit(r.status); }
     const page = files.find(f => /\.html?$/.test(f)) || files[1];
     console.log(`Page: ${path.resolve(page)}`); lookPage(page);
-  } else if (['check', 'render', 'diff'].includes(cmd)) { const r = plain(cmd, ...argv); process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exitCode = r.status; }
+  } else if (['read', 'check', 'render', 'diff'].includes(cmd)) { const r = plain(cmd, ...argv); process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exitCode = r.status; }
   else usage(cmd && !['help', '--help', '-h'].includes(cmd) ? 2 : 0);
 } catch (e) { console.error(e.message.replace(/^flowform: /, '')); process.exit(1); }
