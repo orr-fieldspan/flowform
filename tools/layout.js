@@ -153,7 +153,8 @@ function place(g, opt) {
       // a road that turns round goes by on the outer side of both, so that is where nobody else may stand
       if (round && !dx) { for (let i = 0; i < N; i++) if (on[i] && i !== a && i !== b && (cx[i] - cx[a]) * round > .5 && lv[i] > lv[a] - .5 && lv[i] < lv[b] + .5) v += 4; }
       else if (!dx || !dy) for (let i = 0; i < N; i++) { if (!on[i] || i === a || i === b) continue; if (!dy ? Math.abs(lv[i] - lv[a]) < .5 && (cx[i] - cx[a]) * (cx[i] - cx[b]) < 0 : Math.abs(cx[i] - cx[a]) < .5 && (lv[i] - lv[a]) * (lv[i] - lv[b]) < 0) v += flow ? 6 : 1.4; } // somebody stands on the line
-      for (let m = 0; m < k; m++) { const q = links[m]; if (!on[q.a] || !on[q.b] || q.a === a || q.a === b || q.b === a || q.b === b) continue; if (turn(a, b, q.a) * turn(a, b, q.b) < 0 && turn(q.a, q.b, a) * turn(q.a, q.b, b) < 0) v += flow && q.flow ? 1.6 : 1; } // two lines cross
+      const top = Math.min(lv[a], lv[b]), foot = Math.max(lv[a], lv[b]);
+      for (let m = 0; m < k; m++) { const q = links[m]; if (!on[q.a] || !on[q.b] || q.a === a || q.a === b || q.b === a || q.b === b || (lv[q.a] < top && lv[q.b] < top) || (lv[q.a] > foot && lv[q.b] > foot)) continue; if (turn(a, b, q.a) * turn(a, b, q.b) < 0 && turn(q.a, q.b, a) * turn(q.a, q.b, b) < 0) v += flow && q.flow ? 1.6 : 1; } // two lines cross
       s += v * w;
     }
     return s;

@@ -63,7 +63,9 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
   for (let x = 0; x < W; x++) for (const y of [0, H - 1]) tax[y * W + x] += 8;
   for (let y = 0; y < H; y++) for (const x of [0, W - 1]) tax[y * W + x] += 8;
 
-  const G = new Int32Array(N * 4), from = new Int32Array(N * 4), age = new Int32Array(N * 4), open = heap(); let now = 0;
+  const G = new Int32Array(N * 4), from = new Int32Array(N * 4), age = new Int32Array(N * 4), open = heap(); let now = 0, looked = 0;
+  // for one search: the cells where the line may arrive or run into another one, as places in two lists, and how far a column and a row are from them
+  const goalAt = new Int32Array(N), meetAt = new Int32Array(N), hx = new Int32Array(W), hy = new Int32Array(H);
   const used = new Map(), key = (id, k) => id + '|' + k; // how many lines a port already serves
   // the lattice cell a line reaches first when it leaves a port
   const cell = p => {
@@ -85,13 +87,17 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
   // Where it may run into one that goes to the same place: behind whatever stands on that one, which needs some room. Where that one
   // turns a corner, it may also go straight on, so that the other one comes in from the side.
   const STAND = 8, tail = (r, at) => (r.cells.length - 1 - at) * 3 + 20;
-  function search(l, kin, ahead) { shut(l, 60); try { return find(l, kin, ahead); } finally { shut(l, -60); } }
-  function find(l, kin, ahead) {
-    const A = nodes[l.from].ports, B = nodes[l.to].ports, goal = new Map(), meet = new Map(); let gx0 = 1e9, gy0 = 1e9, gx1 = -1, gy1 = -1, best = null;
+  function search(l, kin, ahead) {
+    const goal = [], meet = []; shut(l, 60);
+    try { return find(l, kin, ahead, goal, meet); } finally { shut(l, -60); for (const g of goal) goalAt[g.c] = 0; for (const m of meet) meetAt[m.c] = 0; }
+  }
+  function find(l, kin, ahead, goal, meet) {
+    const A = nodes[l.from].ports, B = nodes[l.to].ports, turn = l.road ? 70 : BEND, side = l.road ? 60 : 9; let gx0 = 1e9, gy0 = 1e9, gx1 = -1, gy1 = -1, best = null;
     const aim = c => { const x = c % W, y = (c / W) | 0; gx0 = Math.min(gx0, x); gx1 = Math.max(gx1, x); gy0 = Math.min(gy0, y); gy1 = Math.max(gy1, y); };
-    B.forEach((p, k) => { const c = fits(l, p) ? cell(p) : -1; if (c < 0) return; if (!goal.has(c)) goal.set(c, []); goal.get(c).push([D(-p.dx, -p.dy), toll(l, p) + (p.in || 0) + busy(l.to, k), k]); aim(c); });
-    for (const r of ahead) for (let at = (r.skip || 0) + STAND; at < (r.stop ?? r.cells.length) - 1; at++) { const c = r.cells[at], q = way(r.cells[at + 1] - c); if (!meet.has(c)) meet.set(c, { r, at, q, on: way(c - r.cells[at - 1]) !== q }); aim(c); }
-    const h = i => { const x = i % W, y = (i / W) | 0; return STEP * ((x < gx0 ? gx0 - x : x > gx1 ? x - gx1 : 0) + (y < gy0 ? gy0 - y : y > gy1 ? y - gy1 : 0)); };
+    B.forEach((p, k) => { const c = fits(l, p) ? cell(p) : -1; if (c < 0) return; if (!goalAt[c]) goalAt[c] = goal.push({ c, to: [] }); goal[goalAt[c] - 1].to.push([D(-p.dx, -p.dy), toll(l, p) + (p.in || 0) + busy(l.to, k), k]); aim(c); });
+    for (const r of ahead) for (let at = (r.skip || 0) + STAND; at < (r.stop ?? r.cells.length) - 1; at++) { const c = r.cells[at], q = way(r.cells[at + 1] - c); if (!meetAt[c]) meetAt[c] = meet.push({ c, r, at, q, on: way(c - r.cells[at - 1]) !== q }); aim(c); }
+    for (let x = 0; x < W; x++) hx[x] = STEP * (x < gx0 ? gx0 - x : x > gx1 ? x - gx1 : 0); for (let y = 0; y < H; y++) hy[y] = STEP * (y < gy0 ? gy0 - y : y > gy1 ? y - gy1 : 0);
+    const h = i => hx[i % W] + hy[(i / W) | 0];
     now++; open.clear();
     A.forEach((p, k) => { const c = fits(l, p) ? cell(p) : -1; if (c < 0) return; const s = c * 4 + D(p.dx, p.dy), g = toll(l, p) + (p.out || 0) + busy(l.from, k) + (wall[c] ? 200 : 0); if (age[s] === now && G[s] <= g) return; age[s] = now; G[s] = g; from[s] = -1 - k; open.push(g + h(c), s); });
     const seeds = []; for (const r of kin) for (let at = (r.skip || 0) + FORK; at < (r.stop ?? r.cells.length) - 4; at++) {
@@ -99,21 +105,21 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
       if (age[s] === now && G[s] <= g) continue; age[s] = now; G[s] = g; from[s] = -SEED - seeds.length; seeds.push({ r, at }); open.push(g + h(c), s);
     }
     while (open.size) {
-      if (best && open.peek() >= best.g) break;
-      const s = open.pop(), c = s >> 2, d = s & 3, g = G[s], x = c % W, y = (c / W) | 0;
-      const t = goal.get(c), m = meet.get(c);
+      const sum = open.peek(); if (best && sum >= best.g) break; looked++;
+      const s = open.pop(), c = s >> 2, d = s & 3, g = G[s], x = c % W, y = (c / W) | 0; if (sum - g - hx[x] - hy[y] >= 1) continue; // somebody found a better way here since; G holds whole numbers, a port can cost a part of one
+      const t = goalAt[c] && goal[goalAt[c] - 1].to, m = meetAt[c] && meet[meetAt[c] - 1];
       if (t) for (const [into, cost, k] of t) { if (into === ((d + 2) & 3)) continue; const v = g + cost + (into === d ? 0 : BEND + 30); if (!best || v < best.g) best = { g: v, s, k }; }
       if (m && ((m.q ^ d) & 1 || (m.on && m.q === d))) { const on = m.q === d, v = g + tail(m.r, m.at) + (on ? 0 : BEND - CROSS); if (!best || v < best.g) best = { g: v, s, m, on }; continue; }
       for (let q = 0; q < 4; q++) {
         if (q === ((d + 2) & 3)) continue;
         const nx = x + DX[q], ny = y + DY[q]; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-        const i = ny * W + nx, flat = !(q & 1), along = flat ? hor : ver, across = flat ? ver : hor;
-        const into = meet.get(i); let v = g + STEP + tax[i] + (l.road ? tight[i] : 0) + (wall[i] ? WALL : 0) + (along[i] ? (into && into.on && into.q === q ? 0 : SHARE) : across[i] ? CROSS : 0);
+        const i = ny * W + nx, flat = !(q & 1), along = flat ? hor : ver, across = flat ? ver : hor; let v = g + STEP + tax[i]; if (l.road) v += tight[i]; if (wall[i]) v += WALL;
+        if (along[i]) { const o = meetAt[i] && meet[meetAt[i] - 1]; if (!o || !o.on || o.q !== q) v += SHARE; } else if (across[i]) v += CROSS;
         // turning where another line runs would hide the corner
-        if (q !== d) v += (l.road ? 70 : BEND) + (from[s] > -SEED && (hor[c] || ver[c]) ? 120 : 0);
-        const p = flat ? W : 1; if ((i >= p && along[i - p]) || (i + p < N && along[i + p])) v += l.road ? 60 : 9;
+        if (q !== d) v += turn + (from[s] > -SEED && (hor[c] || ver[c]) ? 120 : 0);
+        const p = flat ? W : 1; if ((i >= p && along[i - p]) || (i + p < N && along[i + p])) v += side;
         const e = i * 4 + q; if (age[e] === now && G[e] <= v) continue;
-        age[e] = now; G[e] = v; from[e] = s; open.push(v + h(i), e);
+        age[e] = now; G[e] = v; from[e] = s; open.push(v + hx[nx] + hy[ny], e);
       }
     }
     if (!best) return null;
@@ -152,13 +158,14 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
     for (let i = first + 1; i < end; i++) { const c = r.cells[i - 1], e = r.cells[i], q = way(e - c), flat = !(q & 1), along = flat ? hor : ver, across = flat ? ver : hor, p = flat ? W : 1; g += STEP + tax[e] + (l.road ? tight[e] : 0) + (wall[e] ? WALL : 0) + (along[e] ? SHARE : across[e] ? CROSS : 0) + (q !== d ? (l.road ? 70 : BEND) + ((!first || i > first + 1) && (hor[c] || ver[c]) ? 120 : 0) : 0) + ((e >= p && along[e - p]) || (e + p < N && along[e + p]) ? (l.road ? 60 : 9) : 0); d = q; }
     return r.into ? g + tail(r.into, r.meets) + (r.on ? -SHARE : BEND - CROSS) : g + toll(l, B) + (B.in || 0) + busy(l.to, r.b) + (d === D(-B.dx, -B.dy) ? 0 : BEND + 30);
   }
+  // left: how many cells may still be looked at to make a picture better that is already complete. Up to a hundred steps never use it up
   const settled = list => {
-    list.forEach(lay);
+    list.forEach(lay); let left = 2e6; const go = () => (left -= looked, looked = 0, left > 0); looked = 0;
     // once everybody has a place, whoever had to cross or go round tries again
-    for (let round = 0; round < 2; round++) for (const u of list) { const old = keep(u), was = cost(u); lift(u); lay(u); if (cost(u) > was) back(u, old); }
+    for (let round = 0; round < 2; round++) for (const u of list) { if (!go()) break; const old = keep(u), was = cost(u); lift(u); lay(u); if (cost(u) > was) back(u, old); }
     // two that cross swap ways: neither finds that alone, because the other one is in its way
     list.forEach((u, m) => list.slice(m + 1).forEach(v => {
-      if (!touch(u, v)) return;
+      if (!go() || !touch(u, v)) return;
       const old = [keep(u), keep(v)]; let low = cost(u) + cost(v), best = old;
       for (const [a, b] of [[u, v], [v, u]]) { lift(u); lift(v); lay(a); lay(b); const now = cost(u) + cost(v); if (now < low - 1) { low = now; best = [keep(u), keep(v)]; } back(u, old[0]); back(v, old[1]); }
       if (best !== old) { back(u, best[0]); back(v, best[1]); }
@@ -211,6 +218,9 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags, others =
   const lines = routes.flatMap((r, k) => (r.own || r).seg.map(s => { const [v, h] = half[k] ? half[k].map(q => q + 4) : [3, 3], flat = s[1] === s[3]; return { k, b: [Math.min(s[0], s[2]) - (flat ? 3 : h), Math.min(s[1], s[3]) - (flat ? v : 3), Math.max(s[0], s[2]) + (flat ? 3 : h), Math.max(s[1], s[3]) + (flat ? v : 3)] }; }));
   const tips = routes.map((r, k) => { const [x, y] = r.e; return half[k] ? null : [x - 13, y - 9, x + 13, y + 9]; }).filter(Boolean);
   for (const [t, nth] of tags.map((t, n) => [t, n]).sort(([a], [b]) => routes[a.i].len - routes[b.i].len)) {
+    // only what is near this line can be in the way of its words
+    const far = [t.head.w, t.meta.w, t.head.h, t.meta.h, t.half, t.sign, t.card, t.card && t.card.row, t.rise].flat().reduce((s, v) => s + (+v || 0), 90), X = routes[t.i].pts.map(p => p[0]), Y = routes[t.i].pts.map(p => p[1]), zone = [Math.min(...X) - far, Math.min(...Y) - far, Math.max(...X) + far, Math.max(...Y) + far];
+    const near = list => list.filter(o => { const b = o.b || o; return b[0] <= zone[2] && b[2] >= zone[0] && b[1] <= zone[3] && b[3] >= zone[1]; }), here = { blocked: near(blocked), taken: near(taken), lines: near(lines), tips: near(tips), rims: near(rims), others: near(others) };
     // words beside a road that runs down stand close to the work, and keep off its sign only when they reach as high
     const r = routes[t.i], w = Math.max(t.head.w, t.meta.w), h = t.head.h + t.meta.h, [v, u] = t.half || [0, 0], gap = Math.max(6, v + 6), [, sw, sh] = t.sign || [0, 0, 0], [rx, ry] = (t.card && t.card.row) || [0, 0], wide = Math.max(u, t.card ? t.card[0] / 2 : 0, t.card && h / 2 > ry / 2 + t.card[1] * .55 ? sw / 2 : 0); let best = null, run = 0;
     // an answer that has no room beside the work that waits behind it stands where its road still runs with others
@@ -237,12 +247,12 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags, others =
           const words = [rect(head, t.head), rect(meta, t.meta)].filter(Boolean), work = foot ? [...(sw ? [[cx + lean - sw / 2, top, cx + lean + sw / 2, top + sh]] : []), [cx - slim, top + sh, cx + slim, foot[1] + deep + 2]] : [], boxes = [...words, ...work];
           let c = pen + place + (t.early ? 0 : Math.abs(g - .5) * 8) - Math.min(L * (hi - lo), 160) * .05 + (flat && w > L * (hi - lo) - 10 ? (w - L * (hi - lo) + 10) * .5 : 0), over = 0, hit = 0, near = 0;
           for (const b of boxes) {
-            for (const o of blocked) { hit += overlap(b, o, 2); near += overlap(b, o, 9); }
-            for (const o of taken) hit += overlap(b, o, 3);
+            for (const o of here.blocked) { hit += overlap(b, o, 2); near += overlap(b, o, 9); }
+            for (const o of here.taken) hit += overlap(b, o, 3);
             if (b[0] < frame[0] || b[1] < frame[1] || b[2] > frame[2] || b[3] > frame[3]) hit += 400;
-            for (const o of lines) { if (work.includes(b) && o.k === t.i) continue; if (overlap(o.b, b, 0) > 0) { c += o.k === t.i ? 40 : 75; over = work.includes(b) ? over : 1; } }
-            for (const o of tips) if (overlap(b, o) > 0) c += 60;
-            if (!work.includes(b)) { for (const o of rims) if (overlap(b, o) > 0) c += 14; for (const o of others) if (b[0] < o[2] + 34 && b[2] > o[0] - 34 && b[1] < o[3] && b[3] > o[1]) c += 16; }
+            for (const o of here.lines) { if (work.includes(b) && o.k === t.i) continue; if (overlap(o.b, b, 0) > 0) { c += o.k === t.i ? 40 : 75; over = work.includes(b) ? over : 1; } }
+            for (const o of here.tips) if (overlap(b, o) > 0) c += 60;
+            if (!work.includes(b)) { for (const o of here.rims) if (overlap(b, o) > 0) c += 14; for (const o of here.others) if (b[0] < o[2] + 34 && b[2] > o[0] - 34 && b[1] < o[3] && b[3] > o[1]) c += 16; }
           }
           c += (hit ? 260 + hit * 2 : 0) + Math.min(40, near * .2);
           if (!best || c < best.c) best = { c, hit, over, flat, card: foot, top, sign: cx + lean, line: [x1, y1, x2, y2], at: L * f, open, head, meta, boxes, firm: work.length };

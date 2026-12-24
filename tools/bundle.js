@@ -48,7 +48,7 @@ function examples() {
 }
 
 // the parts of the page, in the order they need each other
-const PARTS = ['kit', 'stage', 'editor', 'ask', 'talk', 'agents', 'panels', 'flow', 'team', 'how', 'form', 'gaps', 'trip', 'run', 'tour', 'maps', 'live', 'app'];
+const PARTS = ['kit', 'moves', 'stage', 'editor', 'ask', 'talk', 'agents', 'panels', 'flow', 'team', 'how', 'form', 'gaps', 'trip', 'run', 'tour', 'maps', 'live', 'app'];
 // the map keeps its own colours whatever the page around it does; a few of them are lent to the panels as --p-*
 const LENT = ['person', 'agent', 'model', 'store', 'outside', 'system', 'added', 'removed', 'changed', 'floor', 'floor2', 'floor3', 'glow'], lend = t => LENT.map(k => `--p-${k}:${t[k]}`).join(';');
 const style = () => `${face()}\n:root{${lend(LIGHT)}}\n.dark{${lend(DARK)}}\n${text('play/style.css')}\n${css('light', '.pic,.gl')}\n${css('dark', '.dark .pic,.dark .gl')}`;

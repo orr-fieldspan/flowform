@@ -6,9 +6,14 @@ function createForm(app) {
   const WAS = { added: 'new', removed: 'gone', changed: 'changed' }, FREE = ['trigger', 'gate', 'end'], isFlow = l => FLOW.includes(l.type);
   const el = $('#p-item'); let no = 0;
 
-  // a small picture of a participant, from the same pieces as the map; `who` is its entry in crew(): the hat it wears
+  // A small picture of a participant, from the same pieces as the map; `who` is its entry in crew(): the hat it wears.
+  // The same one can stand in a list sixty times: it is drawn once, and its colours are mixed once, in a picture of their own (#inks)
+  const drawn = new WeakMap(), mixed = new Map();
+  function share(k, svg) { const defs = k.defs(), all = svg + defs, own = s => s.replaceAll('art_k', `art${mixed.get(all)}k`); if (!mixed.has(all)) { mixed.set(all, ++no); $('#inks').insertAdjacentHTML('beforeend', own(defs)); } return own(svg); }
   function art(n, who) {
-    try { const k = studio(`art${++no}`), { box: [l, t, r, b], draw } = figure({ name: '', ...n }, who), svg = draw(k); return `<svg class="gl" viewBox="${l - 8} ${t - 8} ${r - l + 16} ${b - t + 18}" aria-hidden="true">${svg}${k.defs()}</svg>`; } catch { return ''; }
+    let mine = drawn.get(n); if (!mine) drawn.set(n, mine = new Map()); if (mine.has(who)) return mine.get(who); let html = '';
+    try { const k = studio('art_'), { box: [l, t, r, b], draw } = figure({ name: '', ...n }, who); html = `<svg class="gl" viewBox="${l - 8} ${t - 8} ${r - l + 16} ${b - t + 18}" aria-hidden="true">${share(k, draw(k))}</svg>`; } catch { /* a part that cannot be drawn */ }
+    mine.set(who, html); return html;
   }
   const worn = new WeakMap(), crewOf = lv => { if (!worn.has(lv)) worn.set(lv, crew(lv.g, FF('path').conductors(lv.g))); return worn.get(lv); };
   // whoever has the work at a place of the map: for a step, the one who does it
@@ -21,7 +26,7 @@ function createForm(app) {
   const bead = s => { const c = s.no && tint(s.id); return c ? `<i class="nr" style="--c:${c};--t:${contrast(c, '#ffffff') > 2.9 ? '#fff' : '#16171d'}">${esc(s.no)}</i>` : ''; };
   // the coin of what runs an agent, or of the model it thinks with
   function badge(name, id) {
-    for (const lv of app.levels(app.side())) for (const c of Object.values(crewOf(lv))) for (const q of [c.runs, c.model]) if (q && (q.name === name || (id && q.id === id)) && q.mark) { const k = studio(`art${++no}`), svg = coin(k, q.mark, 0, 0, 13); return `<svg class="coin" viewBox="-14 -14 29 30" aria-hidden="true">${svg}${k.defs()}</svg>`; } return '';
+    for (const lv of app.levels(app.side())) for (const c of Object.values(crewOf(lv))) for (const q of [c.runs, c.model]) if (q && (q.name === name || (id && q.id === id)) && q.mark) { const k = studio('art_'); return `<svg class="coin" viewBox="-14 -14 29 30" aria-hidden="true">${share(k, coin(k, q.mark, 0, 0, 13))}</svg>`; } return '';
   }
   // who does a step: somebody on the map, or somebody new, whose name is asked for next; at: the place on the map when it is not the one picked
   const whoField = (lv, by, at = '') => `<select data-k="by"${at && ` data-at="${esc(at)}"`}>${opts([['', 'Nobody yet'], ...lv.g.nodes.filter(x => ![...FREE, 'step', 'item'].includes(x.kind)).map(x => [x.id, x.name])], by)}<optgroup label="Somebody new">${opts(Object.entries(NEWBY).map(([k, t]) => ['+' + k, t]), '')}</optgroup></select>`;

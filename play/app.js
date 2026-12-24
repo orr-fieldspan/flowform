@@ -63,7 +63,7 @@ const painter = (() => {
       w.onmessage = e => settle(e.data); w.onerror = giveUp;
     } catch { giveUp(); }
   };
-  return q => new Promise((ok, no) => { if (!w) boot(); const timer = setTimeout(() => { if (!w) return; w.terminate(); w = null; open.delete(q.id); no(new Error('slow')); }, 9000); open.set(q.id, { ok, no, q, timer }); if (w) w.postMessage(q); else here(q); });
+  return (q, patience = 9000) => new Promise((ok, no) => { if (!w) boot(); const timer = setTimeout(() => { if (!w) return; w.terminate(); w = null; open.delete(q.id); no(new Error('slow')); }, patience); open.set(q.id, { ok, no, q, timer }); if (w) w.postMessage(q); else here(q); });
 })();
 let waiting = [];
 // resolves when the picture is on the screen
@@ -72,11 +72,13 @@ async function paint() {
   const o = queued || {}, done = waiting; queued = null; waiting = []; const empty = !side().g.nodes.length; blank(); if (empty) stage.clear();
   if (!empty) {
     turned = portrait(); const two = linked(), q = { doc: S.doc, now: two || !old() ? now() : was(), was: two ? was() : null, opened: [...S.opened], portrait: turned, legendW: 340 }, t = two ? o.mix ?? STOP[S.view] : 1, front = !two ? 'after' : t < .25 ? 'before' : t > .75 ? 'after' : 'both';
+    // a very big map takes a while: the one before does not stay under the new name meanwhile
+    let said = false; const note = setTimeout(() => { said = true; if (o.fresh) stage.clear(); toast(o.fresh ? `Drawing ${side().g.nodes.filter(n => n.kind === 'step').length} steps` : 'Drawing'); clearTimeout(bye); }, 1500), drawn = () => { clearTimeout(note); if (said) hideToast(); said = false; };
     try {
-      const got = await painter({ ...q, id: ++ticket, want: [front], first: front }); if (!got.w) throw new Error('nothing to draw');
+      const got = await painter({ ...q, id: ++ticket, want: [front], first: front }, o.fresh ? 45000 : 12000); drawn(); if (!got.w) throw new Error('nothing to draw');
       if ($('#top').hidden) { $('#top').hidden = false; inset(); } S.legend = got.legend; stage.show(got, { ...o, mix: t }); if (!two) mixed(STOP[S.view]);
       if (two && !queued) { const more = await painter({ ...q, id: ++ticket, want: ['before', 'both', 'after'].filter(n => n !== front), first: front }); if (!queued) stage.extend(more); }
-    } catch (e) { if (e.message === 'slow') toast('This map is too big to redraw while you type'); else console.warn('flowform:', e.message); }
+    } catch (e) { drawn(); if (e.message === 'slow') toast(o.fresh ? 'This map is too big for a picture here. Its steps, its team and its text still work' : 'This map is too big to redraw while you type'); else console.warn('flowform:', e.message); }
   }
   busy = false; steps(); looked(); done.forEach(f => f()); if (queued) { busy = true; requestAnimationFrame(paint); }
 }
@@ -275,7 +277,7 @@ function open(d, { opened = [], view } = {}) {
   if (!wide() && !d.at && !d.start) d = { ...d, before: slim(d.before), after: slim(d.after) }; if (run) run.stop(); if (tour) tour.stop({ quiet: true }); cut();
   const old = S.own && S.after ? M.B.g.title || 'Your map' : ''; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, home: d.home || null, pending: null, said: null, agent: false, answer: null, comment: '', opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
   past = []; future = []; lastKey = ''; talk.show(''); S.view = view || 'after'; S.tab = 'flow'; trip.clear(); if (d.own && !d.id) { S.own = false; mine(); } if (live) live.sign(); if (!wide()) sheet('low');
-  stage.still = true; mixed(STOP[S.view]); const up = refresh({ fit: 'fit', mix: STOP[S.view] }); if (old && !d.start) toast(`${iso(old)} is under Your maps`); if (!view && !calm()) { const me = reel; idle = true; up.then(() => setTimeout(() => { if (idle && rolling(me) && !S.sel && !S.pending && !$('#menu').open) trip.start({ first: true }); }, 1100)); } return up;
+  stage.still = true; mixed(STOP[S.view]); const up = refresh({ fit: 'fit', mix: STOP[S.view], fresh: true }); if (old && !d.start) toast(`${iso(old)} is under Your maps`); if (!view && !calm()) { const me = reel; idle = true; up.then(() => setTimeout(() => { if (idle && rolling(me) && !S.sel && !S.pending && !$('#menu').open) trip.start({ first: true }); }, 1100)); } return up;
 }
 const state = () => ({ v: 2, id: S.id, own: S.own, title: S.title, before: S.before, start: S.start, after: S.after, home: S.home, pending: S.pending, said: S.said, view: S.view, opened: [...S.opened], tab: S.tab }); let saving = 0;
 function save() { if (S.id === 'live') return live && live.save(); clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, home: S.home, view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }

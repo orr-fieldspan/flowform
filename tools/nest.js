@@ -5,7 +5,7 @@
 const { parse, linkKey, facts, byId, FLOW } = require('./parse.js');
 const { run, starts, mins, fmt } = require('./time.js');
 const { drawn, cells } = require('./layout.js'), { path } = require('./path.js');
-const ff = require('./flowform.js'), text = require('./text.js'), { risks: told } = require('./page.js');
+const ff = require('./flowform.js'), text = require('./text.js'), { risks: told } = require('./page.js'), { extent } = require('./extent.js');
 
 // ---- load ----
 const dir = f => f.replace(/[^/]*$/, '');
@@ -217,7 +217,8 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '', shared = 
 
 // ---- draw ----
 // One picture of a level with some of its maps open. `like` borrows the places of another opened level, so before and after line up.
-function draw(level, { opened, like, ...opt } = {}) {
+// `where` writes on every piece of the picture where it is, for a page that shows only what is near its window.
+function draw(level, { opened, like, where, ...opt } = {}) {
   const o = open(level, new Set(opened || []), like ? { ...opt, borrowed: true } : opt), places = like || o, report = {};
   const ids = new Set(o.frames.map(f => f.id)), gone = k => o.status[k] === 'removed';
   // Two versions in one picture: shares, the road and the moving cards are those of the later one. Where the map inside a step ends,
@@ -225,7 +226,7 @@ function draw(level, { opened, like, ...opt } = {}) {
   const left = o.g.links.filter(l => !gone('l:' + linkKey(l))), on = new Set(left.filter(l => FLOW.includes(l.type)).map(l => l.from));
   const R = run({ ...o.g, nodes: o.g.nodes.filter(n => !gone('n:' + n.id)).map(n => (n.kind === 'end' && on.has(n.id) ? { ...n, kind: 'trigger' } : n)), links: left }, o.children);
   const svg = ff.render(o.g, { ...opt, run: R, layout: places.layout, frames: places.frames.filter(f => ids.has(f.id)).map(f => ({ ...f, status: (o.frames.find(x => x.id === f.id) || f).status })), numbers: { at: o.at, on: o.on }, status: level.status && o.status, children: o.children, report });
-  return { svg, report, opened: o };
+  return { ...(where ? extent(svg) : { svg }), report, opened: o };
 }
 
 // What to look at twice in a change, in this map and in those inside it
