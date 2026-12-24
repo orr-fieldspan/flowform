@@ -14,7 +14,7 @@ const MARKED = { added: '#15803d', changed: '#1f5fd0', same: '#8a90a3' };
 const STATUS = { added: ['New', 'M-4.6,0H4.6M0,-4.6V4.6'], removed: ['Removed', 'M-4.6,0H4.6'], changed: ['Changed', 'M-4.7,4.7l.8,-3l5.9,-5.9l2.2,2.2l-5.9,5.9z'] };
 // a value from a map may be any word, also one that every object knows, such as "constructor"
 const pick = (table, name) => (Object.hasOwn(table, name || '') ? table[name] : undefined);
-const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v);
+const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v), days = t => t.replace(/\b(mon|tue|wed|thu|fri|sat|sun)(?=\b|day|s?day)/g, d => d[0].toUpperCase() + d.slice(1));
 
 // How much work something is, in words: "4m work, 6 times, 3 at once". What it costs: "costs 0.30 USD each time".
 const count = v => readCount(v).v || 1, together = a => Math.min(count(a.times), count(a.parallel)); // how many work at the same time
@@ -107,7 +107,7 @@ const hatch = k => `url(#${k.keep('hatch', i => `<pattern id="${i}" width="6" he
 // a step with a map inside takes as long as that map does.
 function takes(n, { opt, known, time }) {
   const c = opt.children && opt.children[known[n.id].drill], { act = n.a, due = n.a } = (time && time[n.id]) || {}, about = (t, what) => t + (c.guesses[what] ? ' est.' : '');
-  return { work: effort(act) || (c && c.expected.work ? `${about(labour(c.expected.work), 'work')} work` : ''), price: price(act), wait: due.wait ? show(due.wait) : c && c.expected.wait ? about(fmt(c.expected.wait), 'wait') : '' };
+  return { work: effort(act) || (c && c.expected.work ? `${about(labour(c.expected.work), 'work')} work` : ''), price: price(act), wait: due.wait ? days(show(due.wait)) : c && c.expected.wait ? about(fmt(c.expected.wait), 'wait') : '' };
 }
 
 // several steps by their numbers: "step 3", "steps 2 and 3", "steps 1 to 5"
@@ -118,41 +118,49 @@ function span(nos) {
 const runs = nos => (nos.length ? `runs ${span(nos)}` : 'runs the steps on this stage');
 // what is written under a piece; z enlarges the type, for phones
 function words(n, ctx, { room, big = 15, side = 'middle', lead } = {}) {
-  const { by, opt, z = 1 } = ctx, a = n.a, p = a.by && by[a.by], cost = takes(n, ctx), rows = [], free = FREE.includes(n.kind), st = ctx.status['n:' + n.id], what = ctx.status['d:' + n.id], gone = st === 'removed', who = ctx.crew && ctx.crew[n.id];
-  const line = (t, size, o = {}, most = 9) => { const mark = o.icon ? 16 * z : 0; if (t) for (const [i, s] of wrap(t, size * z, (room || (free ? 160 : INNER)) - mark, o.w, most).entries()) rows.push({ t: s, size: size * z, h: (size * .82 + 5.5) * z, w: width(s, size * z, o.w) + mark, o: { ...o, icon: i ? null : o.icon } }); };
+  const { by, opt, z = 1, status: S } = ctx, a = n.a, p = a.by && by[a.by], cost = takes(n, ctx), rows = [], free = FREE.includes(n.kind), st = S['n:' + n.id], gone = st === 'removed', space = room || (free ? 160 : INNER);
+  // in a picture of a change what stays as it was is told in a low voice, and only what one needs to follow the work
+  const calm = opt.status && !st, loud = calm || gone ? 'var(--mute)' : 'var(--ink)', was = S['o:' + n.id] || {}, blue = { c: 'var(--changed)', w: 700 };
+  const line = (t, size, o = {}, most = 9) => { const mark = o.icon ? 16 * z : 0; if (t) for (const [i, s] of wrap(t, size * z, space - mark, o.w, most).entries()) rows.push({ t: s, size: size * z, h: (size * .82 + 5.5) * z, w: width(s, size * z, o.w) + mark, mark, o: { ...o, icon: i ? null : o.icon } }); };
   const small = (t, o, most) => line(t, 12, { c: 'var(--mute)', ...o }, most), pills = [];
+  // the old value follows the new one, in the same line where it fits
+  const and = (t, o, old) => { const tail = old && `, was ${old}`, w = width(t, 12 * z, o.w) + width(tail || '', 12 * z, 700); if (tail && w <= space) rows.push({ t, size: 12 * z, h: 15.34 * z, w, o: { ...o, tail: [tail, blue.c] } }); else { small(t, o); if (old) small(`was ${old}`, blue, 3); } };
   if (st) pills.push({ first: 1, t: STATUS[st][0], o: gone ? { icon: STATUS[st][1], fill: 'var(--card)', ink: 'var(--removed)' } : { icon: STATUS[st][1], fill: `var(--${st})`, ink: 'var(--card)', line: `var(--${st})` } });
-  line(n.name, big, { w: 700, c: gone ? 'var(--removed)' : 'var(--ink)', strike: gone }, 4);
-  if (p && !free) small(p.name + (a.channel ? `, by ${a.channel}` : ''), { w: 600 });
+  line(n.name, big, { w: 700, c: gone ? 'var(--removed)' : loud, strike: gone }, 4);
+  if (was.name) small(`was “${was.name}”`, blue, 3);
+  if (p && !free) { small(p.name + (a.channel ? `, by ${a.channel}` : ''), { w: 600 }); if (was.who) small(`was ${was.who}`, blue, 2); }
   // the piece already says person or role; what it cannot say is how many, or that a system belongs to somebody else
   const over = n.kind === 'end' && a.status === 'dropped' && ENDNAME.dropped, kind = n.kind === 'end' ? (over && !n.name.toLowerCase().includes(over.toLowerCase()) ? over : '') : n.kind === 'trigger' ? KIND.trigger : free || (n.kind === 'step' && p) || PEOPLE.includes(n.kind) ? '' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : KIND[n.kind];
   small([lead ? runs(ctx.heads[n.id].on.map(i => ctx.at[i]).filter(Boolean)) : kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
-  small(a.role || (a.goal && `Goal: ${a.goal}`), {}, 4);
-  if (free && p) small(`decided by ${p.name}`);
+  if (!calm) small(a.role || (a.goal && `Goal: ${a.goal}`), {}, 4);
+  if (free && p) { small(`decided by ${p.name}`); if (was.who) small(`was ${was.who}`, blue, 2); }
   const share = ctx.share && ctx.share(n);
-  small(share, { c: 'var(--ink)', w: 700 });
-  if (what) small(what, { c: `var(--${st || 'changed'})`, w: 700 }, 4);
-  // time and money share a line where they fit into one
-  const both = [cost.work, cost.price.replace(/^costs /, '')].filter(Boolean).join(' · '); for (const t of cost.work && cost.price && width(both, 12 * z, 600) <= (room || INNER) ? [both] : [cost.work, cost.price]) small(t, { c: 'var(--ink)', w: 600 });
-  small(ctx.known[n.id].limits, { icon: 'shield' }, 2);
+  small(share, { c: loud, w: 700 });
+  for (const t of (S['d:' + n.id] || '').split('\n')) small(t, { ...blue, c: `var(--${st || 'changed'})` }, 4);
+  // time and money share a line where they fit into one; "4m work, 6 times, 3 at once" breaks after the work
+  const says = { c: loud, w: 600 }, fits = t => width(t, 12 * z, 600) <= space, both = [cost.work, cost.price.replace(/^costs /, '')].join(' · '), [work, more] = fits(cost.work) ? [cost.work] : cost.work.split(/, (.*)/);
+  if (cost.work && cost.price && !('work' in was) && !('price' in was) && fits(both)) small(both, says);
+  else { if (more) small(`${work},`, says); if (work) and(more || work, says, was.work); if (cost.price) and(cost.price, says, was.price); }
+  if (!calm) small(ctx.known[n.id].limits, { icon: 'shield', ...(was.limits != null ? blue : {}) }, was.limits != null ? 4 : 2);
+  if (was.limits) small(`was “${was.limits}”`, blue, 3);
   // what it works with, as a quiet row of signs
-  const kit = lead || free ? [] : gear(n, ctx), step = 24 * z, per = Math.max(3, Math.floor(((room || INNER) + 4) / step)); for (let i = 0; i < kit.length; i += per) { const some = kit.slice(i, i + per); rows.push({ kit: some, h: (i ? 24 : 27) * z, w: some.length * step - 4 * z }); }
-  const rv = a.review || pick({ check: 'rule', judge: 'human' }, a.step);
-  if (cost.wait && !(ctx.rest && ctx.rest(n))) pills.push({ wait: `waits ${cost.wait}` }); // else it stands on the road, where the work waits
-  if (pick(REVIEW, rv)) pills.push({ t: REVIEW[rv][0], o: rv === 'human' ? { icon: REVIEW[rv][1], fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : { icon: REVIEW[rv][1] } });
-  if (a.api === 'none') pills.push({ t: 'By hand, no API', o: { ink: 'var(--mute)' } });
-  if (a.mode === 'deterministic') pills.push({ t: 'Fixed rules, no AI', o: { ink: 'var(--mute)' } });
-  const login = opt.security && ctx.known[n.id].as; if (login) pills.push({ t: 'acts as ' + (by[login] ? by[login].name : login), o: { icon: 'key', ink: 'var(--mute)' } });
+  const kit = lead || free || calm ? [] : gear(n, ctx), step = 24 * z, per = Math.max(3, Math.floor((space + 4) / step)); for (let i = 0; i < kit.length; i += per) { const some = kit.slice(i, i + per); rows.push({ kit: some, h: (i ? 24 : 27) * z, w: some.length * step - 4 * z }); }
+  const rv = a.review || pick({ check: 'rule', judge: 'human' }, a.step), low = { ink: 'var(--mute)' };
+  if (cost.wait && !(ctx.rest && ctx.rest(n))) { pills.push({ wait: `waits ${cost.wait}`, calm }); if (was.wait) pills.push({ say: `was ${days(was.wait)}` }); } // else it stands on the road, where the work waits
+  if (pick(REVIEW, rv) && (!calm || rv === 'human')) pills.push({ t: REVIEW[rv][0], o: calm ? { icon: REVIEW[rv][1], ...low } : rv === 'human' ? { icon: REVIEW[rv][1], fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : { icon: REVIEW[rv][1] } });
+  if (a.api === 'none' && !calm) pills.push({ t: 'By hand, no API', o: low });
+  if (a.mode === 'deterministic' && !calm) pills.push({ t: 'Fixed rules, no AI', o: low });
+  const login = opt.security && (!opt.status || st === 'added') && ctx.known[n.id].as; if (login) pills.push({ t: 'acts as ' + (by[login] ? by[login].name : login), o: { icon: 'key', ...low } });
   // pills share a row while they fit
-  const size = q => pillW(q.wait || q.t, z, q.wait || q.o.icon), group = list => { const out = []; for (const q of list) { const r = out[out.length - 1], w = size(q); if (r && r.w + 5 + w <= INNER) { r.w += 5 + w; r.q.push(q); } else out.push({ w, q: [q], h: 19 * z + 5 }); } return out; };
+  const size = q => (q.say ? width(q.say, 12 * z, 700) : pillW(q.wait || q.t, z, q.wait || q.o.icon)), group = list => { const out = []; for (const q of list) { const r = out[out.length - 1], w = size(q); if (r && r.w + 5 + w <= INNER) { r.w += 5 + w; r.q.push(q); } else out.push({ w, q: [q], h: q.say ? 16.5 * z : 19 * z + 5 }); } return out; };
   const all = [...group(pills.filter(q => q.first)), ...rows, ...group(pills.filter(q => !q.first))];
   // x is their middle, or where they all begin or end
   return { h: all.reduce((s, r) => s + r.h, 0) + (all.some(r => r.q && !r.q[0].first) ? 3 : 0), w: Math.max(0, ...all.map(r => r.w)), draw(k, x, y) {
     const from = r => (side === 'start' ? x : side === 'end' ? x - r.w : x - r.w / 2); let s = '', yy = y, low = 0;
     for (const r of all) {
-      if (r.q) { if (!r.q[0].first && !low) { low = 1; yy += 4; } let l = from(r); for (const q of r.q) { const w = size(q), v = q.wait ? waits(k, q.wait, z) : q; s += pill(l + w / 2, n1(yy), v.t, { ...v.o, z }); l += w + 5; } yy += r.h; continue; }
+      if (r.q) { if (!r.q[0].first && !low) { low = 1; yy += 4; } let l = from(r); for (const q of r.q) { const w = size(q), v = q.wait ? waits(k, q.wait, z) : q; s += q.say ? text(l, yy + (r.h < 18 * z ? 10.4 : 13.6) * z, q.say, n1(12 * z), blue) : pill(l + w / 2, n1(yy), v.t, { ...v.o, ...(q.calm ? { ink: 'var(--mute)' } : {}), z }); l += w + 5; } yy += r.h; continue; }
       if (r.kit) { yy += r.h; let l = from(r) + 10 * z; for (const q of r.kit) { s += token(k, q, l, yy - 12.5 * z, 10 * z); l += 24 * z; } continue; }
-      yy += r.h; const l = from(r), sign = r.w > width(r.t, r.size, r.o.w) + 1 ? 16 * z : 0, t = side !== 'middle' ? text(side === 'end' ? x : l + sign, yy - 4.4 * z, r.t, n1(r.size), { w: r.o.w, c: r.o.c, a: side === 'end' ? 'end' : '', strike: r.o.strike }) : text(x + sign / 2, yy - 4.4 * z, r.t, n1(r.size), { w: r.o.w, c: r.o.c, a: 'middle', strike: r.o.strike });
+      yy += r.h; const l = from(r), sign = r.mark || 0, t = side !== 'middle' ? text(side === 'end' ? x : l + sign, yy - 4.4 * z, r.t, n1(r.size), { ...r.o, a: side === 'end' ? 'end' : '' }) : text(x + sign / 2, yy - 4.4 * z, r.t, n1(r.size), { ...r.o, a: 'middle' });
       if (r.o.icon) s += glyph(r.o.icon, l + 6 * z, yy - 8.2 * z, 12.5 * z, 'var(--mute)');
       s += t;
     }
@@ -204,13 +212,16 @@ const PILE = [44, 4]; // where the pile of an outcome stands, seen from its sign
 // What nobody hands the work to stands beside the way, without a tile: files, tools and knowledge that a step uses
 const THINGS = ['store', 'knowledge', 'system', 'model', 'external', 'item', 'resource', 'queue', 'pool'];
 
+// A veil over a piece that stays as it was while others change: it steps back, and still nothing shows through it
+const veil = k => `url(#${k.keep('veil', i => `<filter id="${i}" color-interpolation-filters="sRGB"><feFlood flood-color="var(--card)" flood-opacity=".52"/><feComposite in2="SourceAlpha" operator="in" result="v"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="v"/></feMerge></filter>`)})`;
+
 // Geometry and drawing of one actor, still at the origin. A port is where lines may touch it: they come in from outside along
 // (dx, dy), a thin one goes `tuck` further so that no gap shows, and the way itself goes on by `deep`, below the tile or the sign.
 // At a question one that arrives ends a little earlier (`short`), so that it does not stick out behind the one that goes on.
 function actor(n, ctx) {
   const p = n.kind === 'step' && n.a.by ? ctx.by[n.a.by] : n, who = ctx.crew && ctx.crew[n.id], m = face(p, who), st = ctx.status['n:' + n.id], gone = st === 'removed', z = ctx.z || 1;
-  const stand = (kind, a, x, y, s) => k => `<g class="ff-piece"${gone ? ' opacity=".38"' : ''} transform="translate(${x},${n1(y)})${s === 1 ? '' : ` scale(${n1(s * 100) / 100})`}">${piece(k, kind, m, a)}</g>`, sides = (x, y = 0) => [{ x, y, dx: 1, dy: 0 }, { x: -x, y, dx: -1, dy: 0 }];
-  const at = ctx.place && ctx.place[n.id], drill = !!ctx.known[n.id].drill, no = ctx.at && ctx.at[n.id], tint = gone ? 'var(--removed)' : ctx.opt.status ? (st ? `var(--${st})` : 'var(--ink)') : p.kind === 'step' ? 'var(--ink)' : hue(p, who);
+  const stand = (kind, a, x, y, s) => k => `<g class="ff-piece"${gone ? ' opacity=".38"' : ctx.opt.status && !st ? ` filter="${veil(k)}"` : ''} transform="translate(${x},${n1(y)})${s === 1 ? '' : ` scale(${n1(s * 100) / 100})`}">${piece(k, kind, m, a)}</g>`, sides = (x, y = 0) => [{ x, y, dx: 1, dy: 0 }, { x: -x, y, dx: -1, dy: 0 }];
+  const at = ctx.place && ctx.place[n.id], drill = !!ctx.known[n.id].drill, no = ctx.at && ctx.at[n.id], tint = gone ? 'var(--removed)' : ctx.opt.status ? (st ? `var(--${st})` : 'var(--same)') : p.kind === 'step' ? 'var(--ink)' : hue(p, who);
   if (ctx.heads && ctx.heads[n.id]) return head(n, ctx, { p, st, stand, tint });
   if (FREE.includes(n.kind)) {
     // seat: where the words of a gate stand, above it (0), below (2) or on one side; on which side of an end the pile of what ended here lies
@@ -220,7 +231,7 @@ function actor(n, ctx) {
     const sheets = n.kind === 'end' && ctx.sheets ? ctx.sheets(n) : 0, on = lean || 1, px = on * PILE[0], ends = [-half, half]; if (sheets) { ends[on > 0 ? 1 : 0] = px + on * 12; hit[0][0] = ends[0]; hit[0][2] = ends[1]; }
     const ports = [{ x: ends[1] - 1, y: 0, dx: 1, dy: 0, tuck: 14, deep: ends[1] - 1, cost: sheets && on > 0 ? 120 : 0 }, { x: ends[0] + 1, y: 0, dx: -1, dy: 0, tuck: 14, deep: -1 - ends[0], cost: sheets && on < 0 ? 120 : 0 },
       { x: 0, y: above ? ty - 2 : -high - 1, dx: 0, dy: -1, in: above ? 60 : 4, out: above ? 150 : 18, deep: above ? 2 - ty : high + 1 },
-      gate && seat !== 2 ? { x: 0, y: low, dx: 0, dy: 1, in: 12, tuck: 8, deep: low } : { x: 0, y: ty + w.h + 2, dx: 0, dy: 1, cost: 200 }].map(q => (gate ? { ...q, short: q.dx ? 6 : 4 } : q));
+      gate && seat !== 2 ? { x: 0, y: low, dx: 0, dy: 1, in: 12, tuck: 8, deep: low } : { x: 0, y: ty + w.h + 9, dx: 0, dy: 1, cost: 200 }].map(q => (gate ? { ...q, short: q.dx ? 6 : 4 } : q));
     const draw = stand(p.kind, a, 0, dy, 1);
     return { l: 2 - Math.min(ends[0], x0), r: 2 + Math.max(ends[1], x0 + w.w), t: Math.max(high, -ty), b: Math.max(low, ty + w.h), hit, ports, centre: [0, 0], half, piece: [-half, -high, half, low], text: hit[1], card: null, st, tint, mid: [0, 0], top: sheets ? [px, PILE[1] - sheets * FLAT] : null,
       tile: () => '', draw: k => (sheets ? `<g transform="translate(${px},${PILE[1]})">${pile(k, sheets, n.a.status)}</g>` : '') + draw(k) + w.draw(k, tx, ty) };
@@ -242,7 +253,7 @@ function actor(n, ctx) {
   const mark = no ? beadW(no, z) : 0;
   return { l: HALF + (no ? Math.max(0, mark - 12) : 0), r: HALF, t: Math.max(-tall, no ? TOP + 8 * z : 0), b: base, desk: desk(wide), mid: [0, n1((rise + FEET) / 2)], hit: [[-HALF, -TOP, HALF, base], ...(tall < -TOP ? [[-wide, tall, wide, -TOP]] : [])], ports, centre: [0, 8], half: HALF, piece: [-wide, rise, wide, FEET], text: [-HALF + 6, ty, HALF - 6, b], card: [-HALF, -TOP, HALF, b + LIP], st, tint,
     tile(k, beat, strip = '') {
-      const green = st && !gone ? `var(--${st})` : '';
+      const green = st === 'added' ? 'var(--added)' : '';
       if (gone) return plank(-HALF + .5, -TOP + .5, 2 * HALF - 1, h - 1, 15.5, 'fill="var(--card)" fill-opacity=".45" stroke="var(--removed)" stroke-width="1.2" stroke-dasharray="6 5"');
       // a map inside shows as a second tile underneath
       const under = drill ? slab(k, -HALF + 7, -TOP + 14, 2 * HALF - 14, h - 8, { lip: 6, shade: .16 }) : '';

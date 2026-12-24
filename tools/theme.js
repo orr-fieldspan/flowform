@@ -7,7 +7,7 @@ const LIGHT = {
   ink: '#16171d', mute: '#5b606e', flow: '#20222c', flow2: '#4a5062', flow3: '#747b8e', ask: '#3a46dc', data: '#985d06', wait: '#6d6a64',
   person: '#b8391c', agent: '#3a46dc', model: '#0b7467', system: '#565a68', store: '#8a5706', book: '#8a4b1c', outside: '#4f5d76',
   cloud: '#e3eaf3', 'cloud-ink': '#2b5f8e', local: '#e9e9e6', 'local-ink': '#5f5c53', theirs: '#e4e6ee', 'theirs-ink': '#4a5878',
-  road: '#6b7590', 'road-side': '#4a536c', 'road-mark': '#ffffff', strip: '#d3d8e4', chip: '#eceff5', 'added-side': '#0a5227',
+  road: '#6b7590', 'road-side': '#4a536c', 'road-low': '#a9b0c2', 'road-low-side': '#858da3', 'road-mark': '#ffffff', strip: '#d3d8e4', chip: '#eceff5', 'added-side': '#0a5227',
   added: '#15803d', changed: '#1f5fd0', same: '#747b8e', removed: '#6f7687', lost: '#c52b1c', drill: '#4f46e5',
 };
 const DARK = {
@@ -16,7 +16,7 @@ const DARK = {
   ink: '#f3f4f8', mute: '#adb2c3', flow: '#e3e7f5', flow2: '#a9b0c8', flow3: '#7e86a2', ask: '#9aa5ff', data: '#e3a63f', wait: '#a09c94',
   person: '#ff9b7f', agent: '#a0aaff', model: '#4fd0be', system: '#b4b9c7', store: '#f0bd4f', book: '#e2a672', outside: '#a9b6c8',
   cloud: '#10151f', 'cloud-ink': '#8fbfe8', local: '#121317', 'local-ink': '#b9b4a8', theirs: '#11131c', 'theirs-ink': '#aab7d6',
-  road: '#4a5372', 'road-side': '#262b40', 'road-mark': '#c3cae0', strip: '#434a63', chip: '#3b4156', 'added-side': '#22804a',
+  road: '#4a5372', 'road-side': '#262b40', 'road-low': '#393f56', 'road-low-side': '#1f2334', 'road-mark': '#c3cae0', strip: '#434a63', chip: '#3b4156', 'added-side': '#22804a',
   added: '#4fce83', changed: '#8db4ff', same: '#69708a', removed: '#8b92a8', lost: '#ff8171', drill: '#9a94ff',
 };
 const list = t => Object.entries(t).map(([k, v]) => `--${k}:${v}`).join(';');
@@ -32,7 +32,7 @@ function flat(svg, theme) {
     for (const k of used) if (t[k]) {
       let v = parseInt(t[k].slice(1), 16); while (taken.has('#' + v.toString(16).padStart(6, '0'))) v += v & 255 ? -1 : 1;
       t[k] = '#' + v.toString(16).padStart(6, '0'); taken.add(t[k]);
-      for (const p of ['fill', 'stroke', 'stop-color']) if (svg.includes(`${p}="var(--${k})"`)) dark += `[${p}="${t[k]}"]{${p}:${DARK[k]}}`;
+      for (const p of ['fill', 'stroke', 'stop-color', 'flood-color']) if (svg.includes(`${p}="var(--${k})"`)) dark += `[${p}="${t[k]}"]{${p}:${DARK[k]}}`;
     }
   }
   return svg.replace(/="var\(--([\w-]+)\)"/g, (m, k) => (t[k] ? `="${t[k]}"` : m)).replace(/(<style>)((?:@font-face\{[^}]*\})?)\.ff[\w-]*\{--[^}]*\}(@media\(prefers-color-scheme:dark\)\{\.ff[\w-]*\{[^}]*\}\})?/, `$1$2${dark ? `@media(prefers-color-scheme:dark){${dark}}` : ''}`);

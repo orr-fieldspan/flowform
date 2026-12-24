@@ -5,7 +5,7 @@
 const { parse, plain, byId, linkKey, facts, DATA } = require('./parse.js'), { run, fmt, mins, pct, many } = require('./time.js'), { path, conductors } = require('./path.js');
 const { layout: place, drawn, turns, U, RIM, BEND } = require('./layout.js'), { routeAll, commons, placeTags, finish } = require('./route.js');
 const { studio, Q, n1, mix } = require('./solid.js'), { look, dress, track, road, streak, strip, crossings, broad, LIFT, TURN, gaps, linkText, put } = require('./lines.js'), { cards, PITCH } = require('./pieces.js');
-const { header, legend, describe, ST } = require('./page.js'), { timeBlock } = require('./rows.js'), { cast } = require('./cast.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
+const { header, gist, legend, describe, ST } = require('./page.js'), { timeBlock } = require('./rows.js'), { cast } = require('./cast.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
 const { text, width, wrap, esc } = require('./type.js'), { actor, crew, hue, slab, stage, bead, beadW, plus, pill, pillW, takes, THINGS, MARKED } = require('./nodes.js'), { IC } = require('./icons.js'), { JOBS } = require('./hats.js'), brands = require('./brands.js'), theme = require('./theme.js');
 
 // The typeface, and what moves by itself: on paper and for readers who asked their system for less motion it stands still.
@@ -19,7 +19,9 @@ const context = (g, opt) => {
   const by = byId(g.nodes), rows = opt.ribbons || [], S = opt.status || {}, R = opt.run || (rows.length && rows[rows.length - 1].R) || run(g, opt.children || {}), all = many(g.unit || 'run'), known = facts(g);
   // A picture of a change shows the new way. Stretches that only the old one had are drawn too, as something that is gone
   const only = not => { const stays = id => by[id] && S['n:' + id] !== not; return { ...g, nodes: g.nodes.filter(n => stays(n.id)), links: g.links.filter(l => S['l:' + linkKey(l)] !== not && stays(l.from) && stays(l.to)) }; }, now = path(opt.status ? only('removed') : g, R), old = opt.status ? path(only('added'), rows.length > 1 ? rows[0].R : R) : null, same = (s, w) => w.segments.some(o => o.from === s.from && o.to === s.to);
-  const way = { ...now, ...opt.numbers, gone: old ? old.segments.filter(s => !same(s, now)) : [], fresh: s => !!old && !same(s, old) }, onway = new Set([...way.segments, ...way.gone].flatMap(s => [s.from, s.to, s.l.a.via])), heads = byId(way.stages);
+  // an old way whose place a new one took by way of new steps only is not worth a line of its own
+  const fresh = id => S['n:' + id] === 'added', swapped = s => { const seen = new Set(), go = id => now.segments.some(o => o.from === id && (o.to === s.to ? id !== s.from : fresh(o.to) && !seen.has(o.to) && seen.add(o.to) && go(o.to))); return go(s.from); }, lost = old ? old.segments.filter(s => !same(s, now)) : [];
+  const way = { ...now, ...opt.numbers, gone: lost.filter(s => !swapped(s)), swapped: lost.filter(swapped).flatMap(s => s.keys), fresh: s => !!old && !same(s, old) }, onway = new Set([...way.segments, ...way.gone].flatMap(s => [s.from, s.to, s.l.a.via])), heads = byId(way.stages);
   // how often each end is reached, and where work waits and for how long; a picture of what changes leaves this and the piles out
   const ends = byId(), rest = byId();
   for (const p of R.paths) if (p.end) { const e = (ends[p.end.id] ??= { s: 0, known: true }); e.s += p.share || 0; if (p.share == null) e.known = false; }
@@ -64,7 +66,7 @@ const SIZE = z => (z > 1 ? 1.5 : 1.36), line = m => (!m ? 1 : m <= 60 ? 2 : m <=
 function onRoad(s, ctx) {
   const { by, z, status: S, said, on, lines, stops, rest, way, unit } = ctx, gate = by[s.from].kind === 'gate' && !s.back, l = gate && s.first ? s.first : s.l, no = s.keys.map(k => on[k]).find(Boolean) || '', w = broad(s.flow), size = SIZE(z) * (s.back ? .82 : 1), into = by[s.to], n = s.back || way.segments.some(o => o.to === s.to && o.flow > s.flow) ? 1 : line(rest(into)), long = n > 1 ? `waits ${takes(into, ctx).wait}` : '';
   const work = { size, n, fills: lines(s), all: stops, half: [w * Q / 2 + LIFT, w / 2], no, late: n > 1, sign: long && [long, pillW(long, z * 1.16, 'clock'), 26 * z] }, none = { t: [], w: 0, h: 0 };
-  const t = linkText(l, z, { st: s.keys.map(k => S['l:' + k]).find(v => v === 'added'), what: s.keys.map(k => S['w:' + k]).filter(Boolean).join(', '), way: s.back ? null : { card: !gate, name: s.name || (by[s.from].kind === 'trigger' ? `one ${unit || 'run'}` : '') }, said: said[linkKey(l)] });
+  const t = linkText(l, z, { st: s.keys.map(k => S['l:' + k]).find(v => v === 'added'), what: s.keys.map(k => S['w:' + k]).filter(Boolean).join(', '), calm: ctx.opt.status && (s.back ? !S['l:' + s.key] : !way.fresh(s)), way: s.back ? null : { card: !gate, name: s.name || (by[s.from].kind === 'trigger' ? `one ${unit || 'run'}` : '') }, said: said[linkKey(l)] });
   // how much room a card or a row of them takes, across the page and along it
   const wide = [29 * size, 38 * size], card = Object.assign(no ? [wide[0] + 26 * z, wide[1] + 8 * z] : wide, { row: [(n - 1) * PITCH[0] * size, (n - 1) * PITCH[1] * size] });
   return gate ? [{ ...t, ...work, n: 0, card: null, sign: null, early: true, late: false }, { head: none, meta: none, ...work, card, spare: n < 2 }] : [{ ...t, ...work, card }];
@@ -83,6 +85,8 @@ const layout = (g, opt = {}) => {
     } });
 };
 
+// the first part of a line, so long
+const begin = (pts, long) => { const out = [pts[0]]; for (let i = 1; i < pts.length && long > 0; i++) { const [a, b] = [pts[i - 1], pts[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), f = Math.min(1, long / (L || 1)); out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); long -= L; } return out; };
 const bounds = list => list.reduce((r, b) => [Math.min(r[0], b[0]), Math.min(r[1], b[1]), Math.max(r[2], b[2]), Math.max(r[3], b[3])], [1e9, 1e9, -1e9, -1e9]);
 // The floor under a conductor and everybody it conducts, as bands from top to bottom: one for each row of tiles, and between two of
 // them as much as both have in common. more: room for words at the right of a road that runs down
@@ -98,7 +102,7 @@ function render(g, opt = {}) {
   g = plain(g);
   const ctx = context(g, opt), { by, R, way, status: S, z, known } = ctx, L = opt.layout || layout(g, opt), P = L.P, spot = byId(g.nodes.filter(n => P[n.id]), n => P[n.id]), turn = opt.portrait ? byId() : turns(g, way, spot, [60, 60]), lean = ctx.lean = leaning(g, way, spot, by, turn), nodes = drawn(g).filter(n => P[n.id]), rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
   const k = studio(`f${opt.uid ?? hash(JSON.stringify([g, S, P, way.at, way.on, opt.theme, opt.portrait, opt.bare, opt.motion, opt.security, rows.length]))}-`);
-  const snap = v => Math.round(v / U) * U, W = Math.max(L.W, opt.minW ?? (opt.portrait ? 540 : 1120)), dx = snap((W - L.W) / 2), big = opt.portrait ? 1.35 : 1, page = W / big, header_ = opt.bare ? { svg: '', h: 0 } : header(g, R, page, was, !!opt.status), top = Math.ceil(header_.h * big / U) * U, H = L.H;
+  const snap = v => Math.round(v / U) * U, W = Math.max(L.W, opt.minW ?? (opt.portrait ? 540 : 1120)), dx = snap((W - L.W) / 2), big = opt.portrait ? 1.35 : 1, page = W / big, header_ = opt.bare ? { svg: '', h: 0 } : header(g, R, page, was, opt.status && gist(g, drawn(g), ctx)), top = Math.ceil(header_.h * big / U) * U, H = L.H;
   // ---- who stands where ----
   const art = byId(), box = byId();
   for (const n of nodes) {
@@ -133,18 +137,21 @@ function render(g, opt = {}) {
   for (const s of way.backs) if (box[s.from] && box[s.to] && S['l:' + s.key] !== 'removed') via({ l: s.l, key: s.key, s, road: true, w: broad(s.flow), flow: s.flow, rank: 3, st: S['l:' + s.key] === 'added' ? 'added' : undefined, trunk: null, join: null }, s.l, s.from, s.to);
   // ---- everything else is a thin line. Data flows the way the arrow points, so a read runs from the store to its reader ----
   const mine = new Set([...way.segments, ...way.gone].flatMap(s => s.keys)), quiet = way.told.map(linkKey);
-  for (const s of way.gone) if (box[s.from] && box[s.to] && s.from !== s.to) links.push({ l: s.l, key: s.keys.find(x => S['l:' + x] === 'removed') || s.key, from: s.from, to: s.to, st: 'removed', v: dress(s.l.type, 'removed'), rank: 4, faint: true, flow: 0 });
+  // of what is gone between two who stay only the beginning is drawn
+  const stub = l => S['n:' + l.from] !== 'removed' && S['n:' + l.to] !== 'removed';
+  for (const s of way.gone) if (box[s.from] && box[s.to] && s.from !== s.to) links.push({ l: s.l, key: s.keys.find(x => S['l:' + x] === 'removed') || s.key, from: s.from, to: s.to, st: 'removed', stub: stub(s), v: dress(s.l.type, 'removed', stub(s)), rank: 4, faint: true, flow: 0 });
   for (const l of g.links) {
-    const key = linkKey(l); if (!box[l.from] || !box[l.to] || l.from === l.to || mine.has(key) || quiet.includes(key) || (l.type === 'rework' && S['l:' + key] !== 'removed')) continue;
-    const st = S['l:' + key], v = dress(l.type, st), ends = l.type === 'reads' ? [l.to, l.from] : [l.from, l.to];
-    via({ l, key, st, v, flow: 0, rank: st === 'removed' ? 4 : ['rework', 'checks'].includes(l.type) ? 3 : 2, faint: st === 'removed' }, l, ...ends);
+    const key = linkKey(l); if (!box[l.from] || !box[l.to] || l.from === l.to || mine.has(key) || way.swapped.includes(key) || quiet.includes(key) || (l.type === 'rework' && S['l:' + key] !== 'removed')) continue;
+    const st = S['l:' + key], off = st === 'removed' && stub(l), v = dress(l.type, st || (opt.status && 'same'), off), ends = l.type === 'reads' ? [l.to, l.from] : [l.from, l.to];
+    via({ l, key, st, v, flow: 0, rank: st === 'removed' ? 4 : ['rework', 'checks'].includes(l.type) ? 3 : 2, faint: st === 'removed', stub: off }, l, ...ends);
   }
   // ---- the road, what stands on it (the work and its name, answers), then the lines, which keep clear of that, and their words ----
   const edge = opt.portrait ? 18 : 12, frame = [edge, top + 2, W - edge, top + H - 4], inside = [4, frame[1], W - 4, frame[3]], none = { t: [], w: 0, h: 0 }, hits = [...Object.values(art).flatMap(a => a.hit), ...buttons];
-  const words = links.flatMap((q, i) => (q.quiet ? [{ i, head: none, meta: none, half: q.road ? [q.w * Q / 2 + LIFT, q.w / 2] : null }] : q.road ? onRoad(q.s, ctx).map(t => ({ i, ...t })) : [{ i, ...linkText(q.l, z, { st: q.st, what: S['w:' + q.key], said: ctx.said[q.key] }) }])).filter(t => t.head.t.length || t.meta.t.length || t.card || t.half);
+  const words = links.flatMap((q, i) => (q.quiet ? [{ i, head: none, meta: none, half: q.road ? [q.w * Q / 2 + LIFT, q.w / 2] : null }] : q.road ? onRoad(q.s, ctx).map(t => ({ i, ...t })) : [{ i, ...linkText(q.l, z, { st: q.st, what: S['w:' + q.key], said: ctx.said[q.key], calm: opt.status && !q.st, led: q.stub && (ctx.at[q.to] ? `step ${ctx.at[q.to]}` : by[q.to].name) }) }])).filter(t => t.head.t.length || t.meta.t.length || t.card || t.half);
   // Lines may not touch the work. Its name may still move to its other side, so they only try to keep off it
   const own = words.filter(t => t.half), rest = words.filter(t => !t.half), firm = s => s.boxes.map((b, i) => (s.card && i === s.boxes.length - 1 ? b : [...b, 34]));
   const routes = routeAll(links, art, frame, [...buttons, ...soft], (opt.frames || []).map(f => ({ b: [f.x0 + dx - 4, f.y0 + top - 4, f.x1 + dx + 4, f.y1 + top + 8], has: id => id.startsWith(f.id + '/') })), laid => placeTags(own, laid, hits, inside, rims).flatMap(firm));
+  links.forEach((q, i) => { if (q.stub) routes[i] = { ...routes[i], ...finish(begin(routes[i].pts, (routes[i].tuck || 0) + 58)), hits: 0 }; }); for (const t of rest) if (links[t.i].stub) t.half = [6, 6];
   const spots = new Map(), found = (list, more) => placeTags(list, routes, [...hits, ...more], inside, rims, words).forEach((s, n) => spots.set(list[n], s)); found(own, []); found(rest, [...spots.values()].flatMap(s => s.boxes));
   // Where the work goes to several at once, and where the next one needs all of it, a few words say so beside the road
   const asides = []; for (const t of ctx.apart) {
@@ -182,7 +189,7 @@ function render(g, opt = {}) {
   const over = crossings(routes, order.filter(i => links[i].road)).map(o => ({ ...o, w: links[o.a].w, under: links[o.b].w, st: links[o.a].st })); for (const { a, b } of over) team[boss(a)] = boss(b);
   const shared = commons(routes), sets = {}; order.filter(i => links[i].road).sort((a, b) => (links[a].st ? 0 : 1) - (links[b].st ? 0 : 1) || links[a].w - links[b].w).forEach(i => (sets[boss(i)] ??= []).push(i));
   const roads = Object.values(sets).sort((a, b) => Math.max(...a.map(i => links[i].w)) - Math.max(...b.map(i => links[i].w))).map(set => road(set.map(i => { const { s, st, w } = links[i], r = routes[i]; return { q: r, own: r.own, w, st, from: r.stem ? 56 : r.tuck || 0, to: r.into != null ? 44 : r.under || 0, wrap: t => group(s.key, t) }; }),
-    shared.filter(c => set.includes(c.ways[0])).map(q => ({ q, w: broad(ctx.among(q.ways.map(i => links[i].key))), st: q.ways.every(i => links[i].st) ? links[q.ways[0]].st : undefined, wrap: t => `<g class="ff-shared" data-keys="${esc([...new Set(q.ways.flatMap(i => links[i].s.keys))].join(' '))}">${t}</g>` })), over.filter(o => set.includes(o.a)), taken)).join('') + (lights.length ? `<g class="ff-light${M ? ' still' : ''}">${lights.join('')}</g>` : '') +
+    shared.filter(c => set.includes(c.ways[0])).map(q => ({ q, w: broad(ctx.among(q.ways.map(i => links[i].key))), st: q.ways.every(i => links[i].st) ? links[q.ways[0]].st : undefined, wrap: t => `<g class="ff-shared" data-keys="${esc([...new Set(q.ways.flatMap(i => links[i].s.keys))].join(' '))}">${t}</g>` })), over.filter(o => set.includes(o.a)), taken, opt.status ? 'road-low' : 'road')).join('') + (lights.length ? `<g class="ff-light${M ? ' still' : ''}">${lights.join('')}</g>` : '') +
     order.filter(i => links[i].road).flatMap(i => links[i].s.keys.filter(x => x !== links[i].key).map(x => group(x, `<path d="${routes[i].d}" fill="none" stroke="none"/>`))).join('') + quiet.map(x => group(x, '')).join('');
   let said = '';
   for (const t of words) {

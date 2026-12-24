@@ -1,8 +1,8 @@
 // What stands around the picture: the title with the numbers people ask for first, the legend, and the whole map in words for people
 // who hear it instead of seeing it. The time rows are in rows.js, the agents one by one in cast.js.
-const { linkKey } = require('./parse.js'), { fmt, labour, money, pct, many, volume, people } = require('./time.js'), { n1 } = require('./solid.js');
+const { linkKey, byId } = require('./parse.js'), { fmt, labour, money, pct, many, volume, people } = require('./time.js'), { n1 } = require('./solid.js');
 const { piece, coin, cards } = require('./pieces.js'), { LINE, look, sample, crossing } = require('./lines.js'), { text, width, wrap, esc } = require('./type.js');
-const { pill, pillW, badge, plus, placeTag, placeOf, takes, show, pick, KIND, ENDNAME, STATUS, MARKED } = require('./nodes.js'), { beside, narrow, EDGE } = require('./rows.js'), { using } = require('./words.js');
+const { pill, pillW, badge, plus, placeTag, placeOf, takes, show, pick, span, KIND, ENDNAME, STATUS, MARKED } = require('./nodes.js'), { beside, narrow, EDGE } = require('./rows.js'), { using } = require('./words.js');
 const mute = 'var(--mute)';
 const good = R => R.paths.filter(p => !p.end || p.end.status === 'done');
 
@@ -15,7 +15,7 @@ function numbers(g, R, was) {
   if (m.total || (was && was.main.total)) out.push([open && !was ? `${lo} to ${hi}${least(R)}` : pair(x => fmt(x.main.total) + least(x)), (R.paths.length > 1 && m.share != null ? `for ${pct(m.share, R.digits)} of ${one}` : 'from start to finish') + (gaps ? `, ${gaps === 1 ? 'one step has' : `${gaps} steps have`} no time yet` : R.guessed || (was && was.guessed) ? ', estimated' : '')]);
   // what the map marks as a milestone matters more than the end
   for (const q of m.marks.slice(0, 2)) { const old = was && was.main.marks.find(o => o.name === q.name); out.push([old && fmt(old.at) !== fmt(q.at) ? `${fmt(old.at)} → ${fmt(q.at)}` : fmt(q.at), `until ${q.name}`]); }
-  if (!was && !open && R.average && fmt(R.average.total) !== fmt(m.total)) out.push([fmt(R.average.total), 'on average, waiting included']);
+  const mean = x => (x && x.average ? fmt(x.average.total) : ''), usual = pair(x => fmt(x.main.total)); if (!open && mean(R) && (!was || mean(was)) && pair(mean) !== usual) out.push([pair(mean), 'on average, waiting included']);
   else if (!was && m.work && (m.wait || beside(m))) out.push([labour(m.work), beside(m) ? 'of work in all, some of it side by side' : 'of that is work']);
   const hours = x => { const t = people(x) * v.month / 60; return `${v.about ? '~' : ''}${t < 10 ? +t.toFixed(1) : Math.round(t)}h`; };
   if (v && people(R) != null && (!was || people(was) != null) && (people(R) || (was && people(was)))) out.push([pair(hours), "of your people's work a month"]);
@@ -24,8 +24,9 @@ function numbers(g, R, was) {
   if (R.finishes != null && (lost(R) || (was && lost(was)))) out.push([pair(x => (lost(x) == null ? 'unknown' : pct(lost(x), x.digits))), 'dropped, never finished', lost(R) ? 'lost' : 'added']);
   return out;
 }
-function header(g, R, W, was, diff) {
-  const state = diff ? ['What changes', 'drill'] : { 'as-is': ['As it works today', 'system'], proposed: ['Proposed', 'drill'] }[g.state] || (g.state ? [g.state, 'system'] : null);
+// news: what gist() says of a picture of a change
+function header(g, R, W, was, news) {
+  const state = news ? ['What changes', 'drill'] : { 'as-is': ['As it works today', 'system'], proposed: ['Proposed', 'drill'] }[g.state] || (g.state ? [g.state, 'system'] : null);
   const say = numbers(g, R, was).map(([v, l, c], i) => { const z = i ? 20 : 27; return { v, l, z, c: `var(--${c || 'ink'})`, w: Math.max(width(v, z, 800), width(l, 12, 500)) }; }), figure = (q, x, y) => text(x, y, q.v, q.z, { w: 800, c: q.c }) + text(x, y + 19, q.l, 12, { c: mute });
   let s = '', x = W - EDGE; const beside = !narrow(W) && W - 2 * EDGE - say.reduce((t, q) => t + q.w + 30, 0) > 260;
   if (beside) for (const q of say.slice().reverse()) { s += figure(q, x - q.w, 44); x -= q.w + 30; }
@@ -35,14 +36,32 @@ function header(g, R, W, was, diff) {
   if (state) { const w = pillW(state[0]); s += pill(EDGE + w / 2, y - 6, state[0], { fill: `var(--${state[1]})`, ink: 'var(--card)', line: `var(--${state[1]})` }); hx += w + 10; }
   if (g.volume) { const v = wrap(g.volume, 13, Math.max(260, x - hx + 20), 500, 2); v.forEach((t, i) => { s += text(hx, y + 8 + i * 17, t, 13, { c: mute }); }); y += (v.length - 1) * 17; }
   if (!beside && say.length) { let x = EDGE; y += 50; for (const q of say) { if (x > EDGE && x + q.w > W - EDGE + 4) { x = EDGE; y += 50; } s += figure(q, x, y); x += q.w + 28; } y += 14; }
+  if (news && news.length) { y += beside ? 34 : 38; for (const [st, what, t] of news) { const x = EDGE + 96, v = wrap(t, 13, W - EDGE - x, 500, narrow(W) ? 7 : 3); s += badge(EDGE + 8, y - 4.4, st, 8) + text(EDGE + 23, y, what, 13, { w: 700 }); v.forEach((q, i) => { s += text(x, y + i * 17, q, 13); }); y += v.length * 17 + 6; } y -= 10; }
   return { svg: s, h: Math.max(84, y + 26) };
+}
+// What a change comes down to: what is new, what is different and what is gone, a line for each. What several steps have in common is
+// said once, and a way is only worth a word when it is between two who were there before and still are.
+function gist(g, nodes, { status: S, at, by, way }) {
+  const no = n => at[n.id] || '999', call = n => `${at[n.id] ? at[n.id] + ' ' : ''}${n.name}`, brief = id => at[id] || by[id].name, stays = id => !['added', 'removed'].includes(S['n:' + id]) && nodes.includes(by[id]);
+  const facts = n => { const was = S['o:' + n.id] || {}; return [was.who && by[n.a.by] && `now by ${by[n.a.by].name}, was ${was.who}`, ...(S['d:' + n.id] || '').split('\n')].filter(Boolean); };
+  const ways = st => g.links.filter(l => S['l:' + linkKey(l)] === st && stays(l.from) && stays(l.to) && !way.swapped.includes(linkKey(l))).map(l => {
+    const a = brief(l.from), b = brief(l.to), what = S['w:' + linkKey(l)], says = by[l.from].kind === 'gate' && l.label && st !== 'changed'; if (says) return `“${l.label}” ${st === 'added' ? 'now' : 'no longer'} leads ${l.type === 'rework' ? 'back ' : ''}to ${b}`; const line = `way ${l.type === 'rework' ? 'back ' : ''}from ${a} to ${b}`;
+    return st === 'changed' ? what && `${l.label ? `“${l.label}”` : `the ${line}`} ${what}` : ['reads', 'writes'].includes(l.type) ? `${a} ${st === 'added' ? 'now' : 'no longer'} ${l.type === 'reads' ? 'reads' : 'writes to'} ${b}` : `${st === 'added' ? 'a' : 'the'} ${line}`;
+  });
+  return ['added', 'changed', 'removed'].map(st => {
+    const on = nodes.filter(n => S['n:' + n.id] === st).sort((a, b) => no(a).localeCompare(no(b), 'en', { numeric: true })), who = new Map();
+    if (st === 'changed') for (const n of on) if (at[n.id]) for (const t of facts(n)) who.set(t, [...(who.get(t) || []), n]);
+    const same = [...who].filter(([, l]) => l.length > 1).sort((a, b) => b[1].length - a[1].length).slice(0, 3), more = n => (st === 'changed' ? facts(n) : []).filter(t => !same.some(q => q[0] === t));
+    const say = [...same.map(([t, l]) => `${span(l.map(n => at[n.id]))}: ${t}`), ...on.filter(n => more(n).length || !same.some(q => q[1].includes(n))).map(n => call(n) + (more(n).length ? `: ${more(n).join(', ')}` : '')), ...ways(st)].filter(Boolean);
+    return say.length && [st, { added: 'New', changed: 'Changed', removed: 'Gone' }[st], say.length > 6 ? `${say.slice(0, 5).join('; ')}; and ${say.length - 5} more` : say.join('; ')];
+  }).filter(Boolean);
 }
 
 // ---- only what this map uses and does not already say in words ----
 function legend(g, nodes, links, { status: S, crew, known, way, by, R, rest, apart, place }, W, k, { said = 0 } = {}) {
   const items = [], roads = links.filter(q => q.road && !q.quiet);
-  const news = ['added', 'changed'].some(s => Object.values(S).includes(s)), some = n => cards(k, news ? [MARKED.same, MARKED.added] : ['#cc7a00', '#db3a8c'], 4, n, true, 10 + (n - 1) * 2, 10.5, .55);
-  if (roads.some(q => by[q.from].kind !== 'gate')) items.push([`the work: each step fills in a line${news ? ', a new one in green' : ''}`, 26, some(1)]);
+  const news = ['added', 'changed'].filter(s => Object.values(S).includes(s)), some = n => cards(k, news.length ? [MARKED.same, MARKED[news[0]]] : ['#cc7a00', '#db3a8c'], 4, n, true, 10 + (n - 1) * 2, 10.5, .55);
+  if (roads.some(q => by[q.from].kind !== 'gate')) items.push([`the work: each step fills in a line${news.length ? `, ${news.map(s => ({ added: 'green when it is new', changed: 'blue when it changed' }[s])).join(', ')}` : ''}`, 26, some(1)]);
   if (roads.some(q => rest(by[q.to]))) items.push(['work that waits: more cards, a longer wait', 36, some(3)]);
   if (apart.filter(t => t.fork).length && said < apart.length) items.push(['a split without a question: all at the same time', 44, crossing()]);
   if (roads.some(q => q.flow > .001 && q.flow < .9) && R.paths.every(p => p.share != null)) items.push([`the wider the road, the more ${many(g.unit || 'run')}`, 44, crossing(true)]);
@@ -84,4 +103,4 @@ function describe(g, nodes, ctx) {
   const ways = R.paths.filter(p => p.end).map(p => `${p.end.name}${p.end.status === 'done' ? '' : ` (${(pick(ENDNAME, p.end.status) || p.end.status || 'end').toLowerCase()})`}${p.share == null ? '' : `, ${pct(p.share, R.digits)}`}${p.total ? `, ${fmt(p.total)}${p.wait ? ` of which ${fmt(p.wait)} is waiting` : ''}` : ''}`);
   return [`Process map${{ 'as-is': ', as it works today', proposed: ', proposed' }[g.state] || ''}.`, story.length ? `How the work goes: ${[...story, ...lead].join(' ')}` : '', ways.length ? `How it ends: ${ways.join('; ')}.` : '', besides.length ? `Besides that: ${besides.join(' ')}` : '', all.length ? `Who and what takes part: ${all.join('; ')}.` : ''].filter(Boolean).join(' ');
 }
-module.exports = { header, legend, describe, numbers, ST };
+module.exports = { header, gist, legend, describe, numbers, ST };
