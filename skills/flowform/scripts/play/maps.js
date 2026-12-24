@@ -80,13 +80,14 @@ function createMaps(app) {
     // An answer about the map on the page is a suggestion, not another map. "paid" is a short name in many maps, so the full
     // names have to be the same too, or the title.
     const titled = !!app.M && maps.some(g => g.title && P.same(g.title) === P.same(app.M.B.g.title)), known = parts.filter(n => here.has(n.id) && (titled || P.same(n.name) === P.same(here.get(n.id))));
-    if (!name && !u.before && !S.pending && here.size && known.length >= parts.length / 2) { const { say, next } = app.ask.read(t, app.now()); if (!next) return app.toast('This is the map on the page'); app.talk.propose(next, say || 'Here is the map you pasted, compared with the one on the page.', 'Pasted from a chat'); return; }
+    const drawn = !name && !u.before && !S.pending && here.size && app.ask.redrawn(u, app.now());
+    if (drawn || (!name && !u.before && !S.pending && here.size && !u.charts && known.length >= parts.length / 2)) { const { say, next } = app.ask.read(t, app.now()); if (!next) return app.toast('This is the map on the page'); app.talk.propose(next, say || (drawn ? 'This is what the flowchart changes. All that a flowchart has no room for stays as it is.' : 'Here is the map you pasted, compared with the one on the page.'), 'Pasted from a chat'); return; }
     // each version gets its own files, so a change to one never reaches the other
     const part = f => ({ files: N.reach(u.files, f), main: f }), after = part(u.main), before = u.before && part(u.before), rest = Object.keys(u.files).filter(f => !(f in after.files) && !(before && f in before.files));
     app.open({ id: null, own: true, title: '', after, before }); const wrong = app.look('after').errors.length, inner = Object.keys(after.files).length - 1;
     // a flowchart seldom says who does a step, so that is the first question
     const idle = app.levels(app.side()).flatMap(l => l.g.nodes.filter(n => n.kind === 'step' && !n.a.by)).length;
-    if (wrong || (u.chart && idle)) app.show('check'); app.toast(u.chart ? `Read from a Mermaid flowchart.${idle ? ` It does not say who does ${idle > 1 ? `${idle} of the steps` : 'one of the steps'}` : ''}` : [before ? 'Before and after' : 'One map', inner ? `${inner} map${inner > 1 ? 's' : ''} inside` : '', wrong ? `${wrong} line${wrong > 1 ? 's need' : ' needs'} a look` : '', rest.length ? `left out: ${rest.map(iso).join(', ')}` : ''].filter(Boolean).join(', '));
+    if (wrong || (u.charts && idle && !before)) app.show('check'); else if (u.charts && before) app.show('changes'); app.toast(u.charts ? `Read from a Mermaid flowchart.${idle ? ` It does not say who does ${idle > 1 ? `${idle} of the steps` : 'one of the steps'}` : ''}` : [before ? 'Before and after' : 'One map', inner ? `${inner} map${inner > 1 ? 's' : ''} inside` : '', wrong ? `${wrong} line${wrong > 1 ? 's need' : ' needs'} a look` : '', rest.length ? `left out: ${rest.map(iso).join(', ')}` : ''].filter(Boolean).join(', '));
   }
   for (const t of ['dragover', 'drop']) document.addEventListener(t, e => { if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); if (t === 'drop') openFiles([...e.dataTransfer.files]); });
 

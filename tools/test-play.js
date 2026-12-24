@@ -246,6 +246,8 @@ const tests = {
     const zone = 'zone here "This computer" kind: local\n', a = map(zone + OUTER, { 'write.flow': INNER }), b = map(zone.replace('local', 'cloud region: eu') + OUTER.replace('unit: question', 'unit: email'), { 'write.flow': INNER.replace('"Write it" by: writer ct: 3m', '"Write a draft" by: writer ct: 1m').replace('title: Write the answer', 'title: Write') });
     assert.deepEqual(A.changes(a, b).changes.map(x => [x.what, x.id, x.inside, x.from, x.to, x.file]), [['step', 'write/text', ['Write the answer'], { name: 'Write it', ct: '3m' }, { name: 'Write a draft', ct: '1m' }, 'write.flow'], ['map', undefined, undefined, { unit: 'question' }, { unit: 'email' }, 'map.flow'],
       ['zone', 'here', undefined, { kind: 'local', region: null }, { kind: 'cloud', region: 'eu' }, 'map.flow'], ['map', undefined, ['Write the answer'], { title: 'Write the answer' }, { title: 'Write' }, 'write.flow']]);
+    // what makes a change less safe is said apart, for the person who decides and for the agent that asks
+    const safe = map(ORDER.replace(/^(step pack .*)$/m, '$1  limits: "never ships"')); assert.deepEqual(A.changes(map(ORDER), safe).risks, []); assert.match(A.changes(safe, map(ORDER)).risks.join(), /limit gone: .never ships. \(/);
     assert.deepEqual(A.changes(a, a).changes, []); assert.deepEqual(A.changes(map(ORDER), map(zone + ORDER)).changes.map(x => [x.change, x.text]), [['added', 'This computer (zone)']]);
   },
   // ---- the page ----

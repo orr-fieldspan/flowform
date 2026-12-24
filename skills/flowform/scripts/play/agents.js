@@ -31,7 +31,7 @@ function createAgents(app, talk) {
         if (wrong.length) return no(wrong.join('. ')); const mended = q.repair && A.repair(next); if (mended) next = { ...next, files: mended.files };
         const found = A.findings(next); return { ok: !found.some(x => x.level === 'error'), findings: found, ...(mended && { repaired: mended.made.map(({ file, text, fix }) => ({ file, text, fix })), files: N.reach(next.files, next.main) }) };
       } },
-    { name: 'list_changes', reads: true, input: obj({}), about: 'Returns what differs between the earlier version and the one on the page: in words, as the keys that differ with their value before and after, and with the file and line of each. Also the time one run takes in both.',
+    { name: 'list_changes', reads: true, input: obj({}), about: 'Returns what differs between the earlier version and the one on the page: in words, as the keys that differ with their value before and after, and with the file and line of each. Also the time one run takes in both, and under risks what makes the change less safe, such as a limit that is gone.',
       run: () => (app.pair() ? A.changes(app.was(), app.now()) : { headline: '', changes: [] }) },
     { name: 'propose_change', input: obj({ reason: str('One or two plain sentences for a busy owner: what changes and why it helps'), files: FILES, edits: EDITS }, ['reason']), about: 'Puts a new version of the map in front of the person: a picture with the changes marked, your reason, and two buttons, keep or discard. Give files, edits, or both. It answers at once with what the page made of your change; read_map tells you later whether the person kept it.',
       run(q) {
