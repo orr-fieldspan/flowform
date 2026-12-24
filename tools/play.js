@@ -12,11 +12,12 @@ const inGit = (dir, ref) => {
   return f => { const r = git('show', `${ref}:${f.startsWith('../') ? f : './' + f}`); return r.status ? null : plain(r.stdout); };
 };
 // The map in `file` with every map inside it, and what it is compared with: another file (`before`), the same file at a git
-// revision (`since`), or the map it names as its baseline. `seen` holds every name that was looked for, found or not.
-function versions(file, { before, since } = {}) {
+// revision (`since`), or the map it names as its baseline. `seen` holds every name that was looked for, found or not. With
+// `optional` a file that is not there counts as a map with nothing in it.
+function versions(file, { before, since, optional } = {}) {
   const dir = path.dirname(path.resolve(file)), main = path.basename(file), first = before && path.relative(dir, path.resolve(before)).split(path.sep).join('/'), seen = new Set();
   const only = read => f => (/\.flow$/i.test(f) || f === main || f === first ? read(f) : null), now = only(f => { seen.add(f); return onDisk(dir)(f); }), part = (read, f) => ({ main: f, files: N.collect(read, f) });
-  const after = part(now, main); if (after.files[main] == null) throw new Error(`flowform: there is no map at ${file}`); if (first && now(first) == null) throw new Error(`flowform: there is no map at ${before}`);
+  const after = part(now, main); if (after.files[main] == null) { if (!optional) throw new Error(`flowform: there is no map at ${file}`); after.files[main] = ''; } if (first && now(first) == null) throw new Error(`flowform: there is no map at ${before}`);
   const base = parse(after.files[main], []).baseline, old = since ? part(only(inGit(dir, since)), main) : first || base ? part(now, first || N.join('', base)) : null;
   // a map that git does not have yet is new from end to end
   return { after, before: old && (old.files[old.main] != null ? old : since ? { main, files: { [main]: '' } } : null), dir, seen: [...seen] };

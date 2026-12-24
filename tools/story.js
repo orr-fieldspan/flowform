@@ -35,6 +35,7 @@ function placed(way, by) { const met = new Set(); return way.items.map(x => { co
 //   runtime, model, limits   what holds for them
 //   key, from, how, gets     the arrow that brought the work, and the words on it: what the work is when it gets here
 //   gives                    the words on the arrow that takes it on: what the work is now
+//   work, answer             what the work is when it gets here, also after a decision, and what was decided there
 //   arrive, start, leave     minutes after the run began. It waits from arrive to start
 //   wait, ct, est, estWait   minutes of waiting and of work, with the usual repeats in them; whether they are guesses
 //   turns                    how many rounds one piece of work goes here on average
@@ -82,6 +83,8 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
     if (!d.key || at > d.arrive) Object.assign(d, { key, from: s.id || pre + l.from, how: l.type, gets: l.label || (by[l.from].kind === 'trigger' ? by[l.from].name : ''), arrive: at, aside: x.meanwhile });
     d.wait += x.wait; d.estWait ||= x.estWait; if (!x.mine) spend(d, x); d.start = d.arrive + d.wait; d.leave = Math.max(d.leave, x.over);
   }
+  // a decision leaves the work as it was: the words after it are the answer
+  out.forEach((s, i) => { const f = s.from && out.slice(0, i).reverse().find(q => q.id === s.from), choice = f && f.kind === 'gate'; s.work = choice ? f.work : s.gets || (f ? f.work : s.name); s.answer = choice ? s.gets : ''; });
   // the map inside an opened stop tells its part itself, on the clock of the map around it
   return out.flatMap(s => {
     delete s.left; const m = level.inside[s.id.slice(pre.length)]; if (!m || !opened.has(s.id) || !m.g.nodes.length) return [s];

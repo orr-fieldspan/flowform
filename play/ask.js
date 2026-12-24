@@ -3,13 +3,10 @@ function createAsk({ data, FF, look }) {
   const T = FF('text'), N = FF('nest'), check = FF('check').check;
   let sample = null, speech = null;
   const language = `THE LANGUAGE
-${data.grammar}
 
-HOW TO WRITE A MAP
-- An agent is one job, not the product that does it. When Claude Code or Gemini does six jobs, that is six agent lines, each named after its job, with runtime: for what runs it and model: for the model it uses.
-- File order is run order, and every gate splits it. A gate has at least two ways out, each with p: (use p: unknown when nobody knows).
-- Every way ends in an end node. Agents have limits:. Steps have by:.
-- ${data.rules || 'Time on a link is the sender\'s work.'}
+${FF('language').sheet()}
+
+IN THIS PAGE
 - Never state a number as fact unless the map or the person says it. Mark your own guess with ?, such as ct: 10m?
 - Keep every id, name, place (at:) and line that does not need to change, so the before and after picture shows only the real change. Give new nodes an at: only when their neighbours have one, on a free spot.
 - To show detail inside a step, write another file and put drill: ./that-file.flow on the step.

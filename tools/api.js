@@ -1,7 +1,7 @@
 // What an agent can ask of a map, as data: what it says, what is wrong with it, what changed. The page hands these out as
 // functions and as WebMCP tools, and the command line prints them with --json, so an agent meets the same words everywhere.
 // A version is { files: { name: text }, main }.
-const N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), { check } = require('./check.js');
+const N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), { check, mend } = require('./check.js'), { icons } = require('./flowform.js');
 
 const load = m => { const errors = []; return { lv: N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors }), errors }; };
 const round = n => Math.round(n * 10) / 10, time = w => ({ minutes: round(w.total), work: round(w.work), waiting: round(w.wait) });
@@ -9,23 +9,20 @@ const round = n => Math.round(n * 10) / 10, time = w => ({ minutes: round(w.tota
 // how long one run takes, and the ways it can go
 const times = lv => ({ unit: lv.g.unit || 'run', one_run: { ...time(lv.R.main), estimated: !!lv.R.guessed }, ways: lv.R.paths.map(w => ({ ends: w.end ? w.end.name : null, share: w.share == null ? null : round(w.share * 100) / 100, minutes: round(w.total) })) });
 
-// Lines of a version that cannot be read, in words. A fix is an edit to the file: { line, old, new } replaces old by new in that
-// line, { after: line, new } puts in a new line.
+// What is wrong with a version and what to look at: { level, file, line, text, fix }. A fix is an edit to the file as in check.js:
+// { line, old, new } replaces old by new in that line, { after: line, new } puts in a new line. mend(text, list) makes them.
+// First the lines that cannot be read, in words.
 function unreadable(m, { lv, errors } = load(m)) {
   const all = N.levels(lv);
-  return [...new Set(errors.map(e => e.file))].flatMap(f => { const text = m.files[f] || '', L = text.split('\n'); return T.faults(text, errors.filter(x => x.file === f), (all.find(l => l.file === f) || lv).g).map(e => ({ level: 'error', file: f, line: e.line, text: e.say.text, ...(e.say.fix != null ? { fix: { line: e.line, old: L[e.line - 1], new: e.say.fix } } : e.say.add ? { fix: { after: Math.max(0, L.findIndex(l => T.scan(l).type === 'link')), new: e.say.add } } : {}) })); });
+  return [...new Set(errors.map(e => e.file))].flatMap(f => T.faults(m.files[f] || '', errors.filter(x => x.file === f), (all.find(l => l.file === f) || lv).g).map(({ line, text, fix }) => ({ level: 'error', file: f, line, text, ...(fix && { fix }) })));
 }
-// Those lines, and everything else to look at in a version and the maps inside it: gaps, shares that do not add up, guesses
+// Then gaps, shares that do not add up, guesses, in this map and in every map inside it. Each map speaks for itself.
 function findings(m, loaded = load(m)) {
-  const { lv } = loaded, named = (l, t) => (l.g.nodes.find(n => n.name === (t.match(/"([^"]+)"/) || [])[1]) || {}).line;
-  return [...unreadable(m, loaded), ...(lv.g.nodes.length ? N.levels(lv).flatMap(l => check(l).map(({ level, text, line = named(l, text), fix }) => ({ level, file: l.file, ...(line && { line }), text, ...(fix && { fix }) }))) : [])];
+  const { lv } = loaded, one = l => check({ ...l, maps: {}, errors: [], base: null, text: m.files[l.file] }, { icons }).map(({ level, line, text, fix }) => ({ level, file: l.file, ...(line && { line }), text, ...(fix && { fix }) }));
+  return [...unreadable(m, loaded), ...(lv.g.nodes.length ? N.levels(lv).flatMap(one) : [])];
 }
-// a file with some fixes made; what is said about later lines keeps its place
-function mend(text, fixes) {
-  const L = text.split('\n'), put = {};
-  for (const f of fixes) if (f.after != null) (put[f.after] ??= []).push(f.new); else if (L[f.line - 1] != null) L[f.line - 1] = f.old ? L[f.line - 1].replace(f.old, () => f.new) : T.append(L[f.line - 1], f.new);
-  return [...(put[0] || []), ...L.flatMap((l, i) => [l, ...(put[i + 1] || [])])].join('\n');
-}
+// the way of one piece of work in words, one line for each stop, with the maps inside told where they belong
+const journey = lv => Story.itinerary(lv, lv.R.main, { opened: new Set(N.openable(lv)) });
 
 const MARK = { '+': 'added', '−': 'removed', '~': 'changed' };
 // What became of each part from one version to the next, with the place where it stands (for something that is gone, where it stood)
@@ -57,4 +54,4 @@ function revise(m, { files, edits, main } = {}) {
   return { next: { files: out, main: to }, wrong, loose: given.filter(f => !all || !Object.hasOwn(all, f)) };
 }
 
-module.exports = { load, times, unreadable, findings, mend, changes, revise };
+module.exports = { load, times, journey, unreadable, findings, mend, changes, revise };

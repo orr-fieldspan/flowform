@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), { createHash } = require('cryp
 const root = path.join(__dirname, '..'), text = f => fs.readFileSync(path.join(root, f), 'utf8');
 const inScript = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'), inJson = o => JSON.stringify(o).replace(/</g, '\\u003c');
 
-function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api']) {
+function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'read', 'language']) {
   const src = {}, visit = n => {
     if (n in src) return;
     src[n] = text(`tools/${n}.js`).replace(/^#!.*\n/, '');
@@ -49,8 +49,7 @@ const style = () => `${face()}\n:root{${lend(LIGHT)}}\n.dark{${lend(DARK)}}\n${t
 
 // start: a map to open with, { title, after, before }. live: { main, ask } when the page is served and linked to files (see play.js).
 function page({ title, start, live } = {}) {
-  const spec = text('SPEC.md'), grammar = spec.slice(spec.indexOf('### 6.1'), spec.indexOf('\n## 7.')).trim(), agents = text('templates/pr-diff/AGENTS-flowform.md');
-  const data = { version: JSON.parse(text('package.json')).version, examples: start || live ? [] : examples(), start: start ? { id: 'f' + createHash('sha256').update(JSON.stringify(start)).digest('hex').slice(0, 12), ...start } : null, live: live || null, grammar, rules: agents.slice(agents.indexOf('Time on a link')).split('\n')[0] };
+  const data = { version: JSON.parse(text('package.json')).version, examples: start || live ? [] : examples(), start: start ? { id: 'f' + createHash('sha256').update(JSON.stringify(start)).digest('hex').slice(0, 12), ...start } : null, live: live || null };
   const put = { STYLE: () => `<style>\n${style()}\n</style>`, DATA: () => `<script type="application/json" id="data">${inJson(data)}</script>`, ENGINE: () => `<script id="engine">\n${inScript(engine())}</script>`, APP: () => PARTS.map(n => `<script>\n${inScript(text(`play/${n}.js`))}</script>`).join('\n') };
   const html = text('play/index.html').replace(/<!--(STYLE|DATA|ENGINE|APP)-->/g, (_, k) => put[k]()); return title ? html.replace(/<title>[^<]*/, () => `<title>${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}`) : html;
 }

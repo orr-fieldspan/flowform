@@ -1,16 +1,38 @@
 // Working on .flow text itself, for editors and chats: colour it, suggest what comes next, change one value and leave the
 // rest of the line alone, say in plain words why a line cannot be read, and find the maps in a pasted chat answer.
-const { parse, KINDS, VERBS, HEADERS } = require('./parse.js');
+const { parse, facts, fits, KINDS, VERBS, HEADERS, KEYS, VALUES, AGENTS } = require('./parse.js');
 
+// a few words each, short enough for a button on a phone; the full meaning stands in language.js and parse.js
 const WHAT = {
-  kind: { person: 'one person', role: 'a seat or a team', agent: 'AI that decides', model: 'an AI model', supervisor: 'AI that watches AI', system: 'software', store: 'a place data lives', knowledge: 'know-how, written or not', external: 'an outside party', item: 'the thing being worked on', resource: 'limited capacity', queue: 'work waiting in line', pool: 'a pile of cases', trigger: 'what starts the work', step: 'a piece of work somebody does', gate: 'a split: one way out', end: 'where a run ends', zone: 'a place where things run' },
-  verb: { '->': 'hands work on', hands: 'hands work on', starts: 'begins a run', runs: 'a conductor starts a step', calls: 'uses a tool', assigns: 'gives work to a person', asks: 'waits for an answer', escalates: 'leaves the normal way', reads: 'gets data from', writes: 'puts data into', back: 'sends back, done again', waits: 'nothing happens until', pays: 'money moves', checks: 'a supervisor watches' },
-  key: { ct: 'working time', wait: 'waiting time before it', p: 'share of runs', review: 'who checks it', limits: 'what it may not do alone', on: 'where it runs', as: 'whose login', by: 'who does it', via: 'who carries it', channel: 'how it travels', holders: 'how many people', status: 'how it ended', drill: 'a map inside', at: 'place: column,row', role: 'short description', icon: 'badge picture', initials: 'badge letters', tint: 'badge colour', rework: 'share sent back', mode: 'scripted, no AI', api: 'none: only by hand', orchestrator: 'the conductor', form: 'an outside system', kind: 'what sort of place', mark: 'milestone name' },
+  kind: { person: 'one person', role: 'a seat or a team', agent: 'AI with one job', model: 'an AI model', supervisor: 'AI that watches AI', system: 'software', store: 'a place data lives', knowledge: 'know-how, written or not', external: 'an outside party', item: 'the thing being worked on', resource: 'limited capacity', queue: 'work waiting in line', pool: 'a pile of cases', trigger: 'what starts the work', step: 'a piece of work somebody does', gate: 'a decision: one way out', end: 'where a run ends', zone: 'a place where things run' },
+  verb: { '->': 'hands work on', starts: 'begins a run', runs: 'a conductor starts a step', calls: 'uses a tool', assigns: 'gives work to a person', asks: 'waits for an answer', escalates: 'leaves the normal way', reads: 'gets data from', writes: 'puts data into', back: 'sends back, done again', waits: 'nothing happens until', pays: 'money moves', checks: 'a supervisor watches' },
+  key: {
+    goal: 'when its job is done', limits: 'what it may not do alone', runtime: 'what runs it', model: 'which AI model it uses', instructions: 'where its instructions are', by: 'who does it', ct: 'working time', wait: 'waiting before it', p: 'share of runs', max: 'most rounds', review: 'who checks it', role: 'short description', drill: 'a map inside',
+    times: 'how often in one run', parallel: 'how many at once', people: 'people working together', batch: 'done in one go', cost: 'what it costs', holders: 'how many people', on: 'where it runs', as: 'whose login', channel: 'how it travels', via: 'who carries it', status: 'how it ended', mode: 'how it decides', api: 'none: only by hand', form: 'software of somebody else', orchestrator: 'the conductor', source: 'where a number comes from',
+    icon: 'badge picture', initials: 'badge letters', image: 'badge from an address', tint: 'badge colour', fg: 'colour on the badge', at: 'place: column,row', scale: 'size, 1 is normal', mark: 'milestone name', load: 'how much is in use', capacity: 'how much there is', kind: 'what sort of place',
+  },
   head: { title: 'name of the process', state: 'as-is or proposed', volume: 'how much work', unit: 'what one run is', source: 'where this comes from', baseline: 'the map to compare with' },
 };
-const KEYS = { node: ['role', 'limits', 'on', 'review', 'ct', 'wait', 'by', 'holders', 'status', 'drill', 'icon', 'initials', 'tint', 'api', 'mode', 'as', 'at', 'orchestrator', 'mark'], link: ['ct', 'wait', 'p', 'review', 'rework', 'channel', 'via'], zone: ['kind'] };
-const ONLY = { limits: ['agent', 'supervisor', 'model'], by: ['step'], holders: ['role'], status: ['end'], api: ['system', 'external'], mode: ['system', 'step', 'gate'], orchestrator: ['agent', 'person', 'role', 'system'] };
-const VALUES = { review: ['rule', 'model', 'human'], status: ['done', 'dropped', 'aside'], kind: ['local', 'cloud', 'vendor', 'customer'], api: ['none'], mode: ['deterministic'], orchestrator: ['true'], form: ['system'], state: ['as-is', 'proposed'], ct: ['5m?', '15m?', '1h?'], wait: ['1h?', '1d?', '3d?'], p: ['50%?', 'unknown'], rework: ['10%?'], icon: ['spark', 'star4', 'chat', 'doc', 'table', 'wave', 'flow', 'form', 'clock', 'check', 'cloud', 'laptop', 'user', 'key'] };
+// The keys of a line, the most useful ones first; how something looks comes last, older spellings not at all.
+const FIRST = Object.fromEntries(Object.entries({
+  agent: 'goal limits runtime model role instructions', supervisor: 'goal limits runtime model role', step: 'by ct wait review role drill cost times people', gate: 'by role', end: 'status', trigger: 'role wait', role: 'holders role', person: 'role', system: 'on model api role', model: 'role on cost', store: 'on role', knowledge: 'on role', external: 'form api role',
+  link: 'wait channel review via ct', gated: 'p wait', back: 'p max wait ct', zone: 'kind',
+}).map(([k, v]) => [k, v.split(' ')])), LAST = 'icon initials image tint fg at scale mark orchestrator source'.split(' '), OLD = ['rework', 'step'];
+const thing = s => (s.type === 'zone' ? {} : s.type === 'link' ? { type: VERBS[s.verb] } : { kind: s.kind });
+function keysOf(s, gated) {
+  const first = FIRST[s.type === 'zone' ? 'zone' : s.type === 'node' ? s.kind : s.verb === 'back' ? 'back' : gated ? 'gated' : 'link'] || [], rank = k => (first.includes(k) ? first.indexOf(k) : LAST.includes(k) ? 200 + LAST.indexOf(k) : 100);
+  return Object.keys(KEYS).filter(k => !OLD.includes(k) && fits(k, thing(s)) && !(k === 'p' && !gated && s.verb !== 'back')).sort((a, b) => rank(a) - rank(b));
+}
+// what can stand behind a key; a time or a share of one's own is a guess
+const SAMPLE = { ct: ['5m?', '15m?', '1h?'], wait: ['1h?', '1d?', '3d?'], p: ['50%?', 'unknown'], max: ['3'], times: ['4'], parallel: ['3'], people: ['2'], batch: ['20'], cost: ['0.10 USD?', '60 EUR/h?'], holders: ['2'], drill: ['./inside.flow'], icon: ['spark', 'star4', 'chat', 'doc', 'table', 'wave', 'flow', 'form', 'clock', 'check', 'cloud', 'laptop', 'user', 'key'] };
+const oneOf = (k, kind) => (Array.isArray(VALUES[k]) ? VALUES[k] : VALUES[k] ? VALUES[k][kind] || [] : SAMPLE[k] || []);
+// programs and models: those on the map first, then a few that everybody knows, without a version that would be out of date
+const KNOWN = { runtime: ['Claude Code', 'Gemini CLI', 'Codex', 'n8n'], model: ['Claude Opus', 'Claude Sonnet', 'Claude Haiku', 'Gemini Pro', 'Gemini Flash', 'GPT'] };
+function named(g, k) {
+  const F = facts(g), out = new Map(); for (const n of g.nodes) if (n.kind === (k === 'runtime' ? 'system' : 'model')) out.set(n.name.toLowerCase(), { text: n.id, label: n.name, find: n.name });
+  for (const n of g.nodes) if (AGENTS.includes(n.kind) && F[n.id][k] && !F[n.id][k].id) out.set(F[n.id][k].name.toLowerCase(), { text: F[n.id][k].name });
+  for (const t of KNOWN[k]) if (!out.has(t.toLowerCase())) out.set(t.toLowerCase(), { text: t }); return [...out.values()];
+}
 
 // ---- one line in pieces, with their places ----
 const commentAt = raw => {
@@ -113,76 +135,65 @@ function suggest(text, pos) {
   if (key) {
     const k = key[1], own = s.type === 'none' ? '' : k;
     if (own === 'on') return give(g.zones.map(z => ({ text: z.id, label: z.name })));
-    if (own === 'by' || own === 'via') return give(ids.map(actor));
-    return give((VALUES[k] || []).map(v => ({ text: v, hint: v.endsWith('?') ? 'a guess' : undefined })));
+    if (own === 'by' || own === 'via') return give(ids.filter(n => !['step', 'gate', 'end', 'trigger', 'store', 'knowledge', 'item'].includes(n.kind)).map(actor));
+    if (own === 'runtime' || own === 'model') return give(named(g, own));
+    return give(oneOf(k, s.kind).map(v => ({ text: v, hint: v.endsWith('?') ? 'a guess' : undefined })));
   }
   if (t.length === 1 && (KINDS.includes(t[0]) || t[0] === 'zone')) return { ...none, say: 'Now a short id, then a name in quotes.' };
   if (t.length === 1 && !g.nodes.some(n => n.id === t[0])) return none;
   if (t.length === 1) { const kind = g.nodes.find(n => n.id === t[0]).kind; return give(['->', ...(kind === 'trigger' ? ['starts'] : []), ...Object.keys(VERBS).filter(v => v !== '->' && v !== 'hands' && !(kind === 'trigger' && v === 'starts'))].map(v => ({ text: v, hint: WHAT.verb[v] }))); }
   if (t.length === 2 && VERBS[t[1]]) { const linked = new Set(g.links.flatMap(l => [l.from, l.to])); return give(ids.filter(n => n.id !== t[0]).sort((a, b) => linked.has(a.id) - linked.has(b.id)).map(actor)); }
   if (['node', 'link', 'zone'].includes(s.type)) {
-    const have = new Set(scan(head + word + rest).attrs.map(a => a.key)), gate = s.type === 'link' && g.nodes.some(n => n.id === s.from && n.kind === 'gate');
-    const keys = KEYS[s.type].filter(k => !have.has(k) && !(ONLY[k] && s.type === 'node' && !ONLY[k].includes(s.kind)) && !(k === 'p' && !gate) && !(k === 'rework' && s.verb !== 'back'));
-    if (gate) keys.sort((a, b) => (b === 'p') - (a === 'p'));
-    const label = s.type === 'link' && !/"/.test(head) && !word ? [{ text: '"what moves"', label: '"words"', hint: 'what is handed over', select: 'what moves' }] : [];
+    const have = new Set(scan(head + word + rest).attrs.map(a => a.key)), from = g.nodes.find(n => n.id === s.from), keys = keysOf(s, !!from && from.kind === 'gate').filter(k => !have.has(k));
+    const says = from && from.kind === 'gate' ? 'the answer' : 'what the work is by then', label = s.type === 'link' && !/"/.test(head) && !word ? [{ text: `"${says}"`, label: '"words"', hint: says, select: says }] : [];
     return give([...label, ...keys.map(k => ({ text: k + ':', hint: WHAT.key[k] }))]);
   }
   return none;
 }
 
 // ---- why a line cannot be read ----
-const near = (w, list) => {
-  // letters missing, added, wrong, or two of them swapped each count as one slip
-  const d = (a, b) => { const r = [[...Array(b.length + 1).keys()]]; for (let i = 1; i <= a.length; i++) { r[i] = [i]; for (let j = 1; j <= b.length; j++) { r[i][j] = Math.min(r[i - 1][j] + 1, r[i][j - 1] + 1, r[i - 1][j - 1] + (a[i - 1] !== b[j - 1])); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) r[i][j] = Math.min(r[i][j], r[i - 2][j - 2] + 1); } } return r[a.length][b.length]; };
-  const best = list.map(x => [d(w.toLowerCase(), x), x]).sort((a, b) => a[0] - b[0])[0];
-  return best && best[0] <= Math.max(1, Math.floor(w.length / 2.5)) ? best[1] : null;
-};
-const SAME = { bot: 'agent', ai: 'agent', robot: 'agent', llm: 'model', human: 'person', people: 'role', team: 'role', user: 'person', software: 'system', app: 'system', tool: 'system', database: 'store', db: 'store', data: 'store', file: 'store', decision: 'gate', split: 'gate', if: 'gate', start: 'trigger', event: 'trigger', finish: 'end', done: 'end', task: 'step', action: 'step', customer: 'external', client: 'external', vendor: 'external', supplier: 'external', actor: 'person', document: 'item' };
-const SAMEVERB = { '-->': '->', '=>': '->', '→': '->', to: '->', sends: '->', gives: '->', passes: '->', then: '->', triggers: 'starts', begins: 'starts', uses: 'calls', queries: 'reads', saves: 'writes', updates: 'writes', stores: 'writes', returns: 'back', rejects: 'back', reviews: 'checks', approves: 'checks', delegates: 'assigns' };
-// Returns { text, fix }: what is wrong in words, and when it is clear the line as it should be (or { add } a line to add)
-function explain(raw, why, g = { nodes: [], zones: [] }) {
-  const line = raw.trim(), body = raw.slice(0, commentAt(raw)).trim(), t = body.split(/\s+/), ids = g.nodes.map(n => n.id), put = (a, b) => raw.replace(a, b);
+// The parser says what is wrong for somebody who sees only the message. Here the line is in sight, so this says it in fewer words,
+// and has an answer for the lines that somebody is still writing. A fix is an edit as in check.js: { line, old, new } or { after, new }.
+function explain(raw, e, g = { nodes: [], zones: [] }, rows = [raw]) {
+  const line = raw.trim(), body = raw.slice(0, commentAt(raw)).trim(), t = body.split(/\s+/), said = e.text.replace(`cannot read line: ${line}`, '').replace(` in: ${line}`, '').replace(/^[.\s]+/, ''), whole = to => ({ line: e.line, old: raw, new: to });
   let m;
-  if ((body.match(/"/g) || []).length % 2) return { text: 'A quote is opened but not closed.', fix: raw.trimEnd() + '"' };
-  if ((m = why.match(/unknown actor "(\w+)"/))) {
-    const n = near(m[1], ids);
-    if (n) return { text: `Nobody is called ${m[1]}. Did you mean ${n}?`, fix: put(new RegExp(`\\b${m[1]}\\b`), n) };
+  if ((body.match(/"/g) || []).length % 2) {
+    const at = raw.lastIndexOf('"') + 1, key = raw.slice(at).search(/\s+[A-Za-z][\w.-]*:(\s|$)/), end = key < 0 ? raw.trimEnd().length : at + key;
+    return { text: 'A quote is opened but not closed.', fix: whole(`${raw.slice(0, end).trimEnd()}"${raw.slice(end)}`) };
+  }
+  if ((m = e.text.match(/unknown actor "([^"]+)"/))) {
+    const id = m[1]; if (e.fix) return { text: `Nothing is called ${id}. Did you mean ${e.fix.new}?`, fix: e.fix }; if (!/^\w+$/.test(id)) return { text: `Nothing is called ${id}.` };
     // what it most likely is, going by the line that names it
-    const s = scan(raw), split = g.nodes.some(x => x.id === s.from && x.kind === 'gate'), kind = m[1] === s.from ? (s.verb === 'starts' ? 'trigger' : 'role') : { reads: 'store', writes: 'store', calls: 'system', runs: 'agent', asks: 'person', assigns: 'person', escalates: 'person', pays: 'external' }[s.verb] || (split ? 'end' : 'role');
-    return { text: `Nobody is called ${m[1]} yet.`, add: `${kind} ${m[1]} "${m[1][0].toUpperCase() + m[1].slice(1)}"` };
+    const s = scan(raw), first = rows.findIndex(l => scan(l).type === 'link'), from = g.nodes.find(n => n.id === s.from) || {}, steps = g.nodes.some(n => n.kind === 'step'), on = rows.some(l => { const q = scan(l); return q.type === 'link' && q.from === id; });
+    const kind = s.type !== 'link' || s.verb === undefined ? 'role' : id === s.from ? (s.verb === 'starts' ? 'trigger' : steps ? 'step' : 'role') : { reads: 'store', writes: 'store', calls: 'system', runs: 'agent', asks: 'role', assigns: 'role', escalates: 'role', pays: 'external' }[s.verb] || (from.kind === 'gate' && !on ? 'end' : steps ? 'step' : 'role');
+    let after = first < 0 ? rows.length : first; while (after > 0 && !rows[after - 1].trim()) after--;
+    return { text: `Nothing is called ${id} yet.`, fix: { after, new: `${kind} ${id} "${id.replace(/_+/g, ' ').replace(/^./, c => c.toUpperCase())}"` } };
   }
-  if ((m = why.match(/"(\w+)" is declared twice/))) return { text: `There are two lines for ${m[1]}. Give one of them another id.` };
-  if ((m = why.match(/"([\w-]+):" has no value/))) return { text: `${m[1]}: needs a value after it${VALUES[m[1]] ? ', such as ' + VALUES[m[1]][0] : ''}.` };
-  if (/is not a place/.test(why)) return { text: 'at: needs a column and a row, such as at: 2,0' };
-  if (/drill loop/.test(why)) return { text: 'This map opens itself. Point drill: at another file.' };
-  if (/^cannot read "/.test(why)) return { text: `After the names, write pairs such as ct: 5m. This part has no key: ${why.match(/^cannot read "(.*?)" in/)?.[1] || line}` };
-  if ((m = body.match(/^(\w+):/))) { const h = near(m[1], HEADERS); return h && m[1] !== h ? { text: `${m[1]}: is not a heading. Did you mean ${h}:?`, fix: put(m[1], h) } : { text: `${m[1]}: ${HEADERS.includes(m[1]) ? 'needs a value after it.' : 'is not a heading. Headings are ' + HEADERS.join(', ') + '.'}` }; }
-  const verb = Object.keys(VERBS).includes(t[1]) ? t[1] : null;
-  if (verb && t.length < 3) return { text: `Say who comes next: ${t[0]} ${verb} someone.` };
-  if (verb) return { text: `After ${t[0]} ${verb} comes one id, then "words" in quotes.` };
-  if (KINDS.includes(t[0]) || t[0] === 'zone') {
-    if (t.length < 2) return { text: `${t[0]} needs a short id and a name in quotes.`, fix: put(t[0], `${t[0]} ${freshId(new Set(ids), t[0])} "${t[0][0].toUpperCase() + t[0].slice(1)}"`) };
-    if (!/"/.test(body)) { const cut = t.slice(2).findIndex(w => /^[\w-]+:$/.test(w)), words = cut < 0 ? t.slice(2) : t.slice(2, 2 + cut), tail = cut < 0 ? [] : t.slice(2 + cut); return /^\w+$/.test(t[1]) ? { text: 'Put the name in quotes.', fix: [t[0], t[1], `"${words.join(' ') || t[1]}"`, ...tail].join(' ') } : { text: 'Write a short id, then the name in quotes.' }; }
-    if ((m = body.match(/^(\w+)\s+"([^"]+)"(.*)$/))) return { text: 'A short id is missing before the name.', fix: `${m[1]} ${freshId(new Set(ids), m[2])} "${m[2]}"${m[3]}` };
-    return { text: `Write: ${t[0]} id "Name"` };
-  }
-  if (t.length > 1 && !/^"/.test(t[1]) && (ids.includes(t[0]) || SAMEVERB[t[1]] || ids.includes(t[2]))) { const v = SAMEVERB[t[1].toLowerCase()] || near(t[1], Object.keys(VERBS).filter(v => v !== '->')); return v ? { text: `${t[1]} is not a verb here. Did you mean ${v}?`, fix: put(t[1], v) } : { text: `${t[1]} is not a verb. Verbs are ${Object.keys(VERBS).filter(v => v !== 'hands').join(', ')}.` }; }
-  const k = SAME[t[0].toLowerCase()] || near(t[0], KINDS);
-  if (k && t.length > 1) return { text: `${t[0]} is not a kind of thing. Did you mean ${k}?`, fix: put(t[0], k) };
-  return { text: 'This line is not part of the language. Start it with # to keep it as a note.', fix: '# ' + line };
+  if ((m = e.text.match(/^"(\w+)" is declared twice/))) return { text: `There are two lines for ${m[1]}. Give one of them another short name.` };
+  if ((m = e.text.match(/^"([\w.-]+):" has no value/))) { const like = (oneOf(m[1], scan(raw).kind)[0] || { runtime: 'Claude Code', model: 'Claude Opus' }[m[1]] || '').replace(/\?$/, ''); return { text: `${m[1]}: needs a value after it${like ? `, such as ${m[1]}: ${like}` : ''}` }; }
+  if (/^drill loop/.test(e.text)) return { text: 'This map opens itself. Point drill: at another file.' };
+  if ((m = e.text.match(/^cannot read "(.*?)"(?= in: )/)) && !e.fix) return { text: /^"/.test(m[1]) ? 'There is a second text in quotes. Join the two.' : `This part has no key: ${m[1]}. Write pairs such as ct: 5m` };
+  if (!/^cannot read (line|")/.test(e.text)) return { text: said.replace(/^[a-z]/, c => c.toUpperCase()), fix: e.fix };
+  if (e.fix) return { text: !e.fix.new ? 'This line is not needed here.' : (m = said.match(/^Write: (.*)$/)) ? `Write it as ${m[1]}` : said.replace(/^cannot read "[^]*?"\. Write: /, 'Write it as '), fix: e.fix };
+  if (Object.hasOwn(VERBS, t[1] || '') && t.length < 3) return { text: `Say what comes next: ${t[0]} ${t[1]} something.` };
+  if (!said && t.length > 1 && t.slice(1, 3).some(w => Object.hasOwn(VERBS, w))) return { text: 'A short name is letters, digits and _, without dots or dashes.' };
+  // a sentence, or a lone word: it can stay as a note
+  if (!said || (/^There is no (verb|kind)/.test(said) && !g.nodes.some(n => n.id === t[0]))) return { text: 'This line is not part of the language. Start it with # to keep it as a note.', fix: whole('# ' + line) };
+  return { text: said.replace(/^\(?([^]*?)\)?$/, '$1').replace(/^[a-z]/, c => c.toUpperCase()) };
 }
 
-// Every line of a file that cannot be read, in words: [{ line, text, say }]. A name nobody knows because its own line cannot be
+// Every line of a file that cannot be read, in words: [{ line, text, fix }]. A name nobody knows because its own line cannot be
 // read is no second problem, and a name that is missing ten times is one problem: those lines are counted on the first.
 function faults(text, errors, g) {
   const L = text.split('\n'), broken = {}, asked = {}, out = [];
   for (const e of errors) { const t = (L[e.line - 1] || '').trim().split(/\s+/); if (!/unknown actor/.test(e.text) && /^\w+$/.test(t[1] || '')) broken[t[1]] ??= e; }
+  const held = new Map();
   for (const e of errors) {
-    const id = (e.text.match(/unknown actor "(\w+)"/) || [])[1], first = id && ((Object.hasOwn(broken, id) && broken[id]) || (Object.hasOwn(asked, id) && asked[id]));
-    if (first) { first.held = (first.held || 0) + 1; continue; }
+    const id = (e.text.match(/unknown actor "([^"]+)"/) || [])[1], first = id && ((Object.hasOwn(broken, id) && broken[id]) || (Object.hasOwn(asked, id) && asked[id]));
+    if (first) { held.set(first, (held.get(first) || 0) + 1); continue; }
     if (id) asked[id] = e; out.push(e);
   }
-  return out.map(({ held, ...e }) => { const say = explain(L[e.line - 1] || '', e.text, g); return { ...e, say: held ? { ...say, text: `${say.text} ${held > 1 ? `${held} more lines wait` : 'One more line waits'} for it.` } : say }; });
+  return out.map(e => { const { text: t, fix } = explain(L[e.line - 1] || '', e, g, L), n = held.get(e); return { ...e, text: n ? `${t} ${n > 1 ? `${n} more lines wait` : 'One more line waits'} for it.` : t, fix }; });
 }
 
 // ---- what people type for a time or a share, the way the language writes it; null when it is neither ----
@@ -273,4 +284,4 @@ function unpack(pasted) {
   return { files, main: (old && now) || tops[0] || names[0], before: old || null };
 }
 
-module.exports = { WHAT, KEYS, VALUES, scan, setAttr, append, setName, setKind, setVerb, setLabel, setEnd, setId, setHeader, squeeze, freshId, suggest, explain, faults, duration, portion, gershayim, merge, unpack };
+module.exports = { WHAT, keysOf, named, scan, setAttr, append, setName, setKind, setVerb, setLabel, setEnd, setId, setHeader, squeeze, freshId, suggest, explain, faults, duration, portion, gershayim, merge, unpack };
