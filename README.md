@@ -79,6 +79,7 @@ node tools/cli.js check map.flow --json             # every mistake with its lin
 node tools/cli.js read map.flow                     # the map in words: who does what, what they share, how long it takes
 node tools/cli.js read map.flow --for translator    # the brief of one agent: its goal and limits, what comes in, what it decides, who sees its work next
 node tools/cli.js model map.flow                    # the map as a document in the model of the spec
+node tools/cli.js mermaid map.flow                  # paste the output in a mermaid code block on GitHub
 ```
 
 A map also says how each agent does its job, so nobody has to guess whether it can open a browser:

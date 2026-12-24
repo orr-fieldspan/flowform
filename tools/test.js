@@ -4,6 +4,24 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const { parse } = require('./parse.js'), { run, fmt } = require('./time.js');
 const near = (a, b, m) => assert(Math.abs(a - b) < 0.51, `${m || ''} expected ${b}, got ${a}`);
 const tests = {
+  'Mermaid keeps actors, hand-offs and their labels in file order'() {
+    const { mermaid } = require('./mermaid.js');
+    const g = parse(`role end "Review [A]"
+agent x "Drafts"
+step write "Write" by: x
+step read "Read" by: end
+end sent "Sent"
+write -> read "A | B"
+read back write "revise"
+read -> sent`);
+    assert.strictEqual(mermaid(g), `flowchart LR
+  f_end["Review [A]"]
+  f_x["Drafts"]
+  f_sent["Sent"]
+  f_x -->|"A #124; B"| f_end
+  f_end -->|"revise"| f_x
+  f_end --> f_sent`);
+  },
   'every step with a time counts, whatever the verb'() {
     const r = run(parse(`person a "A"\nperson p "P"\nsystem s "S"\nstore d "D"
 a assigns p
