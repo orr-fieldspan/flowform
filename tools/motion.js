@@ -29,7 +29,8 @@ const place = (way, v) => { let i = 1; while (i < way.length - 1 && way[i][0] < 
 // fills(link): the lines that the card has on this stretch of the road; all: how many it has in the end; size: how large it is.
 // Returns { parcels, busy: { id: [[from, to]] }, land: { id: [when] }, loop }, or null when nothing can move.
 function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 }) {
-  const by = byId(g.nodes), legs = {}; links.forEach((q, i) => { (legs[q.key] ??= []).push(i); });
+  // the end of a map that is opened inside another one is no end here: the work goes on
+  const on = new Set(R.paths.flatMap(p => p.items.map(x => x.link && x.from))), by = byId(g.nodes, n => (n.kind === 'end' && on.has(n.id) ? { ...n, kind: 'trigger' } : n)), legs = {}; links.forEach((q, i) => { (legs[q.key] ??= []).push(i); });
   const abs = (id, p) => [art[id].x + p[0] * (art[id].side || 1), art[id].y + p[1]], mid = id => abs(id, art[id].mid), desk = id => (art[id].desk ? abs(id, art[id].desk) : mid(id));
 
   // ---- the rows of a way as stretches of a journey: what the sender does, the wait, what the receiver does ----
@@ -83,7 +84,7 @@ function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 })
         if (r && y2 < y1 && low(id, r.seg[r.seg.length - 1])) round(id);
         P.to(desk(id)); go(P.len, x1 === undefined ? .3 : undefined);
       } else if (kind === 'gate') { go(Math.max(from, P.len - ((r && r.under) || 0) - 18)); S.push({ hold: .4 }); P.to(mid(id)); }
-      else if (r && under(id, r.e)) { go(Math.max(from, P.len - HIGH)); S.push({ show: 0 }, { end: id }); } else { P.to(mid(id)); if (kind === 'end') { go(P.len); S.push({ end: id }); } }
+      else if (r && under(id, r.e) && kind === 'end') { go(Math.max(from, P.len - HIGH)); S.push({ show: 0 }, { end: id }); } else { P.to(mid(id)); if (kind === 'end') { go(P.len); S.push({ end: id }); } }
     };
     return Object.assign(T, {
       // work at a place without an arrow of its own: where the run begins, or where several arrows have met

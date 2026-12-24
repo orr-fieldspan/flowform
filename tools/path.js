@@ -43,7 +43,7 @@ function path(g, R) {
   // ---- stops ----
   const acts = id => g.links.filter(l => l.from === id && l.type !== 'rework' && l.type !== 'checks' && ((moves(l) && PASSED.includes(l.type)) || (timed(l) && l.type !== 'runs')));
   const stands = n => !QUIET.includes(n.kind) && !hubs.has(n.id) && way.some(l => l.from === n.id || l.to === n.id);
-  const tile = new Set(g.nodes.filter(n => stands(n) && (n.kind === 'step' || acts(n.id).length === 1 || (!acts(n.id).length && timed(n)))).map(n => n.id));
+  const tile = new Set(g.nodes.filter(n => stands(n) && (n.kind === 'step' || acts(n.id).length === 1 || (!acts(n.id).length && (timed(n) || n.a.drill)))).map(n => n.id));
   const arrow = new Set(g.nodes.filter(n => n.kind !== 'step' && !QUIET.includes(n.kind) && !tile.has(n.id)).flatMap(n => acts(n.id)).filter(l => !hubs.has(l.from) || timed(l)));
   const { at, on } = count(g, w, tile, arrow), stops = [...Object.entries(at).map(([id, no]) => ({ no, id })), ...Object.entries(on).map(([key, no]) => ({ no, key }))].sort((a, b) => a.no.localeCompare(b.no, 'en', { numeric: true }));
 

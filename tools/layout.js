@@ -217,7 +217,7 @@ function layout(g, opt = {}) {
   });
   const row = table(); for (const ln of lines) for (const i of ln.ids) row[i] = Y[ln.r];
   const P = table(); for (const id of ids) P[id] = [X[C[id][0]], row[id]];
-  for (const q of stages) { const row = q.on.filter(i => C[i][1] === q.top); P[q.id] = [Math.min(...row.map(i => P[i][0] - S[i].l)) + 46, Math.min(...row.map(i => P[i][1] - S[i].t)) + q.h - 12]; }
-  return { P, W: Math.max(...ids.map(i => P[i][0] + S[i].r), ...stages.map(q => P[q.id][0] - 46 + q.w)) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin };
+  for (const q of stages) { const row = q.on.filter(i => C[i][1] === q.top); P[q.id] = [Math.min(...row.map(i => P[i][0] - S[i].l)) + 46, Math.min(...row.map(i => P[i][1] - S[i].t)) + q.h - 12]; S[q.id] = { l: 46, r: q.w - 46, t: q.h - 12, b: 12 }; }
+  return { P, S, W: Math.max(...ids.map(i => P[i][0] + S[i].r), ...stages.map(q => P[q.id][0] - 46 + q.w)) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin };
 }
 module.exports = { layout, cells, drawn, U, RIM };

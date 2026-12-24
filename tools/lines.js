@@ -58,15 +58,15 @@ function marks(q, w, from, to, over = []) {
 }
 // Roads that touch are drawn together, layer by layer: soft shadows, the edges that face the reader, the tops. So where they part or
 // meet no seam shows. ways: [{ q: the whole way, own: what no other has laid before, w, st, from, to, wrap: puts it into its group }];
-// wide: [{ q, w, st }], where several run as one and are as wide as all of them. The first path in every group is the middle of the
-// road, for whoever wants to move along it. over: where one across the page passes over another, as { x, y, w, under, st }.
+// wide: [{ q, w, st, wrap }], where several run as one and are as wide as all of them. The first path in every group is the middle
+// of the road, for whoever wants to move along it. over: where one across the page passes over another, as { x, y, w, under, st }.
 function road(ways, wide = [], over = []) {
   const line = ({ q }, w, col, more = '') => `<path d="${above(q)}" stroke="var(--${col})" stroke-width="${n1(w)}"${more}/>`, tone = p => (p.st === 'added' ? 'added' : 'road'), all = [...ways, ...wide], every = f => all.map(f).join('');
   const cast = (o, dx, dy, more) => `<g stroke-opacity="1" opacity="${o}" transform="translate(${dx},${dy})">${every(p => line(p, p.w + more, 'shade'))}</g>`, mid = p => `<path d="${trail(p.q.pts, { r: TURN })}" fill="none" stroke="none"/>`;
   const edge = p => `<g transform="translate(0,${n1(LIFT / Q)})">${line(p, p.w, `${tone(p)}-side`)}</g>`, top = p => line(p, p.w, tone(p)) + line(p, Math.max(1, p.w - 3), 'glow', ' stroke-opacity=".16"'), inner = p => line(p, Math.max(1, p.w - 5), tone(p));
   const arrows = p => `<g stroke="var(--road-mark)" stroke-width="2.3" stroke-linejoin="round">${marks(p.own || p.q, p.w, p.from || 0, p.to || 0, over)}</g>`, shade = flatten(cast('.07', 4, 15, 9) + cast('.1', 2, 11, 3));
   if (all.length === 1) return ways[0].wrap(mid(ways[0]) + shade + flatten(edge(ways[0]) + top(ways[0]) + inner(ways[0]) + arrows(ways[0])));
-  const layer = f => ways.map(p => p.wrap(mid(p) + flatten(f(p)))).join('') + (wide.length ? flatten(wide.map(f).join('')) : '');
+  const layer = f => ways.map(p => p.wrap(mid(p) + flatten(f(p)))).join('') + wide.map(p => p.wrap(flatten(f(p)))).join('');
   return shade + layer(edge) + layer(top) + layer(inner) + over.map(bridge).join('') + ways.map(p => p.wrap(mid(p) + flatten(arrows(p)))).join('');
 }
 function bridge({ x, y, w, under, st }) {
