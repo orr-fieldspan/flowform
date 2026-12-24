@@ -13,6 +13,11 @@ function told(f) {
   const m = read(f), s = story(m), at = road(m.g, m.R).at, seen = {}, walk = l => l.forEach(x => { if (!x.joins && !x.again) (seen[x.id] ??= []).push(x.no); (x.ways || []).forEach(w => walk(w.then || [])); }); walk(s.story); s.also.forEach(a => walk(a.then));
   return [text(s), short(s)] && m.g.nodes.filter(n => ['trigger', 'step', 'gate', 'end'].includes(n.kind)).filter(n => !seen[n.id] || seen[n.id].length > 1 || seen[n.id][0] !== at[n.id]).map(n => n.name);
 }
+// every sentence that the kit writes about a map: no word twice in a row, no hole, no two marks at the end
+function slips(f) {
+  const m = read(f), page = require(path.join(kit, 'page.js')).dress('<style></style><main></main>', m).replace(/<(style|script)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, '\n');
+  return [require(path.join(kit, 'confirm.js')).confirm(m), require(path.join(kit, 'numbers.js')).table(m), text(story(m)), page].join('\n').split('\n').filter(l => /\b(?!that\b|had\b)([a-z]+) \1\b/i.test(l) || /undefined|NaN|\[object|\?\.|,,|\s,/.test(l));
+}
 const list = JSON.parse(fs.readFileSync(path.join(root, 'examples', 'library.json'), 'utf8'));
 let maps = 0;
 for (const e of list) {
@@ -22,6 +27,7 @@ for (const e of list) {
     maps++;
     for (const x of lint(path.join(dir, f)).out) if (x.level === 'fix') bad.push(`examples/${e.name}/${f}${x.line ? ':' + x.line : ''}: ${x.text}`);
     for (const n of told(path.join(dir, f))) bad.push(`examples/${e.name}/${f}: the story does not tell "${n}" once, with its number on the picture`);
+    for (const l of slips(path.join(dir, f))) bad.push(`examples/${e.name}/${f}: the kit writes "${l.trim()}"`);
   }
 }
 
@@ -69,6 +75,13 @@ is('the page shows notes with their step, and writes no tags of its own', /<b>1 
 const real = path.join(tmp, 'page.html'); spawnSync(process.execPath, [path.join(__dirname, '..', 'tools', 'cli.js'), 'book', small, real, '--with', small]);
 const whole = fs.existsSync(real) ? fs.readFileSync(real, 'utf8') : '';
 is('the sections below the picture find their place on the page that the tools write, and the tabs that show them', ['</style>', '</main>', 'id="tabs"', 'data-v="main"', 'data-v="proposed"', 'data-v="changes"'].every(x => whole.includes(x)) && dress(whole, m, m).split('class="more ').length === 3);
+// mail and chat apps on a phone run no script. Then the pictures stand in the page itself, each followed by its text
+const sent = dress(whole, m, m), order = ['<div class="copy"><p>', '<svg', 'What we still need to know', '<div class="copy"><svg', 'What it should bring', "querySelectorAll('.copy')", 'id="data"'].map((x, i, l) => sent.indexOf(x, i && sent.indexOf(l[i - 1])));
+is('without scripts the page still shows today with its questions, then the proposal with its numbers, and a script takes these copies out first', order.every((x, i) => x > (i ? order[i - 1] : 0)));
+is('no part of a drawing goes by the name that is taken out', whole.includes('class=\\"') && !/class=\\"[^"]*\bcopy\b/.test(whole));
+// on paper: a sheet for every picture, and the numbers behind the last one
+const { browsers, pdf } = require(path.join(kit, 'picture.js')); fs.writeFileSync(real, sent);
+if (browsers().length) { const to = pdf(real, path.join(tmp, 'page.pdf')), n = to ? +(fs.readFileSync(to, 'latin1').match(/\/Count (\d+)/) || [])[1] : 0; is(`the page has a sheet for each of its three pictures when it is saved as a PDF, not ${n}`, n >= 3 && n < 6); }
 const placed = path.join(tmp, 'placed.flow'); fs.writeFileSync(placed, fs.readFileSync(small, 'utf8').replace('gate taken "Taken?"', 'gate taken "Taken?" at: 2,0'));
 is('look points out a place that was set by hand', /1 of 5 things have a fixed place/.test(lint(placed).out.map(x => x.text).join('\n')));
 is('numbers counts what gets lost by the month', /Hour stays empty, dropped\s+67%, 35 a month/.test(table(m)));

@@ -9,7 +9,7 @@
   confirm today.flow                   a draft of the message to the client: what to ask, our guesses, and what stands behind the rest
           [--before old.flow]          a draft of the reply once the client has answered: old.flow is the map as it was when you sent it
   numbers today.flow [proposed.flow]   time and work for one run, hours a month by person, today against the proposal
-  book today.flow page.html [--with proposed.flow] [--notes notes.json]     the page to send: today, proposed, what changes
+  book today.flow page.html [--with proposed.flow] [--notes notes.json]     the page for the client: today, proposed, what changes. And the same as page.pdf, to send by mail
        [--repo https://github.com/you/repo/blob/main]                       where the folder you are in stands on the web, so that the skill files of agents become links; play takes it too
   play map.flow live.html              the live page, in one file: follow one piece of work, open steps, change the map and see what that does. Without live.html
                                        it is served on this computer until you stop it, linked to the file: one changes, the other follows
@@ -139,7 +139,8 @@ try {
     const page = files.find(f => /\.html?$/.test(f)) || files[1], { read } = require('./kit/read.js');
     const root = val('repo'), home = m => { const dir = path.relative('.', path.dirname(path.resolve(m.file))); return root && !dir.startsWith('..') ? { root, dir } : undefined; };
     fs.writeFileSync(page, require('./kit/page.js').dress(fs.readFileSync(page, 'utf8'), read(files[0]), next && read(next), home));
-    console.log(`Page: ${path.resolve(page)}`); lookPage(page);
+    const paper = require('./kit/picture.js').pdf(page, page.replace(/\.html?$/, '') + '.pdf');
+    console.log(`Page: ${path.resolve(page)}\n${paper ? `The same on paper, to send by mail: ${paper}` : 'No browser here to make a PDF of it, for the mail: open the page and print it as a PDF.'}`); lookPage(page);
   } else if (cmd === 'play' && !files.some(f => /\.flow$/i.test(f))) throw new Error('play needs a map: play today.flow live.html');
   else if (['read', 'check', 'render', 'diff', 'language', 'model', 'mermaid', 'play'].includes(cmd)) process.exitCode = spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), cmd, ...argv], { stdio: 'inherit' }).status;
   else usage(cmd && !['help', '--help', '-h'].includes(cmd) ? 2 : 0);

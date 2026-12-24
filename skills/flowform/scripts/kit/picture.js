@@ -49,6 +49,11 @@ const scratch = f => { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowfo
 const view = (html, png, w, h) => { png = path.resolve(png); fs.rmSync(png, { force: true }); return scratch(tmp => (shoot(path.resolve(html), png, w, h, 1, tmp) ? png : null)); };
 // the page for the client on a laptop, from top to bottom
 const pagePicture = (html, png, { scale = 1 } = {}) => { png = path.resolve(png); html = path.resolve(html); fs.rmSync(png, { force: true }); return scratch(tmp => (shoot(html, png, 1280, height(html, 1280, 900, tmp), scale, tmp) ? png : null)); };
+// the same page on paper, as a file that every phone and mail program can open
+const pdf = (html, to) => {
+  to = path.resolve(to); fs.rmSync(to, { force: true });
+  return scratch(tmp => { for (const b of browsers().slice(0, 3)) { chrome(b, tmp, '--no-pdf-header-footer', '--print-to-pdf-no-header', `--print-to-pdf=${to}`, url(path.resolve(html))); if (has(to) && fs.statSync(to).size > 1000) return to; } return null; });
+};
 
 function picture(svg, png, { scale = 1 } = {}) {
   const [w, h] = svg.match(/viewBox="0 0 (\d+) (\d+)"/).slice(1).map(Number), fresh = () => { try { return fs.statSync(png).size > 1000; } catch { return false; } };
@@ -66,4 +71,4 @@ function picture(svg, png, { scale = 1 } = {}) {
     return null;
   });
 }
-module.exports = { picture, pagePicture, view, browsers };
+module.exports = { picture, pagePicture, pdf, view, browsers };

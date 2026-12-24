@@ -5,7 +5,7 @@ const { guess, share, mins, volume, fmt } = tool('time.js'), { FLOW, AGENTS, lin
 
 // a message holds six questions at most, and those that would hardly change the picture only fill it up to four
 const MOST = 6, ENOUGH = 4;
-const say = v => spell(String(v).replace(/\?$/, ''), '').trim(), about = v => `about ${say(v)}`, cap = t => t.charAt(0).toUpperCase() + t.slice(1), often = v => part(String(v).replace(/\?$/, ''));
+const say = v => spell(String(v).replace(/\?$/, ''), '').trim(), about = v => `about ${say(v)}`, cap = t => t.charAt(0).toUpperCase() + t.slice(1), often = v => part(String(v).replace(/\?$/, '')), roughly = v => `about ${often(v).replace(/^about /, '')}`;
 // "nobody knows", "I've never counted": asking again gives nothing, a tally does
 const UNCOUNTED = /\b(nobody|no one|never|don'?t|doesn'?t|couldn'?t|not)\b.{0,24}\b(know|knows|count|counts|counted|tell|track|written)\b/i;
 // the author asks for it already: what the AI can open, or its instructions
@@ -53,7 +53,7 @@ function parts(m) {
     const open = ways.filter(l => guess(l.a.p) && !counted(l.a.p));
     if (open.length) {
       const c = open.every(l => /\d\s*\/\s*\d/.test(l.a.p)) ? null : counts(ways), here = c && c.reduce((t, x) => t + x, 0), few = here && here < .98 * v.n;
-      guesses.push([1e6 * (reach(n) || .5), `${n.name} ${open.map(l => `${to(l)} about ${often(l.a.p)}${c ? ` (${c[ways.indexOf(l)]})` : ''}`).join(', ')}${c ? `, out of ${here} ${here === 1 ? unit : many(unit)} a ${v.per}${few ? ' that get this far' : ''}` : ''}`]);
+      guesses.push([1e6 * (reach(n) || .5), `${n.name} ${open.map(l => `${to(l)} ${roughly(l.a.p)}${c ? ` (${c[ways.indexOf(l)]})` : ''}`).join(', ')}${c ? `, out of ${here} ${here === 1 ? unit : many(unit)} a ${v.per}${few ? ' that get this far' : ''}` : ''}`]);
     }
   }
   if (tally.length) ask.push(tally.length > 1 ? `Nobody counts these yet. Could someone keep a tally for two weeks? ${tally.map(([q, l]) => `${q} ${cap(l)}`).join('. ')}.` : `${tally[0][0]} Nobody counts this yet. Could someone keep a tally for two weeks: ${tally[0][1]}?`);
@@ -92,7 +92,7 @@ function parts(m) {
   for (const l of g.links) {
     const ends = `${byId[l.from].name} to ${byId[l.to].name}`;
     const again = l.type === 'rework' && (l.a.p ?? l.a.rework);
-    if (again) guess(again) ? guesses.push([5e5, `From ${ends}: about ${often(again)} go back`]) : heard.push(`${often(again)} go back from ${ends}${from(key(l))}`);
+    if (again) guess(again) ? guesses.push([5e5, `From ${ends}: ${roughly(again)} go back`]) : heard.push(`${often(again)} go back from ${ends}${from(key(l))}`);
     else if (l.a.wait) guess(l.a.wait) ? guesses.push([mins(l.a.wait), `From ${ends}: it lies there ${about(l.a.wait)}`]) : heard.push(`From ${ends}: waits ${say(l.a.wait)}${from(key(l))}`);
   }
   const own = asks.map(a => cap(a.text)), G = guesses.sort((a, b) => b[0] - a[0]).map(x => x[1]);
