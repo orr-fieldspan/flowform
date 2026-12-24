@@ -112,10 +112,16 @@ function findings(file, plain) {
   const r = lint(file), c = plain('check', file, '--json');
   let own; try { own = JSON.parse(c.stdout); } catch { own = [{ level: 'error', text: c.stderr.trim().split('\n').pop() || 'the map cannot be drawn' }]; }
   const named = t => t.replace(/\b(\w+)\|(\w+)\|(\w+)\b/g, (x, a, v, b) => (r.m.byId[a] && r.m.byId[b] ? `"${r.m.byId[a].name}" to "${r.m.byId[b].name}"` : x));
-  // two AI jobs that send work back to each other cost nobody's time, so there is no ct: to put anywhere
-  const { g, at, byId } = r.m, person = id => PEOPLE.includes((byId[byId[id].a.by] || byId[id]).kind);
-  const free = x => /repeats nothing that has a time/.test(x.text) && g.links.some(l => l.type === 'rework' && (at[`${l.from}|${l.type}|${l.to}`] || {}).no === x.line && !person(l.from) && !person(l.to));
-  for (const x of own) if ((!SAID.test(x.text) || !r.out.length) && !free(x)) r.out.push({ level: SERIOUS.test(x.text) ? 'fix' : LEVEL[x.level], ...(x.line ? { line: x.line } : {}), text: named(x.text), ...(x.fix ? { fix: x.fix } : {}) });
-  return { ...r, broken: r.m.errors.length > 0, all: r.out.sort((x, y) => 'fln'.indexOf(x.level[0]) - 'fln'.indexOf(y.level[0]) || (x.line || 0) - (y.line || 0)) };
+  // AI jobs that send work back to each other, or read five things at once, cost nobody's time, so there is no ct: to put anywhere
+  const { g, at, byId } = r.m, person = id => PEOPLE.includes((byId[byId[id].a.by] || byId[id]).kind), here = (key, x) => (at[key] || {}).no === x.line;
+  const free = x => (/repeats nothing that has a time/.test(x.text) && g.links.some(l => l.type === 'rework' && here(`${l.from}|${l.type}|${l.to}`, x) && !person(l.from) && !person(l.to)))
+    || (/has no time or cost to count/.test(x.text) && g.nodes.some(n => n.kind === 'step' && here(n.id, x) && !person(n.id)));
+  // a line that cannot be read takes its short name with it; every arrow that uses the name would be reported as well
+  const lines = fs.readFileSync(file, 'utf8').split('\n'), gone = new Set(own.filter(x => x.level === 'error' && x.line).map(x => (lines[x.line - 1].match(/^\s*[a-z]+\s+(\w+)\s+"/) || [])[1]).filter(Boolean));
+  const after = x => gone.has((x.text.match(/^link names unknown actor "(\w+)"/) || [])[1]);
+  for (const x of own) if ((!SAID.test(x.text) || !r.out.length) && !free(x) && !after(x)) r.out.push({ level: SERIOUS.test(x.text) ? 'fix' : LEVEL[x.level], ...(x.line ? { line: x.line } : {}), text: named(x.text), ...(x.fix ? { fix: x.fix } : {}) });
+  // while a line cannot be read, whatever is said about the rest of the map is a guess
+  const broken = r.m.errors.length > 0, all = broken && r.out.some(x => x.level === 'fix') ? r.out.filter(x => x.level === 'fix') : r.out;
+  return { ...r, broken, all: all.sort((x, y) => 'fln'.indexOf(x.level[0]) - 'fln'.indexOf(y.level[0]) || (x.line || 0) - (y.line || 0)) };
 }
 module.exports = { lint, findings };

@@ -65,6 +65,8 @@ A team of agents can be mapped without a call, because it is written down. Treat
 
 Put the file or the line behind each fact, as you would a quote: `limits: "opens a pull request, never merges"  # agents/fix-writer.md, "do not merge"`. A number nobody measured gets a `?`. A file that nothing starts any more is not on the map; mention it when you hand over.
 
+What you find in the logs belongs on the map where it happens: as the share on an arrow (`p: 4/26  # stopped before the end`), or in the `role:` of a step ("3 sources empty for 15 weeks"). A whole night run that takes 50 minutes gets one `wait: 50m`, on its first step, with `role: the whole run`; what the single agents need is only worth a number when somebody waits for it. A run can stop at any of its steps: see "At any time" in `hard-cases.md`.
+
 Names of people, keys, tokens and addresses in those files stay off the map.
 
 ## Shapes that work
@@ -91,7 +93,7 @@ fix -> review  "change"
 
 **Many at a time.** Five copies that each read one contract are one job: one agent, one step, with `times: 5  parallel: 5`.
 
-**A rule stays a rule.** "Send after three days", "refuse above 200 euros", "format as JSON" need no judgement. That is a `system`, also when a language model happens to run it.
+**A rule stays a rule.** "Send after three days", "refuse above 200 euros", "format as JSON" need no judgement. That is a `system`, also when a language model happens to run it. So is a fixed reply that goes out by itself, such as the emergency number at night: a step of its own by the `system`, or a few words in the `role:` of the step where it happens.
 
 ## What it costs
 `cost: 0.04 USD` on the `model` line, or on the agent, counts each time a step uses it. Take it from the bill: what a month cost, divided by the runs. `numbers` then shows what one run and one month cost.

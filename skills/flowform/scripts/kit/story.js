@@ -64,10 +64,13 @@ const name = x => x.replace(/[?.]$/, ''), some = v => (/^unknown$/i.test(v) ? 'n
 function short(s) {
   const when = v => (/^until\b/i.test(v) ? spell(v).replace(/^until /, 'on ') : /^unknown$/i.test(v) ? 'after a wait nobody has timed' : `after ${spell(v)}`), rows = [], often = w => (w.share && w.share !== 'unknown' ? ` ${some(w.share)}` : '');
   const inner = x => (x.joins ? `then on at "${x.joins}"` : x.kind === 'gate' ? `${x.what} ${x.ways.map(w => `"${w.answer}"${often(w)}`).join(', ')}` : x.who ? `${x.who}: ${low(name(x.what))}` : `${x.kind === 'end' ? 'it ends as ' : ''}"${name(x.what)}"`);
+  let on = ''; // the answer that the next line follows, when others were told in between
+  const add = t => { rows.push(on ? `If "${on}": ${t}` : t); on = ''; };
   for (const x of s.story) {
-    if (x.kind === 'gate') rows.push([`${x.what} ${x.ways.map(w => `"${w.answer}"${often(w)}`).concat(x.sent_back.map(b => `"${b.because || 'no'}"${often(b)}, which goes back`)).join(', ')}`, ...x.ways.filter(w => !w.goes_on && w.then.some(y => y.kind === 'step')).map(w => `If "${w.answer}": ${w.then.map(inner).join('; ')}`)].join('. '));
-    else if (x.who) rows.push(`${x.who}: ${low(name(x.what))}${x.waits ? ` (${x.outside ? `takes ${spell(x.waits.split(' and ')[0])}` : when(x.waits.split(' and ')[0])})` : ''}`);
-    else if (x.what) rows.push(name(x.what));
+    if (x.kind === 'gate') add([`${x.what} ${x.ways.map(w => `"${w.answer}"${often(w)}`).concat(x.sent_back.map(b => `"${b.because || 'no'}"${often(b)}, which goes back`)).join(', ')}`, ...x.ways.filter(w => !w.goes_on && w.then.some(y => y.kind === 'step')).map(w => `If "${w.answer}": ${w.then.map(inner).join('; ')}`)].join('. '));
+    else if (x.who) add(`${x.who}: ${low(name(x.what))}${x.waits ? ` (${x.outside ? `takes ${spell(x.waits.split(' and ')[0])}` : when(x.waits.split(' and ')[0])})` : ''}`);
+    else if (x.what) add(name(x.what));
+    if (x.kind === 'gate' && x.ways.length > 1) on = (x.ways.find(w => w.goes_on) || {}).answer || '';
     (x.together || []).forEach((w, i) => { const l = w.then.filter(y => !y.joins).map(inner); if (l.length) rows.push(`${i ? 'Meanwhile' : 'At the same time'}: ${l.join('; ')}`); });
   }
   return rows;

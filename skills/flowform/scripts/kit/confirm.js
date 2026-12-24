@@ -81,15 +81,15 @@ function parts(m) {
   }
   const own = asks.map(a => cap(a.text)), G = guesses.sort((a, b) => b[0] - a[0]).map(x => x[1]);
   const first = [...own, ...ask.slice(0, Math.max(0, MOST - own.length))], fill = minor.slice(0, Math.max(0, ENOUGH - first.length));
-  return { title: g.title, unit, story: g.nodes.some(n => n.kind === 'step') ? short(story(m)) : [], questions: [...first, ...fill], guesses: G.slice(0, MOST), left_out: [...ask, ...minor].filter(x => !first.includes(x) && !fill.includes(x)).concat(G.slice(MOST)), said: heard };
+  return { title: g.title, unit, from: /\b(call|calls|talk|talked|meeting|interview|visit|conversation|chat)\b/i.test(g.source || 'call') && !/\bno call\b/i.test(g.source || '') ? 'our call' : 'what you sent me', story: g.nodes.some(n => n.kind === 'step') ? short(story(m)) : [], questions: [...first, ...fill], guesses: G.slice(0, MOST), left_out: [...ask, ...minor].filter(x => !first.includes(x) && !fill.includes(x)).concat(G.slice(MOST)), said: heard };
 }
 
 function confirm(m) {
-  const { title, unit, story: way, questions: q, guesses, left_out: rest, said } = parts(m), list = t => t.map(x => `- ${x}`).join('\n'), out = [`This is how I understood "${title}". The picture is attached.`];
+  const { title, unit, from, story: way, questions: q, guesses, left_out: rest, said } = parts(m), list = t => t.map(x => `- ${x}`).join('\n'), out = ['Hi [name],', `This is how I understood "${title}". The picture is attached.`];
   if (way.length) out.push(`How one ${unit} moves\n${way.map((t, i) => `${i + 1}. ${t}`).join('\n')}`);
-  if (q.length) out.push(`${q.length > 1 ? 'What I could not tell from our call' : 'One thing I could not tell from our call'}\n${q.map((t, i) => `${i + 1}. ${t}`).join('\n')}`);
+  if (q.length) out.push(`${q.length > 1 ? 'What' : 'One thing'} I could not tell from ${from}\n${q.map((t, i) => `${i + 1}. ${t}`).join('\n')}`);
   if (guesses.length) out.push(`My own guesses. Correct any that are off\n${list(guesses)}`);
-  out.push('If anything else looks wrong, just tell me.');
+  out.push('If anything else looks wrong, just tell me.', '[your name]');
   out.push('----- For you, not for the message -----');
   if (q.length > MOST) out.push(`${q.length} questions are a lot for one message. Keep the ones that would change the picture.`);
   if (rest.length) out.push(`Left out, because nobody answers a long list\n${list(rest)}`);

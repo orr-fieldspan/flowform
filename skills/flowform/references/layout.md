@@ -76,5 +76,6 @@ Row 1, same column as the step that uses them, so the line is short and straight
 - More than 6 ways through: two gates in a row multiply. Ask the second question only where it matters, or put a small difference into the step's average.
 - Words on words: shorten the words on the arrow first. Then put the lower thing one whole row further down, or one column to the side.
 - A line through a thing: move that thing half a column, or let the side way start one column later.
+- Two things on one spot: the step stays, the store or the tool moves, to the other side of the row (`-1`) or half a column on.
 - Lines that cross each other: swap the two ends they lead to, or move the store above the row. `look` does not report these, so see for yourself.
 - A large empty area: something stands far away on its own. Bring it back, or give everything an `at:`.

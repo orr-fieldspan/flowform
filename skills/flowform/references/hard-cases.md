@@ -2,7 +2,7 @@
 
 Look for the heading that matches; there is no need to read it all. When nothing fits, go back to the one piece of work: where is it now, and what has it become?
 
-- [Several processes in one call](#several-processes-in-one-call) · [Batches](#batches) · [A pile](#a-pile) · [Things done side by side](#things-done-side-by-side) · [Done again and again](#done-again-and-again) · [The second round is shorter](#the-second-round-is-shorter) · [Sent back past a gate](#sent-back-past-a-gate) · [Two at one step](#two-at-one-step) · [A check weeks later](#a-check-weeks-later) · [Several ways in](#several-ways-in) · [It depends](#it-depends) · [Two people, two stories](#two-people-two-stories) · [The rule and what really happens](#the-rule-and-what-really-happens) · [Busy season](#busy-season) · [Time that is not clear](#time-that-is-not-clear) · [The steps and the total do not match](#the-steps-and-the-total-do-not-match) · [Shares that are not clear](#shares-that-are-not-clear) · [Shares count from the gate](#shares-count-from-the-gate) · [Nobody checks how it ended](#nobody-checks-how-it-ended) · [Called off at any time](#called-off-at-any-time) · [Waiting for the outside world](#waiting-for-the-outside-world) · ["Where is it?"](#where-is-it) · [Phone calls and interruptions](#phone-calls-and-interruptions) · [Rules in someone's head](#rules-in-someones-head) · [Old tools and paper](#old-tools-and-paper) · [Fixed rules or AI](#fixed-rules-or-ai) · [One very big process](#one-very-big-process)
+- [Several processes in one call](#several-processes-in-one-call) · [Batches](#batches) · [A pile](#a-pile) · [Things done side by side](#things-done-side-by-side) · [Done again and again](#done-again-and-again) · [The second round is shorter](#the-second-round-is-shorter) · [Sent back past a gate](#sent-back-past-a-gate) · [Two at one step](#two-at-one-step) · [A check weeks later](#a-check-weeks-later) · [Several ways in](#several-ways-in) · [It depends](#it-depends) · [Two people, two stories](#two-people-two-stories) · [The rule and what really happens](#the-rule-and-what-really-happens) · [Busy season](#busy-season) · [Time that is not clear](#time-that-is-not-clear) · [The steps and the total do not match](#the-steps-and-the-total-do-not-match) · [Shares that are not clear](#shares-that-are-not-clear) · [Shares count from the gate](#shares-count-from-the-gate) · [Nobody checks how it ended](#nobody-checks-how-it-ended) · [It comes in again as a new one](#it-comes-in-again-as-a-new-one) · [At any time](#at-any-time) · [Waiting for the outside world](#waiting-for-the-outside-world) · ["Where is it?"](#where-is-it) · [Phone calls and interruptions](#phone-calls-and-interruptions) · [Rules in someone's head](#rules-in-someones-head) · [Old tools and paper](#old-tools-and-paper) · [Fixed rules or AI](#fixed-rules-or-ai) · [One very big process](#one-very-big-process)
 
 ## Several processes in one call
 People jump from quoting to invoicing to hiring. Ask of each sentence: what is going through here? A quote, an invoice and a new hire are three units, so three maps. Map the one you were asked for, or the one with the most pain times volume. List the others when you hand over, with the best quote from each.
@@ -128,6 +128,7 @@ Time that a machine runs alone (an oven, an upload, a drying coat) is `wait` for
 | "hardly ever" | leave the way off, or `3%?` if it hurts when it happens |
 | "some" | `p: unknown`, and ask |
 | "I have never counted", and no word like "most" | `p: unknown`; ask them to keep a tally for two weeks |
+| nothing about any of the ways | `p: unknown` on every one of them. The picture says so, and `numbers` gives the lowest and the highest it can be |
 
 When you know all the ways but one, the last one is the rest: `# the other 18 of 40`.
 
@@ -142,8 +143,14 @@ When you know all the ways but one, the last one is the rest: `# the other 18 of
 ## Nobody checks how it ended
 "We send it off and never hear." The run is `done` when their part is done. Write what nobody knows in the end's `role:` ("nobody checks if it worked") and ask: `# ask: would you know if it had not worked?` Only when they told you that things do get lost there is it an end of its own, with `status: dropped` and `p: unknown`.
 
-## Called off at any time
-"One in six gets cancelled, whenever." One gate is enough, not one after every step. Put it where the most work has already been done, lead it to an `aside` end, and write `role: can come at any point`.
+## It comes in again as a new one
+The answer was wrong and the customer writes again; the tap still drips and the tenant sends a new report. Does somebody see that it is the same case? Then it is a `back` to the step that puts it right. If it goes through the door like any other, the first one ended there: an end of its own, `dropped`, "Wrong, they write again". It is also counted twice in the volume; say so in the comment.
+
+## At any time
+One gate is enough, not one after every step.
+
+- "One in six gets cancelled, whenever." Put the gate where the most work has already been done, lead it to an `aside` end, and write `role: can come at any point`.
+- "Sometimes the run just stops", and it can be at any of five steps that a program does. One gate after the last of them, "Did it finish?", with every way that happens: yes; stopped, and somebody finishes it by hand; stopped, and nobody noticed. The last one is `dropped`, and it is usually the one worth fixing first.
 
 ## Waiting for the outside world
 Give the outside party the step: `step sign "Sign the contract" by: client wait: ~1w  # "they take about a week"`. It shows in grey, its waiting counts, and nobody in the business gets blamed for it. If some never answer, the step is followed by a gate, and one way out is `dropped`.

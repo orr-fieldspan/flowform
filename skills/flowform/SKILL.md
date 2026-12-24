@@ -26,7 +26,7 @@ node "$KIT" language                                 # the whole language on one
 | File | What it is |
 |---|---|
 | `today.flow` | how it works today, as text, with the words behind every number |
-| message to the client | how you understood it, the open questions and your guesses, short enough to answer on a phone (`node "$KIT" confirm today.flow` drafts it) |
+| message to the client | how you understood it, the open questions and your guesses, short enough to answer on a phone (`node "$KIT" confirm today.flow` drafts it). `today.png` goes with it |
 | `proposed.flow` | how it could work, measured against today |
 | `map.html` | one page to send or show: today, proposed, what changes |
 
@@ -122,8 +122,8 @@ Keys on a step: `by`, `wait` (time it lies there before this step), `ct` (time s
 
 People forgive a gap. They do not forgive a number they never said.
 
-- **Said.** Write it, and end the line with their words: `ct: 90m  # "an hour and a half"`. Worked out from what was said is also said; show the sum: `# "3 hours for about ten", so 18m each`.
-- **Hinted** ("quick", "most of them", "it drags on"). Write your best reading with a `?`, which prints as *est.*: `wait: 7d?  # "it drags on"`. A wrong guess gets corrected in seconds.
+- **Said.** Write it, and end the line with their words: `ct: 90m  # "an hour and a half"`. Worked out from what was said is also said; show the sum: `# "3 hours for about ten", so 18m each`. A number they put as an estimate themselves ("I'd say one in ten") gets a `~`: `p: ~10%`.
+- **Hinted** ("quick", "most of them", "it drags on"): words, and the number is yours. Write your best reading with a `?`, which prints as *est.*: `wait: 7d?  # "it drags on"`. A wrong guess gets corrected in seconds.
 - **Silent**, or so vague that you could be wrong by more than double ("sometimes", "a while"). Leave the time out, or write `p: unknown`. It becomes a question to the client.
 
 To put a question into your own words, or to ask about anything else that stayed open, write `ask:` in a comment, behind a line or on a line of its own: `# ask: how long does a request lie there before you ring back?`. `confirm` puts these first.
@@ -137,7 +137,7 @@ How to write them:
 - When only one or two steps have a time, the number at the top of the picture is the time of those steps and not of the whole. Ask for the others before you show it, or leave a lone guess out.
 - Shares out of a gate add up to 100%, and count from those who reach that gate, not from all that came in. A count will do: `p: 12/40`. The last one is the rest: `p: 45%  # the other 18 of 40`.
 - A pile is not a share. "There are fifteen lying in that drawer" says how long things lie, not how many go wrong.
-- Two people disagree: a count or a list beats a feeling, and the one who does the work beats the one who does not. What was counted stands as it is, a feeling gets a `?`. Put both in the comment.
+- Two people disagree: a count or a list beats a feeling, and the one who does the work beats the one who does not. What was counted stands as it is; when only two feelings disagree, take one and mark it `?`. Put both in the comment.
 
 ## What goes on the map
 
@@ -146,7 +146,7 @@ How to write them:
 - **The path of the work is made of steps, never of people.** "Compare with the order", `by:` the bookkeeper, tells what happens to the bill. "Bookkeeper" with an arrow in and an arrow out does not.
 - **Steps are a verb and a thing** in their own words, 2 to 4 words: "Chase the deposit". Gates are questions. Ends say what happened: "Job booked".
 - **Every arrow out of a step says what the work is by then:** one to three words for a thing the next one gets in hand, "photos, sizes", then "price", then "quote". Not what somebody does, and not into an end, whose name says what came of it. Can't name it? Then ask what that step is for.
-- **A gate only where the answer changes what happens next.** Two or three read well, because every gate doubles the ways to read. A fourth only where work gets lost that nothing else on the map can show. What a gate would say about a small difference fits inside a step: if one in three takes five minutes longer, that is two minutes more. When you leave out a gate, say in the step's `role:` what happens there, and mention at hand-over that it is not in the sums. A gate may be the first thing after the trigger.
+- **A gate only where the answer changes what happens next.** Two or three read well, because every gate doubles the ways to read. A fourth only where work gets lost that nothing else on the map can show. What a gate would say about a small difference fits inside a step: if one in three takes five minutes longer, that is two minutes more. When you leave out a gate, say in the step's `role:` what happens there, and mention at hand-over that it is not in the sums. A gate may be the first thing after the trigger. Three answers are still one gate: "What comes back?" yes, no, nothing.
 - **Only tools and channels they named.** The examples use WhatsApp a lot; your client may not.
 - **Roles, not names.** "Dana" becomes "Office manager". Maps get forwarded, so leave out customers' names and whatever would hurt when the whole team reads it: margins, pay, who made which mistake, anything said "between us".
 - **Ask what happens to the ones that don't.** Whatever is forgotten, lost or never answered gets its own `dropped` end. It is often the most valuable thing on the page.
@@ -186,7 +186,7 @@ That and other patterns are in `references/layout.md`.
 - Does any line run through a thing, or words sit on words? Move things until not.
 - Is anything floating with no line? Is there a big empty area?
 - Can you read the grey words without zooming in? If not, use a second row.
-- More than 18 things, or more than 6 ways through? Drop a gate, or take a step's detail into its own map with `drill:`.
+- More than 18 things drawn (steps, gates, ends and tools together), or more than 6 ways through? Drop a gate, or take a step's detail into its own map with `drill:`.
 - Would the owner recognise the words?
 
 ## The proposal
