@@ -177,6 +177,7 @@ const uncomment = line => line.replace(/^\s*#.*$/, '').replace(/^((?:[^"]|"[^"]*
 // Every zone, node and link carries its `line`.
 const verbs = Object.keys(VERBS), title = id => id.replace(/_+/g, ' ').replace(/^./, c => c.toUpperCase());
 const HEAD = /^(\w+):\s*(.+)$/, ZONE = /^zone\s+(\w+)\s+"([^"]+)"\s*(.*)$/, NODE = /^(\w+)\s+(\w+)\s+"([^"]+)"\s*(.*)$/, LINK = new RegExp(`^(\\w+)\\s+(${verbs.join('|')})\\s+(\\w+)\\s*(?:"([^"]*)")?\\s*(.*)$`);
+const CHART = /^\s*(?:flowchart|graph)(?:-elk)?\s+(?:TB|TD|BT|RL|LR)\b/;
 const PLACE = /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/;
 // Can this line be read, whatever its values are worth?
 const reads = s => { const n = s.match(NODE), m = s.match(ZONE) || (n && KINDS.includes(n[1]) && n) || s.match(LINK); if (!m) { const h = s.match(HEAD); return !!h && HEADERS.includes(h[1]); } try { const a = attrs(m[m.length - 1], s, () => {}); return !ZONE.test(s) || Object.keys(a).every(k => !Object.hasOwn(KEYS, k) || fits(k, {})); } catch { return false; } };
@@ -212,6 +213,11 @@ function blocks(rows, { repair, thing, kind }) {
 function parse(text, errors) {
   const g = { title: '', zones: [], nodes: [], links: [] }, rows = (text || '').split('\n'), found = [], lost = [];
   const fail = (line, e) => found.push({ line, text: e.message.replace(/^flowform: /, ''), ...(e.lost ? { lost: true } : {}), ...(e.fix ? { fix: { line, ...e.fix } } : {}) });
+  // a whole flowchart in Mermaid: one thing to say about it, not one for each line
+  const chart = rows.findIndex(l => CHART.test(l));
+  if (chart >= 0 && !rows.slice(0, chart).some(l => reads(uncomment(l)) && !HEAD.test(l))) {
+    fail(chart + 1, new Error('this is a Mermaid flowchart and not a map yet; flowform mermaid chart.mmd map.flow makes a map of it')); if (errors) errors.push(...found); else throw new Error(`flowform: line ${chart + 1}: ${found[0].text}`); return g;
+  }
   const read = (raw, no) => {
     let line = uncomment(raw); const soft = e => fail(no, e), other = line.match(/^((?:[^"]|"[^"]*")*?\S)\s+\/\/(\s.*)?$/);
     if (other) { line = other[1]; soft(oops('a comment starts with #', { fix: spot(raw, raw.indexOf('//', other[1].length), '//', '#') })); }

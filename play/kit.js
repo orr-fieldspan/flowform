@@ -10,7 +10,7 @@ const SIDE = matchMedia('(min-width:900px),(min-width:600px) and (max-height:520
 // a phone held sideways, where a card on the map would hide the map
 const LOW = matchMedia('(min-width:600px) and (max-height:520px)');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const MARK = { added: ['+', 'New'], removed: ['−', 'Gone'], changed: ['=', 'Changed'] };
+const MARK = { added: ['+', 'New'], removed: ['−', 'Gone'], changed: [icon('pen'), 'Changed'] };
 const mark = m => `<span class="mk ${m}" aria-label="${MARK[m][1]}">${MARK[m][0]}</span>`;
 // one of a fixed set of buttons was pressed: data-<name>="value" -> what[value]
 const pressed = (e, name) => { const b = e.target.closest(`[data-${name}]`); return b && !b.disabled ? b.dataset[name] : null; };

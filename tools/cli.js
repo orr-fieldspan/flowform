@@ -7,6 +7,7 @@
                   --fix makes the repairs that leave no doubt; --json prints [{ file, line, level, text, fix }]
   flowform language                                          the whole text form on one page: a complete example, the rules, every kind, verb and key
   flowform read in.flow [--for translator] [--json]          the map in words or as data, for agents: who does what, what they share, times, ends; --for gives one of them its brief
+  flowform mermaid in.flow|chart.mmd [out]                   a map as a Mermaid flowchart, for a README or a wiki, or the other way round: a flowchart as a map
   flowform model in.flow                                     the map as a document in the model of the spec (JSON, which is also YAML), to add bindings, policies and evals to
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
                 [--json]                                     the changes as data instead, each with its file and line, and the times of both; no outdir needed
@@ -95,6 +96,12 @@ const DO = {
   read: [1, f => {
     const { read, tell, brief } = require('./read.js'), o = read(open(f)), me = value('for') && brief(o, value('for'));
     if (flag('json')) { if (me) delete me.text; console.log(JSON.stringify(me || o, null, 1)); } else console.log(me ? me.text : tell(o));
+  }],
+  mermaid: [[1, 2], (f, to) => {
+    const m = load(f, { tolerant: true }), u = require('./text.js').unpack(m.text), e = !u.chart && m.errors[0]; if (e) stop(`${path.basename(f)} line ${e.line}: ${e.text}`);
+    const out = u.chart ? u.files[u.main] : require('./mermaid.js').toMermaid(m.g);
+    if (to) { fs.writeFileSync(to, out); console.log(`Wrote ${to}`); } else console.log(out.trimEnd());
+    if (u.chart) console.error(`A flowchart seldom says who does a step and how long it takes. This lists what is missing: flowform check ${to || 'map.flow'}`);
   }],
   model: [1, f => console.log(JSON.stringify(require('./model.js').model(open(f).g), null, 2))],
   language: [0, () => console.log(require('./language.js').sheet())],
