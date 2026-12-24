@@ -17,9 +17,11 @@ function createGaps(app) {
   const asks = (g, text) => (g.who.length > 0 && /has no performer/.test(text)) || (g.ways.length > 0 && /has no share/.test(text));
   const row = (label, html) => `<label class="f"><span dir="auto">${label}</span>${html}</label>`, more = l => (l.length > MANY ? `<p class="muted">${l.length - MANY} more come after these.</p>` : '');
   const left = x => (app.look().notes.map(q => q.file === x.lv.file && q.text.startsWith(`gate "${x.n.name}"`) && q.text.match(/the others leave ([\d.]+%)/)).find(Boolean) || [])[1];
+  // an example for each way: together they make 100%
+  const eg = (x, l) => { const o = x.out.filter(open), i = o.indexOf(l); return left(x) || (o.length < x.out.length ? '20%' : i ? `${Math.round(30 / (o.length - 1))}%` : '70%'); };
   const box = (x, k, ph, tail = '') => `<input dir="auto" data-k="${k}" data-at="${esc(x.at)}" placeholder="${ph}" autocomplete="off"${tail}>`, to = (lv, l) => l.label || (lv.g.nodes.find(n => n.id === l.to) || {}).name || l.to;
   const html = g => `${g.who.length ? `<h3>Who does ${g.who.length > 1 ? `these ${g.who.length} steps` : 'this step'}?</h3><div class="gaps">${g.who.slice(0, MANY).map(x => row(esc(x.n.name), app.form.whoField(x.lv, '', x.at))).join('')}</div>${more(g.who)}` : ''}
-    ${g.ways.length ? `<h3>How often does it go each way?</h3><p class="muted">A guess is fine. It is marked as one.</p>${g.ways.slice(0, MANY).map(x => `<div class="gaps" role="group" aria-label="${esc(x.n.name)}"><p dir="auto">${esc(x.n.name)}</p>${x.out.map(l => row(esc(to(x.lv, l)), open(l) ? box(x, 'p', left(x) || '40%', ` inputmode="decimal" data-l="${esc(linkKey(l))}"`) : `<b>${esc(l.a.p ?? l.a.rework)}</b>`)).join('')}</div>`).join('')}${more(g.ways)}` : ''}
+    ${g.ways.length ? `<h3>How often does it go each way?</h3><p class="muted">A guess is fine. It is marked as one.</p>${g.ways.slice(0, MANY).map(x => `<div class="gaps" role="group" aria-label="${esc(x.n.name)}"><p dir="auto">${esc(x.n.name)}</p>${x.out.map(l => row(esc(to(x.lv, l)), open(l) ? box(x, 'p', eg(x, l), ` inputmode="decimal" data-l="${esc(linkKey(l))}"`) : `<b>${esc(l.a.p ?? l.a.rework)}</b>`)).join('')}</div>`).join('')}${more(g.ways)}` : ''}
     ${g.times.length ? `<details class="gaps"${long ? ' open' : ''}><summary>How long ${g.times.length > 1 ? `do ${g.times.length} steps` : 'does one step'} take?</summary>${g.times.slice(0, MANY).map(x => row(esc(x.n.name), box(x, 'ct', '15 min'))).join('')}${more(g.times)}</details>` : ''}`;
 
   // where there is a keyboard, the next question gets the focus
