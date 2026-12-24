@@ -2,7 +2,7 @@
 // usage: node tools/test-play.js    checks what stands behind the live page: the way of one piece of work, who does what, maps inside
 // maps, edits to the text, the page itself, its link to the files, and that odd and broken maps never stop it
 const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), vm = require('vm'), { spawnSync } = require('child_process');
-const A = require('./api.js'), N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), Jobs = require('./jobs.js'), { team, shares } = require('./team.js'), { parse } = require('./parse.js');
+const A = require('./api.js'), N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), Jobs = require('./jobs.js'), { team, shares } = require('./team.js'), { parse, facts } = require('./parse.js');
 const map = (text, more = {}) => ({ files: { 'map.flow': text, ...more }, main: 'map.flow' }), level = (text, more) => A.load(map(text, more)).lv, folder = path.join(__dirname, '../examples');
 const example = (dir, main) => ({ main, files: Object.fromEntries(fs.readdirSync(path.join(folder, dir)).filter(f => f.endsWith('.flow')).map(f => [f, fs.readFileSync(path.join(folder, dir, f), 'utf8')])) });
 
@@ -261,10 +261,47 @@ const tests = {
     const known = Story.headline(level(quick(month)), level(month)), not = Story.headline(level(quick(open)), level(open));
     assert.match(known.gain, /^Frees about .* a month$/); assert.equal(known.month.n, 100); assert.match(not.gain, /^Frees 3 min .*of people's work per order$/); assert.equal(not.month, null); assert.match(not.about, /^for one of 2 ways; nobody knows/);
   },
+  // ---- how an agent does its job ----
+  'an agent that gets a tool, a question or a skill has changed, and the words and the marks say so'() {
+    const v = more => level(`agent checker "Fact checker" ${more}\nstep check "Check every fact" by: checker ct: 2m\nend ok "Done"\ncheck -> ok`), told = (a, b) => Story.change(N.compare(v(a), v(b))).map(t => [t.id, t.lines]);
+    const old = 'tools: "files (read only), mail" how: "Is there a source? Is it dated?"', now = 'tools: "web browser, files" how: "Is there a source? Does it open? mark what is wrong" instructions: ./skills/fact-check/SKILL.md';
+    assert.deepEqual(told(old, now), [['check', ['Can now use web browser', 'Can no longer use mail', 'Files: read only \u2192 everything', 'Now also: Does it open? mark what is wrong', 'No longer asks: Is it dated?', 'Follows the skill fact-check']]]);
+    // a map that says more than before is no change of the job
+    assert.deepEqual(told('role: x', old), [['check', ['Can use files (read only) and mail', 'Asks: Is there a source? Is it dated?']]]); assert.deepEqual(told(old, 'role: x')[0][1], ['X', 'What it can use is not said any more', 'How it is done is not said any more']);
+    assert.deepEqual(told('tools: none', 'tools: files')[0][1], ['Can now use files']); assert.deepEqual(told('tools: files', 'tools: none')[0][1], ['Works only with what it gets']); assert.deepEqual(told('how: "a; b"', 'how: "b; a"')[0][1], ['Goes through it in another order']);
+    const f = more => { const lv = v(more); return facts(lv.g).check; }, marks = (a, b, k) => Story.beside(f(b), f(a), k).map(([x, m]) => [x.text || x.name, m]);
+    assert.deepEqual(marks(old, now, 'way'), [['Is there a source?', ''], ['Is it dated?', 'removed'], ['Does it open?', 'added'], ['mark what is wrong', 'added']]); assert.deepEqual(marks(old, now, 'links'), [['fact-check', 'added']]);
+    assert.deepEqual(marks(old, now, 'uses'), [['files', 'removed'], ['mail', 'removed'], ['web browser', 'added'], ['files', 'added']]); assert.deepEqual(marks('role: x', now, 'way').map(m => m[1]), ['', '', '']); assert.deepEqual(marks('tools: none', now, 'uses').map(m => m[1]), ['added', 'added']);
+  },
+  'who can use what is one list, and an agent gets it as data'() {
+    const lv = A.load(example('newsletter', 'newsletter.flow')).lv, G = shares(team(lv, Story.minutes), 'uses').map(g => [g.name, g.jobs.map(j => j.name)]); assert.deepEqual(G.find(g => g[0] === 'web browser')[1], ['Story scout', 'Fact checker']); assert.deepEqual(G[G.length - 1], ['', ['Translator']]);
+    const w = A.workers(lv).team.find(j => j.id === 'checker'); assert.deepEqual(w.can_use, ['web browser', 'web search', 'files (read only)']); assert.equal(w.how.length, 5); assert.deepEqual(w.instructions, ['./skills/fact-check/SKILL.md']);
+  },
+  'how often each answer comes is told once, at the decision'() {
+    const D = N.compare(level(ORDER), level(ORDER.replace('p: 80%', 'p: 60%').replace('p: 20%', 'p: 40%'))); assert.deepEqual(Story.change(D).map(b => [b.id, b.lines]), [['ok', ['Yes: 8 in 10 orders \u2192 6 in 10 orders', 'No: 2 in 10 orders \u2192 4 in 10 orders']]]);
+  },
+  async 'the page on this computer opens the skills that the map names, and no other file'() {
+    const { serve } = require('./play.js'), top = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), put = (f, t) => { fs.mkdirSync(path.dirname(path.join(top, f)), { recursive: true }); fs.writeFileSync(path.join(top, f), t); }; fs.mkdirSync(path.join(top, 'repo/.git'), { recursive: true });
+    put('repo/maps/map.flow', 'agent a "Checker" instructions: "../.claude/skills/check/, ./how.md, ../../secret.txt, link.md, gone.md"\nstep s "Check" by: a'); put('repo/.claude/skills/check/SKILL.md', 'Look twice.'); put('repo/maps/how.md', 'Read it.'); put('repo/maps/other.md', 'not named'); put('secret.txt', 'secret'); fs.symlinkSync(path.join(top, 'secret.txt'), path.join(top, 'repo/maps/link.md'));
+    const s = serve(path.join(top, 'repo/maps/map.flow'), { port: 4730 });
+    try {
+      const url = await s.ready, get = async f => { const r = await fetch(`${url}file?path=${encodeURIComponent(f)}`), t = await r.text(); return r.status === 200 ? [t, r.headers.get('content-type')] : r.status; };
+      assert.deepEqual(await get('../.claude/skills/check'), ['Look twice.', 'text/plain; charset=utf-8']); assert.equal((await get('how.md'))[0], 'Read it.');
+      for (const f of ['other.md', '../../secret.txt', 'link.md', 'gone.md', 'map.flow', '']) assert.equal(await get(f), 404, f);
+    } finally { s.close(); fs.rmSync(top, { recursive: true, force: true }); }
+  },
+  'a copy of the tools under another name makes the page too, and says what is missing'() {
+    const top = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), at = path.join(top, '.flowform'), run = (...a) => spawnSync(process.execPath, [path.join(at, 'cli.js'), 'play', ...a], { encoding: 'utf8', cwd: top });
+    try {
+      fs.cpSync(__dirname, at, { recursive: true }); fs.writeFileSync(path.join(top, 'map.flow'), ORDER.replace('role clerk "Clerk"', 'agent clerk "Clerk" instructions: skills/orders/SKILL.md'));
+      assert.match(run('map.flow', 'out.html').stderr, /copy the folder play\/ into the folder of cli\.js/); fs.cpSync(path.join(__dirname, '../play'), path.join(at, 'play'), { recursive: true });
+      const r = run('map.flow', 'out.html', '--repo', 'https://git.example/acme/orders/blob/main'); assert.equal(r.status, 0, r.stderr); const page = fs.readFileSync(path.join(top, 'out.html'), 'utf8'); assert.ok(page.includes('"home":{"root":"https://git.example/acme/orders/blob/main","dir":""}')); assert.ok(page.includes('Read the order'));
+    } finally { fs.rmSync(top, { recursive: true, force: true }); }
+  },
   // ---- whatever somebody types ----
   'odd and broken maps never stop anything'() {
     let s = 20261224; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, int = n => Math.floor(rnd() * n), one = l => l[int(l.length)];
-    const WORDS = ['->', 'starts', 'runs', 'back', 'reads', 'calls', 'waits', 'ct:', 'wait:', 'p:', 'by:', 'drill:', '5m', '2h?', '80%', 'unknown', '-3m', '0', '"', '\\', '{', '😀', 'שלום', '<b>', '&amp;', '#', 'times:', 'max:', 'parallel:', '1e9d', '999%', 'step', 'agent', 'gate', 'end', 'trigger', 'zone', 'status:', 'constructor', '__proto__', 'review:', 'runtime:', 'model:'];
+    const WORDS = ['->', 'starts', 'runs', 'back', 'reads', 'calls', 'waits', 'ct:', 'wait:', 'p:', 'by:', 'drill:', '5m', '2h?', '80%', 'unknown', '-3m', '0', '"', '\\', '{', '😀', 'שלום', '<b>', '&amp;', '#', 'times:', 'max:', 'parallel:', '1e9d', '999%', 'step', 'agent', 'gate', 'end', 'trigger', 'zone', 'status:', 'constructor', '__proto__', 'review:', 'runtime:', 'model:', 'tools:', 'how:', 'instructions:', 'none', '?', ';', '(read only)', 'a?', 'https://x.example/skills/a', '../..'];
     const spoil = t => {
       const L = t.split('\n');
       for (let i = 1 + int(4); i; i--) {

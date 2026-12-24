@@ -239,6 +239,19 @@ function manner(a, b) {
   return out;
 }
 
+// "read only" says more about a tool than the arrow that it reads
+const toolNote = t => t.note || (t.how || []).filter(h => h !== 'uses').join(', ');
+// The way of working beside that of an earlier version, as one list with what is gone where it stood: [[entry, 'added' | 'removed' | '']].
+// now and was hold what facts() in parse.js says, { uses, way, links }, and k is one of these. What an earlier map did not say is no
+// news, but a job that was described without a skill had none.
+function beside(now, was, k) {
+  const of = f => (k === 'uses' ? (f.uses ? f.uses.all : []) : f[k] || []), key = x => (k === 'uses' ? `${same(x.name)} ${toolNote(x)}` : k === 'way' ? x.text : x.file || x.href || x.name), said = f => !!(f.uses || (f.way || []).length);
+  const y = of(now), x = was && (k === 'links' || (k === 'uses' ? now.uses : y.length)) ? of(was) : [], none = !!was && (k === 'uses' ? !!was.uses && was.uses.said === 'none' : k === 'links' && said(was)), old = x.map(key), cur = y.map(key);
+  const out = y.map(e => [e, (old.length || none) && !old.includes(key(e)) ? 'added' : '']);
+  old.forEach((q, i) => { if (cur.includes(q)) return; let at = out.length; while (at && !(old.indexOf(key(out[at - 1][0])) > -1 && old.indexOf(key(out[at - 1][0])) < i)) at--; out.splice(at, 0, [x[i], 'removed']); });
+  return out;
+}
+
 // ---- what a new version changes ----
 const NUM = [['ct', 'Work'], ['wait', 'Waiting'], ['times', 'Times'], ['parallel', 'At once'], ['people', 'People together'], ['batch', 'Done together'], ['cost', 'Cost'], ['income', 'Income']];
 // What changed about a participant itself; how it looks and where it stands is not news. o and n are { n: node, f: facts }.
@@ -335,4 +348,4 @@ function change(D, pre = '', inside = []) {
   }
   return out;
 }
-module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, inOne };
+module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne };
