@@ -20,7 +20,7 @@ function createPanels(app) {
   });
 
   // ---- check: lines nobody can read, gaps in the map, guesses to confirm ----
-  const human = t => cap(t.replace(/^gate /, 'decision ').replace(/; write p: 40% or p: unknown/, '').replace(/has no limits:; say what it may not do alone/, 'has no limits. Say what it may not do alone').replace(/has no performer; add by:/, 'has nobody doing it').replace(/^drill map not found: /, 'the map inside is missing: '));
+  const human = t => cap(t.replace(/^gate /, 'decision ').replace(/; write p: 40% or p: unknown/, '').replace(/has no limits:; say what it may not do alone/, 'has no limits. Say what it may not do alone').replace(/has no performer; add by:/, 'has nobody doing it').replace(/^drill map not found: /, 'the map inside is missing: ').replace(/^(the map does not say .*? can open or use|the map does not say how .*? jobs?); write .*/, '$1'));
   // the piece of the picture that a finding is about
   const target = w => { const lv = app.fileLevel(app.side(), w.file), n = lv && w.line && (lv.g.nodes.find(n => n.line === w.line) || lv.g.links.find(l => l.line === w.line)); return n ? { lv, n } : null; };
   const NM = { ct: 'work', wait: 'waiting', p: 'of them', times: 'times', people: 'people', batch: 'together', cost: 'each time' };

@@ -13,13 +13,14 @@ function createTour(app) {
     ];
   }
   function draw() {
-    const b = beats[i], n = beats.length, end = i === n - 1, race = b.last && app.M.A.R.main.total && app.M.B.R.main.total;
+    // what somebody can use and goes through is a list with marks, and everything else a sentence
+    const b = beats[i], way = b.key ? app.how.news(b.key) : '', told = way ? app.how.told(b.key, true) : [], n = beats.length, end = i === n - 1, race = b.last && app.M.A.R.main.total && app.M.B.R.main.total;
     card.innerHTML = `<div class="at"><ol aria-hidden="true">${beats.map((_, k) => `<li${k <= i ? ' class="on"' : ''}></li>`).join('')}</ol><span class="sr">${i + 1} of ${n}</span><button type="button" class="ib" data-t="stop" aria-label="Close" title="Close">${icon('close')}</button></div>
-      <div class="said" tabindex="-1">${b.inside && b.inside.length ? `<p class="inn">Inside ${bdi(b.inside.join(', '))}</p>` : ''}${b.huge ? `<p class="huge${b.huge.join('').length > 14 ? ' long' : ''}"><s>${esc(b.huge[0])}</s>${icon('arrow')}<span>${esc(b.huge[1])}</span></p>` : ''}${b.title ? `<h2 dir="auto">${b.mark ? mark(b.mark) : ''}<span>${esc(b.title)}</span></h2>` : ''}${b.fx ? `<p class="fx">${esc(b.fx)}</p>` : ''}<ul>${(b.lines || []).map(l => `<li dir="auto">${esc(l)}</li>`).join('')}${b.guess ? '<li class="muted small">Some of these numbers are guesses, still to be confirmed.</li>' : ''}</ul></div>
+      <div class="said" tabindex="-1">${b.inside && b.inside.length ? `<p class="inn">Inside ${bdi(b.inside.join(', '))}</p>` : ''}${b.huge ? `<p class="huge${b.huge.join('').length > 14 ? ' long' : ''}"><s>${esc(b.huge[0])}</s>${icon('arrow')}<span>${esc(b.huge[1])}</span></p>` : ''}${b.title ? `<h2 dir="auto">${b.mark ? mark(b.mark) : ''}<span>${esc(b.title)}</span></h2>` : ''}${b.fx ? `<p class="fx">${esc(b.fx)}</p>` : ''}${way}<ul>${(b.lines || []).filter(l => !told.includes(l)).map(l => `<li dir="auto">${esc(l)}</li>`).join('')}${b.guess ? '<li class="muted small">Some of these numbers are guesses, still to be confirmed.</li>' : ''}</ul></div>
       <div class="go2">${i ? `<button type="button" class="btn" data-t="back" aria-label="Back" title="Back">${icon('back')}</button>` : ''}${end ? `${race ? `<button type="button" class="btn" data-t="race">${icon('play')}Race them</button>` : ''}<button type="button" class="btn main" data-t="stop">Done</button>` : `<button type="button" class="btn main" data-t="next">${i ? 'Next' : beats[1] && beats[1].mark ? 'What changes' : 'Next'}${icon('go')}</button>`}</div>`;
   }
   async function go(k) {
-    if (!beats || k < 0 || k >= beats.length) return; i = k; const b = beats[k]; draw(); app.inset(); $('.said', card).focus({ preventScroll: true });
+    if (!beats || k < 0 || k >= beats.length) return; i = k; const b = beats[k]; draw(); app.inset(); fade($('.said', card)); $('.said', card).focus({ preventScroll: true });
     if (b.view === 'changes') return app.spotlight(b, { tour: true });
     S.beat = null; stage.mark({}); stage.fit(900, true); app.setView(b.view, { tour: true, ms: 900 });
   }

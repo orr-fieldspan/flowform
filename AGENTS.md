@@ -57,6 +57,7 @@ send -> sent
 |---|---|---|
 | the language | `tools/parse.js` and `tools/language.js`, `SPEC.md`, `schema/`; tests keep them in step | the sheet in `docs/any-chat.md` |
 | the tools and the picture | `tools/` | `skills/flowform/scripts/tools/` |
+| the live page | `play/`; [`docs/live-editor.md`](docs/live-editor.md) says how it is built | `skills/flowform/scripts/play/` |
 | the skill | `skills/flowform/SKILL.md`, `references/`, `scripts/flowform.js`, `scripts/kit/` | the example in `docs/any-chat.md` |
 | an example | `examples/<name>/` and its entry in `examples/library.json` | `skills/flowform/scripts/library.json`, the tables in `examples/README.md` |
 

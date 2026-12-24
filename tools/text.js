@@ -72,9 +72,10 @@ function scan(raw) {
 // a double quote between two Hebrew letters is part of the word; the language gets the letter that Hebrew has for it
 const gershayim = s => s.replace(/([\u05d0-\u05ea])"(?=[\u05d0-\u05ea])/g, '$1\u05f4');
 const tidy = v => gershayim(String(v)).replace(/\s*\n\s*/g, ' ').replace(/"/g, "'").trim();
-const quote = v => (/(^|\s)[\w-]+:(\s|$)|\s#(\s|$)/.test(v) ? `"${v}"` : v);
+// words in quotes where the tools would read them wrongly without, and where people read them better with
+const TEXT = ['how', 'tools', 'goal', 'limits', 'role'], quote = (v, key) => (/(^|\s)[\w-]+:(\s|$)|\s#(\s|$)/.test(v) || (TEXT.includes(key) && /\s/.test(v)) ? `"${v}"` : v);
 function setAttr(raw, key, value) {
-  const s = scan(raw), was = s.attrs.find(a => a.key === key), v = quote(tidy(value ?? ''));
+  const s = scan(raw), was = s.attrs.find(a => a.key === key), v = quote(tidy(value ?? ''), key);
   if (was) return v ? raw.slice(0, was.start) + `${key}: ${v}` + raw.slice(was.end) : raw.slice(0, was.start).trimEnd() + raw.slice(was.end);
   return v ? raw.slice(0, s.end) + `  ${key}: ${v}` + (s.comment ? '  ' + s.comment : '') : raw;
 }
