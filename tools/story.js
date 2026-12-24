@@ -161,12 +161,14 @@ function tell(s, unit = 'run') {
   if (s.split > 1 && ['step', 'trigger'].includes(s.kind)) out.push(`Goes on in ${s.split} places at the same time`);
   return out;
 }
-// The whole way in words, one line for each stop: for an agent, a screen reader, a message
+// The whole way in words, one line for each stop, with the numbers of the picture: for an agent, a screen reader, a message
+const HEAD = { trigger: 'Start: ', gate: 'Decision: ', end: 'End: ' }, dot = t => (/[.?!]$/.test(t) ? t : t + '.');
 function itinerary(level, way, opt) {
-  const unit = level.g.unit || 'run'; let n = 0;
-  return journey(level, way, opt).filter(s => !s.pass).map(s => {
-    const does = s.kind === 'trigger' ? s.role : s.kind === 'gate' ? 'a decision' : s.kind === 'end' ? (s.arrive ? `after ${about(s.leave, level.R.guessed)}` : '') : [s.who !== s.name && s.who, s.ct && about(s.ct, s.est)].filter(Boolean).join(', ');
-    return `${'  '.repeat(s.depth)}${++n}. ${s.aside ? 'Meanwhile: ' : ''}${s.name}${does ? ` (${does})` : ''}${s.gets ? `; gets: ${s.gets}` : ''}${tell(s, unit).map(t => `; ${t[0].toLowerCase()}${t.slice(1)}`).join('')}`;
+  const unit = level.g.unit || 'run', stops = journey(level, way, opt).filter(s => !s.pass), tiles = stops.some(s => s.no); let n = 0;
+  return stops.map(s => {
+    const does = s.kind === 'trigger' ? s.role : s.kind === 'gate' ? '' : s.kind === 'end' ? (s.arrive ? `after ${about(s.leave, level.R.guessed)}` : '') : [s.who !== s.name && s.who, s.ct && about(s.ct, s.est)].filter(Boolean).join(', ');
+    const got = s.meets.length > 1 ? '' : s.answer ? `${iso(s.work)} (${iso(s.answer)})` : s.meets.some(m => m.words) ? iso(s.gets) : '';
+    return `${'  '.repeat(s.depth)}${tiles ? (s.no ? `${s.no}. ` : HEAD[s.kind] || '') : `${++n}. ${HEAD[s.kind] || ''}`}${s.aside ? 'Meanwhile: ' : ''}${[`${iso(s.name)}${does ? ` (${does})` : ''}`, ...(got ? [`Gets: ${got}`] : []), ...tell(s, unit)].map(dot).join(' ')}`;
   });
 }
 

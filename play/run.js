@@ -21,7 +21,7 @@ function createRun(app) {
     box.innerHTML = `<div class="race">${runs.map(r => `<div style="--c:${r.c}"><em>${bdi(r.name)}</em><s><i></i></s><b>${say(0)}</b></div>`).join('')}</div><button type="button" class="ib" data-p="pause" aria-label="Pause" title="Pause">${icon('pause')}</button><button type="button" class="ib" data-p="stop" aria-label="Close" title="Close">${icon('close')}</button>`; box.hidden = false;
     const token = (r, i) => `<div class="token${i ? '' : ' low'}" style="--c:${r.c};--t:${r.ink};visibility:hidden"><i>${DOC}</i><span></span></div>`; over.innerHTML = runs.map((r, i) => [...r.all, ...r.moves].map(() => token(r, i)).join('')).join('');
     { let n = 0; const T = [...over.children]; for (const r of runs) { r.all = r.all.map(s => ({ ...s, el: T[n++], in: 0, need: 0, gone: false })); r.moves = r.moves.map(m => ({ ...m, el: T[n++], f: -1 })); r.moves.forEach(m => r.all[m.b].need++); } }
-    const row = $$('.race>div', box), dial = row.map(e => [$('b', e), $('s i', e)]), ease = t => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2); let raf = 0, live = true, paused = false, clock = 0, last = 0, beat = null, done = false;
+    const row = $$('.race>div', box), dial = row.map(e => [$('b', e), $('s i', e)]), ease = t => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2); let raf = 0, live = true, paused = false, clock = 0, last = 0, beat = null, done = false, whole = true, close = 1; // whole: all of the map is in sight, so the camera rests
     // where the work of a place lies: beside the step while it waits, next to whoever works on it, and under an open map nowhere
     const home = (s, how = 'work') => (s.opens ? null : stage.hand(s.id, how, s.kind === 'gate')) || s.pos || stage.spot(s.id);
     const along = (m, r, f) => { const p = m.key && stage.path(m.key), a = home(r.all[m.a]), b = home(r.all[m.b]); if (p) return p.at(p.length * f); return a && b ? [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f] : b || a; };
@@ -46,7 +46,7 @@ function createRun(app) {
       if (!beat) { beat = next(); if (!beat) return finish(); beat.p = 0; beat.t0 = clock; }
       beat.p = Math.min(1, beat.p + d / beat.dur); for (const [, m] of beat.due) m.f = beat.p; clock = beat.t0 + beat.dt * beat.p;
       if (beat.p >= 1) { for (const [r, m] of beat.due) r.all[m.b].in++; beat = null; }
-      show(); place(); const lead = clock < runs[1].total - EPS ? runs[1].at || runs[0].at : runs[0].at || runs[1].at; if (lead && !stage.allIn) stage.follow(lead[0], lead[1], .06);
+      show(); place(); if (!whole) stage.chase((clock < runs[1].total - EPS ? [runs[1], runs[0]] : runs).flatMap(r => (r.at ? [r.at] : [])), close);
     };
     const finish = () => {
       cancelAnimationFrame(raf); live = false; done = true; clock = longest; for (const r of runs) { r.moves.forEach(m => { m.f = 1; }); r.all.forEach(s => { s.gone = s !== r.all[r.all.length - 1]; s.in = s.need; }); } show(); place();
@@ -56,7 +56,7 @@ function createRun(app) {
     const still = stage.still; now = { place, stop() { live = false; cancelAnimationFrame(raf); over.innerHTML = ''; box.hidden = true; $('#app').classList.remove('busy'); now = null; stage.quiet(false); app.inset(); if (still) stage.fit(500, true); } };
     box.onclick = e => { const p = pressed(e, 'p'), b = $('[data-p=pause]', box); if (p === 'stop') return stop(); if (p !== 'pause') return; if (done) return start(); paused = !paused; b.innerHTML = icon(paused ? 'play' : 'pause'); b.setAttribute('aria-label', paused ? 'Go on' : 'Pause'); b.title = paused ? 'Go on' : 'Pause'; };
     app.inset(); const me = now, first = runs[1].all[0]; if (stage.allIn || stage.still) await stage.fit(calm() ? 0 : 420, true); if (first && !stage.allIn) await stage.reveal([first.id], { near: .6 });
-    if (now !== me) return; if (calm()) return finish(); raf = requestAnimationFrame(frame);
+    if (now !== me) return; whole = stage.allIn; close = Math.min(stage.cam.k, 1); if (calm()) return finish(); raf = requestAnimationFrame(frame);
   }
   return { start, stop, place: () => now && now.place(), get on() { return !!now; } };
 }

@@ -45,7 +45,7 @@ function createPanels(app) {
     on('sure', i => { const g = guesses()[i]; app.lines(g.file, l => { l[g.line - 1] = T.setAttr(l[g.line - 1], g.k, g.value); }); app.toast('Confirmed', 'Undo', app.undo); });
     on('guess', i => { const g = guesses()[i], pre = app.prefix(g.file); if (pre == null) return toLine(g.file, g.line, wide()); app.select(g.x.from ? { link: app.pictureKey(pre, g.x) } : { node: pre + g.x.id }, { edit: g.k }); });
     on('see', i => { const t = target(L.notes[i]), pre = app.prefix(t.lv.file); if (pre == null) toLine(t.lv.file, t.n.line); else app.select(t.n.from ? { link: app.pictureKey(pre, t.n) } : { node: pre + t.n.id }); });
-    on('do', what => { if (what === 'split') return app.team.split(); if (what !== 'all') return app.copy(forChat(), 'Copied. Paste it into your chat'); const all = [...L.errors, ...L.notes].filter(x => x.fix); repair(all); app.toast(`${all.length} repairs made`, 'Undo', app.undo); });
+    on('do', what => { if (what === 'split') return app.team.split(); if (what !== 'all') return app.copy(forChat(), 'Copied. Paste it into your chat'); const all = FF('api').repair(app.cur()); app.edit(files => Object.assign(files, all.files)); app.toast(all.made.length === 1 ? 'One repair made' : `${all.made.length} repairs made`, 'Undo', app.undo); });
   });
   const forChat = () => { const { errors, notes } = app.look(); return `${errors.length ? 'The Flowform editor cannot read these lines:\n' + errors.map(e => `- ${e.file} line ${e.line}: ${e.text}`).join('\n') + '\n\n' : ''}${notes.length ? 'It also found:\n' + notes.map(w => '- ' + w.text).join('\n') + '\n\n' : ''}${app.asText(app.cur())}`; };
 

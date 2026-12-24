@@ -72,6 +72,48 @@ mail -> sort "question"
 sort -> look "sorted question"
 look -> check "question and order"
 check -> done "answer"`;
+// an agent that has others do the work, with a map of its own; and work that is sent back for a round with a time of its own
+const REPORT = `title: Weekly market report
+unit: report
+system cc "Claude Code"
+agent lead "Report lead" runtime: cc limits: "never publishes" drill: lead.flow
+agent finder "Source finder" runtime: cc limits: "only reads"
+agent writer "Report writer" runtime: cc limits: "only drafts"
+store notes "Notes folder"
+trigger monday "Every Monday"
+step find "Find the news" by: finder ct: 10m
+step write "Write the draft" by: writer ct: 20m
+end sent "Report sent"
+monday starts lead
+lead runs find "question"
+find writes notes "sources"
+find -> lead "sources"
+lead runs write "sources"
+write -> lead "draft"
+lead -> sent "report"`, LEAD = `title: How the lead plans
+trigger go "New week"
+step plan "Plan the questions" ct: 2m
+step brief "Brief the others" ct: 1m
+end ok "Plan is ready"
+go -> plan
+plan -> brief "plan"
+brief -> ok "brief"`;
+const POSTER = `title: Print a poster
+unit: poster
+role designer "Designer"
+person client "Client"
+trigger order "Order comes in"
+step draw "Draw it" by: designer ct: 2h
+step look "Look at the proof" by: client ct: 10m wait: until Thursday
+gate ok "Good?"
+step print "Print it" by: designer ct: unknown
+end done "Poster hangs"
+order starts draw
+draw -> look "proof"
+look -> ok "remarks"
+ok -> print "yes" p: 70%
+ok back draw "changes" p: 30% ct: 25m wait: 3h
+print -> done "poster"`;
 
 const tests = {
   // ---- one piece of work, from start to end ----
@@ -86,7 +128,22 @@ const tests = {
     assert(pack.wait > 60 && pack.start - pack.arrive === pack.wait, 'it waits before anybody works on it, and longer when it comes round again');
   },
   'the way in words has one line for each stop'() {
-    const said = A.journey(level(ORDER)); assert.equal(said.length, 5); assert.match(said[1], /^2\. Read the order \(Clerk, 5 min/); assert.match(said[2], /a decision.*8 in 10: yes.*2 in 10: no/);
+    assert.deepEqual(A.journey(level(ORDER)), ['Start: Customer orders.', '1. Read the order (Clerk, 5 min). Reads Stock list. 1.1 rounds on average.', 'Decision: In stock? Gets: checked order. 8 in 10: yes, ends with Sent. 2 in 10: no.', '2. Pack it (Clerk, 11 min). Gets: checked order (yes). Waits 1 h 5 min. 1 in 10 goes back to Read the order: wrong item.', 'End: Sent (after 1 h 22 min). Gets: parcel.']);
+  },
+  'a stop has the number that stands on its tile, also in a map that is opened inside a step'() {
+    const lv = level(OUTER, { 'write.flow': INNER }), opened = new Set(['write']), nos = Story.journey(lv, lv.R.main, { opened }).map(s => s.no).filter(Boolean), drawn = [...N.draw(lv, { opened, motion: false }).svg.matchAll(/>(\d+[a-z]?(?:\.\d+[a-z]?)*)<\/text>/g)].map(m => m[1]);
+    assert.deepEqual(nos, ['1', '1.1', '1.2']); for (const no of nos.slice(1)) assert(drawn.includes(no), `${no} is on the picture`);
+  },
+  'an agent that directs others is met once, and the work goes from one of them to the next'() {
+    const lv = level(REPORT, { 'lead.flow': LEAD }), way = Story.journey(lv), at = id => way.find(s => s.id === id); assert.deepEqual(way.map(s => s.no + s.id), ['monday', 'lead', '1find', '2write', 'sent']);
+    assert.deepEqual(at('lead').leads.map(x => x.name), ['Find the news', 'Write the draft']); assert.deepEqual([at('write').from, at('write').led.name, at('write').led.ct, at('sent').from], ['find', 'Report lead', 3, 'write']);
+    const open = Story.journey(lv, lv.R.main, { opened: new Set(['lead']) }); assert.deepEqual(open.map(s => s.id), ['monday', 'lead', 'lead/go', 'lead/plan', 'lead/brief', 'lead/ok', 'find', 'write', 'sent']); assert.equal(open.at(-1).leave, way.at(-1).leave, 'opening a map takes no time');
+  },
+  'a time that is no number is told as it stands, an extra round with its own time, and where each answer ends'() {
+    const way = Story.journey(level(POSTER)), at = id => way.find(s => s.id === id); assert.deepEqual([at('look').waitText, at('print').ctText, at('print').ct], ['until Thursday', 'unknown', 0]);
+    const [b] = at('ok').back; assert.deepEqual([b.name, Math.round(b.ct), Math.round(b.wait), b.who], ['Draw it', 25, 180, 'Designer']); assert.deepEqual(at('ok').side, [], 'and it is told once');
+    assert.deepEqual(Story.journey(level(ORDER)).find(s => s.id === 'ok').ways.map(w => [w.words, w.ends.map(e => [e.name, Math.round(e.p * 100)])]), [['yes', [['Sent', 100]]], ['no', [['Told no', 100]]]]);
+    const said = A.journey(level(POSTER)).join('\n'); assert.match(said, /Waits until Thursday/); assert.match(said, /3 in 10 go back to Draw it: changes, 3 h 25 min more each time/); assert.match(said, /Nobody knows how long the work takes/);
   },
   'work that goes on beside the longest way is told as such'() {
     const way = Story.journey(level(MENU)), at = id => way.find(s => s.id === id);
@@ -149,6 +206,11 @@ const tests = {
     const m = map(ORDER), good = A.revise(m, { edits: [{ old_text: 'ct: 5m', new_text: 'ct: 2m' }] }); assert.deepEqual(good.wrong, []); assert.match(good.next.files['map.flow'], /ct: 2m/); assert.match(m.files['map.flow'], /ct: 5m/, 'the old version stays');
     assert.match(A.revise(m, { edits: [{ old_text: 'by: clerk', new_text: 'by: x' }] }).wrong[0], /stands there 2 times/); assert.match(A.revise(m, { edits: [{ old_text: 'nowhere', new_text: '' }] }).wrong[0], /not there/);
     assert.deepEqual(A.revise(m, { files: { 'spare.flow': 'title: Spare' } }).loose, ['spare.flow']);
+  },
+  'every repair is made, one after the other, and a name is looked for before a line is made for it'() {
+    const m = map(ORDER.replace('role clerk', 'rol clerk').replace('step read', 'stpe read').replace('by: clerk ct: 5m', 'by: clrk ct: 5m').replace('p: 80%', 'p: 80').replace('read -> ok', 'raed -> ok')), r = A.repair(m);
+    assert.equal(r.files['map.flow'], ORDER); assert.equal(r.made.length, 5); assert.notEqual(m.files['map.flow'], ORDER, 'what was handed in stays as it was'); assert.deepEqual(A.repair(map(ORDER)).made, []);
+    assert.match(A.repair(map(ORDER.replace('role clerk "Clerk"\n', ''))).files['map.flow'], /role clerk "Clerk"/, 'somebody who is nowhere gets a line');
   },
   'what changed is given as data, with the time before and after'() {
     const c = A.changes(map(ORDER), map(ORDER.replace('ct: 10m wait: 1h', 'ct: 10m'))); assert.equal(c.changes.length, 1); assert.deepEqual([c.changes[0].change, c.changes[0].id, c.changes[0].line], ['changed', 'pack', 8]); assert(c.before.one_run.minutes - c.after.one_run.minutes > 60);

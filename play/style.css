@@ -39,7 +39,8 @@ small,.small{font-size:14px}
 .stage.moving .surface{cursor:grabbing}
 .stage.point .surface{cursor:pointer}
 .over{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.pic .ff-link,.pic .ff-shared,.pic .ff-words,.pic .ff-loose,.pic>.anim{opacity:var(--l,1)}
+.pic .ff-link,.pic .ff-shared,.pic .ff-words,.pic .ff-loose,.pic .ff-glow,.pic>.anim{opacity:var(--l,1)}
+.ff-glow{fill:none;stroke:var(--accent);stroke-linejoin:round}
 .pic :is(.ff-node,.ff-tile,.ff-frame,.ff-minus){transition:opacity .22s}
 .stage:not(.rolling) .pic :is(.ff-link,.ff-shared,.ff-words,.ff-loose){transition:opacity .22s}
 .pic .ff-node.on .ff-hit{fill:var(--accent);fill-opacity:.08;stroke:var(--accent);stroke-width:2.6}
