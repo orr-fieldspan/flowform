@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+An agent is a job, not a product, and agents can write, repair and read maps on their own.
+- **Agents.** One entry for each job. `runtime:` says what runs an agent and `model:` which model it uses, `goal:` and `instructions:` what it is there for. Many agents can share a runtime or a model, and the tools show who shares what. `flowform check` warns when an agent is named after a product, checks its own work, or checks with the model that did the work.
+- **For agents.** `flowform language` prints the whole text form on one page. `flowform check` lists every mistake at once, each with its line and what to write instead; `--json` adds a ready-made edit and `--fix` makes it. It also understands lines in the manner of Mermaid, Graphviz, YAML and plain English, and says how to write them. `flowform read` tells a map in words or as data, `--for` gives one agent its own part of it, and `flowform model` turns a map into a document of the YAML model.
+- **Numbers.** New keys `times`, `parallel`, `people`, `batch`, `cost`, `max` and `source`. Times can be ranges (`10m..15m`), weeks and months, or days of the week (`wait: until tue, thu`). Shares can be counts (`12/40`). A value that cannot be read is an error.
+- **Time.** Section 2.9 of the spec says how a run adds up. Arrows out of one step go at the same time, joins wait, a loop repeats everything since the step it leads to, and several triggers are several ways in. Time on an arrow and on its step add up. A day of a person's work is 8 hours.
+- **Schema:** the same names as the text form for all of this. Tests keep the spec, the schema and the tools in step.
+- **Changed:** the share on a `back` line is `p:` as on every other arrow; `rework:` is still read. A key that no tool reads is an error, and so is a map that is not there.
+
 ## 0.0.2 (2026-12-24)
 Maps now add up, and say what they do not know.
 - **Time.** Each way through a gate gets its own row and is never added to the others. Every step with a time counts, whatever its verb. Rework repeats the loop. Child maps roll their work and waiting up. Work that never finishes is shown in red.

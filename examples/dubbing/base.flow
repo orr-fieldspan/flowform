@@ -1,34 +1,52 @@
 title: Dub an episode
 unit: episode
 source: example; times marked ? are estimates
-zone mac   "Laptop"      kind: local
-zone cloud "Cloud APIs"  kind: cloud
 
-trigger nightly   "New episode"         role: every night
-agent   claude    "Claude Code"         icon: spark tint: #f4efe6 fg: #d97757  on: mac  as: owner  role: runs the line  limits: "never publishes; stays inside the credit budget"
-model   separator "Voice separator"     icon: wave tint: #0f766e  on: mac
-model   asr       "Hebrew transcriber"  icon: chat tint: #0f766e  on: mac
-agent   gemini    "Gemini"              icon: star4 tint: #1a73e8  on: cloud  as: svc-dub  role: translates  limits: "writes text only"
-store   profile   "Show profile"        icon: doc tint: #1f1f1f  on: mac
-model   higgs     "Higgs TTS"           icon: wave tint: #0f766e  on: mac  role: 6 takes per line
-store   voices    "Voice library"       icon: wave tint: #92400e  on: mac
-system  scripts   "Scoring + mix"       icon: flow tint: #57534e  on: mac  review: rule
-model   eleven    "ElevenLabs"          initials: XI tint: #111  on: cloud  role: premium lines
-person  owner     "Owner"               initials: O tint: #9a3412  review: human  role: approves
-end     done      "Episode approved"    status: done
+zone laptop "Laptop"      kind: local
+zone cloud  "Cloud APIs"  kind: cloud
 
-nightly starts claude
-claude -> separator   "video"
-separator -> asr      "voice stem"      ct: 40m?
-asr -> gemini         "Hebrew lines"    ct: 30m?
-gemini reads profile  "names, style"
-gemini -> claude      "English script"  ct: 5m?
-claude -> higgs       "checked script"  ct: 10m?
-higgs reads voices
-higgs -> scripts      "takes"           ct: 6h?
-scripts back higgs    "flagged lines"   rework: 10%?
-scripts -> eleven     "weakest 210 s"   ct: 25m?
-eleven -> claude      "premium takes"   ct: 5m?
-claude -> owner       "episode on phone"  ct: 3m?  wait: 10h?
-owner back claude     "feedback"        rework: 30%?
-owner -> done         "approved"        ct: 30m?
+# What the agents share. Nobody here does a job of its own.
+system claude_code "Claude Code"  on: laptop  as: owner  model: Claude Opus
+model  gemini      "Gemini"       on: cloud
+
+# One line for each job. Three of them run in the same program, and one of those thinks with another model.
+agent lead        "Dubbing lead"    runtime: claude_code                 goal: "an episode the owner approves"    limits: "never publishes; stays inside the credit budget"
+agent translator  "Translator"      runtime: claude_code  model: gemini  goal: "English that keeps the jokes"     limits: "writes text only"
+agent critic      "Script checker"  runtime: claude_code                 goal: "no lost meaning, no wrong names"  limits: "sends back, never rewrites"
+person owner      "Owner"
+
+# Models and programs that do one thing
+model  separator  "Voice separator"     on: laptop
+model  asr        "Hebrew transcriber"  on: laptop
+model  higgs      "Higgs TTS"           on: laptop
+system mixer      "Mixer"               on: laptop
+model  eleven     "ElevenLabs"          on: cloud
+store  profile    "Show profile"        on: laptop  icon: doc
+store  voices     "Voice library"       on: laptop  icon: wave
+
+trigger night     "New episode"               role: every night
+step separate     "Take the voices out"       by: separator   ct: 40m?
+step transcribe   "Write down the Hebrew"     by: asr         ct: 30m?
+step translate    "Translate the lines"       by: translator  ct: 5m?
+step check        "Check the script"          by: critic      ct: 10m?  review: model
+step speak        "Speak every line 6 times"  by: higgs       ct: 6h?
+step mix          "Score and mix"             by: mixer       ct: 25m?  review: rule
+step premium      "Redo the weakest lines"    by: eleven      ct: 5m?
+step approve      "Watch the episode"         by: owner       ct: 30m?  wait: 10h?  review: human
+end done          "Episode approved"          status: done
+
+night starts lead
+lead runs separate       "video"
+separate -> transcribe   "voices"
+transcribe -> translate  "Hebrew lines"
+translate reads profile  "names, style"
+translate -> check       "English script"
+check back translate     "meaning lost"     p: 20%?
+check -> speak           "checked script"
+speak reads voices
+speak -> mix             "takes"
+mix back speak           "flagged lines"    p: 10%?
+mix -> premium           "weakest 210 s"
+premium -> approve       "episode on phone"
+approve back translate   "feedback"         p: 30%?
+approve -> done          "approved"

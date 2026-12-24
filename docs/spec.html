@@ -121,9 +121,14 @@ pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:v
 <span class="k">assurance:</span> { owner: role:cx_head, risk_class: limited,
   ai_act_role: deployer, dora_critical: false }
 <span class="k">participants:</span>
-  helper: { kind: agent, card: https://agents.acme.example/helper.json, route: r1 }
+  helper: { kind: agent, on: eu, runtime: desk, route: r1, procedures: [returns],
+            limits: <span class="s">"refunds up to 200 EUR per case"</span>,
+            card: https://agents.acme.example/helper.json }
+  desk:   { kind: system, name: <span class="s">"Acme Desk"</span>, vendor: acme }
   r1:     { kind: route, rules: [{ when: <span class="s">"locale=he"</span>, model: m_he }], fallback: [m_main] }
-  guard:  { kind: supervisor, scope: [refund], verdicts: [block, escalate] }
+  m_main: { kind: model, provider: acme, model: acme-large, version: <span class="s">"2026-10-01"</span> }
+  m_he:   { kind: model, provider: acme, model: acme-large-he, version: <span class="s">"2026-10-01"</span> }
+  guard:  { kind: supervisor, on: eu, scope: [refund], verdicts: [block, escalate] }
   oms:    { kind: system, interface: mcp, binding: { mcp: { server: oms, tool: refund } } }
   tier2:  { kind: role, authority: [stop] }
 <span class="k">procedures:</span>
@@ -134,10 +139,11 @@ pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:v
                       else: tier2, report: log }]
     steps:
       - { id: find,  type: do,   mode: reasoning, by: helper, ct: PT40S }
-      - { id: check, type: gate, mode: deterministic, rule: window_30d,
+      - { id: window, type: gate, mode: deterministic, rule: window_30d,
           branches: { ok: { to: pay, share: unknown },
                       late: { to: h_late, share: unknown } } }
       - { id: pay,   type: do,   mode: reasoning, by: helper, verify: rule }
+      - { id: closed, type: end, status: done }
 <span class="k">handoffs:</span>  { h_late: { to: tier2, triggers: [rule:window_30d, customer_asks], warm: true } }
 <span class="k">disclosure:</span> { first_contact: { en: <span class="s">"I'm an AI assistant"</span> } }
 <span class="k">outcomes:</span> { resolved: { predicate: <span class="s">"oms.case.status == 'closed' and no handoff"</span>,
@@ -149,20 +155,27 @@ pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:v
 <div class="code"><button class="copy" data-t="t">Copy</button><pre id="t"><span class="k">title</span>: Resolve a return
 <span class="k">unit</span>: case
 <span class="k">zone</span> eu <span class="s">"EU cloud"</span> kind: vendor
-<span class="k">trigger</span> ask <span class="s">"Customer asks"</span>
-<span class="k">agent</span> helper <span class="s">"Returns helper"</span> on: eu limits: <span class="s">"refunds up to 200 EUR per case"</span>
+
+<span class="k">agent</span> helper <span class="s">"Returns helper"</span> on: eu runtime: Acme Desk model: acme-large limits: <span class="s">"refunds up to 200 EUR per case"</span>
 <span class="k">supervisor</span> guard <span class="s">"Refund guard"</span> on: eu role: can block or escalate
-<span class="k">system</span> oms <span class="s">"Order system"</span>
-<span class="k">gate</span> window <span class="s">"Within 30 days?"</span> mode: deterministic
 <span class="k">role</span> tier2 <span class="s">"Tier 2"</span> role: may stop the agent
-<span class="k">end</span> resolved <span class="s">"Case closed"</span> status: done
+<span class="k">system</span> oms <span class="s">"Order system"</span>
+
+<span class="k">trigger</span> ask <span class="s">"Customer asks"</span>
+<span class="k">step</span> find <span class="s">"Find the order"</span> by: helper ct: 40s
+<span class="k">gate</span> window <span class="s">"Within 30 days?"</span> mode: deterministic
+<span class="k">step</span> pay <span class="s">"Refund"</span> by: helper review: rule
+<span class="k">end</span> closed <span class="s">"Case closed"</span> status: done
 <span class="k">end</span> handed <span class="s">"With a person"</span> status: aside
-ask starts helper
-helper reads oms <span class="s">"order"</span> ct: 40s
-guard checks helper
-helper -&gt; window
-window -&gt; resolved <span class="s">"refund"</span> p: unknown review: rule
-window -&gt; tier2 <span class="s">"late return, warm handoff"</span> p: unknown
+
+ask starts find
+find reads oms <span class="s">"order"</span>
+find -&gt; window
+window -&gt; pay <span class="s">"yes"</span> p: unknown
+pay calls oms <span class="s">"refund"</span>
+guard checks pay
+pay -&gt; closed
+window -&gt; tier2 <span class="s">"late, warm handoff"</span> p: unknown
 tier2 -&gt; handed</pre></div>
 <div class="card" style="margin-top:14px"><h3>What a validator rejects here</h3><ul><li>A customer-facing action with <code>report: none</code></li><li>No AI disclosure at first contact</li><li>An oversight role without stop authority</li><li>An unpinned model or a route without fallback</li><li>A number without a source, under the Improvement profile</li></ul></div>
 </div></div>
@@ -185,7 +198,7 @@ const st=[["Extensions","ai.vendor/* · com.vendor/*","#475569"],["Bindings","MC
 $('stack').innerHTML=st.map((s,i)=>{const y=110+i*58,x=150,w=260,d=40;return `<g><path d="M${x} ${y+d/2} L${x+w/2} ${y} L${x+w} ${y+d/2} L${x+w/2} ${y+d} Z" fill="${s[2]}" opacity="${i==3?1:.9}"/><path d="M${x} ${y+d/2} L${x+w/2} ${y+d} L${x+w/2} ${y+d+14} L${x} ${y+d/2+14} Z" fill="${s[2]}" opacity=".55"/><path d="M${x+w} ${y+d/2} L${x+w/2} ${y+d} L${x+w/2} ${y+d+14} L${x+w} ${y+d/2+14} Z" fill="${s[2]}" opacity=".75"/><text x="${x+w/2}" y="${y+d/2+5}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">${s[0]}</text></g>`}).join('')+`<text x="280" y="430" text-anchor="middle" font-size="12.5" fill="var(--mute)">${st[3][1]}</text>`;
 const rv=[["Incumbent CX agent platform",2,5,"Will export and take a steering seat. Left: how much of its internals partners may see."],["Challenger CX agent platform",4,7,"Will co-sponsor and ship the first import/export. Left: Locale and Voice need schemas, not just names."],["AI consultant",2,6,"Usable in workshops. Left: per-step time and cost (restored in 0.3)."],["EU bank buyer",2,5,"Will pilot Assurance. Left: certification must be real."]];
 $('bars').innerHTML=rv.map(r=>`<div class="bar"><div><b>${r[0]}</b><small>${r[1]} → ${r[2]} of 10</small></div><div><div class="track"><i class="a" style="width:${r[1]*10}%;height:50%"></i><i class="b" style="width:${r[2]*10}%"></i><span>${r[2]}</span></div><small style="margin-top:4px">${r[3]}</small></div></div>`).join('');
-const ly=[["#e8603c","Participants","person, role with dated holders and stop authority, agent, model, route (multi-model with fallback), supervisor, system with interface type, store, knowledge, external, resource, zone (control vs data plane, key holder)."],["#d99a00","Work","work item and unit, bill of materials with ranges, triggers (event, schedule, pool), money edges for revenue and commission."],["#0f766e","Procedures, steps, gates and reviews","journey or SOP as goal + instructions + conditions + tools; steps only where order matters: do, move, wait, store. <b>Gates</b> stop the flow: decision (branch on a rule or model), approval (a named role signs before an action), release (tests must pass before a change goes live). <b>Reviews</b> check work: automated check (rule), model judge (rubric, threshold), human review (sign-off, four-eyes, sampling rate). Each step has mode, verify, status (incl. absent), timeout and defect severity."],["#6d4bd8","Control","policies in three tiers (instruction, coded rule, supervisor), per-action limits with report duty, typed handoffs, AI disclosure per locale, oversight with kill switch."],["#c0267a","Evidence","tau-bench-style evals with k trials, contract-grade outcomes, telemetry contract carrying release hash and rule ids, design-vs-observed check."],["#475569","Releases and states","immutable signed releases (model swap = new release), as-is and to-be states with kaizen, values that can be ~approximate, ranges or unknown, with sources."]];
+const ly=[["#e8603c","Participants","person, role with dated holders and stop authority, agent (one job each, with the runtime and the model it shares with others), model, route (multi-model with fallback), supervisor, system with interface type, store, knowledge, external, resource, zone (control vs data plane, key holder)."],["#d99a00","Work","work item and unit, bill of materials with ranges, triggers (event, schedule, pool), money edges for revenue and commission."],["#0f766e","Procedures, steps, gates and reviews","journey or SOP as goal + instructions + conditions + tools; steps only where order matters: do, move, wait, store. <b>Gates</b> stop the flow: decision (branch on a rule or model), approval (a named role signs before an action), release (tests must pass before a change goes live). <b>Reviews</b> check work: automated check (rule), model judge (rubric, threshold), human review (sign-off, four-eyes, sampling rate). Each step has mode, verify, status (incl. absent), timeout and defect severity."],["#6d4bd8","Control","policies in three tiers (instruction, coded rule, supervisor), per-action limits with report duty, typed handoffs, AI disclosure per locale, oversight with kill switch."],["#c0267a","Evidence","tau-bench-style evals with k trials, contract-grade outcomes, telemetry contract carrying release hash and rule ids, design-vs-observed check."],["#475569","Releases and states","immutable signed releases (model swap = new release), as-is and to-be states with kaizen, values that can be ~approximate, ranges or unknown, with sources."]];
 $('layers').innerHTML=ly.map(l=>`<div class="card"><h3><span class="dot" style="background:${l[0]}"></span>${l[1]}</h3><p class="mute" style="margin:0">${l[2]}</p></div>`).join('');
 const sk=[["Vendor","what the agent must do","its own internals, everyone's map","releases, test results, change diffs"],["Operator (buyer)","what runs and whether it works","map, behaviour evidence, outcomes","policies, limits, approvals"],["Consultant","where time and money go","as-is and to-be, numbers with sources","improvement proposals as diffs"],["Frontline staff","when work comes to them and why","their steps, handoffs with context","feedback, escalations, overrides"],["Auditor or regulator","who decided, who could stop it","oversight points, logs, Assurance fields","findings, required changes"],["End customer","that an AI is involved and how to reach a person","disclosure, handoff path","requests, complaints"]];
 $('sk').innerHTML=sk.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');

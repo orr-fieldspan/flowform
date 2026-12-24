@@ -3,7 +3,9 @@
   flowform render in.flow out.svg [--security] [--changes]   draw a map; --security shows whose login each actor uses, --changes marks what differs from its baseline:
   flowform check in.flow ... [--fix] [--json]                find mistakes and gaps, each with its line and what to write instead; - reads a map from standard input
                   --fix makes the repairs that leave no doubt; --json prints [{ file, line, level, text, fix }]
+  flowform language                                          the whole text form on one page: a complete example, the rules, every kind, verb and key
   flowform read in.flow [--for translator] [--json]          the map in words or as data, for agents: who does what, what they share, times, ends; --for gives one of them its brief
+  flowform model in.flow                                     the map as a document in the model of the spec (JSON, which is also YAML), to add bindings, policies and evals to
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow) */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
@@ -63,6 +65,10 @@ if (cmd === 'render' && a.length === 2) {
   }
   if (flag('json')) console.log(JSON.stringify(all, null, 1));
   process.exitCode = all.some(x => x.level === 'error') ? 1 : 0;
+} else if (cmd === 'model' && a.length === 1) {
+  console.log(JSON.stringify(require('./model.js').model(open(a[0]).g), null, 2));
+} else if (cmd === 'language' && !a.length) {
+  console.log(require('./language.js').sheet());
 } else if (cmd === 'read' && a.length === 1) {
   const { read, tell, brief } = require('./read.js'), o = read(open(a[0])), me = value('for') && brief(o, value('for'));
   if (flag('json')) { if (me) delete me.text; console.log(JSON.stringify(me || o, null, 1)); } else console.log(me ? me.text : tell(o));
