@@ -56,7 +56,8 @@ function createTrip(app) {
       clock(s.arrive); if (goal && !(await glide(t.pos, goal, 240))) return;
     } else { clock(s.arrive); t.pos = goal || (s.via.length && along(s.via[s.via.length - 1].key, aloof ? 0 : 1)) || from; sheet(''); if (from && t.pos && !(await glide(from, t.pos, 320))) return; }
     if (me !== run) return; light(0);
-    if (s.wait) { phase('wait'); sheet(`waits ${say(s.wait)}`, { wait: true }); if (!(await act(950, p => clock(s.arrive + (s.start - s.arrive) * p, p === 1), me))) return; }
+    if (s.wait) { phase('wait'); sheet('', { wait: true }); // how long stands on the map and on the card
+      if (!(await act(950, p => clock(s.arrive + (s.start - s.arrive) * p, p === 1), me))) return; }
     if (s.wait && spot(s) && !aloof) { sheet(''); if (!(await glide(t.pos, spot(s), 320))) return; }
     if (s.ct || s.uses.length) { phase('work'); sheet(''); let lit = 0; if (!(await act(620 + 260 * Math.min(5, s.uses.length), p => { clock(s.start + (s.leave - s.start) * p, p === 1); over.firstChild.style.setProperty('--p', p); const n = Math.ceil(p * s.uses.length); if (n !== lit) light(lit = n); }, me))) return; }
     t.done = true; phase('out'); light(); clock(s.leave); over.firstChild.style.setProperty('--p', 0); sheet('');
@@ -69,11 +70,13 @@ function createTrip(app) {
   function draw() {
     const { list, i } = T, s = list[i], n = list.length, end = i === n - 1, two = app.pair() && S.view !== 'before', u = unit(), alone = s.who === s.name, wasIt = s.was, M = app.M, at = !s.opens && !S.opened.has(s.id) && app.locate(s.id), inside = at && at.lv.inside[at.n.id] && at.lv.inside[at.n.id].g.nodes, inner = inside ? inside.filter(n => n.kind === 'step').length : 0;
     const by = [s.runtime && `runs on ${bdi(s.runtime)}`, s.model && `thinks with ${bdi(s.model)}`].filter(Boolean).join(', '), was = !wasIt ? '' : [wasIt.other && `by ${iso(wasIt.who)}`, wasIt.longer && [wasIt.ct && say(wasIt.ct), wasIt.wait && `${wasIt.ct ? 'after ' : ''}waiting ${say(wasIt.wait)}`].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    const took = [s.wait && `<li class="lies">${icon('time')}waits ${say(s.wait)}${s.estWait ? ' <small>est.</small>' : ''}</li>`, s.ct && `<li class="does">${say(s.ct / s.turns)} of work${s.est ? ' <small>est.</small>' : ''}</li>`, s.ct && !s.back.length && Math.round(s.turns * 10) > 10 && `<li>${Math.round(s.turns * 10) / 10} rounds on average</li>`].filter(Boolean).join('');
+    const took = [s.wait && `<li class="lies">${icon('time')}waits ${say(s.wait)}${s.waitText ? ` <small>${bdi(FF('nodes').days(s.waitText))}</small>` : s.estWait ? ' <small>est.</small>' : ''}</li>`, s.ct && `<li class="does">${say(s.ct / s.turns)} of work${s.est ? ' <small>est.</small>' : ''}</li>`, s.ct && !s.back.length && Math.round(s.turns * 10) > 10 && `<li>${Math.round(s.turns * 10) / 10} rounds on average</li>`].filter(Boolean).join('');
     const sub = s.kind === 'trigger' ? [s.role, M.B.g.volume].filter(Boolean).map(t => esc(cap(t))).join('. ') || `This is where one ${bdi(u)} begins` : s.kind === 'gate' ? 'The work goes one way or the other' : s.kind === 'end' ? '' : [alone ? esc(app.form.KIND[s.by] || '') : `<b>${bdi(s.who)}</b>`, by].filter(Boolean).join(', ');
-    const more = Story.tell({ ...s, ...EMPTY, meets: s.meets.length > 1 ? s.meets : [] }, u), ways = s.kind === 'gate' && s.ways.length > 1 ? s.ways : [], turnsInto = !['gate', 'end', 'trigger'].includes(s.kind) && s.gives && s.gives !== s.work;
+    const more = Story.tell({ ...s, ...EMPTY, waitText: s.wait ? '' : s.waitText, meets: s.meets.length > 1 ? s.meets : [] }, u), ways = s.kind === 'gate' && s.ways.length > 1 ? s.ways : [], turnsInto = !['gate', 'end', 'trigger'].includes(s.kind) && s.gives && s.gives !== s.work;
     // a word at the start on which of the ways this is
-    const sort = !i && way().end && way().share != null && way().share < .995 ? `This one ends with ${iso(way().end.name)}, as ${Story.often(way().share)} do` : '';
+    // (several ways can lead to the same end, and the map counts them together there)
+    const alike = !i && way().end ? app.side().R.paths.filter(w => w.end && w.end.id === way().end.id).reduce((t, w) => (t == null || w.share == null ? null : t + w.share), 0) : null;
+    const sort = alike != null && alike < .995 ? `This one ends with ${iso(way().end.name)}, as ${Story.often(alike)} do` : '';
     const others = end && s.kind === 'end' ? app.side().R.paths.filter(w => w.end && w.end.id !== s.id.split('/').pop() && w.share !== 0) : [], h = M.h, faster = end && two && h.A.now && h.B.now && h.A.now !== h.B.now && way() === app.side().R.main;
     card.innerHTML = `<div class="at">${dashes(n, i)}<span class="sr">Stop ${i + 1} of ${n}.</span><b class="clk" title="Since the start"></b><button type="button" class="ib" data-f="stop" aria-label="Close" title="Close">${icon('close')}</button></div>
       <div class="said"${T.first ? '' : ' aria-live="polite"'}><div class="who"><span class="face">${app.form.portrait(s.id)}${app.form.bead(s)}</span><div>${s.aside ? '<em>Meanwhile</em>' : ''}<h2 dir="auto">${s.mark ? mark(s.mark) : ''}<span>${esc(s.name)}</span></h2>${sub ? `<p>${sub}</p>` : ''}${was ? `<p class="was" dir="auto">Before: ${esc(was)}</p>` : ''}</div></div>

@@ -9,9 +9,9 @@ const data = JSON.parse($('#data').textContent), N = FF('nest'), T = FF('text'),
 const S = { id: null, own: false, title: '', before: null, start: null, after: null, home: null, pending: null, said: null, view: 'after', opened: new Set(), at: '', tab: 'flow', sheet: 'low', sel: null, edit: false, beat: null, file: null, doc: 0, legend: null };
 let M = null, past = [], future = [], lastKey = '', lastAt = 0;
 const now = () => S.pending || S.after, was = () => (S.pending ? S.after : S.before || S.start), safe = (f, or) => { try { return f(); } catch (e) { console.warn('flowform:', e.message); return or; } };
-const load = m => { const errors = []; return { lv: N.load(f => has(m.files, f), m.main, { errors }), errors }; };
+const { load } = A;
 function model() {
-  const a = load(was()), b = load(now()), D = N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '' }, seen = {}; let beats = null;
+  const a = load(was()), b = load(now()), D = M && M.A === a.lv && M.B === b.lv ? M.D : N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '' }, seen = {}; let beats = null;
   M = { A: a.lv, B: b.lv, D, errors: { before: a.errors, after: b.errors }, seen, h: { A: safe(() => Story.headline(a.lv), none), B: none }, get beats() { return (beats ??= pair() ? safe(() => Story.change(D), []) : []); } };
   M.h.B = safe(() => Story.headline(b.lv, pair() ? a.lv : null), none);
 }
@@ -77,7 +77,7 @@ async function paint() {
     try {
       const got = await painter({ ...q, id: ++ticket, want: [front], first: front }, o.fresh ? 45000 : 12000); drawn(); if (!got.w) throw new Error('nothing to draw');
       if ($('#top').hidden) { $('#top').hidden = false; inset(); } S.legend = got.legend; stage.show(got, { ...o, mix: t }); if (!two) mixed(STOP[S.view]);
-      if (two && !queued) { const more = await painter({ ...q, id: ++ticket, want: ['before', 'both', 'after'].filter(n => n !== front), first: front }); if (!queued) stage.extend(more); }
+      if (two && !queued) { const more = await painter({ ...q, id: ++ticket, want: ['before', 'both', 'after'].filter(n => n !== front), first: front }); for (const n in more.layers) { if (queued) break; stage.extend({ ...more, layers: { [n]: more.layers[n] } }); await breath(); } }
     } catch (e) { drawn(); if (e.message === 'slow') toast(o.fresh ? 'This map is too big for a picture here. Its steps, its team and its text still work' : 'This map is too big to redraw while you type'); else console.warn('flowform:', e.message); }
   }
   busy = false; steps(); looked(); done.forEach(f => f()); if (queued) { busy = true; requestAnimationFrame(paint); }

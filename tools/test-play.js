@@ -144,6 +144,13 @@ const tests = {
     const [b] = at('ok').back; assert.deepEqual([b.name, Math.round(b.ct), Math.round(b.wait), b.who], ['Draw it', 25, 180, 'Designer']); assert.deepEqual(at('ok').side, [], 'and it is told once');
     assert.deepEqual(Story.journey(level(ORDER)).find(s => s.id === 'ok').ways.map(w => [w.words, w.ends.map(e => [e.name, Math.round(e.p * 100)])]), [['yes', [['Sent', 100]]], ['no', [['Told no', 100]]]]);
     const said = A.journey(level(POSTER)).join('\n'); assert.match(said, /Waits until Thursday/); assert.match(said, /3 in 10 go back to Draw it: changes, 3 h 25 min more each time/); assert.match(said, /Nobody knows how long the work takes/);
+    assert.match(Story.tell(Story.journey(level(POSTER.replace('until Thursday', 'until tue, thu'))).find(s => s.id === 'look')).join('. '), /Waits until Tue, Thu: 2 days 2 h on average/);
+    assert.deepEqual(['until tue, thu', 'unknown', '3h?'].map(Story.waits), ['waits until Tue, Thu', 'nobody knows how long it waits', 'waits 3 hours']); assert.deepEqual(['unknown', '20m'].map(Story.works), ['nobody knows how long the work takes', '20 min of work']);
+    assert.deepEqual([.875, .125, .8, .17].map(Story.often), ['7 in 8', '1 in 8', '8 in 10', '17%'], 'two shares that make a whole still do when they are said');
+  },
+  'a map is read once for as long as its text stays the same, and again as soon as it is another'() {
+    const m = { files: { 'write.flow': INNER, 'map.flow': OUTER }, main: 'map.flow' }, one = A.load(m); assert.equal(A.load({ files: { ...m.files }, main: 'map.flow' }), one); assert.equal(A.load({ ...m, main: 'write.flow' }) === one, false);
+    m.files['write.flow'] = INNER.replace(/step (\w+) +"[^"]+"/, 'step $1 "Another name"'); const two = A.load(m); assert.notEqual(two, one); assert(Object.values(two.lv.inside)[0].g.nodes.some(n => n.name === 'Another name')); delete m.files['write.flow']; assert.notEqual(A.load(m), two);
   },
   'work that goes on beside the longest way is told as such'() {
     const way = Story.journey(level(MENU)), at = id => way.find(s => s.id === id);

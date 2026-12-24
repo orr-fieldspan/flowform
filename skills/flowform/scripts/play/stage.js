@@ -6,9 +6,9 @@
 // Runs in the worker, and on the page when there is no worker. `keep` is an object that lives as long as the caller.
 function pictures(FF, q, keep) {
   if (keep.doc !== q.doc) { keep.doc = q.doc; keep.cells = {}; }
-  const N = FF('nest'), load = m => N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors: [] });
+  const N = FF('nest'), load = m => FF('api').load(m).lv;
   const opt = { where: true, bare: true, minW: 0, theme: 'page', portrait: q.portrait, legendW: q.legendW, memory: keep.cells }, opened = new Set(q.opened), out = { layers: {}, boxes: {}, loops: {}, rects: {}, box: {}, z: q.portrait ? 1.2 : 1 };
-  const B = load(q.now), A = q.was && load(q.was), D = A && N.compare(A, B), U = D && N.open(D, opened, opt);
+  const B = load(q.now), A = q.was && load(q.was), D = !A ? A : keep.D && keep.D.from === A && keep.D.to === B ? keep.D : (keep.D = N.compare(A, B)), U = D && N.open(D, opened, opt);
   for (const name of q.want) {
     const r = N.draw({ before: A, both: D, after: B }[name], { ...opt, opened, like: U, motion: name === 'both' ? false : undefined, uid: { before: 'a', both: 'b', after: 'c' }[name] + q.id + '_' }), p = r.report;
     out.layers[name] = r.svg; out.rects[name] = r.rect; out.boxes[name] = p.box; out.loops[name] = p.loop; out.box = { ...p.box, ...out.box };
@@ -34,7 +34,9 @@ function createStage(root, on = {}) {
   // at rest the picture is laid out at its real size, so lines and letters are sharp
   const relay = () => { settle = 0; if (!els || pts.size || flight) return; near(true); motion(true); if (Math.abs(cam.k / laid - 1) > .01) { laid = cam.k; size(); paint(); } };
   const later = () => { clearTimeout(settle); settle = setTimeout(relay, 140); if (on.moved) on.moved(); };
-  const view = () => { const r = root.getBoundingClientRect(); return { w: Math.max(80, r.width - pad.l - pad.r), h: Math.max(80, r.height - pad.t - pad.b), x: pad.l, y: pad.t, left: r.left, top: r.top }; };
+  // While a picture is put in, its window does not change: asking again would make the browser lay out the new picture right there
+  let asked = null; const once = f => (...a) => { asked = view(); try { return f(...a); } finally { asked = null; } };
+  const view = () => { if (asked) return asked; const r = root.getBoundingClientRect(); return { w: Math.max(80, r.width - pad.l - pad.r), h: Math.max(80, r.height - pad.t - pad.b), x: pad.l, y: pad.t, left: r.left, top: r.top }; };
   const keep = () => {
     if (!scene) return; const v = view(), m = Math.min(90, v.w / 4);
     cam.x = clamp(cam.x, v.x + m - scene.w * cam.k, v.x + v.w - m); cam.y = clamp(cam.y, v.y + m - scene.h * cam.k, v.y + v.h - m);
@@ -156,18 +158,18 @@ function createStage(root, on = {}) {
     return (w.joined = { length: all, at: s => { let i = 0; while (i < P.length - 1 && s > P[i].n) s -= P[i++].n; const q = P[i].p.getPointAtLength(s); return [q.x, q.y]; } });
   }
   // layers that were still being drawn when the scene came up
-  function extend(more) {
+  const extend = once(more => {
     if (!scene) return; const w = world.querySelector('.scene.now');
     // each goes where it belongs. A picture that is there stays where it is: moved, all in it would begin to move anew
     const had = { ...els }; for (const n of NAMES) if (more.layers[n] && !had[n]) { addLayer(w, els, n, more.layers[n]); const above = NAMES.slice(NAMES.indexOf(n) + 1).find(x => had[x]); els[n].style.display = 'none'; if (above) w.insertBefore(els[n], had[above]); }
     Object.assign(scene.boxes, more.boxes); Object.assign(scene.rects, more.rects); scene.box = { ...more.box, ...scene.box }; mix(t); mark();
     if (!touched && !flight) { const f = fitted(false); if (!isFit(f)) glide(f, 420); }
-  }
+  });
   const away = wrap => { if (!wrap) return; for (const n in wrap.pics) wrap.pics[n].moves.end(); wrap.remove(); };
   function clear() { for (const a of gone) try { a.finish(); } catch { a.cancel(); } gone = []; world.querySelectorAll('.scene.old').forEach(away); }
 
   // opt.anchor: the node that keeps its place on the screen. opt.fit: start over with this map. opt.show: nodes to bring into view.
-  function show(next, opt = {}) {
+  const show = once((next, opt = {}) => {
     clear();
     const was = scene, old = world.querySelector('.scene.now'), prev = els, front = prev && lead(prev), [wrap, layers] = build(next);
     scene = next; els = layers; if (opt.mix != null) t = opt.mix; wrap.classList.add('now');
@@ -186,7 +188,7 @@ function createStage(root, on = {}) {
     if (!still() && old) change(was, next, old, front, lead(layers), shift, opt); else away(old);
     // a map that filled the view before still does; otherwise stay with what the person was looking at
     if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: opt.ms || 560, near: opt.near, far: opt.far, force: opt.force }); else if (!touched) { const f = fitted(false); if (!isFit(f)) glide(f, 560); else later(); } else later();
-  }
+  });
   const leadName = (l = els) => (t < .25 && l.before ? 'before' : t > .75 && l.after ? 'after' : l.both ? 'both' : l.after ? 'after' : 'before'), lead = l => l[leadName(l)];
   // translate and scale, not transform: a card has its place in a transform of its own, and that one has to stay
   const go = (e, frames, o) => { if (e.tile) go(e.tile, frames, o); if (e.away) return; const a = e.animate(frames, { fill: 'backwards', easing: 'cubic-bezier(.22,.8,.24,1)', ...o }); gone.push(a); return a; };
@@ -311,7 +313,7 @@ function createStage(root, on = {}) {
   const by = f => { const v = view(); steer(f, v.x + v.w / 2, v.y + v.h / 2, 260); }, pan = (dx, dy) => { touched = true; glide({ k: cam.k, x: cam.x + dx, y: cam.y + dy }, 200); };
 
   // ---- the lie of the land ----
-  function insets(p) { const was = view(); Object.assign(pad, p); const now = view(); if (scene && !touched && (Math.abs(was.w - now.w) > 1 || Math.abs(was.h - now.h) > 1)) glide(fitted(false), 320); }
+  function insets(p) { asked = null; const was = view(); Object.assign(pad, p); const now = view(); if (scene && !touched && (Math.abs(was.w - now.w) > 1 || Math.abs(was.h - now.h) > 1)) glide(fitted(false), 320); }
   const measured = () => { room.w = root.clientWidth; room.h = root.clientHeight; near(); }; measured();
   new ResizeObserver(() => { measured(); if (scene && !touched) { Object.assign(cam, fitted(false)); paint(); later(); } if (on.resize) on.resize(); }).observe(root);
   const follow = (x, y, soft = .08) => { // keep a moving point in the middle part of the view

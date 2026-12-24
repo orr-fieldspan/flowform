@@ -16,6 +16,8 @@ const mark = m => `<span class="mk ${m}" aria-label="${MARK[m][1]}">${MARK[m][0]
 const risks = (list, most = 9) => (list.length ? `<ul class="risks">${list.slice(0, most).map(t => `<li><span class="mk bad" aria-label="Risk">!</span><span dir="auto">${esc(cap(t))}</span></li>`).join('')}${list.length > most ? `<li><span></span><span>and ${list.length - most} more</span></li>` : ''}</ul>` : '');
 // how far a card is: a dash for each of its n parts, and one bar where so many dashes have no room
 const dashes = (n, i) => `<ol aria-hidden="true">${n > 24 ? `<li class="on" style="flex:${i + 1}"></li><li style="flex:${n - i - 1}"></li>` : Array.from({ length: n }, (_, k) => `<li${k <= i ? ' class="on"' : ''}></li>`).join('')}</ol>`;
+// lets the browser draw what has changed before more work begins
+const breath = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok)));
 // one of a fixed set of buttons was pressed: data-<name>="value" -> what[value]
 const pressed = (e, name) => { const b = e.target.closest(`[data-${name}]`); return b && !b.disabled ? b.dataset[name] : null; };
 // the colour of a participant, as on the map
