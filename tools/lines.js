@@ -45,12 +45,13 @@ function track(route, v, gaps = []) {
 const ROAD = 24, LIFT = 4, TURN = 34; // its width when all of the work comes by, its height, the radius of a bend
 const broad = f => ROAD * Math.max(.3, Math.sqrt(Math.min(1, f)));
 const above = q => trail(q.pts.map(([x, y]) => [x, y / Q]), { r: TURN, q: 1 }), flatten = s => `<g transform="scale(1,${Q})" fill="none" stroke-linecap="round">${s}</g>`;
-// small arrows that say which way it goes. from, to: how much of either end lies under a tile
-function marks(q, w, from, to) {
+// Small arrows that say which way it goes. from, to: how much of either end lies under a tile; over: the bridges, which hide what
+// passes under them
+function marks(q, w, from, to, over = []) {
   const size = Math.min(5.4, w * .27), gap = 23, whole = q.seg.reduce((s, g) => s + g[4], 0); let out = '', run = 0;
   for (const [i, [x1, y1, x2, y2, L]] of q.seg.entries()) {
     const flat = y1 === y2, k = flat ? 1 : Q, a = Math.max(i ? TURN * k : 0, from - run) + 8 * k, b = Math.min(L - (i < q.seg.length - 1 ? TURN * k : 0), whole - to - run) - 8 * k, n = Math.floor((b - a) / (gap * k)), rest = (b - a - n * gap * k) / 2, turn = deg(x2 - x1, y2 - y1);
-    for (let j = 0; j <= n && b > a; j++) { const t = a + rest + j * gap * k; out += `<path d="M${n1(-size * .55)},${n1(-size)}l${n1(size * 1.1)},${n1(size)}l${n1(-size * 1.1)},${n1(size)}" transform="translate(${n1(x1 + (x2 - x1) * t / L)},${n1((y1 + (y2 - y1) * t / L) / Q)}) rotate(${turn})"/>`; }
+    for (let j = 0; j <= n && b > a; j++) { const t = a + rest + j * gap * k, y = y1 + (y2 - y1) * t / L; if (!flat && over.some(o => Math.abs(o.x - x1) < 2 && Math.abs(o.y + LIFT / 2 - y) < o.w * Q / 2 + 7)) continue; out += `<path d="M${n1(-size * .55)},${n1(-size)}l${n1(size * 1.1)},${n1(size)}l${n1(-size * 1.1)},${n1(size)}" transform="translate(${n1(x1 + (x2 - x1) * t / L)},${n1(y / Q)}) rotate(${turn})"/>`; }
     run += L;
   }
   return out;
@@ -58,15 +59,25 @@ function marks(q, w, from, to) {
 // Roads that touch are drawn together, layer by layer: soft shadows, the edges that face the reader, the tops. So where they part or
 // meet no seam shows. ways: [{ q: the whole way, own: what no other has laid before, w, st, from, to, wrap: puts it into its group }];
 // wide: [{ q, w, st }], where several run as one and are as wide as all of them. The first path in every group is the middle of the
-// road, for whoever wants to move along it.
-function road(ways, wide = []) {
+// road, for whoever wants to move along it. over: where one across the page passes over another, as { x, y, w, under, st }.
+function road(ways, wide = [], over = []) {
   const line = ({ q }, w, col, more = '') => `<path d="${above(q)}" stroke="var(--${col})" stroke-width="${n1(w)}"${more}/>`, tone = p => (p.st === 'added' ? 'added' : 'road'), all = [...ways, ...wide], every = f => all.map(f).join('');
   const cast = (o, dx, dy, more) => `<g stroke-opacity="1" opacity="${o}" transform="translate(${dx},${dy})">${every(p => line(p, p.w + more, 'shade'))}</g>`, mid = p => `<path d="${trail(p.q.pts, { r: TURN })}" fill="none" stroke="none"/>`;
   const edge = p => `<g transform="translate(0,${n1(LIFT / Q)})">${line(p, p.w, `${tone(p)}-side`)}</g>`, top = p => line(p, p.w, tone(p)) + line(p, Math.max(1, p.w - 3), 'glow', ' stroke-opacity=".16"'), inner = p => line(p, Math.max(1, p.w - 5), tone(p));
-  const arrows = p => `<g stroke="var(--road-mark)" stroke-width="2.3" stroke-linejoin="round">${marks(p.own || p.q, p.w, p.from || 0, p.to || 0)}</g>`, shade = flatten(cast('.07', 4, 15, 9) + cast('.1', 2, 11, 3));
+  const arrows = p => `<g stroke="var(--road-mark)" stroke-width="2.3" stroke-linejoin="round">${marks(p.own || p.q, p.w, p.from || 0, p.to || 0, over)}</g>`, shade = flatten(cast('.07', 4, 15, 9) + cast('.1', 2, 11, 3));
   if (all.length === 1) return ways[0].wrap(mid(ways[0]) + shade + flatten(edge(ways[0]) + top(ways[0]) + inner(ways[0]) + arrows(ways[0])));
-  const layer = (f, more = () => '') => ways.map(p => p.wrap(mid(p) + flatten(f(p)))).join('') + (wide.length ? flatten(wide.map(f).join('')) : '') + ways.map(more).join('');
-  return shade + layer(edge) + layer(top) + layer(inner, p => p.wrap(mid(p) + flatten(arrows(p))));
+  const layer = f => ways.map(p => p.wrap(mid(p) + flatten(f(p)))).join('') + (wide.length ? flatten(wide.map(f).join('')) : '');
+  return shade + layer(edge) + layer(top) + layer(inner) + over.map(bridge).join('') + ways.map(p => p.wrap(mid(p) + flatten(arrows(p)))).join('');
+}
+function bridge({ x, y, w, under, st }) {
+  const t = st === 'added' ? 'added' : 'road', half = under / 2 + 7, line = (v, col, more = '', to = half) => `<path d="M${n1(x - to)},${n1(y / Q)}H${n1(x + to)}" stroke="var(--${col})" stroke-width="${n1(v)}"${more}/>`, down = v => ` transform="translate(0,${n1(v / Q)})"`;
+  return flatten(`<g stroke-linecap="butt">${line(w, 'shade', ` stroke-opacity=".5"${down(LIFT + 5)}`, under / 2 - 1)}${line(w, `${t}-side`, down(LIFT))}${line(w, t)}${line(w - 3, 'glow', ' stroke-opacity=".16"')}${line(w - 5, t)}</g>`);
+}
+// { a, b, x, y } for every place where road a, across the page, meets road b, up or down the page, and both go on
+function crossings(routes, list) {
+  const out = [], runs = list.flatMap(i => routes[i].seg.map(s => ({ i, s, flat: s[1] === s[3] }))), inside = (v, p, q) => v > Math.min(p, q) + 9 && v < Math.max(p, q) - 9;
+  for (const { i, s: h, flat } of runs) if (flat) for (const { i: j, s: v, flat: too } of runs) if (!too && i !== j && inside(v[0], h[0], h[2]) && inside(h[1], v[1], v[3]) && !out.some(o => o.x === v[0] && o.y === h[1])) out.push({ a: i, b: j, x: v[0], y: h[1] });
+  return out;
 }
 // Where two lines cross, the lesser one passes under: { route: [[segment, from, to]] }
 function gaps(routes, looks) {
@@ -128,4 +139,4 @@ function put(k, b, at, z = 1) {
   }
   return s;
 }
-module.exports = { LINE, look, dress, track, road, broad, LIFT, TURN, gaps, sample, crossing, facts, linkText, put };
+module.exports = { LINE, look, dress, track, road, crossings, broad, LIFT, TURN, gaps, sample, crossing, facts, linkText, put };

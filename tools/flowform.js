@@ -4,7 +4,7 @@
 // is on it in nodes.js and lines.js, and the way of the work in path.js.
 const { parse, linkKey, facts, DATA } = require('./parse.js'), { run, fmt, mins, pct, many } = require('./time.js'), { path, conductors } = require('./path.js');
 const { layout: place, drawn, U, RIM } = require('./layout.js'), { routeAll, commons, placeTags } = require('./route.js');
-const { studio, Q, n1 } = require('./solid.js'), { look, dress, track, road, broad, LIFT, gaps, linkText, put } = require('./lines.js'), { cards, PITCH } = require('./pieces.js');
+const { studio, Q, n1 } = require('./solid.js'), { look, dress, track, road, crossings, broad, LIFT, gaps, linkText, put } = require('./lines.js'), { cards, PITCH } = require('./pieces.js');
 const { header, legend, timeBlock, describe, ST } = require('./page.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
 const { text, width, wrap, esc } = require('./type.js'), { actor, crew, hue, slab, stage, bead, beadW, plus, THINGS } = require('./nodes.js'), { IC } = require('./icons.js'), { JOBS } = require('./hats.js'), brands = require('./brands.js'), theme = require('./theme.js');
 
@@ -138,9 +138,11 @@ function render(g, opt = {}) {
   const lines = order.filter(i => !links[i].road).sort((a, b) => (links[a].v.gone ? 0 : 1) - (links[b].v.gone ? 0 : 1) || links[a].v.w - links[b].v.w).map(i => group(links[i].key, track(routes[i], links[i].v, under[i]))).join('');
   // roads that touch are one drawing. Where several run as one, it is as wide as the share of all runs that come by there
   const team = links.map((q, i) => i), boss = i => (team[i] === i ? i : (team[i] = boss(team[i]))); routes.forEach((r, i) => [r.kin, r.into].forEach(j => { if (j != null) team[boss(i)] = boss(j); }));
+  const met = {}; links.forEach((q, i) => { if (q.road) for (const id of [q.from, q.to]) if (by[id].kind === 'gate') { met[id] ??= i; team[boss(i)] = boss(met[id]); } }); // under a question they meet
+  const over = crossings(routes, order.filter(i => links[i].road)).map(o => ({ ...o, w: links[o.a].w, under: links[o.b].w, st: links[o.a].st })); for (const { a, b } of over) team[boss(a)] = boss(b);
   const shared = commons(routes), sets = {}; order.filter(i => links[i].road).sort((a, b) => (links[a].st ? 0 : 1) - (links[b].st ? 0 : 1) || links[a].w - links[b].w).forEach(i => (sets[boss(i)] ??= []).push(i));
   const roads = Object.values(sets).sort((a, b) => Math.max(...a.map(i => links[i].w)) - Math.max(...b.map(i => links[i].w))).map(set => road(set.map(i => { const { s, st, w } = links[i], r = routes[i]; return { q: r, own: r.own, w, st, from: r.stem ? 56 : r.tuck || 0, to: r.into != null ? 44 : r.under || 0, wrap: t => group(s.key, t) }; }),
-    shared.filter(c => set.includes(c.ways[0])).map(q => ({ q, w: broad(ctx.among(q.ways.map(i => links[i].key))), st: q.ways.every(i => links[i].st) ? links[q.ways[0]].st : undefined })))).join('') +
+    shared.filter(c => set.includes(c.ways[0])).map(q => ({ q, w: broad(ctx.among(q.ways.map(i => links[i].key))), st: q.ways.every(i => links[i].st) ? links[q.ways[0]].st : undefined })), over.filter(o => set.includes(o.a)))).join('') +
     order.filter(i => links[i].road).flatMap(i => links[i].s.keys.filter(x => x !== links[i].key).map(x => group(x, `<path d="${routes[i].d}" fill="none" stroke="none"/>`))).join('') + quiet.map(x => group(x, '')).join('');
   let said = '';
   for (const t of words) {

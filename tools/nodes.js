@@ -186,6 +186,7 @@ const THINGS = ['store', 'knowledge', 'system', 'model', 'external', 'item', 're
 
 // Geometry and drawing of one actor, still at the origin. A port is where lines may touch it: they come in from outside along
 // (dx, dy), a thin one goes `tuck` further so that no gap shows, and the way itself goes on by `deep`, below the tile or the sign.
+// At a question one that arrives ends a little earlier (`short`), so that it does not stick out behind the one that goes on.
 function actor(n, ctx) {
   const p = n.kind === 'step' && n.a.by ? ctx.by[n.a.by] : n, who = ctx.crew && ctx.crew[n.id], m = face(p, who), st = ctx.status['n:' + n.id], gone = st === 'removed', z = ctx.z || 1;
   const stand = (kind, a, x, y, s) => k => `<g class="ff-piece"${gone ? ' opacity=".38"' : ''} transform="translate(${x},${n1(y)})${s === 1 ? '' : ` scale(${n1(s * 100) / 100})`}">${piece(k, kind, m, a)}</g>`, sides = (x, y = 0) => [{ x, y, dx: 1, dy: 0 }, { x: -x, y, dx: -1, dy: 0 }];
@@ -197,9 +198,9 @@ function actor(n, ctx) {
     const ty = above ? -high - 7 - w.h : aside ? -high + 20 - w.h : low + 8, tx = aside ? lean * 24 : 0, x0 = aside ? Math.min(tx, tx + lean * w.w) : -w.w / 2, hit = [[-half, -high, half, low], [x0 - 3, ty, x0 + w.w + 3, ty + w.h + 2]];
     // everything that ended here lies beside the sign, out of the way of the lines
     const sheets = n.kind === 'end' && ctx.sheets ? ctx.sheets(n) : 0, on = lean || 1, px = on * PILE[0], ends = [-half, half]; if (sheets) { ends[on > 0 ? 1 : 0] = px + on * 12; hit[0][0] = ends[0]; hit[0][2] = ends[1]; }
-    const ports = [{ x: ends[1] - 1, y: 0, dx: 1, dy: 0, tuck: 14, deep: ends[1] - 1, cost: sheets && on > 0 ? 120 : 0 }, { x: ends[0] + 1, y: 0, dx: -1, dy: 0, tuck: 14, deep: 1 - ends[0], cost: sheets && on < 0 ? 120 : 0 },
+    const ports = [{ x: ends[1] - 1, y: 0, dx: 1, dy: 0, tuck: 14, deep: ends[1] - 1, cost: sheets && on > 0 ? 120 : 0 }, { x: ends[0] + 1, y: 0, dx: -1, dy: 0, tuck: 14, deep: -1 - ends[0], cost: sheets && on < 0 ? 120 : 0 },
       { x: 0, y: above ? ty - 2 : -high - 1, dx: 0, dy: -1, in: above ? 60 : 4, out: above ? 150 : 18, deep: above ? 2 - ty : high + 1 },
-      n.kind === 'gate' ? { x: 0, y: low, dx: 0, dy: 1, in: 12, tuck: 8, deep: low } : { x: 0, y: ty + w.h + 2, dx: 0, dy: 1, cost: 200 }];
+      n.kind === 'gate' ? { x: 0, y: low, dx: 0, dy: 1, in: 12, tuck: 8, deep: low } : { x: 0, y: ty + w.h + 2, dx: 0, dy: 1, cost: 200 }].map(q => (n.kind === 'gate' ? { ...q, short: q.dx ? 6 : 4 } : q));
     const draw = stand(p.kind, a, 0, dy, 1);
     return { l: 2 - Math.min(ends[0], x0), r: 2 + Math.max(ends[1], x0 + w.w), t: Math.max(high, -ty), b: Math.max(low, ty + w.h), hit, ports, centre: [0, 0], half, piece: [-half, -high, half, low], text: hit[1], card: null, st, tint, mid: [0, 0], top: sheets ? [px, PILE[1] - sheets * FLAT] : null,
       tile: () => '', draw: k => (sheets ? `<g transform="translate(${px},${PILE[1]})">${pile(k, sheets, n.a.status)}</g>` : '') + draw(k) + w.draw(k, tx, ty) };

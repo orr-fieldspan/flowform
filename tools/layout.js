@@ -117,7 +117,7 @@ function place(g, opt) {
     rows.sort((p, q) => p - q); rows.forEach((q, k) => { used[q] = k + 2; });
     for (let i = 0; i < N; i++) if (on[i]) lv[i] = used[Math.round((cy[i] + 20) * 4)] - 2;
     for (const q of rows) used[q] = 0;
-    let s = rows.length * .9;
+    let s = opt.portrait ? rows.length * 1.5 + 5 * Math.max(0, rows.length - 2) : rows.length * .9; // on a phone they stand side by side, and a third one makes the words small
     for (let i = 0; i < N; i++) if (on[i] && !still[i]) {
       s += lv[i] * .12 + (cx[i] >= per ? (per < 4 ? .7 : 2) : 0) + (faint[i] && cx[i] > edge ? 3 + cx[i] - edge : 0);
       if (zone[i]) { let d = 9; for (let j = 0; j < N; j++) if (j !== i && on[j] && zone[j] === zone[i]) d = Math.min(d, Math.abs(cx[j] - cx[i]) + Math.abs(lv[j] - lv[i])); if (d < 9 && d > 1) s += (d - 1) * .3; }
