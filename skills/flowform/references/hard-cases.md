@@ -41,7 +41,7 @@ The clock counts the longer way, the hours of work count both. Give each its own
 ```
 check back book  "page missing"  p: 25%  ct: 10m  wait: 2w  # "one in four", "ten minutes", "another two weeks"
 ```
-The ten minutes are the whole extra round, and they belong to the one who does it again. When it takes another way or several people, give it a gate and steps of its own, and let it rejoin the main way.
+The two times are the whole extra round, so write both: one that you leave out counts as nothing. The ten minutes count for whoever does the step it goes back to. When it takes another way or several people, give it a gate and steps of its own, and let it rejoin the main way.
 
 ## Sent back past a gate
 Six of thirty come back after the end, and on their way they meet the first gate a second time. There some of them leave as well, so the four that got stuck there show up as 17% and not as 13%. If the four were counted over everything that came in, write what the extra round takes on the arrow itself (`ct:`, `wait:`, as above). Then nobody passes that gate twice, and the shares stay as they were counted.

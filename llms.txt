@@ -2,7 +2,7 @@
 
 > A small text language for process maps that people and AI agents can both read, with tools that draw, check, compare and explain them. A map follows one piece of work from start to end. An agent on it is one job with a goal and limits, not a product.
 
-The tools need only Node.js 18 or newer: `npx -y github:orr-fieldspan/flowform language` prints the whole language on one page, `check map.flow --json` lists every mistake with a ready-made edit, `read map.flow --for <id>` gives an agent its own brief, `render map.flow map.svg` draws.
+The tools need only Node.js 18 or newer: `npx -y github:orr-fieldspan/flowform language` prints the whole language on one page, `check map.flow --json` lists every mistake with a ready-made edit, `read map.flow --for <id>` gives an agent its own brief, `render map.flow map.svg` draws. `npx -y -p github:orr-fieldspan/flowform flowform-kit look map.flow` does the lot for a map of somebody's work: it checks, tells the story, adds up and draws.
 
 ## Start here
 - [For agents](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/AGENTS.md): what to do for each kind of request

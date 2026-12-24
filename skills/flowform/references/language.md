@@ -45,7 +45,7 @@ In doubt, ask: would the owner call it a loss? Then it is `dropped`, also when s
 - Everything on one way is added one after the other. A time on an arrow comes on top of the time on the step.
 - A day of `ct` is 8 hours of a person's work, a week 5 days, a month 21. A day of `wait` is 24 hours, a week 7 days, a month 30. `wait: until tue, thu` counts the average wait for the next one.
 - `ct: 5m  times: 3` is three times five minutes, and a `wait` counts before each of them. `people: 2` doubles the work and not the clock. `batch: 30` shares the work among thirty, and the clock counts the whole sitting.
-- `back` with `p: 20%` repeats every step in the loop, again and again: 1.25 times on average, or 1.2 times with `max: 1`. A `ct` or `wait` on the `back` line itself is what the extra round takes, instead of the full loop; see "The second round is shorter" in `hard-cases.md`.
+- `back` with `p: 20%` repeats every step in the loop, again and again: 1.25 times on average, or 1.2 times with `max: 1`. A `ct` or `wait` on the `back` line itself is what the whole extra round takes, instead of the steps it repeats, and the work counts for whoever does the step it leads to; see "The second round is shorter" in `hard-cases.md`.
 - An arrow to the side, `visit asks client p: 30%`, counts for that share of the runs only.
 - `mark: "Patient has it"` on a step gives the moment it is reached a name, and `numbers` and the picture show the time until then.
 - The number at the top of the picture is the time to the first `end` with `status: done` in the file. So write the ending that people hope for, or that most of them reach, before the others.

@@ -5,9 +5,10 @@ For a chat that cannot install a skill or open files. Copy the whole block below
 You get back the map of today as text, a message to your client, and the open questions. To turn the text into a picture, save it as `today.flow` and run this where Node.js 18 or newer is installed:
 
 ```bash
-npx -y github:orr-fieldspan/flowform check today.flow              # what to repair, line by line; paste it back into the chat
-npx -y github:orr-fieldspan/flowform render today.flow today.svg
+npx -y -p github:orr-fieldspan/flowform flowform-kit look today.flow
 ```
+
+It saves the picture beside the file, tells the story of the map in words, and names what to repair, line by line. Paste what it says back into the chat until nothing is left to fix.
 
 A chat with the [skill](quickstart.md) does all of this by itself: it checks, draws and looks at its own maps. Use that wherever you can.
 
