@@ -14,7 +14,7 @@ const fmt = m => {
   if (m < 60) return m + 'm';
   if (m < 1440) return Math.floor(m / 60) + 'h' + (m % 60 ? ` ${m % 60}m` : '');
   const h = Math.round(m / 60), d = Math.floor(h / 24);
-  return d + 'd' + (d < 7 && h % 24 ? ` ${h % 24}h` : '');
+  return d < 14 ? d + 'd' + (h % 24 ? ` ${h % 24}h` : '') : Math.round(h / 24) + 'd';
 };
 // Work is counted in hours, however much it is: a day of work is 8 of them, a day on the clock 24.
 const labour = m => (m < 600 ? fmt(m) : `${(+(m / 60).toFixed(m < 6000 ? 1 : 0)).toLocaleString('en-US')}h`);
