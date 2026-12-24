@@ -369,6 +369,7 @@
   "files": {
    "call": "call.md",
    "today": "today.flow",
+   "drafts": "drafts",
    "proposed": "proposed.flow",
    "notes": "notes.json",
    "message": "message.md"
@@ -385,6 +386,7 @@
    "call": "call.md",
    "setup": "setup",
    "today": "today.flow",
+   "drafts": "drafts",
    "proposed": "proposed.flow",
    "notes": "notes.json",
    "message": "message.md"

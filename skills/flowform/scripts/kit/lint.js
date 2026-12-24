@@ -2,7 +2,7 @@
 // The tools' own check (flowform check) finds what is wrong with the map itself; `findings` puts the two together.
 // Returns [{ level: 'fix' | 'look' | 'note', line, text, fix }]: fix = the picture says something false; look = judge it; note = good to know.
 const fs = require('fs'), path = require('path');
-const { tool } = require('./where.js'), { read, isLink } = require('./read.js'), { gaps } = require('./story.js');
+const { tool } = require('./where.js'), { read, isLink } = require('./read.js'), { gaps } = require('./story.js'), { asksHow } = require('./confirm.js');
 const { guess, share, volume, many, mins, fmt } = tool('time.js');
 
 const PEOPLE = ['person', 'role', 'external'];
@@ -63,6 +63,11 @@ function lint(file) {
   // ---- what the client will ask about first ----
   for (const n of drawn) if (n.kind === 'end' && n.a.status === 'dropped' && !n.a.role) say('look', n.id, `"${n.name}" does not say why work gets lost there. Put the reason in role:, in their words, such as role: nothing shows which ones are still open`);
   for (const n of steps) { const p = byId[n.a.by], t = p && p.kind === 'system' && !guess(n.a.ct) && mins(n.a.ct); if (t >= 10) say('look', n.id, `"${p.name}" works on "${n.name}" by itself, so for the business that is waiting and nobody's work: wait: ${n.a.ct}. ct: is right only if somebody has to stand there`); }
+  // a limit that stands only in the instructions is a request; one that stands in what it can open is a lock
+  for (const n of g.nodes) {
+    const own = /\b(never|not|nothing|no)\b[^,;.]*\bsend|\bsends? (nothing|no)\b|\bdrafts? only\b/i.test(n.a.limits || ''), can = own && ((m.facts[n.id] || {}).uses || { all: [] }).all.find(t => /\b(e-?mail|mail|mailbox|gmail|outlook|inbox|whatsapp|sms|telegram|slack|teams)\b/i.test(t.name) && !/\b(drafts?|read|only|never|no|not|cannot|can't)\b/i.test(t.note || ''));
+    if (can) say('look', n.id, `"${n.name}" must not send, and it can use "${can.name}". If it is able to send there, only its instructions hold it back. Write what it is really allowed to do, such as tools: "${can.name} (drafts only)", and ask when nobody knows`);
+  }
   // a fixed day after another fixed day is a known number of days away, not half a week on average
   const day = n => n && /^until\b/i.test(n.a.wait || ''), twice = new Set();
   for (const p of R.paths) { const l = [...new Set(p.items.map(x => byId[x.to]).filter(day))]; l.slice(1).forEach((n, i) => twice.add(`${l[i].id} ${n.id}`)); }
@@ -121,14 +126,16 @@ function findings(file, plain) {
   const r = lint(file), c = plain('check', file, '--json');
   let own; try { own = JSON.parse(c.stdout); } catch { own = [{ level: 'error', text: c.stderr.trim().split('\n').pop() || 'the map cannot be drawn' }]; }
   const named = t => t.replace(/\b(\w+)\|(\w+)\|(\w+)\b/g, (x, a, v, b) => (r.m.byId[a] && r.m.byId[b] ? `"${r.m.byId[a].name}" to "${r.m.byId[b].name}"` : x));
-  // AI jobs that send work back to each other, or read five things at once, cost nobody's time, so there is no ct: to put anywhere
+  // an AI job that reads five things at once costs nobody's time, so there is no ct: to put anywhere
   const { g, at, byId } = r.m, person = id => PEOPLE.includes((byId[byId[id].a.by] || byId[id]).kind), here = (key, x) => (at[key] || {}).no === x.line;
-  const free = x => (/repeats nothing that has a time/.test(x.text) && g.links.some(l => l.type === 'rework' && here(`${l.from}|${l.type}|${l.to}`, x) && !person(l.from) && !person(l.to)))
-    || (/has no time or cost to count/.test(x.text) && g.nodes.some(n => n.kind === 'step' && here(n.id, x) && !person(n.id)));
+  const free = x => /has no time or cost to count/.test(x.text) && g.nodes.some(n => n.kind === 'step' && here(n.id, x) && !person(n.id));
+  // How an AI does its job: today that is a question for the client, and the message asks it. In a proposal it is ours to say
+  const HOW = /^the map does not say (how|what) .*(does its job|do their jobs|can open or use);/, ours = g.state === 'proposed', level = x => (HOW.test(x.text) && ours ? 'look' : LEVEL[x.level]);
+  const more = x => (HOW.test(x.text) && !ours ? `${x.text}. Did nobody say? Leave it out, and confirm asks the client` : x.text);
   // a line that cannot be read takes its short name with it; every arrow that uses the name would be reported as well
   const lines = fs.readFileSync(file, 'utf8').split('\n'), gone = new Set(own.filter(x => x.level === 'error' && x.line).map(x => (lines[x.line - 1].match(/^\s*[a-z]+\s+(\w+)\s+"/) || [])[1]).filter(Boolean));
   const after = x => gone.has((x.text.match(/^link names unknown actor "(\w+)"/) || [])[1]);
-  for (const x of own) if ((!SAID.test(x.text) || !r.out.length) && !free(x) && !after(x)) r.out.push({ level: SERIOUS.test(x.text) ? 'fix' : LEVEL[x.level], ...(x.line ? { line: x.line } : {}), text: named(x.text), ...(x.fix ? { fix: x.fix } : {}) });
+  for (const x of own) if ((!SAID.test(x.text) || !r.out.length) && !free(x) && !after(x) && !(HOW.test(x.text) && !ours && asksHow(r.m))) r.out.push({ level: SERIOUS.test(x.text) ? 'fix' : level(x), ...(x.line ? { line: x.line } : {}), text: named(more(x)), ...(x.fix ? { fix: x.fix } : {}) });
   // while a line cannot be read, whatever is said about the rest of the map is a guess
   const broken = r.m.errors.length > 0, all = broken && r.out.some(x => x.level === 'fix') ? r.out.filter(x => x.level === 'fix') : r.out;
   return { ...r, broken, all: all.sort((x, y) => 'fln'.indexOf(x.level[0]) - 'fln'.indexOf(y.level[0]) || (x.line || 0) - (y.line || 0)) };

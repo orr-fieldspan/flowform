@@ -19,6 +19,7 @@ Agree on one process ("how a request becomes a booked job"). Ask for the person 
 11. **If one part of this disappeared tomorrow, which part should it be?**
 12. **What must never go wrong?** What should a machine never decide here?
 13. **Where do you use AI today, and what for?** "For everything" is where you start: what did it do yesterday, what did you check, what did you send on as it was?
+14. **Take one of those jobs. What can it open by itself:** the web, your mail, your customers' data? **What does it look at before it is done, and may I see its instructions?** Ask to see the settings page as well: people know what they told it, and seldom what it is able to do.
 
 Ask 3 and 4 separately, every time. People answer "about three days" and mean twenty minutes of work and three days of waiting.
 
@@ -30,6 +31,8 @@ Ask 3 and 4 separately, every time. People answer "about three days" and mean tw
 | "Most of them" | "Seven out of ten? Nine?" |
 | "The system does that" | "What do you do in the system?" |
 | "We always…" | "And yesterday?" |
+| "The AI checks that" | "Against what? Can it open the source?" |
+| "It never sends anything" | "Because you told it, or because it can't?" |
 | "Ruth handles that" | "What would Ruth say she does?" |
 
 ## After the call

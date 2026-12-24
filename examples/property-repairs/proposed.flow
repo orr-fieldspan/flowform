@@ -10,7 +10,7 @@ role      coord      "Maintenance coordinator"  initials: MC
 external  tenant     "Tenant"                   initials: T
 external  landlord   "Landlord"                 initials: L
 external  contractor "Contractor"               initials: C
-agent     helper     "Repair intake"            goal: "the coordinator never has to ask twice"  limits: "no dates, no prices; emergencies to a person"
+agent     helper     "Repair intake"            goal: "the coordinator never has to ask twice"  limits: "no dates, no prices; emergencies to a person"  tools: "Work WhatsApp, Shared repair list"  how: "Is it an emergency, such as water coming through a ceiling? Which flat is it? What does it do, and is there an error code? Is there a photo?"
 system    auto       "Automatic message"        icon: bolt  mode: deterministic
 
 # what happens, in order: across the top, the landlord below

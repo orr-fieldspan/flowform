@@ -42,9 +42,9 @@ Each folder follows one piece of work through a business. It holds the call as i
 <!-- agents -->
 | Business | What goes through | What the map shows | Read |
 |---|---|---|---|
-| **Auction house** | Get a lot into the catalogue | "Gemini does it" is three jobs on one model; the writer never sees the photo, and nobody reads the translations. | [today](auction-catalogue/today.flow) · [proposal](auction-catalogue/proposed.flow) · [message](auction-catalogue/message.md) · [call](auction-catalogue/call.md) · [their files](auction-catalogue/setup) |
+| **Auction house** | Get a lot into the catalogue | "Gemini does it" is three jobs on one model; the writer never sees the photo, and nobody reads the translations. | [today](auction-catalogue/today.flow) · [proposal](auction-catalogue/proposed.flow) · [message](auction-catalogue/message.md) · [call](auction-catalogue/call.md) · [their files](auction-catalogue/setup) · [our drafts](auction-catalogue/drafts) |
 | **Online shop** | Answer a customer email | Three AI jobs answer most emails; 40 a month die in a folder that nobody has at the weekend. | [today](plant-shop-inbox/today.flow) · [proposal](plant-shop-inbox/proposed.flow) · [message](plant-shop-inbox/message.md) · [their files](plant-shop-inbox/setup) |
-| **Software company** | Fix a bug that a school reports | One Claude Code chat does four jobs and marks its own work; six of thirty fixes come back. | [today](bug-reports/today.flow) · [proposal](bug-reports/proposed.flow) · [message](bug-reports/message.md) · [call](bug-reports/call.md) |
+| **Software company** | Fix a bug that a school reports | One Claude Code chat does four jobs and marks its own work; six of thirty fixes come back. | [today](bug-reports/today.flow) · [proposal](bug-reports/proposed.flow) · [message](bug-reports/message.md) · [call](bug-reports/call.md) · [our drafts](bug-reports/drafts) |
 <!-- /agents -->
 
 ## The language at work

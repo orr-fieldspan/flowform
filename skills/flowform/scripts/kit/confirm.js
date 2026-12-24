@@ -1,13 +1,15 @@
 // A draft of the message to the client after the first map: what nobody said and what we guessed, short enough to answer on a phone.
 // Below it, for the consultant: what was left out, and the words behind every number.
 const { tool } = require('./where.js'), { quotes } = require('./read.js'), { an, many, spell, part } = require('./words.js');
-const { guess, share, mins, volume } = tool('time.js'), { FLOW } = tool('parse.js'), { story, short } = require('./story.js');
+const { guess, share, mins, volume } = tool('time.js'), { FLOW, AGENTS } = tool('parse.js'), { list } = tool('words.js'), { story, short } = require('./story.js');
 
 // a message holds six questions at most, and those that would hardly change the picture only fill it up to four
 const MOST = 6, ENOUGH = 4;
 const say = v => spell(String(v).replace(/\?$/, ''), '').trim(), about = v => `about ${say(v)}`, cap = t => t.charAt(0).toUpperCase() + t.slice(1), often = v => part(String(v).replace(/\?$/, ''));
 // "nobody knows", "I've never counted": asking again gives nothing, a tally does
 const UNCOUNTED = /\b(nobody|no one|never|don'?t|doesn'?t|couldn'?t|not)\b.{0,24}\b(know|knows|count|counts|counted|tell|track|written)\b/i;
+// the author asks for it already: what the AI can open, or its instructions
+const asksHow = m => m.asks.some(a => /\b(instructions|prompts?|settings)\b|\bopen\b.*\b(web|mail|files?|data)\b/i.test(a.text));
 // "in the same call", "straight away": it does not lie there first
 const ATONCE = /\b(same (call|visit|moment|morning|afternoon|evening|night|day)|that (morning|afternoon|evening|night)|straight away|on the spot|right away|at once|immediately|there and then|while they (wait|are there)|no wait)\b/i;
 
@@ -69,6 +71,11 @@ function parts(m) {
       if (noWait && !atonce(n) && !covered(LIES, ...nearby) && before(n).length && before(n).every(b => (b.kind === 'trigger' ? lies(b) : b.a.by !== n.a.by && !(who(b) && ['external', 'system', 'agent'].includes(who(b).kind))))) waits.push(name(n));
     }
   }
+  // the first thing anybody asks about an AI on a map: what can it open, what does it go through, where is that written down?
+  const does = n => [n, ...g.nodes.filter(s => s.kind === 'step' && s.a.by === n.id)].map(x => m.facts[x.id]), ai = g.state === 'proposed' || asksHow(m) ? [] : g.nodes.filter(n => AGENTS.includes(n.kind));
+  const blind = ai.filter(n => { const u = m.facts[n.id].uses; return !u || (u.said === 'unknown' && !u.all.length); }), mute = ai.filter(n => !does(n).some(f => f.way || f.links || f.drill)), them = l => (l.length > 1 ? list(l.map(n => `"${n.name}"`), 'and') : `"${l[0].name}"`);
+  if (blind.length) ask.push(`What can ${them(blind)} open by ${blind.length > 1 ? 'themselves' : 'itself'}, such as the web, your mail or your files?${mute.length ? ` And may I see the instructions${mute.length === blind.length ? '' : ` of ${them(mute)}`}?` : ''}`);
+  else if (mute.length) ask.push(`What ${mute.length > 1 ? 'do' : 'does'} ${them(mute)} look at before ${mute.length > 1 ? 'they are' : 'it is'} done? May I see the instructions?`);
   const these = (to, l, one, more) => l.length && to.push(l.length > 1 ? `${more}: ${l.join('; ')}?` : `${l[0].replace(/^(.*?)( \([^()]*\))?$/, '"$1"$2')}: ${one}?`);
   these(ask, theirs, 'how long does it usually take until this comes back', 'How long does it usually take until each of these comes back');
   these(minor, waits, `how long does ${an(unit)} usually lie there before this starts`, `How long does ${an(unit)} usually lie there before each of these starts`);
@@ -96,4 +103,4 @@ function confirm(m) {
   if (said.length) out.push(`Behind the numbers we took as said\n${list(said)}`);
   return out.join('\n\n');
 }
-module.exports = { confirm, parts };
+module.exports = { confirm, parts, asksHow };

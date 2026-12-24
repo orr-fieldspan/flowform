@@ -5,16 +5,17 @@ volume: Booking software for swim schools, 6 people. ~30 bugs a month, more at t
 unit: bug
 source: our proposal after the call of 12 Nov 2026 (invented example). Numbers marked est. are targets
 
-# who does the work. The judge moves out of the chat that wrote the fix; one job is new
+# who does the work. The judge moves out of the chat that wrote the fix; one job is new.
+# A fresh chat can be given less: the judge reads the code and cannot change it
 role      support  "Customer support"  initials: CS
 role      lead     "Lead developer"    initials: LD
 system    chat     "Claude Code, one long chat"
 system    fresh    "Claude Code, a new chat each time"
-agent     asker    "Question drafter"  runtime: fresh goal: "the ticket says what a fix needs"  limits: "drafts only, support sends"
-agent     finder   "Cause finder"      runtime: chat  goal: "what is wrong is found"      limits: "never touches the payments folder"
-agent     writer   "Fix writer"        runtime: chat  goal: "the cause is gone"           limits: "works on a branch, never on main"
-agent     tester   "Test writer"       runtime: chat  goal: "a test shows that it works"  limits: "works on a branch, never on main"
-agent     judge    "Fix judge"         runtime: fresh goal: "only good fixes go on"       limits: "sees ticket and change, not the chat"
+agent     asker    "Question drafter"  runtime: fresh goal: "the ticket says what a fix needs"  limits: "drafts only, support sends"  tools: "GitHub tickets (read only)"  how: "Which booking, which parent, phone or computer? What did they do, and what did they see? Is there an old ticket like it?"  instructions: drafts/ask-the-school/SKILL.md
+agent     finder   "Cause finder"      runtime: chat  goal: "what is wrong is found"      limits: "never touches the payments folder"  tools: "the code, the tests"  how: "Can it make the bug happen? What causes it?"
+agent     writer   "Fix writer"        runtime: chat  goal: "the cause is gone"           limits: "works on a branch, never on main"  tools: "the code, the tests"  how: "What is the smallest change that removes the cause? Does it touch anything else?"
+agent     tester   "Test writer"       runtime: chat  goal: "a test shows that it works"  limits: "works on a branch, never on main"  tools: "the code, the tests"  how: "Does the test fail without the fix? Does it pass with it?"
+agent     judge    "Fix judge"         runtime: fresh goal: "only good fixes go on"       limits: "sees ticket and change, not the chat"  tools: "the code (read only), the tests"  how: "Does it still happen when I do what the school did? Would the test fail without the fix? Does the change touch anything the ticket does not ask for?"  instructions: drafts/judge-a-fix/SKILL.md
 system    timer    "Scheduled release" icon: clock
 system    news     "Message at release" icon: mail
 

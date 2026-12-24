@@ -1,6 +1,6 @@
 # AI agents: one job each
 
-- [Start from the work](#start-from-the-work) · [A job, not a product](#a-job-not-a-product) · [Finding the jobs](#finding-the-jobs) · [Where the facts are](#where-the-facts-are) · [Shapes that work](#shapes-that-work) · [What it costs](#what-it-costs) · [When not to split](#when-not-to-split) · [Reading your own job off a map](#reading-your-own-job-off-a-map)
+- [Start from the work](#start-from-the-work) · [A job, not a product](#a-job-not-a-product) · [Finding the jobs](#finding-the-jobs) · [How it does the job](#how-it-does-the-job) · [Where the facts are](#where-the-facts-are) · [Shapes that work](#shapes-that-work) · [What it costs](#what-it-costs) · [When not to split](#when-not-to-split) · [Reading your own job off a map](#reading-your-own-job-off-a-map)
 
 ## Start from the work
 A team of agents is mostly described as a list: this one does this, that one does that, and here is what they are connected to. Do not draw the list. It shows a dozen boxes with lines between them, and nobody can tell from it what happens to a bug between the report and the fix.
@@ -32,23 +32,45 @@ Whatever several agents share is said once, on the line of the runtime: where it
 | `goal` | what is true when the job is done, not what it does: "every invoice matched or explained" |
 | `limits` | what it never does alone, in under 50 letters. The picture shows it on each of its steps |
 | `runtime`, `model` | the name, or the short name of a `system` or `model` line |
-| `instructions` | the file or address where its prompt stands: `agents/fix-writer.md` |
+| `tools` | everything it can open or use, and in brackets what it may do there: `"web browser, mail (drafts only)"`. Or `none`, or `unknown` |
+| `how` | what it goes through, in order: `"Does the source exist? Does it say this?"`. A question mark or a semicolon ends each point |
+| `instructions` | where its prompt or its skill stands: `./skills/fact-check/SKILL.md`, or an https address. Several with commas |
 | `icon` | another hat, if the one it gets does not fit: pen, search, check, mail, calendar, calc, shield, globe, chat, headset, helmet, captain |
 
-Its tools are the arrows of its steps: `reads`, `writes`, `calls`.
+What its steps `reads`, `writes` or `calls` counts as something it can open. Draw that arrow for the few things the reader should see in the picture; the rest stays in `tools:`.
 
 ## Finding the jobs
-Go through every place where AI does something and answer five questions. When two places differ in **any** of the last three, they are two jobs.
+Go through every place where AI does something and answer seven questions. When two places differ in **any** of the last three, they are two jobs.
 
-1. What sets it off, and what does it get to see?
-2. What does it hand over, and to whom?
-3. What may it never do alone?
-4. Who checks it, and against what?
-5. What happens with a case it cannot do?
+1. What sets it off, and what is it given?
+2. What can it open by itself? (`tools:`)
+3. What does it go through, and where is that written? (`how:`, `instructions:`)
+4. What does it hand over, and to whom?
+5. What may it never do alone? (`limits:`)
+6. Who checks it, and against what?
+7. What happens with a case it cannot do?
 
 Name the job as you would name a seat: a thing and what happens to it. "Bug finder", "Fix writer", "Fix reviewer", "Reply drafter". Not "Agent 2", "Claude", "AI assistant" or "Sub-agent".
 
 One person who does it all in a single chat window is the usual case. The jobs are still there: look for the moments where that person says "and now check that" or "now write it for the customer".
+
+## How it does the job
+A fact checker on a map raises three questions at once: can it open the web, what does it look at, and where is that written? Answer them on its line:
+```
+agent checker "Fact checker"  limits: "never rewrites, only marks"  tools: "web browser, past issues (read only)"  how: "Is there a source? Does the source say this? Are names, dates and numbers right?"  instructions: ./skills/fact-check/SKILL.md
+```
+- **`tools:` comes from its settings and permissions,** not from what its prompt hopes for. An agent that is handed a text and hands one back has `tools: none`, and the reader should know that.
+- **`how:` is its prompt, boiled down** to three to five points in its own order. Tone, format and examples stay behind the link. What went wrong last month belongs in it.
+- **`instructions:` becomes a link** on the page when you add `--repo https://github.com/you/repo/blob/main` to `book`. Whoever may not see that repository cannot open it, so for the client the points in `how:` have to do.
+- **Nobody knows?** Leave it out, or write `tools: unknown`. `confirm` turns it into one question to the client.
+
+Then hold the three against each other, and against the limits. This is where the findings are:
+- **A limit in the prompt is a request. A limit in the tools is a lock.** It "never sends", but its access lets it send? Say so when you hand over.
+- **A checker that can open nothing checks from memory.** That will do for tone. It will not do for facts.
+- **One long chat has one set of tools.** The job that only judges could change what it judges.
+- **What it opens has data in it.** Mail and customer lists go to its model too: see "Zones" in `language.md`.
+
+A step that a person does can have `how:` as well: `step price "Price the job"  by: owner  how: "Which job was like it? How long did that take? What is different here?"`. Ask for it wherever only one person can do the step. In the proposal the same points move to the agent that prepares it, and they are the first draft of its instructions.
 
 ## Where the facts are
 A team of agents can be mapped without a call, because it is written down. Treat these files as you would treat a transcript: they say what should happen. Logs, tickets and the person who runs it say what does.
@@ -59,7 +81,9 @@ A team of agents can be mapped without a call, because it is written down. Treat
 | one file per sub-agent, such as `.claude/agents/*.md` | usually one job per file: its name, what it may use, what it must return |
 | code that calls a model | one job per prompt with an aim of its own, not one per call. The same prompt run on 20 items is one job |
 | a workflow in n8n, Zapier or Make | the AI blocks are jobs; the other blocks are fixed rules, so `system` |
-| tool lists, permissions, "never" and "ask before" | `limits:` |
+| tool lists, connected accounts, permissions | `tools:`, with what it may do there in brackets |
+| the numbered list in a prompt or a skill, "look at", "make sure" | `how:`, in its order |
+| "never", "do not", "ask before" | `limits:` |
 | evals, thresholds, retries, "if confidence is below" | gates, and `back` arrows with their `p:` and `max:` |
 | logs, bills, dashboards | `ct`, `wait`, `p`, `cost`, and how many a month |
 
@@ -106,7 +130,8 @@ The map also works the other way round. An agent that is about to work in a proc
 
 ```bash
 node "$KIT" read proposed.flow                # the whole process in words: who takes part, the steps, the ends
-node "$KIT" read proposed.flow --for critic   # the brief of one of them: goal, limits, what reaches it, where its result goes
+node "$KIT" read proposed.flow --for critic   # the brief of one of them: goal, limits, what it can use, how it goes about it, what reaches it, where its result goes
 ```
+For an agent that does not exist yet, that brief is the first draft of its instructions. `node "$KIT" examples bug-reports` prints two such drafts, written as skills.
 
 Give each agent only its own brief. If it leaves something open, such as what to do with a case the agent cannot handle, the map has a gap: close it on the map, not in the prompt, so that the people who read the map know it too. When the prompt of an agent changes, change the map in the same pull request; `node "$KIT" diff` shows the difference as a picture.

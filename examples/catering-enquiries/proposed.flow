@@ -9,7 +9,7 @@ source: our proposal after the call of 14 Oct 2026 (invented example). Numbers m
 role      owner    "Founder"               initials: F
 role      office   "Events coordinator"    initials: E
 external  client   "Customer"              initials: C
-agent     helper   "Reply drafter"         goal: "a price range for every enquiry"  limits: "founder's list only; sends nothing"
+agent     helper   "Reply drafter"         goal: "a price range for every enquiry"  limits: "founder's list only; sends nothing"  tools: "mail (drafts only), Price range list"  how: "What kind of event, and which season? Is the date, the number of guests or the budget missing? Which range on the list fits?"
 system    remind   "Auto reminder"         icon: clock  mode: deterministic
 
 # what happens, in order: the first reply on the top row, from the price on below

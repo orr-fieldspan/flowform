@@ -86,6 +86,7 @@ reply -> silent       "no answer"   p: 45%   # the other 18 of 40; "honestly I j
 - PEOPLE. Roles, not names. Leave out margins, pay, who made which mistake, and whatever was said in confidence. Only tools and channels that they named.
 - KNOW-HOW that only one person has is a line of its own: knowledge memory "Owner's memory".
 - AI. An agent is one job, named after the job and never after a product, with a goal: and limits:. "Claude does all that" is usually three to six agents with the same runtime:. Whoever makes something does not check it. What follows fixed rules is a system, not an agent.
+- HOW AN AI DOES ITS JOB is what people ask first. tools: is everything it can open, with what it may do there in brackets, or none. how: is what it goes through, as three to five questions. instructions: is the file or address of its prompt. Nobody told you? Leave them out and ask: what can it open by itself, and may I see its instructions?
 - THE REST. A rule they decide by, an exception, a tool nobody uses: put it into a comment behind its step, as # note: a test coming up goes first. What you want to know: # ask: how many do you try?
 - THE PICTURE arranges itself. Write no at:, no colours, no icons.
 

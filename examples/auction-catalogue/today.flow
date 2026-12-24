@@ -9,11 +9,12 @@ role      porter      "Porter"          initials: P
 role      specialist  "Specialist"      initials: S
 role      office      "Office manager"  initials: O
 
-# "Gemini does the catalogue": the folder holds three sets of instructions, and each sees something else. Three jobs, one model
+# "Gemini does the catalogue": the folder holds three sets of instructions, and each sees something else. Three jobs, one model.
+# None of them can open anything by itself: the script hands it a photo or a text, and takes back what it writes
 system    script      "Night script"    model: Gemini   # "It just fetches and carries"
-agent     describer   "Photo describer" runtime: script  instructions: setup/agents/describe-photo.md  goal: "what is in the photo, in words"        limits: "no maker, no date, no value"
-agent     writer      "Entry writer"    runtime: script  instructions: setup/agents/write-entry.md     goal: "an entry that fits photo and note"      limits: "no maker unless noted, never a price"
-agent     translator  "Translator"      runtime: script  instructions: setup/agents/translate.md       goal: "the same entry in French and German"    limits: "leaves names and sizes alone"
+agent     describer   "Photo describer" runtime: script  instructions: setup/agents/describe-photo.md  goal: "what is in the photo, in words"        limits: "no maker, no date, no value"  tools: none  how: "What is it, and how many pieces? Which material and colour? Any damage, and where? Any mark or writing on it?"
+agent     writer      "Entry writer"    runtime: script  instructions: setup/agents/write-entry.md     goal: "an entry that fits photo and note"      limits: "no maker unless noted, never a price"  tools: none  how: "where note and description disagree, the note is right; damage and repairs come last; a remark from last time is put right"
+agent     translator  "Translator"      runtime: script  instructions: setup/agents/translate.md       goal: "the same entry in French and German"    limits: "leaves names and sizes alone"  tools: none  how: "the words the trade uses; names, numbers and sizes stay as they are"
 
 # what happens, in order
 trigger   lot         "Lot is in for the sale"
