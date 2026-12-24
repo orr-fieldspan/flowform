@@ -11,7 +11,7 @@
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow) */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, baseline } = require('./files.js'), { check, mend } = require('./check.js'), { marks } = require('./diff.js'), { numbers, shift } = require('./page.js');
+const { load, baseline } = require('./files.js'), { check, mend } = require('./check.js'), { marks } = require('./diff.js'), { numbers, shift } = require('./page.js'), { linkKey } = require('./parse.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
 const valued = ['notes', 'with', 'theme', 'for'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
@@ -33,12 +33,15 @@ function open(name, opt) {
   const m = load(name, { ...opt, tolerant: true }), bad = Object.values(m.maps).concat(m).filter(x => x.errors.length); if (!bad.length) return m;
   return stop(bad.flatMap(x => x.errors.map(e => `${x.file} line ${e.line}: ${e.text}`)).join('\n'));
 }
+const called = (m, id) => `"${m.g.nodes.find(n => n.id === id).name}"`;
 const look = m => {
   const out = check({ ...m, base: baseline(m, { tolerant: true }) }, { icons }), rep = {};
   if (m.errors.length || !m.g.nodes.length) return out; // the picture of half a map says nothing
   one(m, { report: rep });
-  if (rep.crossings) out.push({ level: 'warn', text: 'a line crosses a node; give a node more room with at: column,row' });
-  if (rep.covered.length) out.push({ level: 'warn', text: 'words overlap at: ' + rep.covered.join(', ') });
+  // one at: turns the arranging off for the whole map, so it is no advice for a map without any
+  const placed = m.g.nodes.some(n => n.a.at), how = placed ? ', or leave out at: on every line' : '';
+  if (rep.crossings) out.push({ level: 'warn', text: `a line crosses a node${placed ? '; give a node more room with at: column,row, or leave out at: on every line' : ''}` });
+  for (const l of m.g.links.filter(l => rep.covered.includes(linkKey(l)))) out.push({ level: 'warn', line: l.line, text: `the words on the arrow from ${called(m, l.from)} to ${called(m, l.to)} lie on top of something else on the picture; write fewer of them${how}` });
   return out;
 };
 
@@ -54,7 +57,7 @@ const DO = {
       let m, out, made = [];
       try { m = load(f, { tolerant: true }); out = look(m); } catch (e) { out = [{ level: 'error', text: e.message.replace(/^flowform: /, '') }]; }
       // one repair can bring up the next, such as a name that can be found once its own line can be read
-      for (let i = 0; m && f !== '-' && flag('fix') && i < 9 && out.some(x => x.fix); i++) {
+      for (let i = 0; m && f !== '-' && flag('fix') && i < 99 && out.some(x => x.fix); i++) {
         const text = mend(m.text, out); if (text === m.text) break;
         for (const x of out) if (x.fix && !made.some(y => JSON.stringify(y.fix) === JSON.stringify(x.fix))) made.push(x);
         fs.writeFileSync(f, text); m = load(f, { tolerant: true }); out = look(m);

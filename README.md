@@ -51,7 +51,7 @@ Agents also write and read these maps, and need no picture for it:
 node tools/cli.js language                          # the whole language on one page, with a complete example
 node tools/cli.js check map.flow --json             # every mistake with its line and a ready-made edit; --fix makes the edits
 node tools/cli.js read map.flow                     # the map in words: who does what, what they share, how long it takes
-node tools/cli.js read map.flow --for translator    # the part of one agent: its goal, its limits, what comes in and where it goes next
+node tools/cli.js read map.flow --for translator    # the brief of one agent: its goal and limits, what comes in, what it decides, who sees its work next
 node tools/cli.js model map.flow                    # the map as a document in the model of the spec
 ```
 

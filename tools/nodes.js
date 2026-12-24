@@ -2,7 +2,7 @@
 // the actor's place: x in the middle, y where the main line passes.
 const { Q, contrast, n1 } = require('./solid.js'), { piece, coin, pile, FLAT, setsOff, C } = require('./pieces.js'), { width, wrap, esc, text } = require('./type.js');
 const { IC, glyph } = require('./icons.js'), { jobOf, isHat, dyed } = require('./hats.js'), brands = require('./brands.js');
-const { facts, AGENTS: AI, readCount } = require('./parse.js'), { fmt, labour, guess } = require('./time.js');
+const { facts, byId, AGENTS: AI, readCount } = require('./parse.js'), { fmt, labour, guess } = require('./time.js');
 
 const HALF = 84, TOP = 46, INNER = 148, LIP = 8, FEET = 28; // half a tile, how far it reaches above the line, room for words, thickness, where pieces stand
 const FREE = ['trigger', 'gate', 'end'], PEOPLE = ['person', 'role'], OWN = ['agent', 'supervisor', 'model', 'system', 'store', 'knowledge'];
@@ -45,7 +45,7 @@ const mark = ({ id, name }, by) => {
 // runs and model are { id, name, mark }; host is the one of them on its coin. n counts the agents with the same job, so that two of
 // them do not look alike.
 function crew(g, heads = []) {
-  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), known = facts(g), out = {}, worn = {}, chip = q => (q ? { ...q, mark: mark(q, by) } : null), set = n => (isHat(n.a.icon) ? n.a.icon : null);
+  const by = byId(g.nodes), known = facts(g), out = byId(), worn = {}, chip = q => (q ? { ...q, mark: mark(q, by) } : null), set = n => (isHat(n.a.icon) ? n.a.icon : null);
   for (const n of g.nodes) {
     const p = n.kind === 'step' ? by[n.a.by] : n; if (!p || !AI.includes(p.kind)) continue;
     // Its line says which hat, or its name does. "Claude Code" names a product and no job, so there each step tells what it takes.
