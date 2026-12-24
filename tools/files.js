@@ -13,4 +13,6 @@ function load(file, seen = []) {
   }
   return { file, g, R: run(g, children), children, maps, missing };
 }
-module.exports = { load };
+// the typeface as a CSS rule with the font inside it, for a file that has to look right anywhere
+const face = () => `@font-face{font-family:"Hanken Grotesk";font-weight:400 800;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'font/hanken-grotesk-latin.woff2'), 'base64')}) format("woff2")}`;
+module.exports = { load, face };

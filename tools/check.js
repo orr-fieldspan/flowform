@@ -29,7 +29,13 @@ function check({ g, R, children, missing }) {
   missing.forEach(f => err(`drill map not found: ${f}`));
   R.missed.forEach(l => err(`time on "${by[l.from].name}" to "${by[l.to].name}" is not reached from the start, so it is not counted`));
   for (const l of g.links) if (l.type === 'runs' && ['person', 'role'].includes(by[l.to].kind)) warn(`"${by[l.from].name}" runs a person; use assigns or asks`);
-  if (R.paths.some(p => !p.end)) warn('a run can finish without an end state; add an end for each outcome');
+  // where a run stops without an end, and who stands beside the work
+  for (const id of new Set(R.paths.filter(p => !p.end && p.items.length).map(p => p.items[p.items.length - 1].to))) warn(`a run stops at "${by[id].name}"; say what comes next, or add an end for this outcome`);
+  const at = id => g.links.filter(l => l.from === id || l.to === id), starts = g.nodes.some(n => n.kind === 'trigger');
+  if (g.links.length) for (const n of g.nodes) {
+    if (!at(n.id).length) { if (!['item', 'resource'].includes(n.kind) && !g.nodes.some(m => m.a.by === n.id) && !g.links.some(l => l.a.via === n.id)) warn(`"${n.name}" is not connected to anything`); }
+    else if (starts && !['trigger', 'item', 'resource'].includes(n.kind) && at(n.id).some(l => l.from === n.id && isFlow(l)) && !at(n.id).some(l => l.to === n.id) && !R.missed.some(l => l.from === n.id)) warn(`nothing leads to "${n.name}"`);
+  }
   const g2 = [...g.nodes.map(n => n.a), ...g.links.map(l => l.a)].flatMap(a => [a.ct, a.wait, a.rework, a.p]).filter(guess).length;
   if (g2) out.push({ level: 'note', text: `${g2} number${g2 > 1 ? 's are' : ' is'} marked ? as an estimate; confirm with the people who do the work` });
   return out;

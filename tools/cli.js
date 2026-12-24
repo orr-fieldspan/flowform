@@ -7,7 +7,7 @@
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow) */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load } = require('./files.js'), { check } = require('./check.js'), { marks } = require('./diff.js');
+const { load, face } = require('./files.js'), { check } = require('./check.js'), { marks } = require('./diff.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
 const valued = ['notes', 'with', 'theme'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
@@ -17,8 +17,7 @@ const theme = value('theme') || 'light'; if (!['light', 'dark', 'auto'].includes
 const LOOK = { theme, portrait: flag('portrait'), motion: !flag('still') };
 const one = (m, opt = {}) => ff.render(m.g, { order: m.R.order, children: m.children, ribbons: [{ R: m.R }], security: flag('security'), ...LOOK, ...opt });
 // A file has to look right in programs that know neither CSS variables nor the typeface, so both go inside.
-const face = () => (flag('no-font') ? '' : `@font-face{font-family:"Hanken Grotesk";font-weight:400 800;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'font/hanken-grotesk-latin.woff2'), 'base64')}) format("woff2")}`);
-const file = svg => ff.flat(svg, theme).replace('<style>', '<style>' + face());
+const file = svg => ff.flat(svg, theme).replace('<style>', '<style>' + (flag('no-font') ? '' : face()));
 // What a change did, in one picture. It does not move: a reviewer compares, and nothing should catch the eye except the change.
 function compare(A, B, opt = {}) {
   const d = ff.diff(A.g, B.g), base = { children: { ...A.children, ...B.children }, status: d.status, security: true, ...LOOK, ...opt, motion: false }, L = ff.layout(d.union, base);

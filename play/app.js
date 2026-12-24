@@ -1,0 +1,287 @@
+// The live editor: one map, the version before it, and everything a person can do to them. This file holds what is on the
+// table and passes it round; the parts (panels, form, run, tour, maps, talk) each get `app`.
+(() => {
+const data = JSON.parse($('#data').textContent), N = FF('nest'), T = FF('text'), P = FF('parse'), Time = FF('time'), Story = FF('story'), R = FF('flowform'), { check } = FF('check'), { linkKey } = P, STOP = { before: 0, changes: .5, after: 1 };
+
+// ---- what is on the table ----
+// a version is { files: { name: text }, main }. `before` is the map to compare with; without one, the map as it was opened.
+// `pending` is a suggestion the person has not decided on yet.
+const S = { id: null, own: false, title: '', before: null, start: null, after: null, pending: null, said: null, view: 'after', opened: new Set(), at: '', tab: 'changes', sheet: 'low', sel: null, edit: false, beat: null, file: null, doc: 0, legend: null };
+let M = null, past = [], future = [], lastKey = '', lastAt = 0;
+const now = () => S.pending || S.after, was = () => (S.pending ? S.after : S.before || S.start), safe = (f, or) => { try { return f(); } catch (e) { console.warn('flowform:', e.message); return or; } };
+const load = m => { const errors = []; return { lv: N.load(f => has(m.files, f), m.main, { errors }), errors }; };
+function model() {
+  const a = load(was()), b = load(now()), D = N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '' }, seen = {}; let beats = null;
+  M = { A: a.lv, B: b.lv, D, errors: { before: a.errors, after: b.errors }, seen, h: { A: safe(() => Story.headline(a.lv), none), B: none }, get beats() { return (beats ??= pair() ? safe(() => Story.change(D), []) : []); } };
+  M.h.B = safe(() => Story.headline(b.lv, pair() ? a.lv : null), none);
+}
+// is there an earlier version worth showing? An empty map is no version.
+const pair = () => !!(M && M.A.g.nodes.length && M.B.g.nodes.length && (S.before || S.pending || M.D.changes.length));
+// one picture with both versions in it, or a single one
+const linked = () => pair() && M.D.changes.length > 0 && (S.view === 'changes' || !!(S.pending || S.before));
+const old = () => S.view === 'before' && pair(), side = () => (old() ? M.A : M.B), cur = () => (old() ? was() : now());
+// the map as it was opened, and the map a suggestion is compared with, are there to be compared, not changed
+const locked = () => old() && (!S.before || !!S.pending), refuse = () => toast(S.pending ? 'Keep or discard the suggestion first' : 'This is the map as you opened it. Go to Now to change it');
+const words = () => { const a = M.A.g.state, b = M.B.g.state; return S.pending ? ['Now', 'Changes', 'Suggested'] : S.before ? [a === 'as-is' || !a ? 'Today' : 'Before', 'Changes', b === 'proposed' || !b ? 'Proposed' : 'After'] : ['As opened', 'Changes', 'Now']; };
+// what cannot be read and what to look at, for the version on screen
+function look(v = old() ? 'before' : 'after') {
+  if (M.seen[v]) return M.seen[v]; const lv = v === 'before' ? M.A : M.B, files = (v === 'before' ? was() : now()).files, by = {}; for (const e of M.errors[v]) (by[e.file] ??= []).push(e);
+  const errors = Object.entries(by).flatMap(([f, list]) => T.faults(has(files, f) || '', list, (fileLevel(lv, f) || lv).g).map(e => ({ ...e, file: f })));
+  return (M.seen[v] = { errors, notes: lv.g.nodes.length ? levels(lv).flatMap(l => safe(() => check(l).filter(x => x.level !== 'note').map(x => ({ ...x, file: l.file, inner: l !== lv && (l.g.title || l.file) })), [])) : [] });
+}
+const fileLevel = (lv, f) => (lv.file === f ? lv : Object.values(lv.inside).map(m => fileLevel(m, f)).find(Boolean));
+const levels = (lv, seen = new Set()) => (seen.has(lv.file) ? [] : (seen.add(lv.file), [lv, ...Object.values(lv.inside).flatMap(m => levels(m, seen))]));
+
+// ---- finding things: a picture's node "manager/supplier" is node supplier in the map inside manager ----
+const last = path => path.split('/').pop(), inner = (lv, path) => path.split('/').slice(0, -1).reduce((l, id) => l && l.inside[id], lv);
+function locate(path, lv0 = side()) { const lv = inner(lv0, path), n = lv && lv.g.nodes.find(n => n.id === last(path)); return n ? { lv, n, file: lv.file, line: n.line, path, pre: path.slice(0, path.length - last(path).length) } : null; }
+const moved = lv => N.open(linked() ? M.D : lv || side(), S.opened, { borrowed: true }).moved;
+// a line in the picture may end inside an opened map; `moved` knows where it came from
+function locateLink(key, lv0 = side()) {
+  const to = moved(), src = Object.keys(to).find(k => to[k] === key) || key, pre = src.split('|')[0].replace(/[^/]*$/, ''), lv = inner(lv0, pre + 'x'), bare = src.split('|').map((x, i) => (i === 1 ? x : last(x))).join('|'), l = lv && lv.g.links.find(l => linkKey(l) === bare);
+  return l ? { lv, l, file: lv.file, line: l.line, key, pre } : null;
+}
+const pictureKey = (pre, l) => { const k = `${pre}${l.from}|${l.type}|${pre}${l.to}`; return moved()[k] || k; };
+// the way to a file in the picture: '' for the main map, null when its step is closed
+const prefix = f => { const walk = (lv, pre) => { for (const [id, m] of Object.entries(lv.inside)) { if (m.file === f) return S.opened.has(pre + id) ? pre + id + '/' : null; const r = walk(m, pre + id + '/'); if (r) return r; } return null; }; return side().file === f ? '' : walk(side(), ''); };
+
+// ---- drawing: in a worker, so the map can be moved while the next picture is made ----
+let peek = null; // where the map stood before a step was picked
+const stage = createStage($('#stage'), { tap, drag: () => { peek = null; }, mix: mixed, hover, camera: () => run && run.place(), moved: () => looked(), resize: () => { if (M && portrait() !== turned) { stage.still = true; draw({ fit: 'fit' }); } } });
+const portrait = () => { const r = $('#stage'); return r.clientWidth / Math.max(1, r.clientHeight - (wide() ? 0 : 230)) < .95; };
+let turned = false, ticket = 0, busy = false, queued = null;
+const painter = (() => {
+  let w = null, broken = false; const open = new Map(), mem = {};
+  const settle = r => { const o = open.get(r.id); if (!o) return; open.delete(r.id); clearTimeout(o.timer); r.error ? o.no(new Error(r.error)) : o.ok(r); };
+  const here = q => { let r; try { r = pictures(FF, q, mem); } catch (e) { r = { error: String((e && e.message) || e) }; } settle({ id: q.id, ...r }); };
+  const giveUp = () => { broken = true; if (w) w.terminate(); w = null; for (const o of [...open.values()]) here(o.q); };
+  const boot = () => {
+    if (broken || !window.Worker) return;
+    try {
+      w = new Worker(URL.createObjectURL(new Blob([$('#engine').textContent, '\n', pictures.toString(), `\nconst mem = {}; onmessage = ({ data: q }) => { let r; try { r = pictures(FF, q, mem); } catch (e) { r = { error: String((e && e.message) || e) }; } postMessage({ id: q.id, ...r }); };`], { type: 'text/javascript' })));
+      w.onmessage = e => settle(e.data); w.onerror = giveUp;
+    } catch { giveUp(); }
+  };
+  return q => new Promise((ok, no) => { if (!w) boot(); const timer = setTimeout(() => { if (!w) return; w.terminate(); w = null; open.delete(q.id); no(new Error('slow')); }, 9000); open.set(q.id, { ok, no, q, timer }); if (w) w.postMessage(q); else here(q); });
+})();
+let waiting = [];
+// resolves when the picture is on the screen
+function draw(o = {}) { queued = { ...queued, ...o }; const p = new Promise(ok => waiting.push(ok)); if (!busy && M) { busy = true; requestAnimationFrame(paint); } return p; }
+async function paint() {
+  const o = queued || {}, done = waiting; queued = null; waiting = []; const empty = !side().g.nodes.length; blank(); if (empty) stage.clear();
+  if (!empty) {
+    turned = portrait(); const two = linked(), q = { doc: S.doc, now: two || !old() ? now() : was(), was: two ? was() : null, opened: [...S.opened], portrait: turned, legendW: 340 }, t = two ? o.mix ?? STOP[S.view] : 1, front = !two ? 'after' : t < .25 ? 'before' : t > .75 ? 'after' : 'both';
+    try {
+      const got = await painter({ ...q, id: ++ticket, want: [front], first: front }); if (!got.w) throw new Error('nothing to draw');
+      if ($('#top').hidden) { $('#top').hidden = false; inset(); } S.legend = got.legend; stage.show(got, { ...o, mix: t }); if (!two) mixed(STOP[S.view]);
+      if (two && !queued) { const more = await painter({ ...q, id: ++ticket, want: ['before', 'both', 'after'].filter(n => n !== front), first: front }); if (!queued) stage.extend(more); }
+    } catch (e) { if (e.message === 'slow') toast('This map is too big to redraw while you type'); else console.warn('flowform:', e.message); }
+  }
+  busy = false; steps(); looked(); done.forEach(f => f()); if (queued) { busy = true; requestAnimationFrame(paint); }
+}
+// everything that shows the map follows from here
+function refresh(o = {}) {
+  model(); if (o.follow) o = { ...o, show: panels.typedAt() || undefined }; const can = new Set(N.openable(M.D)); for (const p of [...S.opened]) if (!can.has(p)) S.opened.delete(p);
+  if (!pair()) S.view = 'after'; talk.ideas(); head(); panel(); save(); return draw(o);
+}
+
+// ---- changing the map ----
+const snap = () => ({ before: S.before, start: S.start, after: S.after, pending: S.pending, said: S.said, view: S.view });
+function commit(next, { key = '', ...o } = {}) {
+  if (locked()) { refuse(); panel(); return; } mine(); if (tour.on) tour.stop();
+  const t = performance.now(); if (!(key && key === lastKey && t - lastAt < 1500)) { past.push(snap()); if (past.length > 200) past.shift(); } lastKey = key; lastAt = t; future = [];
+  if (!S.before && !S.pending && M.errors.before.length) S.start = next; // mending a pasted map is no change to the process
+  if (old()) S.before = next; else if (S.pending) S.pending = next; else S.after = next;
+  S.beat = null; refresh(o);
+}
+const edit = (fn, o) => { const m = cur(), files = { ...m.files }; fn(files); const F = Object.keys(files); if (F.length !== Object.keys(m.files).length || F.some(f => files[f] !== m.files[f])) commit({ files, main: m.main }, o); };
+const lines = (file, fn, o) => edit(files => { const L = (files[file] || '').split('\n'); fn(L); files[file] = L.join('\n'); }, o);
+function undo(again) {
+  cut(); if (S.pending && again !== true && !(past.length && past[past.length - 1].pending)) { talk.show(''); decide(false); return toast('Suggestion discarded'); }
+  const [from, to] = again === true ? [future, past] : [past, future]; if (!from.length) return; to.push(snap()); Object.assign(S, from.pop()); lastKey = ''; S.sel = null; S.beat = null; if (S.pending) talk.offer(); else talk.show(''); refresh();
+}
+// an example that is changed becomes the person's own map
+function mine() { if (S.own && S.id) return; S.own = true; S.id = 'm' + Date.now().toString(36); }
+function suggest(next, said) { S.back = S.view; S.cam = { ...stage.cam }; S.pending = next; S.said = said; S.sel = null; S.beat = null; S.file = null; S.view = 'after'; model(); }
+// one Undo after "Keep it" leads back to the map before the suggestion, not into the middle of it
+function decide(yes) {
+  cut(); const n = S.pending; if (!n) return; past = past.filter(x => !x.pending); S.pending = null; S.said = null; lastKey = '';
+  if (yes) { mine(); past.push({ ...snap(), view: S.back || 'after' }); future = []; if (!S.before && !P.parse(has(S.start.files, S.start.main) || '', []).nodes.length && M.A.g.nodes.length) S.start = S.after; S.after = n; S.view = 'after'; } else S.view = S.back || 'after';
+  S.file = null; S.beat = null; refresh(); if (!yes && S.cam) stage.glide(S.cam);
+}
+function rebase() { past.push(snap()); future = []; mine(); S.start = S.after; S.before = null; S.view = 'after'; S.beat = null; refresh(); toast('Changes count from here on', 'Undo', undo); }
+const rename = t => { const m = now(), v = t.trim(); if (v === (M.B.g.title || '') || S.pending) return; if (old()) S.view = 'after'; edit(files => { files[m.main] = T.setHeader(files[m.main] || '', 'title', v); }, { key: 'title' }); };
+
+// ---- the top: name, versions, how long one run takes ----
+function head() {
+  const t = M.B.g.title || S.title || 'New map'; $('#title').textContent = t; $('#menu-open').setAttribute('aria-label', `${t}. Maps and examples`); $('#undo').disabled = !past.length && !S.pending; $('#redo').disabled = !future.length;
+  const on = pair(), n = on ? M.beats.length : 0; $('#seg').hidden = !on;
+  if (on) words().forEach((w, i) => { const b = $$('#seg button')[i], html = esc(w) + (i === 1 && n ? `<b>${n}</b>` : ''); if (b.innerHTML !== html) b.innerHTML = html; b.setAttribute('aria-pressed', ['before', 'changes', 'after'][i] === S.view); });
+  const paths = N.openable(M.D); while (S.at && !S.opened.has(S.at)) S.at = S.at.split('/').slice(0, -1).join('/'); const spot = S.at && locate(S.at, M.D);
+  $('#levels').hidden = !paths.length; $('#level').textContent = spot ? spot.n.name : 'Whole map'; $('#up').hidden = !S.opened.size; $('#down').hidden = paths.every(p => S.opened.has(p));
+  $('#tools').hidden = !side().g.nodes.length; $('#explain').hidden = !side().g.links.length; headline(); inset();
+}
+// "13 min → 3 min" stands still; the version on screen decides which of the two is dark, and what the line below says
+let headKey = '', told = 0;
+function headline(t = S.pos ?? STOP[S.view]) {
+  const el = $('#sum'), { A, B } = M.h, on = pair(), v = !on ? 'after' : t < .25 ? 'before' : t > .75 ? 'after' : 'changes', two = on && A.now && B.now && A.now !== B.now, one = B.now || A.now, d = B.better || 0, unit = M.B.g.unit || 'run';
+  el.hidden = !one; if (!one) { headKey = ''; return; } const est = (on ? B.guessed : M.B.R.guessed) ? '<span class="est">est.</span>' : '', key = [two, A.now, B.now, est].join('|');
+  if (key !== headKey) { headKey = key; el.innerHTML = `<span class="big${(two ? A.now + B.now : one).length > 13 ? ' long' : ''}">${two ? `<span>${esc(A.now)}</span>${icon('arrow')}<span>${esc(B.now)}</span>` : `<span class="hot">${esc(one)}</span>`}${est}</span><span class="sub" dir="auto"></span>`; }
+  if (two) { const [a, b] = $$('.big>span:not(.est)', el); a.classList.toggle('hot', v !== 'after'); b.classList.toggle('hot', v !== 'before'); }
+  const sub = v === 'before' ? A.about : v === 'after' ? B.about : B.gain || (Math.abs(d) < .5 ? `Same time per ${iso(unit)}` : `${Story.time(Math.abs(d))} ${d > 0 ? 'faster' : 'slower'} per ${iso(unit)}`), line = $('.sub', el); if (line.textContent !== sub) line.textContent = sub;
+  const said = `${two ? `${words()[0]} ${A.now}, ${words()[2].toLowerCase()} ${B.now}` : one}, ${sub}`; el.setAttribute('aria-label', `${said}. Show the times`); clearTimeout(told); told = setTimeout(() => { if ($('#say').textContent !== said) $('#say').textContent = said; }, 1200);
+}
+function mixed(t) { if (!M) return; S.pos = linked() ? t : STOP[S.view]; $('#seg').style.setProperty('--t', S.pos); headline(S.pos); }
+$('#sum').onclick = () => { cut(true); if (tour.on) tour.stop(); if (run.on) run.stop(); show('time'); };
+
+// ---- which version is on screen ----
+async function setView(v, { ms = 620, film = false, tour: guided = false, redraw = false } = {}) {
+  if (!film) cut(); if (!guided) { tour.stop({ quiet: true }); S.beat = null; } if (run.on) run.stop(); if (!pair()) v = 'after';
+  const joined = linked() && stage.layers && Object.keys(stage.layers).length > 1; S.view = v; const kept = S.sel && (S.sel.node ? locate(S.sel.node) : locateLink(S.sel.link)); if (S.sel && !kept) S.sel = null;
+  head(); panel(); if (!guided) marks(); save(); steps();
+  if (joined && linked() && !redraw) { await stage.rollTo(STOP[v], ms); return; } S.pos = undefined; $('#seg').style.setProperty('--t', STOP[v]); await draw({ mix: STOP[v] });
+}
+// A film stops as soon as somebody picks something. `home` ends it on the later version, for whoever goes on to other things.
+let reel = 0, filming = false; const rolling = me => me === reel;
+function cut(home) { const was = filming; filming = false; reel++; if (was && home) setView('after', { ms: 300, film: true }); return reel; }
+async function film() {
+  const me = cut(), nap = ms => new Promise(ok => setTimeout(ok, ms)), go = async (v, ms) => { if (rolling(me) && linked()) await setView(v, { ms, film: true }); }; filming = true;
+  await nap(1300); await go('changes', 1200); await nap(500); await go('after', 1000); if (rolling(me)) filming = false;
+}
+{ // the version switch is also a slider: drag it to fade from before to after
+  const seg = $('#seg'); let hold = null, dragged = false; const at = e => { const r = seg.getBoundingClientRect(), w = r.width / 3; return Math.max(0, Math.min(1, (e.clientX - r.left - w / 2) / (2 * w))); };
+  seg.addEventListener('pointerdown', e => { cut(); hold = { x: e.clientX, id: e.pointerId, live: false }; dragged = false; });
+  seg.addEventListener('pointermove', e => { if (!hold || hold.id !== e.pointerId) return; if (!hold.live && Math.abs(e.clientX - hold.x) > 6 && linked() && stage.layers && Object.keys(stage.layers).length > 1) { hold.live = true; seg.setPointerCapture(e.pointerId); } if (hold.live) stage.mix(at(e)); });
+  const end = e => { if (!hold) return; const live = hold.live; hold = null; if (!live) return; dragged = true; setTimeout(() => { dragged = false; }, 60); const t = at(e); setView(t < .25 ? 'before' : t > .75 ? 'after' : 'changes', { ms: 260 }); };
+  seg.addEventListener('pointerup', end); seg.addEventListener('pointercancel', end); seg.addEventListener('click', e => { const v = pressed(e, 'v'); if (v && !dragged) setView(v); });
+}
+
+// ---- up and down a level ----
+function toggle(path, want) {
+  const on = S.opened.has(path); if (want === on) return; cut();
+  if (on) { for (const p of [...S.opened]) if (p === path || p.startsWith(path + '/')) S.opened.delete(p); S.at = path.split('/').slice(0, -1).join('/'); } else { S.opened.add(path); S.at = path; }
+  if (S.sel && !wide()) select(null, { quiet: true }); S.beat = null; head(); marks(); if (S.sel) panel(); if (!wide() && S.sheet !== 'low') sheet('low'); draw({ anchor: path, show: [path], force: !on, near: on ? .5 : .62, far: 1 }); save();
+}
+$('#down').onclick = () => { cut(); const all = N.openable(M.D).filter(p => !S.opened.has(p)), low = Math.min(...all.map(p => p.split('/').length)); all.filter(p => p.split('/').length === low).forEach(p => S.opened.add(p)); S.at = ''; marks(); head(); stage.still = true; draw(); save(); };
+$('#up').onclick = () => { if (S.at) return toggle(S.at, false); cut(); const deep = Math.max(...[...S.opened].map(p => p.split('/').length)); for (const p of [...S.opened]) if (p.split('/').length === deep) S.opened.delete(p); marks(); head(); stage.still = true; draw(); save(); };
+$('#level').onclick = () => { cut(); if (S.at) stage.reveal([S.at], { force: true, near: .62, far: 1 }); else stage.fit(); };
+
+// ---- picking a step or a line ----
+function tap(hit) {
+  if (run.on) return; if (hit && hit.type !== 'none') cut(); if (tour.on) { if (hit && (hit.type === 'open' || hit.type === 'close')) { tour.stop({ quiet: true }); toggle(hit.id, hit.type === 'open'); } return; }
+  if (!hit || hit.type === 'none') { if (S.at || S.beat) { S.at = ''; S.beat = null; head(); marks(); } if (S.sel) select(null); else if (!wide() && S.sheet !== 'low') sheet('low'); return; }
+  if (hit.type === 'open' || hit.type === 'close') return toggle(hit.id, hit.type === 'open');
+  if (hit.type === 'frame') { if (S.sel) select(null); if (S.at !== hit.id) { S.at = hit.id; head(); marks(); } return; }
+  select(hit.type === 'node' ? { node: hit.id } : { link: hit.key });
+}
+let hoverAt = 0; function hover(e) { const t = performance.now(); if (t - hoverAt < 60) return; hoverAt = t; const h = stage.under(e.clientX, e.clientY, false); $('#stage').classList.toggle('point', !!h && !['none', 'frame'].includes(h.type)); }
+const aside = () => { if (!S.sel) peek = { cam: { ...stage.cam }, still: stage.still, scene: stage.scene }; };
+function select(sel, { quiet, edit = false } = {}) {
+  const item = $('#p-item'), had = !!S.sel; if (sel) aside(); S.sel = sel; S.edit = !!edit; S.beat = null; if (sel) { const id = sel.node || sel.link; if (S.at && !id.startsWith(S.at)) S.at = ''; } marks();
+  if (!sel) { if (!had) return; item.hidden = true; item.classList.remove('show'); item.dataset.for = ''; if (!wide() && S.by === 'sel') sheet('low'); S.by = ''; panel(); head(); if (peek && !quiet) { if (peek.still) stage.fit(420, true); else if (peek.scene === stage.scene) stage.glide(peek.cam, 420); else if (S.at) stage.reveal([S.at], { force: true, near: .62, far: 1 }); } peek = null; return; }
+  if (!wide() && S.sheet === 'low') { S.by = 'sel'; sheet('half'); } head(); panel(); item.scrollTop = 0;
+  if (!quiet) stage.reveal(sel.node ? [sel.node] : sel.link.split('|').filter((_, i) => i !== 1)); if (edit) form.begin(edit === true ? null : edit);
+}
+function marks() { const s = S.sel; if (S.lit && S.beat) return stage.mark(S.lit); stage.mark({ ...(s && (s.link ? { links: [s.link] } : { nodes: [s.node] })), within: S.at || undefined }); }
+// lights up one change, opens the map it is in, and brings it to the middle
+async function spotlight(b, { tour: guided = false } = {}) {
+  cut(); S.sel = null; S.beat = b.id; const up = b.id.split('/').slice(0, -1).map((_, i, p) => p.slice(0, i + 1).join('/')), need = up.filter(p => !S.opened.has(p) && N.openable(M.D).includes(p)), turn = S.view !== 'changes'; need.forEach(p => S.opened.add(p)); S.at = up[up.length - 1] || ''; S.view = 'changes';
+  const to = moved(M.D); S.lit = { nodes: [b.id], near: b.nodes, links: b.links.map(k => to[k] || k), dim: true }; head(); panel(); const go = () => { if (S.beat !== b.id) return; stage.mark(S.lit); return stage.reveal(stage.gather([b.id, ...b.nodes.filter(id => id !== b.id)]), { force: true, near: .7, far: 1, ms: 700 }); };
+  if (need.length || !linked() || !stage.layers || !stage.layers.both) { await draw({ mix: .5, anchor: need[0] }); return go(); } if (turn || stage.mixed !== .5) stage.rollTo(.5, guided ? 900 : 500); return go();
+}
+const changed = () => { const to = moved(M.D); return [...new Set(M.D.changes.flatMap(c => { const k = c.at.slice(2); return c.at[0] === 'n' ? [k] : (to[k] || k).split('|').filter((_, i) => i !== 1); }))]; };
+
+// ---- the side: tabs, and on a phone a sheet that can be pulled up ----
+function panel() {
+  const item = !!S.sel; $$('.pane').forEach(p => p.classList.toggle('show', item ? p.id === 'p-item' : p.id === 'p-' + S.tab)); $('#p-item').hidden = !item; $$('#tabs button').forEach(b => { const on = !item && b.dataset.tab === S.tab; b.setAttribute('aria-selected', on); b.tabIndex = b.dataset.tab === S.tab ? 0 : -1; });
+  const { errors, notes } = look(), n = pair() ? M.beats.length : 0, bad = errors.length + notes.filter(x => x.level === 'error').length, soft = notes.length + errors.length - bad, [cb, kb] = [$('#t-changes b'), $('#t-check b')];
+  cb.hidden = !n; cb.textContent = n; kb.hidden = !(bad || soft); kb.textContent = bad || soft; kb.className = bad ? 'bad' : 'warn'; if (S.tab === 'text' || $('#text').value) panels.text(); if (item) return form.inspect(); if (S.tab !== 'text') panels[{ check: 'checks' }[S.tab] || S.tab]();
+}
+const show = tab => { cut(true); if (S.sel) { S.sel = null; S.by = ''; marks(); } S.tab = tab; if (!wide() && S.sheet === 'low') sheet(tab === 'text' ? 'tall' : 'half'); panel(); save(); };
+const sideEl = $('#side'), app0 = $('#app'); let dragged = false;
+$('#tabs').addEventListener('click', e => { const t = pressed(e, 'tab'); if (!t || dragged) return; if (!wide() && S.sheet !== 'low' && !S.sel && S.tab === t) return sheet('low'); show(t); });
+$('#tabs').addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const B = $$('#tabs button'), i = (B.indexOf(document.activeElement) + d + B.length) % B.length; B[i].focus(); show(B[i].dataset.tab); });
+const tallOf = e => (e.hidden || !e.offsetParent ? 0 : e.offsetHeight), low = () => { const a = $('#ask'); return $('#grab').offsetHeight + tallOf($('#tabs')) + tallOf($('#offer')) + (a.hidden ? 10 : tallOf(a)); };
+const heights = () => { const h = app0.clientHeight - 50; return { low: Math.min(h * .8, low()), half: Math.round(h * .5), tall: Math.round(h * .72), full: h - 6 }; };
+function sheet(to) {
+  const root = document.documentElement.style; S.sheet = to; app0.classList.toggle('raised', to !== 'low'); app0.classList.toggle('tall', to === 'tall' || to === 'full'); sideEl.classList.toggle('low', to === 'low'); if (wide()) { root.removeProperty('--sh'); sideEl.style.height = ''; return inset(); }
+  const H = heights(); root.setProperty('--sh', Math.min(H[to], Math.max(H.half, H.low)) + 'px'); root.setProperty('--tb', (to === 'full' ? 90 : H[to] + (to === 'low' ? 74 : 14)) + 'px'); sideEl.style.height = H[to] + 'px'; inset();
+}
+// how much of the map the things on top of it hide
+function inset() {
+  if (!M) return; const t = $('#top').hidden || (!wide() && ['tall', 'full'].includes(S.sheet)) ? 8 : Math.max(8, $('#top').offsetHeight - 18), card = $('#player'), race = card.hidden ? 0 : card.offsetHeight + 12;
+  stage.insets({ t, b: wide() ? (race || (tour.on ? 0 : 56)) + 14 : tour.on ? $('#tour').offsetHeight : race ? heights().low + race + 12 : Math.min(heights()[S.sheet], heights().tall) + (S.sheet === 'low' && !app0.classList.contains('deciding') && side().g.nodes.length ? 62 : 8) }); looked();
+}
+{
+  let d = null; const start = e => { if (wide()) return; d = { y: e.clientY, h: sideEl.offsetHeight, id: e.pointerId, t: performance.now(), v: 0, last: e.clientY }; dragged = false; };
+  const move = e => { if (!d || d.id !== e.pointerId) return; const dy = d.y - e.clientY; if (!dragged && Math.abs(dy) < 6) return; if (!dragged) { dragged = true; sideEl.classList.add('drag'); sideEl.classList.remove('low'); e.currentTarget.setPointerCapture(e.pointerId); } const H = heights(), t = performance.now(); d.v = (d.last - e.clientY) / Math.max(1, t - d.t); d.t = t; d.last = e.clientY; sideEl.style.height = Math.max(H.low, Math.min(H.full, d.h + dy)) + 'px'; };
+  const end = () => { if (!d) return; const v = d.v; d = null; if (!dragged) return; sideEl.classList.remove('drag'); const H = heights(), h = sideEl.offsetHeight + v * 180, to = Object.keys(H).reduce((a, b) => (Math.abs(H[b] - h) < Math.abs(H[a] - h) ? b : a)); if (to === 'low') { S.by = ''; if (S.sel) select(null); panels.ed.blur(); } sheet(to); setTimeout(() => { dragged = false; }, 30); };
+  for (const el of [$('#grab'), $('#tabs')]) { el.addEventListener('pointerdown', start); el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); }
+}
+// while a field has the keyboard up, only the field and what belongs to it stay
+sideEl.addEventListener('focusin', e => { const p = e.target.closest('.pane'); if (p && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'checkbox') { app0.classList.add('typing'); app0.classList.toggle('form', p.id === 'p-item'); if (!wide() && p.id === 'p-item' && S.sheet === 'half') sheet('tall'); } });
+sideEl.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!(a && a.closest && a.closest('.pane') && /^(INPUT|TEXTAREA)$/.test(a.tagName))) app0.classList.remove('typing', 'form'); }, 60));
+const looked = () => { const f = $('#fit'), on = !!stage.scene && !stage.allIn; if (f.hidden === on) f.hidden = !on; };
+
+// ---- keyboard and screen readers ----
+function steps() {
+  const sc = stage.scene, lv = side(), html = !sc ? '' : Object.keys(sc.box).map(id => [id, locate(id, lv)]).filter(x => x[1]).map(([id, w]) => { const b = pair() && M.beats.find(b => b.id === id), up = w.pre && locate(w.pre.slice(0, -1), lv); return `<li><button type="button" data-node="${esc(id)}">${esc([w.n.name, form.KIND[w.n.kind].toLowerCase(), b && form.WAS[b.mark], b && b.effect, up && `inside ${up.n.name}`, w.lv.inside[w.n.id] && !S.opened.has(id) && 'has a map inside'].filter(Boolean).join(', '))}</button></li>`; }).join('');
+  const el = $('#steps'); if (el.contains(document.activeElement)) { el.dataset.late = '1'; return; } if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+}
+$('#steps').addEventListener('focusin', e => { const id = e.target.dataset.node; if (id) { stage.mark({ nodes: [id] }); stage.reveal([id]); } });
+$('#steps').addEventListener('focusout', () => setTimeout(() => { if (!$('#steps').contains(document.activeElement)) { marks(); steps(); } }));
+$('#steps').addEventListener('click', e => { const id = pressed(e, 'node'); if (id) { select({ node: id }); const b = $('#p-item button.btn') || $('#p-item button'); if (b) b.focus({ preventScroll: true }); } });
+$('#surface').addEventListener('keydown', e => { const k = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key]; if (e.metaKey || e.ctrlKey) return; cut(); if (k) stage.pan(...k); else if (e.key === '+' || e.key === '=') stage.by(1.3); else if (e.key === '-') stage.by(1 / 1.3); else if (e.key === '0') stage.fit(); else if (e.key === 'Escape') { if (run.on) run.stop(); else select(null); } else return; e.preventDefault(); });
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key.toLowerCase() === 'z' || e.code === 'KeyZ') && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) { e.preventDefault(); undo(e.shiftKey); } });
+for (const [a, b] of [['#undo', '#redo'], ['#redo', '#undo']]) $(a).onclick = () => { cut(); undo(a === '#redo'); if ($(a).disabled && !$(b).disabled) $(b).focus({ preventScroll: true }); };
+$('#fit').onclick = () => { cut(); if (S.at) { S.at = ''; head(); marks(); } stage.fit(); };
+$('#add').onclick = () => form.palette(S.sel && S.sel.node && locate(S.sel.node) ? { after: locate(S.sel.node) } : {});
+$('#explain').onclick = () => { cut(true); tour.start(); };
+
+// ---- an empty map asks how the work gets done ----
+function blank() {
+  const el = $('#blank'), on = !!M && !side().g.nodes.length; el.hidden = !on; if (!on) { el.innerHTML = ''; return; } $('#top').hidden = !pair(); const can = talk.ask.on, key = String(can); if (el.dataset.key === key && el.innerHTML) return; el.dataset.key = key;
+  el.innerHTML = `<h2>How does the work get done?</h2><p>${can ? 'Tell Claude below, in your own words, who does what. Or start by hand.' : 'Name it, then add what starts the work, who does it and where it ends.'}</p><label class="f"><span>What is this process called?</span><input id="call" dir="auto" autocomplete="off" placeholder="Pay a supplier bill" value="${esc(M.B.g.title || '')}"></label><div class="btns" style="justify-content:center"><button type="button" class="btn main" data-b="seed">Give me a rough draft</button><button type="button" class="btn" data-b="first">${icon('plus')}First step</button></div>`;
+}
+$('#blank').addEventListener('change', e => { if (e.target.id === 'call') rename(e.target.value); });
+$('#blank').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'call') e.target.blur(); });
+$('#blank').addEventListener('click', e => {
+  const b = pressed(e, 'b'); if (b === 'first') return form.palette({}); if (b !== 'seed') return; const t = ($('#call') || {}).value;
+  edit(f => { f[now().main] = `title: ${(t || '').trim() || 'How we do it'}\nunit: case\n\ntrigger ask "Somebody asks"\nrole team "The team"\ngate ok "Can we do it?"\nend done "Done"  status: done\nend no "Turned down"  status: aside\n\nask starts team\nteam -> ok "looks at it"  ct: 10m?\nok -> done "yes"  p: 80%?\nok -> no "no"  p: 20%?\n`; }, { fit: 'fit' });
+});
+
+// ---- small things ----
+async function copy(t, say) { try { await navigator.clipboard.writeText(t); toast(say); } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); const ok = document.execCommand && document.execCommand('copy'); a.remove(); toast(ok ? say : 'Copying is blocked here'); } }
+let bye = 0; const hideToast = () => { const e = $('#toast'); if (e.contains(document.activeElement)) { bye = setTimeout(hideToast, 1500); return; } e.classList.remove('up'); bye = setTimeout(() => { e.innerHTML = ''; }, 300); };
+// `on` puts the message over an open dialog, which would cover it otherwise
+function toast(t, act, fn, on) { const e = $('#toast'); (on || document.body).append(e); e.innerHTML = `<span>${esc(t)}</span>${act ? ` <button type="button">${esc(act)}</button>` : ''}`; if (act) $('button', e).onclick = () => { clearTimeout(bye); e.classList.remove('up'); e.innerHTML = ''; fn(); }; void e.offsetWidth; e.classList.add('up'); clearTimeout(bye); bye = setTimeout(hideToast, act ? 6000 : 2800); }
+
+// ---- the parts ----
+const app = { S, data, stage, N, T, P, Time, Story, R, get M() { return M; }, now, was, cur, side, pair, linked, locked, refuse, words, look, levels, fileLevel, locate, locateLink, pictureKey, prefix, changed, refresh, draw, edit, lines, undo, suggest, decide, rebase, rename, setView, cut, rolling, toggle, select, aside, marks, spotlight, panel, show, sheet, inset, blank, copy, toast, open, asText: m => maps.asText(m) };
+const panels = app.panels = createPanels(app), form = app.form = createForm(app), run = app.run = createRun(app), tour = app.tour = createTour(app), maps = app.maps = createMaps(app), talk = createTalk(app); app.ask = talk.ask;
+
+// ---- opening a map, and keeping it ----
+const slim = m => m && { files: Object.fromEntries(Object.entries(m.files).map(([f, t]) => [f, T.squeeze(t)])), main: m.main };
+function open(d, { opened = [], view } = {}) {
+  if (!wide() && !d.at && !d.start) d = { ...d, before: slim(d.before), after: slim(d.after) }; if (run) run.stop(); if (tour) tour.stop({ quiet: true }); cut();
+  const old = S.own && S.after ? M.B.g.title || 'Your map' : '', two = !!d.before; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, pending: null, said: null, opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
+  past = []; future = []; lastKey = ''; talk.show(''); const roll = two && !view && !calm(); S.view = view || (roll ? 'before' : 'after'); S.tab = two ? 'changes' : 'time'; if (d.own && !d.id) { S.own = false; mine(); } if (!wide()) sheet('low');
+  stage.still = true; mixed(STOP[S.view]); const up = refresh({ fit: 'fit', mix: STOP[S.view] }); if (old && !d.start) toast(`${iso(old)} is under Your maps`); if (roll) up.then(film); return up;
+}
+const state = () => ({ v: 2, id: S.id, own: S.own, title: S.title, before: S.before, start: S.start, after: S.after, pending: S.pending, said: S.said, view: S.view, opened: [...S.opened], tab: S.tab }); let saving = 0;
+function save() { clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }
+function start(hot) {
+  let d = hot && hot.after ? hot : null; const hash = (location.hash.match(/^#flow=(.+)/) || [])[1];
+  if (hash) { try { maps.openText(decodeURIComponent(hash)); d = null; } catch { /* not a map */ } }
+  if (!S.after && !d) { const s = maps.kept(maps.OLD), ex = s && data.examples.find(e => e.id === s.id); if (s && s.after && s.after.files && (s.own || s.pending || !ex || JSON.stringify(slim(ex.after)) !== JSON.stringify(slim(s.after)))) d = s; }
+  if (!S.after && d) { open({ ...d, start: d.start || d.after, own: d.own }, { opened: d.opened || [], view: d.view === 'before' && !d.before ? 'after' : d.view || 'after' }); if (d.pending) { suggest(d.pending, d.said); S.view = pair() ? 'changes' : 'after'; talk.offer(); refresh(); } S.tab = d.tab || S.tab; panel(); if (!hot) toast('Your last map is back', 'Open the example', () => maps.example()); }
+  if (!S.after) { if (data.start) open(data.start); else maps.example(); }
+  sheet(S.sheet); talk.ask.start(); if (window.claude && window.claude.use) Promise.resolve().then(() => window.claude.use('downloads')).then(x => { maps.saver = x; }, () => {});
+  SIDE.addEventListener('change', () => sheet(wide() ? 'low' : S.sheet)); addEventListener('resize', () => sheet(S.sheet));
+  const vv = window.visualViewport; if (vv) vv.addEventListener('resize', () => { const up = innerHeight - vv.height > 90 && vv.scale < 1.05; app0.style.setProperty('--vh', up ? vv.height + 'px' : '100%'); sheet(S.sheet); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { panels.ed.paint(); inset(); });
+}
+const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(state);
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+window.flowform = app;
+})();

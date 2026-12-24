@@ -1,0 +1,56 @@
+// Puts the tools into a web page. engine() is one plain script that defines FF(name): FF('flowform').render(...), FF('nest').load(...).
+// page() is the live editor in play/ with everything inside one file.
+const fs = require('fs'), path = require('path'), { LIGHT, DARK, css } = require('./theme.js'), { face } = require('./files.js');
+const root = path.join(__dirname, '..'), text = f => fs.readFileSync(path.join(root, f), 'utf8');
+const inScript = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'), inJson = o => JSON.stringify(o).replace(/</g, '\\u003c');
+
+function engine(entries = ['flowform', 'nest', 'check', 'text', 'story']) {
+  const src = {}, visit = n => {
+    if (n in src) return;
+    src[n] = text(`tools/${n}.js`).replace(/^#!.*\n/, '');
+    for (const m of src[n].matchAll(/require\('([^']+)'\)/g)) {
+      if (!m[1].startsWith('./')) throw new Error(`flowform: tools/${n}.js needs "${m[1]}", which a browser does not have`);
+      visit(m[1].slice(2).replace(/\.js$/, ''));
+    }
+  };
+  entries.forEach(visit);
+  return `const FF = (() => { const C = {}, M = {\n${Object.entries(src).map(([n, s]) => `${JSON.stringify(n)}(module, exports, require) {\n${s}\n}`).join(',\n')}\n};\nconst need = n => { n = n.replace(/^\\.\\//, '').replace(/\\.js$/, ''); if (!C[n]) { C[n] = { exports: {} }; M[n](C[n], C[n].exports, need); } return C[n].exports; }; return need; })();\n`;
+}
+
+// a map with every map inside it, as { files: { name: text }, main }
+function gather(file) {
+  const { load } = require('./files.js'), dir = path.dirname(file), files = {};
+  const add = m => { files[path.relative(dir, m.file)] = fs.readFileSync(m.file, 'utf8'); Object.values(m.maps).forEach(add); };
+  add(load(file)); return { files, main: path.relative(dir, file) };
+}
+function example(id, dir, after, before, more) {
+  const N = require('./nest.js'), Story = require('./story.js'), e = { id, ...more, after: gather(path.join(root, 'examples', dir, after)), before: before ? gather(path.join(root, 'examples', dir, before)) : null };
+  const [a, b] = [e.after, e.before].map(m => m && N.load(f => m.files[f], m.main)), h = Story.headline(a, b); return { ...e, now: h.now, was: h.was };
+}
+function examples() {
+  const list = [
+    example('supplier-bills', 'supplier-bills', 'proposed.flow', 'today.flow', { title: 'Pay a supplier bill', industry: 'Bakery chain', summary: 'A bookkeeper types in 400 bills a month. An AI reader takes over the typing.' }),
+    example('dubbing', 'dubbing', 'head.flow', 'base.flow', { title: 'Dub an episode', industry: 'Media', summary: 'An AI dubbing line gets a dashboard, so the owner reviews only flagged lines.' }),
+    example('returns', '.', 'returns.flow', null, { title: 'Resolve a return', industry: 'Online shop', summary: 'A returns agent with a guard, a spending limit and a person to hand over to.' }),
+  ];
+  const lib = path.join(root, 'examples/library.json');
+  if (fs.existsSync(lib)) for (const e of [].concat(JSON.parse(fs.readFileSync(lib, 'utf8')).examples || JSON.parse(fs.readFileSync(lib, 'utf8')))) {
+    const f = e.files || {}; if (list.some(x => x.id === e.name)) continue;
+    list.push(example(e.name, e.name, f.proposed || f.today, f.proposed && f.today, { title: e.title, industry: e.industry, summary: e.summary }));
+  }
+  return list;
+}
+
+// the parts of the page, in the order they need each other
+const PARTS = ['kit', 'stage', 'editor', 'ask', 'talk', 'panels', 'form', 'run', 'tour', 'maps', 'app'];
+// the map keeps its own colours whatever the page around it does; a few of them are lent to the panels as --p-*
+const LENT = ['person', 'agent', 'model', 'store', 'outside', 'system', 'added', 'removed', 'changed', 'floor', 'floor2', 'floor3', 'glow'], lend = t => LENT.map(k => `--p-${k}:${t[k]}`).join(';');
+const style = () => `${face()}\n:root{${lend(LIGHT)}}\n.dark{${lend(DARK)}}\n${text('play/style.css')}\n${css('light', '.pic,.gl')}\n${css('dark', '.dark .pic,.dark .gl')}`;
+
+function page({ start } = {}) {
+  const spec = text('SPEC.md'), grammar = spec.slice(spec.indexOf('### 6.1'), spec.indexOf('\n## 7.')).trim(), agents = text('templates/pr-diff/AGENTS-flowform.md');
+  const data = { version: JSON.parse(text('package.json')).version, examples: examples(), start: start || null, grammar, rules: agents.slice(agents.indexOf('Time on a link')).split('\n')[0] };
+  const put = { STYLE: () => `<style>\n${style()}\n</style>`, DATA: () => `<script type="application/json" id="data">${inJson(data)}</script>`, ENGINE: () => `<script id="engine">\n${inScript(engine())}</script>`, APP: () => PARTS.map(n => `<script>\n${inScript(text(`play/${n}.js`))}</script>`).join('\n') };
+  return text('play/index.html').replace(/<!--(STYLE|DATA|ENGINE|APP)-->/g, (_, k) => put[k]());
+}
+module.exports = { engine, gather, examples, page };

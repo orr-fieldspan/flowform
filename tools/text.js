@@ -1,0 +1,253 @@
+// Working on .flow text itself, for editors and chats: colour it, suggest what comes next, change one value and leave the
+// rest of the line alone, say in plain words why a line cannot be read, and find the maps in a pasted chat answer.
+const { parse, KINDS, VERBS, HEADERS } = require('./parse.js');
+
+const WHAT = {
+  kind: { person: 'one person', role: 'a seat or a team', agent: 'AI that decides', model: 'an AI model', supervisor: 'AI that watches AI', system: 'software', store: 'a place data lives', knowledge: 'know-how, written or not', external: 'an outside party', item: 'the thing being worked on', resource: 'limited capacity', queue: 'work waiting in line', pool: 'a pile of cases', trigger: 'what starts the work', step: 'a piece of work somebody does', gate: 'a split: one way out', end: 'where a run ends', zone: 'a place where things run' },
+  verb: { '->': 'hands work on', hands: 'hands work on', starts: 'begins a run', runs: 'a conductor starts a step', calls: 'uses a tool', assigns: 'gives work to a person', asks: 'waits for an answer', escalates: 'leaves the normal way', reads: 'gets data from', writes: 'puts data into', back: 'sends back, done again', waits: 'nothing happens until', pays: 'money moves', checks: 'a supervisor watches' },
+  key: { ct: 'working time', wait: 'waiting time before it', p: 'share of runs', review: 'who checks it', limits: 'what it may not do alone', on: 'where it runs', as: 'whose login', by: 'who does it', via: 'who carries it', channel: 'how it travels', holders: 'how many people', status: 'how it ended', drill: 'a map inside', at: 'place: column,row', role: 'short description', icon: 'badge picture', initials: 'badge letters', tint: 'badge colour', rework: 'share sent back', mode: 'scripted, no AI', api: 'none: only by hand', orchestrator: 'the conductor', form: 'an outside system', kind: 'what sort of place', mark: 'milestone name' },
+  head: { title: 'name of the process', state: 'as-is or proposed', volume: 'how much work', unit: 'what one run is', source: 'where this comes from', baseline: 'the map to compare with' },
+};
+const KEYS = { node: ['role', 'limits', 'on', 'review', 'ct', 'wait', 'by', 'holders', 'status', 'drill', 'icon', 'initials', 'tint', 'api', 'mode', 'as', 'at', 'orchestrator', 'mark'], link: ['ct', 'wait', 'p', 'review', 'rework', 'channel', 'via'], zone: ['kind'] };
+const ONLY = { limits: ['agent', 'supervisor', 'model'], by: ['step'], holders: ['role'], status: ['end'], api: ['system', 'external'], mode: ['system', 'step', 'gate'], orchestrator: ['agent', 'person', 'role', 'system'] };
+const VALUES = { review: ['rule', 'model', 'human'], status: ['done', 'dropped', 'aside'], kind: ['local', 'cloud', 'vendor', 'customer'], api: ['none'], mode: ['deterministic'], orchestrator: ['true'], form: ['system'], state: ['as-is', 'proposed'], ct: ['5m?', '15m?', '1h?'], wait: ['1h?', '1d?', '3d?'], p: ['50%?', 'unknown'], rework: ['10%?'], icon: ['spark', 'star4', 'chat', 'doc', 'table', 'wave', 'flow', 'form', 'clock', 'check', 'cloud', 'laptop', 'user', 'key'] };
+
+// ---- one line in pieces, with their places ----
+const commentAt = raw => {
+  if (/^\s*#/.test(raw)) return raw.indexOf('#');
+  let q = false;
+  for (let i = 0; i < raw.length; i++) { if (raw[i] === '"') q = !q; else if (raw[i] === '#' && !q && /\s/.test(raw[i - 1] || '') && /^(\s|$)/.test(raw.slice(i + 1))) return i; }
+  return raw.length;
+};
+const LINK = new RegExp(`^(\\s*)(\\w+)(\\s+)(${Object.keys(VERBS).join('|')})(\\s+)(\\w+)(\\s*)("[^"]*")?`);
+function scan(raw) {
+  const end = commentAt(raw), body = raw.slice(0, end), out = { type: 'none', parts: [], attrs: [], end: body.trimEnd().length, comment: raw.slice(end) };
+  const put = (cls, ...ts) => { for (const t of ts) out.parts.push([cls, t]); };
+  let m, at = 0;
+  if (!body.trim()) return out;
+  if ((m = body.match(/^(\s*)(\w+)(:\s*)(.*)$/)) && HEADERS.includes(m[2])) { out.type = 'header'; out.key = m[2]; out.value = m[4].trim(); put('', m[1]); put('h', m[2] + m[3]); put('s', m[4]); return out; }
+  if ((m = body.match(/^(\s*)(\w+)(\s+)(\w+)(\s+)("[^"]*")/)) && (KINDS.includes(m[2]) || m[2] === 'zone')) {
+    Object.assign(out, { type: m[2] === 'zone' ? 'zone' : 'node', kind: m[2], id: m[4], name: m[6].slice(1, -1) });
+    put('', m[1]); put('k k-' + m[2], m[2]); put('', m[3]); put('i', m[4]); put('', m[5]); put('s', m[6]); at = m[0].length;
+  } else if ((m = body.match(LINK))) {
+    Object.assign(out, { type: 'link', from: m[2], verb: m[4], to: m[6], label: m[8] ? m[8].slice(1, -1) : '' });
+    put('', m[1]); put('i', m[2]); put('', m[3]); put('v', m[4]); put('', m[5]); put('i', m[6]); put('', m[7]); if (m[8]) put('s', m[8]); at = m[0].length;
+  } else {
+    const first = body.match(/^(\s*)(\S+)/); put('', first[1]); put(KINDS.includes(first[2]) || first[2] === 'zone' ? 'k k-' + first[2] : 'i', first[2]); put('', body.slice(first[0].length)); return out;
+  }
+  while (at < body.length) {
+    const s = body.slice(at), gap = s.match(/^\s*/)[0], k = s.slice(gap.length).match(/^([\w-]+):\s*/);
+    if (!k) { put('', s); break; }
+    const rest = s.slice(gap.length + k[0].length), v = rest.match(/^"([^"]*)"/) || rest.match(/^(.*?)(?=\s+[\w-]+:(?:\s|$)|\s*$)/);
+    out.attrs.push({ key: k[1], value: v[1].trim(), start: at + gap.length, end: at + gap.length + k[0].length + v[0].length });
+    put('', gap); put('a', k[0]); put(/\?\s*$/.test(v[1]) ? 'q' : 'x', v[0]);
+    at += gap.length + k[0].length + v[0].length;
+  }
+  return out;
+}
+
+// ---- change one thing on a line ----
+// a double quote between two Hebrew letters is part of the word; the language gets the letter that Hebrew has for it
+const gershayim = s => s.replace(/([\u05d0-\u05ea])"(?=[\u05d0-\u05ea])/g, '$1\u05f4');
+const tidy = v => gershayim(String(v)).replace(/\s*\n\s*/g, ' ').replace(/"/g, "'").trim();
+const quote = v => (/(^|\s)[\w-]+:(\s|$)|\s#(\s|$)/.test(v) ? `"${v}"` : v);
+function setAttr(raw, key, value) {
+  const s = scan(raw), was = s.attrs.find(a => a.key === key), v = quote(tidy(value ?? ''));
+  if (was) return v ? raw.slice(0, was.start) + `${key}: ${v}` + raw.slice(was.end) : raw.slice(0, was.start).trimEnd() + raw.slice(was.end);
+  return v ? raw.slice(0, s.end) + `  ${key}: ${v}` + (s.comment ? '  ' + s.comment : '') : raw;
+}
+const rebuild = (raw, change) => { const s = scan(raw), parts = s.parts.map(p => [...p]); change(parts, s); return parts.map(p => p[1]).join('') + s.comment; };
+const setName = (raw, name) => rebuild(raw, ps => { const p = ps.find(p => p[0] === 's'); if (p && tidy(name)) p[1] = `"${tidy(name)}"`; });
+const setKind = (raw, kind) => rebuild(raw, ps => { const p = ps.find(p => p[0].startsWith('k ')); if (p) p[1] = kind; });
+const setVerb = (raw, verb) => rebuild(raw, ps => { const p = ps.find(p => p[0] === 'v'); if (p) p[1] = verb; });
+const setLabel = (raw, label) => rebuild(raw, (ps, s) => {
+  const v = tidy(label), i = ps.findIndex(p => p[0] === 's');
+  if (i >= 0) { ps[i][1] = v ? `"${v}"` : ''; return; }
+  const k = ps.map(p => p[0]).lastIndexOf('i'); if (v && s.type === 'link') ps.splice(k + 1, 0, ['s', ` "${v}"`]);
+});
+const setEnd = (raw, side, id) => rebuild(raw, ps => { const at = ps.map((p, i) => (p[0] === 'i' ? i : -1)).filter(i => i >= 0); ps[at[side === 'from' ? 0 : at.length - 1]][1] = id; });
+// another id for one step, wherever the file names it
+const setId = (text, old, id) => text.split('\n').map(raw => {
+  const out = ['node', 'link'].includes(scan(raw).type) ? rebuild(raw, ps => { for (const p of ps) if (p[0] === 'i' && p[1] === old) p[1] = id; }) : raw;
+  return scan(out).attrs.reduce((r, a) => (['by', 'via'].includes(a.key) && a.value === old ? setAttr(r, a.key, id) : r), out);
+}).join('\n');
+// a header line such as title:, added at the top when the map has none
+function setHeader(text, key, value) {
+  const lines = text.split('\n'), i = lines.findIndex(l => scan(l).key === key), v = tidy(value || '');
+  if (i >= 0) { if (v) lines[i] = `${key}: ${v}`; else lines.splice(i, 1); } else if (v) lines.splice(Math.max(0, HEADERS.indexOf(key) && lines.findIndex(l => scan(l).key) + 1), 0, `${key}: ${v}`);
+  return lines.join('\n');
+}
+// columns lined up with spaces wrap badly on a phone: one space between words, two before each key
+const squeeze = text => text.split('\n').map(raw => {
+  if (/^\s*#/.test(raw)) return raw;
+  const lead = raw.match(/^\s*/)[0], bits = raw.slice(lead.length).split(/("[^"]*")/);
+  return lead + bits.map((x, i) => (i % 2 ? x : x.replace(/ {2,}/g, (m, at) => (/^[\w-]+:(\s|$)/.test(x.slice(at + m.length)) ? '  ' : ' ')))).join('');
+}).join('\n');
+// a short id nobody uses yet, taken from the name when it is written in Latin letters
+const SMALL = new Set('a an the this that these is are it its be was were do does did can could will has have we our us you your they their i my in on at by with from to for of and or if not no any all new what who how which when where there'.split(' '));
+function freshId(used, name = '') {
+  const words = name.toLowerCase().match(/[a-z][a-z0-9]*/g) || [], base = (words.find(w => !SMALL.has(w)) || words[0] || 'step').slice(0, 12);
+  let id = base, k = 2; while (used.has(id) || KINDS.includes(id) || VERBS[id] || id === 'zone' || HEADERS.includes(id)) id = base + k++;
+  return id;
+}
+
+// ---- what can come next ----
+// pos is the caret. Returns { from, to, items: [{ text, hint, select }] }: replace from..to with text, then select that much of it.
+function suggest(text, pos) {
+  const start = text.lastIndexOf('\n', pos - 1) + 1, line = text.slice(start, pos), none = { from: pos, to: pos, items: [] };
+  if (/(^\s*|\s)#(\s|$)/.test(line)) return none;
+  if ((line.match(/"/g) || []).length % 2) return { ...none, say: 'Type the words, then close the quote.' };
+  const word = line.match(/[^\s"]*$/)[0], head = line.slice(0, line.length - word.length), rest = text.slice(pos).split('\n')[0], from = pos - word.length;
+  const g = parse(text, []), ids = [...g.nodes].sort((a, b) => b.line - a.line), used = new Set([...g.nodes, ...g.zones].map(n => n.id)), t = head.trim().split(/\s+/).filter(Boolean);
+  const give = (list, tail = ' ') => ({ from, to: pos, items: list.filter(x => x.text !== word && (x.find || x.text).toLowerCase().startsWith(word.toLowerCase())).slice(0, 24).map(x => ({ text: x.text + (x.tail ?? (rest.startsWith(' ') ? '' : tail)), label: x.label || x.text.trim(), hint: x.hint, select: x.select })) });
+  const actor = n => ({ text: n.id, label: n.name, find: n.id, hint: n.id });
+  const last = text.slice(0, start).trimEnd().split('\n').pop() || '';
+  if (!t.length) {
+    const kinds = KINDS.filter(k => k !== 'pool' && k !== 'item' && k !== 'queue').map(k => { const id = freshId(used, k === 'agent' ? 'agent' : k), name = { agent: 'AI agent', trigger: 'What starts it', end: 'Done', gate: 'A question?', store: 'Where data lives', external: 'Outside party', step: 'What is done' }[k] || k[0].toUpperCase() + k.slice(1); return { text: `${k} ${id === k ? k[0] + (used.size + 1) : id} "${name}"`, label: k, find: k, hint: WHAT.kind[k], select: name, tail: '' }; });
+    const heads = HEADERS.filter(h => !g[h]).map(h => ({ text: h + ':', label: h + ':', hint: WHAT.head[h] }));
+    const linking = scan(last).type === 'link' || (scan(last).type === 'node' && g.nodes.length > 2);
+    return give([...(linking ? ids.map(actor) : []), ...(g.title ? [] : heads.slice(0, 1)), ...kinds, ...(linking ? [] : ids.map(actor)), { text: 'zone', hint: WHAT.kind.zone }, ...heads.slice(g.title ? 0 : 1)]);
+  }
+  const s = scan(head), key = head.match(/([\w-]+):\s*$/);
+  if (key) {
+    const k = key[1], own = s.type === 'none' ? '' : k;
+    if (own === 'on') return give(g.zones.map(z => ({ text: z.id, label: z.name })));
+    if (own === 'by' || own === 'via') return give(ids.map(actor));
+    return give((VALUES[k] || []).map(v => ({ text: v, hint: v.endsWith('?') ? 'a guess' : undefined })));
+  }
+  if (t.length === 1 && (KINDS.includes(t[0]) || t[0] === 'zone')) return { ...none, say: 'Now a short id, then a name in quotes.' };
+  if (t.length === 1 && !g.nodes.some(n => n.id === t[0])) return none;
+  if (t.length === 1) { const kind = g.nodes.find(n => n.id === t[0]).kind; return give(['->', ...(kind === 'trigger' ? ['starts'] : []), ...Object.keys(VERBS).filter(v => v !== '->' && v !== 'hands' && !(kind === 'trigger' && v === 'starts'))].map(v => ({ text: v, hint: WHAT.verb[v] }))); }
+  if (t.length === 2 && VERBS[t[1]]) { const linked = new Set(g.links.flatMap(l => [l.from, l.to])); return give(ids.filter(n => n.id !== t[0]).sort((a, b) => linked.has(a.id) - linked.has(b.id)).map(actor)); }
+  if (['node', 'link', 'zone'].includes(s.type)) {
+    const have = new Set(scan(head + word + rest).attrs.map(a => a.key)), gate = s.type === 'link' && g.nodes.some(n => n.id === s.from && n.kind === 'gate');
+    const keys = KEYS[s.type].filter(k => !have.has(k) && !(ONLY[k] && s.type === 'node' && !ONLY[k].includes(s.kind)) && !(k === 'p' && !gate) && !(k === 'rework' && s.verb !== 'back'));
+    if (gate) keys.sort((a, b) => (b === 'p') - (a === 'p'));
+    const label = s.type === 'link' && !/"/.test(head) && !word ? [{ text: '"what moves"', label: '"words"', hint: 'what is handed over', select: 'what moves' }] : [];
+    return give([...label, ...keys.map(k => ({ text: k + ':', hint: WHAT.key[k] }))]);
+  }
+  return none;
+}
+
+// ---- why a line cannot be read ----
+const near = (w, list) => {
+  // letters missing, added, wrong, or two of them swapped each count as one slip
+  const d = (a, b) => { const r = [[...Array(b.length + 1).keys()]]; for (let i = 1; i <= a.length; i++) { r[i] = [i]; for (let j = 1; j <= b.length; j++) { r[i][j] = Math.min(r[i - 1][j] + 1, r[i][j - 1] + 1, r[i - 1][j - 1] + (a[i - 1] !== b[j - 1])); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) r[i][j] = Math.min(r[i][j], r[i - 2][j - 2] + 1); } } return r[a.length][b.length]; };
+  const best = list.map(x => [d(w.toLowerCase(), x), x]).sort((a, b) => a[0] - b[0])[0];
+  return best && best[0] <= Math.max(1, Math.floor(w.length / 2.5)) ? best[1] : null;
+};
+const SAME = { bot: 'agent', ai: 'agent', robot: 'agent', llm: 'model', human: 'person', people: 'role', team: 'role', user: 'person', software: 'system', app: 'system', tool: 'system', database: 'store', db: 'store', data: 'store', file: 'store', decision: 'gate', split: 'gate', if: 'gate', start: 'trigger', event: 'trigger', finish: 'end', done: 'end', task: 'step', action: 'step', customer: 'external', client: 'external', vendor: 'external', supplier: 'external', actor: 'person', document: 'item' };
+const SAMEVERB = { '-->': '->', '=>': '->', '→': '->', to: '->', sends: '->', gives: '->', passes: '->', then: '->', triggers: 'starts', begins: 'starts', uses: 'calls', queries: 'reads', saves: 'writes', updates: 'writes', stores: 'writes', returns: 'back', rejects: 'back', reviews: 'checks', approves: 'checks', delegates: 'assigns' };
+// Returns { text, fix }: what is wrong in words, and when it is clear the line as it should be (or { add } a line to add)
+function explain(raw, why, g = { nodes: [], zones: [] }) {
+  const line = raw.trim(), body = raw.slice(0, commentAt(raw)).trim(), t = body.split(/\s+/), ids = g.nodes.map(n => n.id), put = (a, b) => raw.replace(a, b);
+  let m;
+  if ((body.match(/"/g) || []).length % 2) return { text: 'A quote is opened but not closed.', fix: raw.trimEnd() + '"' };
+  if ((m = why.match(/unknown actor "(\w+)"/))) {
+    const n = near(m[1], ids);
+    if (n) return { text: `Nobody is called ${m[1]}. Did you mean ${n}?`, fix: put(new RegExp(`\\b${m[1]}\\b`), n) };
+    // what it most likely is, going by the line that names it
+    const s = scan(raw), split = g.nodes.some(x => x.id === s.from && x.kind === 'gate'), kind = m[1] === s.from ? (s.verb === 'starts' ? 'trigger' : 'role') : { reads: 'store', writes: 'store', calls: 'system', runs: 'agent', asks: 'person', assigns: 'person', escalates: 'person', pays: 'external' }[s.verb] || (split ? 'end' : 'role');
+    return { text: `Nobody is called ${m[1]} yet.`, add: `${kind} ${m[1]} "${m[1][0].toUpperCase() + m[1].slice(1)}"` };
+  }
+  if ((m = why.match(/"(\w+)" is declared twice/))) return { text: `There are two lines for ${m[1]}. Give one of them another id.` };
+  if ((m = why.match(/"([\w-]+):" has no value/))) return { text: `${m[1]}: needs a value after it${VALUES[m[1]] ? ', such as ' + VALUES[m[1]][0] : ''}.` };
+  if (/is not a place/.test(why)) return { text: 'at: needs a column and a row, such as at: 2,0' };
+  if (/drill loop/.test(why)) return { text: 'This map opens itself. Point drill: at another file.' };
+  if (/^cannot read "/.test(why)) return { text: `After the names, write pairs such as ct: 5m. This part has no key: ${why.match(/^cannot read "(.*?)" in/)?.[1] || line}` };
+  if ((m = body.match(/^(\w+):/))) { const h = near(m[1], HEADERS); return h && m[1] !== h ? { text: `${m[1]}: is not a heading. Did you mean ${h}:?`, fix: put(m[1], h) } : { text: `${m[1]}: ${HEADERS.includes(m[1]) ? 'needs a value after it.' : 'is not a heading. Headings are ' + HEADERS.join(', ') + '.'}` }; }
+  const verb = Object.keys(VERBS).includes(t[1]) ? t[1] : null;
+  if (verb && t.length < 3) return { text: `Say who comes next: ${t[0]} ${verb} someone.` };
+  if (verb) return { text: `After ${t[0]} ${verb} comes one id, then "words" in quotes.` };
+  if (KINDS.includes(t[0]) || t[0] === 'zone') {
+    if (t.length < 2) return { text: `${t[0]} needs a short id and a name in quotes.`, fix: put(t[0], `${t[0]} ${freshId(new Set(ids), t[0])} "${t[0][0].toUpperCase() + t[0].slice(1)}"`) };
+    if (!/"/.test(body)) { const cut = t.slice(2).findIndex(w => /^[\w-]+:$/.test(w)), words = cut < 0 ? t.slice(2) : t.slice(2, 2 + cut), tail = cut < 0 ? [] : t.slice(2 + cut); return /^\w+$/.test(t[1]) ? { text: 'Put the name in quotes.', fix: [t[0], t[1], `"${words.join(' ') || t[1]}"`, ...tail].join(' ') } : { text: 'Write a short id, then the name in quotes.' }; }
+    if ((m = body.match(/^(\w+)\s+"([^"]+)"(.*)$/))) return { text: 'A short id is missing before the name.', fix: `${m[1]} ${freshId(new Set(ids), m[2])} "${m[2]}"${m[3]}` };
+    return { text: `Write: ${t[0]} id "Name"` };
+  }
+  if (t.length > 1 && !/^"/.test(t[1]) && (ids.includes(t[0]) || SAMEVERB[t[1]] || ids.includes(t[2]))) { const v = SAMEVERB[t[1].toLowerCase()] || near(t[1], Object.keys(VERBS).filter(v => v !== '->')); return v ? { text: `${t[1]} is not a verb here. Did you mean ${v}?`, fix: put(t[1], v) } : { text: `${t[1]} is not a verb. Verbs are ${Object.keys(VERBS).filter(v => v !== 'hands').join(', ')}.` }; }
+  const k = SAME[t[0].toLowerCase()] || near(t[0], KINDS);
+  if (k && t.length > 1) return { text: `${t[0]} is not a kind of thing. Did you mean ${k}?`, fix: put(t[0], k) };
+  return { text: 'This line is not part of the language. Start it with # to keep it as a note.', fix: '# ' + line };
+}
+
+// Every line of a file that cannot be read, in words: [{ line, text, say }]. A name nobody knows because its own line cannot be
+// read is no second problem, and a name that is missing ten times is one problem: those lines are counted on the first.
+function faults(text, errors, g) {
+  const L = text.split('\n'), broken = {}, asked = {}, out = [];
+  for (const e of errors) { const t = (L[e.line - 1] || '').trim().split(/\s+/); if (!/unknown actor/.test(e.text) && /^\w+$/.test(t[1] || '')) broken[t[1]] ??= e; }
+  for (const e of errors) {
+    const id = (e.text.match(/unknown actor "(\w+)"/) || [])[1], first = id && ((Object.hasOwn(broken, id) && broken[id]) || (Object.hasOwn(asked, id) && asked[id]));
+    if (first) { first.held = (first.held || 0) + 1; continue; }
+    if (id) asked[id] = e; out.push(e);
+  }
+  return out.map(({ held, ...e }) => { const say = explain(L[e.line - 1] || '', e.text, g); return { ...e, say: held ? { ...say, text: `${say.text} ${held > 1 ? `${held} more lines wait` : 'One more line waits'} for it.` } : say }; });
+}
+
+// ---- what people type for a time or a share, the way the language writes it; null when it is neither ----
+const UNITS = [['w', /^(w|wks?|weeks?|שבוע|שבועות)$/], ['d', /^(d|days?|יום|ימים)$/], ['h', /^(h|hrs?|hours?|שעה|שעות)$/], ['m', /^(m|mins?|minutes?|דק|דקה|דקות)$/], ['s', /^(s|secs?|seconds?|שניה|שנייה|שניות)$/]];
+function duration(v) {
+  let s = String(v).toLowerCase().replace(/[?'\u05f3]/g, '').replace(/(\d),(\d)/g, '$1.$2').replace(/(\d)\s*½/g, '$1.5').replace(/½/g, '0.5').replace(/\b(\d+)\s*\/\s*(\d+)/g, (_, a, b) => +(a / b).toFixed(3))
+    .replace(/\bhalf an?\b|\bhalf\b|חצי/g, '0.5').replace(/\b(an?|one)\s+(?=[a-z])/g, '1 ').replace(/\band\b|,/g, ' ').trim();
+  if (!s) return '';
+  const out = []; let last = '';
+  for (let m; s; s = s.slice(m[0].length)) {
+    m = s.match(/^(\d+(?:\.\d+)?)\s*([a-z\u05d0-\u05ea]*)\.?\s*/); if (!m) return null;
+    const u = m[2] ? (UNITS.find(([, r]) => r.test(m[2])) || [])[0] : last === 'h' ? 'm' : last ? null : 'm'; if (!u) return null;
+    let n = +m[1], w = u; if (w === 'w') { n *= 7; w = 'd'; } if (w === 'd' && n % 1) { n *= 24; w = 'h'; } if (w === 'h' && n < 1) { n *= 60; w = 'm'; }
+    if (n) out.push(+n.toFixed(2) + w); last = u;
+  }
+  return out.join(' ');
+}
+function portion(v) {
+  const s = String(v).toLowerCase().replace(/\?/g, '').replace(',', '.').trim(), m = s.match(/^~?(\d+(?:\.\d+)?)\s*(%?)$/), k = s.match(/^(\d+)\s*(?:in|of|out of|\/)\s*(\d+)$/);
+  if (!s) return ''; if (/^(unknown|not known|\?)$/.test(s)) return 'unknown'; if (k && +k[2]) return +(k[1] / k[2] * 100).toFixed(1) + '%';
+  return m && +m[1] <= 100 ? +m[1] + '%' : null;
+}
+
+// ---- maps in a pasted chat answer ----
+// Returns { files: { name: text }, main, before }. Works on plain .flow text, on ``` blocks, on several maps under each other
+// (each starts with its title:) and on text with talk around it. Without a baseline:, a map of today and a proposal still pair up.
+function unpack(pasted) {
+  const text = String(pasted).replace(/\r\n?/g, '\n').replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ').replace(/^(\s*>)+ ?/gm, '').split('\n').map(gershayim).join('\n'), files = {}, lines = text.split('\n');
+  const nameIn = s => (s || '').match(/([\w./-]+\.flow)\b/)?.[1].replace(/^\.?\//, '') || '', ids = new Set(lines.map(scan).filter(s => s.type === 'node').map(s => s.id));
+  // "he calls her" reads like a line of the map; it is one only when the map knows him or her
+  const sure = l => { const s = scan(l); return s.type === 'link' ? s.verb === '->' || ids.has(s.from) || ids.has(s.to) : s.type !== 'none'; };
+  const free = want => { let n = want, k = 2; while (files[n]) n = want.replace(/(\.flow)?$/, `${k++}.flow`); return n; };
+  // one text may hold several maps
+  const save = (name, body) => {
+    const maps = [[]]; let begun = false;
+    for (const l of body) { const s = scan(l); if (s.key === 'title' && begun) { let c = maps[maps.length - 1].length; while (c && /^\s*#/.test(maps[maps.length - 1][c - 1])) c--; maps.push(maps[maps.length - 1].splice(c)); begun = false; } if (s.type !== 'none') begun = true; maps[maps.length - 1].push(l); }
+    maps.forEach((m, i) => {
+      if (!m.some(l => l.trim())) return; const g = parse(m.join('\n'), []), guess = g.state === 'as-is' ? 'today.flow' : g.state === 'proposed' ? 'proposed.flow' : 'map.flow';
+      files[free((!i && name) || guess)] = m.join('\n').replace(/^\n+|\s+$/g, '') + '\n';
+    });
+  };
+  if (/^\s*(```|~~~)/m.test(text)) {
+    for (let i = 0; i < lines.length; i++) {
+      const f = lines[i].match(/^\s*(```+|~~~+)(.*)$/); if (!f) continue;
+      let j = i + 1; while (j < lines.length && !lines[j].trim().startsWith(f[1].slice(0, 3))) j++;
+      const body = lines.slice(i + 1, j); let up = i - 1; while (up >= 0 && !lines[up].trim()) up--;
+      if (body.some(sure)) save(nameIn(f[2]) || nameIn(up >= 0 && !/^\s*(```|~~~)/.test(lines[up]) && lines[up].length < 90 ? lines[up] : '') || (/^\s*#/.test(body[0]) && nameIn(body[0])), body);
+      i = j;
+    }
+  }
+  if (!Object.keys(files).length) {
+    // no blocks: keep the paragraphs that are mostly map, and the lines of the map in the others
+    let name = '', body = [], para = []; const flush = () => { if (body.some(sure)) save(name, body); body = []; name = ''; };
+    const close = () => {
+      const good = para.filter(sure).length, said = para.filter(l => !/^\s*#/.test(l)).length;
+      for (const l of para) { const n = !sure(l) && l.length < 90 && nameIn(l); if (n) { flush(); name = n; } else if (good && (sure(l) || good * 2 >= said)) body.push(l); }
+      if (good) body.push(''); para = [];
+    };
+    for (const l of [...lines, '']) if (l.trim()) para.push(l); else close();
+    flush(); if (!Object.keys(files).length && text.trim()) files['map.flow'] = text.trim() + '\n';
+  }
+  const names = Object.keys(files), G = Object.fromEntries(names.map(f => [f, parse(files[f], [])])), bare = f => (f || '').replace(/^\.\//, ''), held = new Set(names.flatMap(f => G[f].nodes.map(n => bare(n.a.drill))));
+  const tops = names.filter(f => !held.has(f)), based = names.find(f => files[bare(G[f].baseline)]), now = tops.find(f => G[f].state === 'proposed') || (tops.length > 1 && !tops.some(f => G[f].state) && tops[1]);
+  if (based) return { files, main: based, before: bare(G[based].baseline) };
+  const old = now && tops.find(f => f !== now && (G[f].state === 'as-is' || (!G[f].state && G[f].nodes.some(n => G[now].nodes.some(m => m.id === n.id)))));
+  return { files, main: (old && now) || tops[0] || names[0], before: old || null };
+}
+
+module.exports = { WHAT, KEYS, VALUES, scan, setAttr, setName, setKind, setVerb, setLabel, setEnd, setId, setHeader, squeeze, freshId, suggest, explain, faults, duration, portion, gershayim, unpack };
