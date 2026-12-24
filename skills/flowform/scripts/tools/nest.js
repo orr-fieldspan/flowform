@@ -82,7 +82,7 @@ function openable(level, pre = '') {
 const paint = (level, st) => ({ ...level, status: Object.fromEntries([...level.g.nodes.map(n => ['n:' + n.id, st]), ...level.g.links.map(l => ['l:' + linkKey(l), st])]), changes: [], inside: byId(Object.entries(level.inside).map(([id, m]) => ({ id, m })), q => paint(q.m, st)) });
 function compare(A, B) {
   const to = byId(B.g.nodes, n => n.a.drill), twin = { ...A.g, nodes: A.g.nodes.map(n => (A.maps[n.a.drill] && B.maps[to[n.id]] ? { ...n, a: { ...n.a, drill: to[n.id] } } : n)) };
-  const d = ff.diff(twin, B.g), inside = byId(), status = d.status, changes = d.changes.map(([mark, text, at]) => ({ mark, text, at, path: [] }));
+  const d = ff.diff(twin, B.g), inside = byId(), status = d.status, changes = d.changes.map(([mark, text, at, of = at, keys = []]) => ({ mark, text, at, of, keys, path: [] }));
   for (const n of d.union.nodes) {
     const a = A.inside[n.id], b = B.inside[n.id], st = status['n:' + n.id];
     if (a && b) {
@@ -91,7 +91,7 @@ function compare(A, B) {
       const k = `${c.changes.length} change${c.changes.length > 1 ? 's' : ''} inside`;
       status['d:' + n.id] = st === 'changed' ? `${status['d:' + n.id]}, ${k}` : k;
       status['n:' + n.id] = status['n:' + n.id] || 'changed';
-      changes.push(...c.changes.map(x => ({ ...x, at: x.at.replace(/^(..)(.*)$/, (_, t, key) => t + under(n.id + '/', key)), path: [n.name, ...x.path] })));
+      const deep = at => at.replace(/^(..)(.*)$/, (_, t, key) => t + under(n.id + '/', key)); changes.push(...c.changes.map(x => ({ ...x, at: deep(x.at), of: deep(x.of), path: [n.name, ...x.path] })));
     } else if (b || a) inside[n.id] = st === 'added' || st === 'removed' ? paint(b || a, st) : b || a;
   }
   return { file: B.file, g: d.union, R: B.R, before: A.R, from: A, to: B, children: { ...A.children, ...B.children }, maps: B.maps, missing: B.missing, inside, status, changes };

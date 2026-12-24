@@ -21,13 +21,15 @@ function createMaps(app) {
   const head = (t, back) => `<header>${back ? `<button type="button" class="ib" data-a="home" aria-label="Back" title="Back" style="margin-left:-12px">${icon('back')}</button>` : ''}<h2 style="margin-right:auto">${t}</h2><button type="button" class="ib" data-a="close" aria-label="Close" title="Close">${icon('close')}</button></header>`;
   const card = e => `<button type="button" data-ex="${esc(e.id)}"><strong>${esc(e.title)}</strong>${e.was && e.now ? `<em>${esc(e.was)} → ${esc(e.now)}</em>` : ''}<small>${esc([e.industry, e.summary].filter(Boolean).join('. '))}</small></button>`;
   const cards = q => { const w = (q || '').toLowerCase().split(/\s+/).filter(Boolean), hit = data.examples.filter(e => w.every(x => `${e.title} ${e.industry} ${e.summary}`.toLowerCase().includes(x))), few = !all && !w.length && hit.length > 7 ? hit.slice(0, 6) : hit; return (few.map(card).join('') || '<p class="muted">No example has these words.</p>') + (few.length < hit.length ? `<button type="button" class="btn" data-a="all">Show all ${hit.length}</button>` : ''); };
+  // a page on a server can be sent with the map in its address; the part behind the # never reaches the server
+  const sent = /^https?:$/.test(location.protocol) && !window.claude && !data.live;
   const act = (a, i, t) => `<button type="button" class="btn" data-a="${a}">${icon(i)}<span>${t}</span></button>`;
   const PAGES = {
     home() {
       const own = mine().filter(m => m.id !== S.id), some = app.M.B.g.nodes.length;
       return `${head('Maps')}<div class="acts">${act('blank', 'new', 'New map')}${act('paste', 'open', 'Paste or open a map')}</div>
         <h3>This map</h3><label class="f"><span>Name</span><input id="named" dir="auto" value="${esc(app.M.B.g.title || '')}" placeholder="Pay a supplier bill" autocomplete="off"></label>
-        ${some ? `<div class="acts">${act('picture', 'save', 'Save the picture')}${act('copy', 'copy', 'Copy it as text')}${act('agents', 'talk', 'Work with an AI agent')}${act('help', 'key', 'How to read a map')}</div>` : `<div class="acts">${act('help', 'key', 'How to read a map')}</div>`}
+        ${some ? `<div class="acts">${act('picture', 'save', 'Save the picture')}${act('copy', 'copy', 'Copy it as text')}${sent ? act('link', 'link', 'Copy a link to it') : ''}${act('agents', 'talk', 'Work with an AI agent')}${act('help', 'key', 'How to read a map')}</div>` : `<div class="acts">${act('help', 'key', 'How to read a map')}</div>`}
         ${own.length ? `<h3>Your maps on this device</h3><ul class="cards">${own.map(m => `<li><button type="button" data-mine="${esc(m.id)}"><strong>${bdi(m.title)}</strong><small>Changed ${ago(m.at)}</small></button><button type="button" class="ib" data-drop="${esc(m.id)}" aria-label="Delete ${esc(m.title)}" title="Delete">${icon('bin')}</button></li>`).join('')}</ul>` : ''}
         ${data.examples.length ? `<h3>Examples, all made up</h3>${data.examples.length > 7 ? `<label class="f"><span class="sr">Find an example</span><input id="find" type="search" placeholder="Find an example: invoices, clinic, returns" autocomplete="off"></label>` : ''}<div class="cards" id="cards">${cards()}</div>` : ''}`;
     },
@@ -49,6 +51,7 @@ function createMaps(app) {
     close: () => d.close(), home: () => menu(), paste: () => menu('paste'), help: () => menu('help'), agents: () => menu('agents'), files: () => $('#pick').click(), all: () => { all = true; $('#cards').innerHTML = cards(); },
     take: () => { const t = $('#paste').value; if (t.trim()) { d.close(); openText(t); } else $('#paste').focus(); }, blank: () => { d.close(); fresh(); },
     copy: () => { d.close(); app.copy(bothText(), S.before || S.pending ? 'Both versions copied' : 'Map copied'); }, picture: () => { d.close(); picture(); },
+    link: () => { d.close(); app.copy(`${location.href.split('#')[0]}#flow=${encodeURIComponent(bothText())}`, 'Link copied. The whole map is in it'); },
     brief: () => { d.close(); app.copy(app.ask.prompt('Read the map above, then ask me what I want to change.', { now: app.now(), was: S.before && !S.pending ? S.before : null }), 'Copied. Paste it into your AI chat'); },
   };
   DO.tell = () => { d.close(); app.copy(`The page "${document.title}" in my browser shows a process map. Run await flowform.help() in that page to see its functions. Read the map with flowform.read_map() and put your changes in front of me with flowform.propose_change(). I keep or discard them.`, 'Copied. Paste it to your agent'); };

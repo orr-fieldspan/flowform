@@ -103,12 +103,12 @@ function undo(again) {
 }
 // an example that is changed becomes the person's own map
 function mine() { if (S.own && S.id) return; S.own = true; S.id = 'm' + Date.now().toString(36); }
-function suggest(next, said) { S.agent = false; S.back = S.view; S.cam = { ...stage.cam }; S.pending = next; S.said = said; S.sel = null; S.beat = null; S.file = null; S.view = 'after'; model(); }
+function suggest(next, said, agent) { S.agent = !!agent; S.back = S.view; S.cam = { ...stage.cam }; S.pending = next; S.said = said; S.sel = null; S.beat = null; S.file = null; S.view = 'after'; model(); }
 // one Undo after "Keep it" leads back to the map before the suggestion, not into the middle of it
-function decide(yes) {
-  cut(); const n = S.pending; if (!n) return; past = past.filter(x => !x.pending); S.pending = null; S.said = null; lastKey = ''; if (S.agent) S.answer = yes ? 'kept' : 'discarded'; S.agent = false;
+function decide(yes, comment = '') {
+  cut(); const n = S.pending; if (!n) return; past = past.filter(x => !x.pending); S.pending = null; S.said = null; lastKey = ''; if (S.agent) { S.answer = yes ? 'kept' : 'discarded'; S.comment = comment; } S.agent = false;
   if (yes) { mine(); past.push({ ...snap(), view: S.back || 'after' }); future = []; if (!S.before && !P.parse(has(S.start.files, S.start.main) || '', []).nodes.length && M.A.g.nodes.length) S.start = S.after; S.after = n; S.view = 'after'; } else S.view = S.back || 'after';
-  S.file = null; S.beat = null; refresh(); if (!yes && S.cam) stage.glide(S.cam); if (live) live.answer(yes);
+  S.file = null; S.beat = null; refresh(); if (!yes && S.cam) stage.glide(S.cam); if (live) live.answer(yes, comment);
 }
 // Somebody else changed the map: an agent or an editor at work on the same files. Undo goes back to before that too.
 function follow({ after, before, pending }) {
@@ -273,17 +273,21 @@ const panels = app.panels = createPanels(app), how = app.how = createHow(app), f
 const slim = m => m && { files: Object.fromEntries(Object.entries(m.files).map(([f, t]) => [f, T.squeeze(t)])), main: m.main };
 function open(d, { opened = [], view } = {}) {
   if (!wide() && !d.at && !d.start) d = { ...d, before: slim(d.before), after: slim(d.after) }; if (run) run.stop(); if (tour) tour.stop({ quiet: true }); cut();
-  const old = S.own && S.after ? M.B.g.title || 'Your map' : ''; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, home: d.home || null, pending: null, said: null, agent: false, answer: null, opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
+  const old = S.own && S.after ? M.B.g.title || 'Your map' : ''; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, home: d.home || null, pending: null, said: null, agent: false, answer: null, comment: '', opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
   past = []; future = []; lastKey = ''; talk.show(''); S.view = view || 'after'; S.tab = 'flow'; trip.clear(); if (d.own && !d.id) { S.own = false; mine(); } if (live) live.sign(); if (!wide()) sheet('low');
   stage.still = true; mixed(STOP[S.view]); const up = refresh({ fit: 'fit', mix: STOP[S.view] }); if (old && !d.start) toast(`${iso(old)} is under Your maps`); if (!view && !calm()) { const me = reel; idle = true; up.then(() => setTimeout(() => { if (idle && rolling(me) && !S.sel && !S.pending && !$('#menu').open) trip.start({ first: true }); }, 1100)); } return up;
 }
 const state = () => ({ v: 2, id: S.id, own: S.own, title: S.title, before: S.before, start: S.start, after: S.after, home: S.home, pending: S.pending, said: S.said, view: S.view, opened: [...S.opened], tab: S.tab }); let saving = 0;
 function save() { if (S.id === 'live') return live && live.save(); clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, home: S.home, view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }
+// The address can hold a map (#flow=...) or name an example (#garage-approvals). Whoever went on with that map gets their own version back.
+function visit(last) {
+  const h = location.hash.slice(1), text = h.startsWith('flow=') ? safe(() => decodeURIComponent(h.slice(5)), '') : '', ex = data.examples.find(e => e.id === h), u = text && T.unpack(text), to = ex ? ex.after : u && { files: N.reach(u.files, u.main), main: u.main };
+  if (!to || (last && last.own && last.start && JSON.stringify(slim(last.start)) === JSON.stringify(slim(to)))) return; if (ex) maps.example(h); else maps.openText(text);
+}
 function start(hot) {
-  if (data.live) { live = app.live = createLive(app); return begin(); } let d = hot && hot.after ? hot : null; const hash = (location.hash.match(/^#flow=(.+)/) || [])[1];
-  if (hash) { try { maps.openText(decodeURIComponent(hash)); d = null; } catch { /* not a map */ } }
+  if (data.live) { live = app.live = createLive(app); return begin(); } let d = hot && hot.after ? hot : null; if (!d) visit(maps.kept(maps.OLD)); addEventListener('hashchange', () => visit());
   if (!S.after && !d) { const s = maps.kept(maps.OLD), ex = s && data.examples.find(e => e.id === s.id); if (s && s.after && s.after.files && (s.own || s.pending || !ex || JSON.stringify(slim(ex.after)) !== JSON.stringify(slim(s.after)))) d = s; }
-  if (!S.after && d) { open({ ...d, start: d.start || d.after, own: d.own }, { opened: d.opened || [], view: d.view === 'before' && !d.before ? 'after' : d.view || 'after' }); if (d.pending) { suggest(d.pending, d.said); S.view = pair() ? 'changes' : 'after'; talk.offer(); refresh(); } S.tab = { time: 'flow' }[d.tab] || d.tab || S.tab; panel(); if (!hot) toast('Your last map is back', data.start ? 'Open it as it was' : 'Open the example', () => (data.start ? open(data.start) : maps.example())); }
+  if (!S.after && d) { open({ ...d, start: d.start || d.after, own: d.own }, { opened: d.opened || [], view: d.view === 'before' && !d.before ? 'after' : d.view || 'after' }); if (d.pending) { suggest(d.pending, d.said); S.view = pair() ? 'changes' : 'after'; talk.offer(); refresh(); } S.tab = { time: 'flow' }[d.tab] || d.tab || S.tab; panel(); if (!hot) toast('Your last map is back', data.start ? 'Open it as it was' : 'Open the example', () => (data.start ? open(data.start) : maps.example(location.hash.slice(1)))); }
   if (!S.after) { if (data.start) open(data.start); else if (data.examples.length) maps.example(); else maps.fresh(); }
   begin();
 }

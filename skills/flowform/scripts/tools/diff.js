@@ -9,6 +9,7 @@ const WORD = { ct: 'work', wait: 'waiting', p: 'share', rework: 'sent back', by:
 const SAYS = { hand: 'hands to', event: 'starts', wait: 'waits before', escalate: 'escalates to', money: 'pays', rework: 'sends back to', assigns: 'assigns', writes: 'writes to', calls: 'uses' };
 
 function diff(a, b) {
+  // changes: [mark, words, the part of the picture that shows it, what the words are about when that is somebody else, the keys that differ]
   const S = {}, changes = [], U = { ...b, title: b.title || a.title, zones: [...b.zones], nodes: [], links: [] }, index = l => Object.fromEntries(l);
   const an = byId(a.nodes), bn = byId(b.nodes), nm = id => (bn[id] || an[id] || { name: id }).name, place = id => (U.zones.find(z => z.id === id) || { name: id }).name;
   for (const z of a.zones) if (!U.zones.some(x => x.id === z.id)) U.zones.push(z);
@@ -39,14 +40,14 @@ function diff(a, b) {
   for (const n of b.nodes) {
     U.nodes.push(n); const o = an[n.id], key = 'n:' + n.id;
     if (!o) { S[key] = 'added'; changes.push(['+', what(n), key]); continue; }
-    const x = real(o.a), y = real(n.a), told = [], short = [];
+    const x = real(o.a), y = real(n.a), told = [], short = [], parts = [...(o.name !== n.name ? ['name'] : []), ...(o.kind !== n.kind ? ['kind'] : []), ...differ(x, y)];
     if (o.name !== n.name) { told.push(`was called "${o.name}"`); short.push(`was "${o.name}"`); }
     if (o.kind !== n.kind) { told.push(`${KIND[o.kind]} → ${KIND[n.kind]}`); short.push(`was: ${KIND[o.kind]}`); }
     for (const k of differ(x, y)) told.push(full(k, x[k], y[k]));
     // a product that has no tile of its own is named together with the agents it serves
     const serves = !seen.has(n.id) && ['runtime', 'model'].map(k => [k, team[k].find(t => t.id === n.id)]).find(q => q[1]), who = serves ? serves[1].agents : [n.id], at = b.nodes.find(s => seen.has(s.id) && (who.includes(s.id) || who.includes(s.a.by)));
-    if (told.length && serves) { const names = list(who.map(nm), 'and'); changes.push(['~', o.name === n.name ? `${n.name}, ${serves[0] === 'model' ? 'the model of' : 'which runs'} ${names}: ${told.join('; ')}` : `${names} now ${serves[0] === 'model' ? (who.length > 1 ? 'use' : 'uses') : who.length > 1 ? 'run on' : 'runs on'} ${n.name}, before that ${o.name}${told.length > 1 ? `; ${told.slice(1).join('; ')}` : ''}`, 'n:' + (at || n).id]); }
-    else if (told.length) changes.push(['~', `${n.name}: ${told.join('; ')}`, 'n:' + (at || n).id]);
+    if (told.length && serves) { const names = list(who.map(nm), 'and'); changes.push(['~', o.name === n.name ? `${n.name}, ${serves[0] === 'model' ? 'the model of' : 'which runs'} ${names}: ${told.join('; ')}` : `${names} now ${serves[0] === 'model' ? (who.length > 1 ? 'use' : 'uses') : who.length > 1 ? 'run on' : 'runs on'} ${n.name}, before that ${o.name}${told.length > 1 ? `; ${told.slice(1).join('; ')}` : ''}`, 'n:' + (at || n).id, key, parts]); }
+    else if (told.length) changes.push(['~', `${n.name}: ${told.join('; ')}`, 'n:' + (at || n).id, key, parts]);
     // with somebody else doing it, what they bring along is no news of its own
     const same = o.a.by === n.a.by, p = same && an[n.a.by] && bn[n.a.by], u = sight(o, an, fa, same), v = sight(n, bn, fb, same), keys = differ(u, v).filter(k => same || !TAKEN.includes(k) || x[k] !== y[k]);
     if (p && !seen.has(p.id) && an[p.id].name !== p.name) short.push(`${p.name} was called "${an[p.id].name}"`);
@@ -61,7 +62,7 @@ function diff(a, b) {
     if (!o) { S[key] = 'added'; changes.push(['+', tell(l) + (l.label ? `, "${l.label}"` : ''), key]); continue; }
     const keys = differ(o.a, l.a), named = (o.label || '') !== (l.label || ''); if (!keys.length && !named) continue;
     S[key] = 'changed'; S['w:' + k] = [...keys.map(q => brief(q, o.a[q], l.a[q])), ...(named && o.label ? [`was "${o.label}"`] : [])].slice(0, 2).join(', ');
-    changes.push(['~', `${tell(l)}: ${[...(named ? [`"${o.label || 'no words'}" → "${l.label || 'no words'}"`] : []), ...keys.map(q => full(q, o.a[q], l.a[q]))].join('; ')}`, key]);
+    changes.push(['~', `${tell(l)}: ${[...(named ? [`"${o.label || 'no words'}" → "${l.label || 'no words'}"`] : []), ...keys.map(q => full(q, o.a[q], l.a[q]))].join('; ')}`, key, key, [...(named ? ['label'] : []), ...keys]]);
   }
   for (const l of a.links) if (!bl[linkKey(l)]) { U.links.push(l); S['l:' + linkKey(l)] = 'removed'; changes.push(['−', tell(l) + (l.label ? `, "${l.label}"` : ''), 'l:' + linkKey(l)]); }
   // somebody who only performs steps is drawn on them; when the steps changed hands, the old hands do not appear by themselves
