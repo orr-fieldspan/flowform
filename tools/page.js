@@ -2,7 +2,7 @@
 // through the map, and the whole map in words for people who hear it instead of seeing it.
 const { linkKey, facts } = require('./parse.js'), { fmt, labour, money, pct, many, volume, people } = require('./time.js'), { n1 } = require('./solid.js');
 const { C, piece, coin } = require('./pieces.js'), { LINE, look, sample } = require('./lines.js'), { text, width, wrap, esc } = require('./type.js');
-const { face, plank, pill, pillW, hatch, badge, plus, show, KIND, ENDNAME, STATUS } = require('./nodes.js');
+const { face, plank, pill, pillW, hatch, badge, plus, show, pick, KIND, ENDNAME, STATUS } = require('./nodes.js');
 const { rows: named } = require('./diff.js');
 const EDGE = 32, mute = 'var(--mute)', narrow = W => W < 700; // a narrow page puts below each other what a wide one puts side by side
 const good = R => R.paths.filter(p => !p.end || p.end.status === 'done');
@@ -162,7 +162,7 @@ function describe(g, nodes, R, S = {}) {
   const extra = (a, own) => [a.p && show(a.p), a.ct && `${show(a.ct)} work`, a.wait && `${show(a.wait)} waiting`, own && own.a.wait && `${show(own.a.wait)} waiting there`].filter(Boolean).map(t => ', ' + t).join('');
   const steps = g.links.map(l => { const a = by[l.from], b = by[l.to], no = R.order[linkKey(l)] || ''; return [no || '~', `${mark('l:' + linkKey(l))}${no && no + '. '}${a.name}${a.kind === 'gate' ? ` ${l.label ? `If ${l.label}: ` : ''}` : `${l.label ? `, ${l.label},` : ''} ${{ reads: 'reads', writes: 'writes to', rework: 'sends back to', checks: 'checks', money: 'pays', calls: 'uses', runs: 'runs', asks: 'asks', assigns: 'assigns', escalate: 'escalates to', event: 'starts' }[l.type] || 'to'} `}${b.name}${extra(l.a, b)}.`]; }).sort((p, q) => p[0].localeCompare(q[0], 'en', { numeric: true })).map(t => t[1]);
   const who = nodes.filter(n => !['trigger', 'gate', 'end'].includes(n.kind)).map(n => `${mark('n:' + n.id)}${n.name} (${[n.kind === 'step' && n.a.by ? by[n.a.by].name : n.kind === 'external' && n.a.form === 'system' ? 'outside software' : KIND[n.kind].replace(/^AI|^[A-Z]/, c => (c === 'AI' ? c : c.toLowerCase())), known[n.id].runtime && `run by ${known[n.id].runtime.name}`, known[n.id].model && `model: ${known[n.id].model.name}`, +n.a.holders > 1 && `${n.a.holders} people`, zone[known[n.id].on], n.a.goal && `goal: ${n.a.goal}`, n.a.limits && `limits: ${n.a.limits}`, n.a.api === 'none' && 'by hand, no API'].filter(Boolean).join(', ')})`);
-  const ways = R.paths.filter(p => p.end).map(p => `${p.end.name}${p.end.status === 'done' ? '' : ` (${ENDNAME[p.end.status].toLowerCase()})`}${p.share == null ? '' : `, ${pct(p.share, R.digits)}`}${p.total ? `, ${fmt(p.total)}${p.wait ? ` of which ${fmt(p.wait)} is waiting` : ''}` : ''}`);
+  const ways = R.paths.filter(p => p.end).map(p => `${p.end.name}${p.end.status === 'done' ? '' : ` (${(pick(ENDNAME, p.end.status) || p.end.status || 'end').toLowerCase()})`}${p.share == null ? '' : `, ${pct(p.share, R.digits)}`}${p.total ? `, ${fmt(p.total)}${p.wait ? ` of which ${fmt(p.wait)} is waiting` : ''}` : ''}`);
   return [`Process map${{ 'as-is': ', as it works today', proposed: ', proposed' }[g.state] || ''}.`, ways.length ? `How it ends: ${ways.join('; ')}.` : '', steps.length ? `Steps: ${steps.join(' ')}` : '', who.length ? `Who and what takes part: ${who.join('; ')}.` : ''].filter(Boolean).join(' ');
 }
 module.exports = { header, legend, timeBlock, describe, numbers, shift, ST };

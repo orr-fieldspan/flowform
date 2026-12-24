@@ -34,7 +34,7 @@ function read(m) {
     title: g.title, state: g.state, unit: g.unit, volume: g.volume, source: g.source, baseline: g.baseline, file: m.file,
     run: R.main.total || R.main.end ? { ...spent(R.main), end: R.main.end && R.main.end.id } : null, average: R.average ? spent(R.average) : null,
     agents: acts.filter(n => AGENTS.includes(n.kind)).map(who), people: acts.filter(n => ['person', 'role'].includes(n.kind)).map(who),
-    others: acts.filter(n => !AGENTS.includes(n.kind) && !['person', 'role'].includes(n.kind) && !(used.includes(n.id) && !g.links.some(l => [l.from, l.to].includes(n.id)))).map(who),
+    others: acts.filter(n => !AGENTS.includes(n.kind) && !['person', 'role'].includes(n.kind) && !(used.includes(n.id) && !does(n.id).length && !g.links.some(l => [l.from, l.to].includes(n.id)))).map(who),
     shared: pick({ runtime: S.runtime, model: S.model }), steps, ends,
   });
 }
@@ -67,7 +67,7 @@ function brief(o, id) {
   const name = x => `${x.id} "${x.name}"${x.by && all[x.by] ? ` (${all[x.by].name})` : ''}`;
   // where an arrow leads, and behind a gate every answer with where that leads
   const done = x => (all[x.to] && all[x.to].by && all[x.to].by !== id ? `, done by ${all[all[x.to].by] ? all[all[x.to].by].name : all[x.to].by}` : '');
-  const onward = (x, pad) => [`${goes(x, all)}${done(x)}`, ...(all[x.to] && all[x.to].kind === 'gate' && !x.back ? all[x.to].next.map(y => `${pad}${y.words ? 'if ' : ''}${goes(y, all, all[x.to])}${done(y)}`) : [])];
+  const onward = (x, pad) => [`${goes(x, all)}${done(x)}`, ...(all[x.to] && all[x.to].kind === 'gate' && !x.back ? (all[x.to].next || []).map(y => `${pad}${y.words ? 'if ' : ''}${goes(y, all, all[x.to])}${done(y)}`) : [])];
   // what comes out of a gate is what went into it
   const work = x => (x.how !== HOW.hand ? '' : x.from.kind !== 'gate' ? x.words : (into(x.from.id).find(y => y.how === HOW.hand && y.words && y.from.kind !== 'gate') || {}).words);
   const comes = to => into(to).sort((a, b) => !!a.back - !!b.back).map(x => `${work(x) ? `"${work(x)}" comes from` : x.back ? 'comes back from' : 'comes from'} ${name(x.from)}${x.words && (x.how !== HOW.hand || x.from.kind === 'gate') ? `: ${x.words}` : ''}${x.share ? ` (${x.share})` : ''}`);

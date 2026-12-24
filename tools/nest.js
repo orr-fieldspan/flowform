@@ -182,12 +182,13 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '') {
   for (const q in all) all[q] = [all[q][0] - box[0], all[q][1] - box[1]];
   for (const f of out.frames) { f.x0 -= box[0]; f.x1 -= box[0]; f.y0 -= box[1]; f.y1 -= box[1]; }
   out.layout = { P: all, W: box[2] - box[0], H: box[3] - box[1], hub: L.hub && pre + L.hub, round: L.round };
-  // how the level above sees this map
-  const first = starts(g).find(i => seats.has(i)) || [...seats][0], ends = g.nodes.filter(n => n.kind === 'end' && n.a.status !== 'dropped' && seats.has(n.id));
-  const last = ends.length ? ends : g.nodes.filter(n => seats.has(n.id) && n.kind !== 'end' && g.links.some(l => l.to === n.id && FLOW.includes(l.type)) && !g.links.some(l => l.from === n.id && FLOW.includes(l.type) && l.type !== 'calls'));
+  // how the level above sees this map; in a comparison, how it sees what is still there in the later version
+  const stay = g.nodes.filter(n => seats.has(n.id) && status['n:' + n.id] !== 'removed'), here = stay.length ? stay : g.nodes.filter(n => seats.has(n.id)), is = new Set(here.map(n => n.id));
+  const now = stay.length ? { ...g, nodes: here, links: g.links.filter(l => status['l:' + linkKey(l)] !== 'removed') } : g, first = starts(now).find(i => is.has(i)) || here[0].id, ends = here.filter(n => n.kind === 'end' && n.a.status !== 'dropped');
+  const last = ends.length ? ends : here.filter(n => n.kind !== 'end' && now.links.some(l => l.to === n.id && FLOW.includes(l.type)) && !now.links.some(l => l.from === n.id && FLOW.includes(l.type) && l.type !== 'calls'));
   out.entry = into(first);
-  out.exits = (last.length ? last : [by[[...seats].pop()]]).flatMap(n => (kids[n.id] ? kids[n.id].exits : [{ id: pre + n.id, name: n.name }]));
-  out.self = n => { const hit = g.nodes.find(x => seats.has(x.id) && x.id === n.id) || g.nodes.find(x => seats.has(x.id) && x.name === n.name) || g.nodes.find(x => seats.has(x.id) && !['trigger', 'gate', 'end', 'store', 'knowledge'].includes(x.kind)); return hit ? self(hit.id) : out.entry; };
+  out.exits = (last.length ? last : here.slice(-1)).flatMap(n => (kids[n.id] ? kids[n.id].exits : [{ id: pre + n.id, name: n.name }]));
+  out.self = n => { const hit = here.find(x => x.id === n.id) || here.find(x => x.name === n.name) || here.find(x => !['trigger', 'gate', 'end', 'store', 'knowledge'].includes(x.kind)); return hit ? self(hit.id) : out.entry; };
   const [sx, sy] = all[out.entry], rect = out.rect = [22, 6, out.layout.W - 22, out.layout.H - 18];
   out.room = { l: sx - rect[0] + 10, r: rect[2] - sx + 10, u: sy - rect[1] + 16, d: rect[3] - sy + 16 };
   return out;

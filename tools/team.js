@@ -1,6 +1,6 @@
 // Who does the work, on a map and in every map inside it. An agent is one job, a hat that somebody wears: what runs it and which
 // model it uses are facts about the job, so Claude Code can wear six hats, and three of those can think with Gemini.
-const { facts, same, linkKey, AGENTS, FLOW } = require('./parse.js');
+const { facts, same, ACTORS, AGENTS } = require('./parse.js');
 const PEOPLE = ['person', 'role'], TYPE = k => (AGENTS.includes(k) ? 'job' : PEOPLE.includes(k) ? 'people' : k === 'external' ? 'outside' : 'tool'), uniq = l => [...new Set(l)];
 
 // top: a level of nest.js, or the comparison of two. minutes(level) says how long each participant works in one run.
@@ -11,7 +11,7 @@ function team(top, minutes = () => ({})) {
   const jobs = new Map(), walk = (lv, pre, way) => {
     const F = facts(lv.g), was = lv.from && facts(lv.from.g), spent = minutes(lv.to || lv), before = lv.from ? minutes(lv.from) : {}, st = lv.status || {};
     for (const n of lv.g.nodes) {
-      const type = TYPE(n.kind), steps = lv.g.nodes.filter(s => s.kind === 'step' && s.a.by === n.id); if (n.kind === 'step' || (!steps.length && ['tool', 'outside'].includes(type))) continue;
+      const type = TYPE(n.kind), steps = lv.g.nodes.filter(s => s.kind === 'step' && s.a.by === n.id); if (!ACTORS.includes(n.kind) || (!steps.length && ['tool', 'outside'].includes(type))) continue;
       const f = F[n.id], o = was && was[n.id], alone = lv.g.links.some(l => [l.from, l.to].includes(n.id)) || !steps.length;
       const nodes = [...(alone ? [pre + n.id] : []), ...steps.map(s => pre + s.id)], key = `${type} ${same(n.name)}`, met = jobs.get(key);
       // somebody who is also in the map inside is still the same somebody

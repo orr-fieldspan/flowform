@@ -85,7 +85,7 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
     d.wait += x.wait; d.estWait ||= x.estWait; if (x.wait) chain(d, x); if (!x.mine) spend(d, x); d.start = d.arrive + d.wait; d.leave = Math.max(d.leave, x.over);
   }
   // a decision leaves the work as it was: the words after it are the answer
-  out.forEach((s, i) => { const f = s.from && out.slice(0, i).reverse().find(q => q.id === s.from), choice = f && f.kind === 'gate'; s.work = choice ? f.work : s.gets || (f ? f.work : s.name); s.answer = choice ? s.gets : ''; s.aside = s.off ? !s.on : !s.on && s.aside; });
+  out.forEach((s, i) => { const f = s.from && out.slice(0, i).reverse().find(q => q.id === s.from), choice = f && f.kind === 'gate'; s.work = choice ? f.work : s.gets || (f ? f.work : s.name); s.answer = choice ? s.gets : ''; s.aside = s.off ? !s.on : !s.on && s.aside; s.leave = Math.max(s.leave, s.arrive); s.start = Math.min(Math.max(s.start, s.arrive), s.leave); });
   // the map inside an opened stop tells its part itself, on the clock of the map around it
   return out.flatMap(s => {
     delete s.left; delete s.on; delete s.off; const m = level.inside[s.id.slice(pre.length)]; if (!m || !opened.has(s.id) || !m.g.nodes.length) return [s];
