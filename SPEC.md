@@ -28,7 +28,7 @@ Core is small and universal. Profiles add required fields for a context. Binding
 |---|---|---|
 | person | a named human | `as` (identity), `cost` |
 | role | a seat | `holders`: how many, or [{`who`, `from`, `to`}]; `raci`, `authority` (e.g. stop) |
-| agent | AI with one job | `goal`, `instructions`, `limits`, `runtime`, `model` or `route`, `procedures`, `action_limits`, `card` (A2A), `vendor` |
+| agent | AI with one job | `goal`, `instructions`, `how`, `tools`, `limits`, `runtime`, `model` or `route`, `procedures`, `action_limits`, `card` (A2A), `vendor` |
 | model | AI used as a machine, or what agents think with | `provider`, `model` (its id), `version` (pinned) |
 | route | model selection | `rules` (language, risk, cost), `fallback` chain |
 | supervisor | watches agents at run time (model or human) | `scope`, `verdicts`: block, rewrite, escalate; `latency_budget` |
@@ -42,6 +42,7 @@ Core is small and universal. Profiles add required fields for a context. Binding
 **An agent is one job**: a goal, the instructions for it, what it may not do alone, and a place in the process. The program that runs it (`runtime`) and the model it thinks with (`model`) are facts about it, the way an employer and a language are facts about a person.
 - "Claude Code" and "Gemini" are not agents. Claude Code is a program that can run six agents in one process, and Gemini is a model that six agents can think with. Each of the six has an entry of its own, because each is instructed, limited, checked and changed on its own.
 - What they share stays visible. The runtime is a `system` and the model a `model`, and many agents can point at the same one. An agent takes its zone, its login and its model from its runtime, unless its own entry says otherwise.
+- How it does the job is part of the map: `tools` is everything it can open or use, `how` what it goes through, in order, often as questions ("Does the source say this?"), and `instructions` where its prompt or skill stands. What it gets and what it hands on are the edges into and out of its step, and whom it turns to is an edge `asks` or `escalate`. A list of tools is complete: what is not on it, and on no edge `reads`, `writes` or `calls`, the agent cannot use. `none` says that it works from what it is given, and `unknown` that somebody still has to find out.
 - An agent that `runs` others stays responsible for what they do. An agent that hands work on (`handoff`) is done with it.
 - Whoever checks work should not be the one who did it, and a checker with the same model can make the same mistake. Tools SHOULD point out both.
 
@@ -173,7 +174,7 @@ An arrow straight from one participant to the next is the short form: `clerk -> 
 |---|---|
 | `person` | a named human |
 | `role` | a seat that one or more people fill |
-| `agent` | AI with one job: a goal, instructions and limits of its own |
+| `agent` | AI with one job: a goal, limits and a way of working of its own |
 | `supervisor` | watches agents while they work, and can stop them |
 | `model` | AI used as a machine, or what agents think with |
 | `system` | software, also the program that runs agents |
@@ -211,7 +212,9 @@ A `zone` line says where things run, and `on:` puts a participant there.
 | On an agent | On | Says |
 |---|---|---|
 | `goal` | agent, supervisor | what is true when its job is done |
-| `instructions` | agent, supervisor | the file or address where its instructions stand |
+| `how` | agent, supervisor, step | what it goes through to do the job, in order: "Is there a source? Does it say this?". A question mark or a semicolon ends each point |
+| `tools` | agent, supervisor | everything it can open or use, such as "web browser, mail (read only)"; none, or unknown. What it reads, writes or calls by arrow counts as well |
+| `instructions` | agent, supervisor, step | where its instructions or its skill stand: a file or an https address, or several with commas between them |
 | `runtime` | agent, supervisor | what runs it, such as Claude Code: the name, or the short name of a system line |
 | `model` | agent, supervisor, system | the model it uses, such as Gemini 3 Pro: the name, or the short name of a model line. On a system it holds for every agent that system runs |
 | `limits` | who and what, step | what it may not do alone |
@@ -275,6 +278,12 @@ A `zone` line says where things run, and `on:` puts a participant there.
 | any number | `~20` when the source said "about", `10m..15m` for a range, `0d..14d` for "within two weeks", `15m?` for a guess of yours, `unknown` when nobody knows |
 
 **Maps inside maps.** `drill: ./child.flow` puts a more detailed map inside a step or an agent. The inner map can name the programs and models of the maps around it, in `runtime:` and `model:`, without a line of its own for them.
+
+**How a job is done.** `tools:` takes a list with commas, and brackets after a tool say what it may do there: `tools: "web browser, mail (read only)"`. A name that has a line on the map means that line. `how:` takes points that end in a question mark or a semicolon: `how: "Is there a source? Does it say this? mark what is wrong"`. `instructions:` takes a file beside the map or an https address, or several with commas; a file called SKILL.md is shown by the name of its folder. A step that has its own `how:` goes before that of its agent, and its `instructions:` come on top.
+```flow
+agent checker "Fact checker"  runtime: Claude Code  tools: "web browser, past issues (read only)"  how: "Is there a source? Does the source say this? Is the number right?"  instructions: ./skills/fact-check/SKILL.md  limits: "never rewrites, only marks"
+```
+A map can come from a stranger. Tools MUST make a link only of an https address without a name or password in it, or of a file beside the map joined to an address that the reader gave, MUST show everything else as text, and MUST NOT copy the content of such a file into a picture or a page.
 
 **Who decides.** `by:` on a gate names who answers its question. Without it that is whoever did the step before the gate, or a fixed rule when the gate says `mode: deterministic`.
 
@@ -349,8 +358,8 @@ unit: case
 source: made-up example
 zone eu "EU cloud" kind: vendor
 
-agent helper "Returns helper" on: eu runtime: Acme Desk model: acme-large limits: "refunds up to 200 EUR per case"
-supervisor guard "Refund guard" on: eu runtime: Acme Desk model: acme-guard role: can block or escalate
+agent helper "Returns helper" on: eu runtime: Acme Desk model: acme-large limits: "refunds up to 200 EUR per case"  how: "Is it their order? Is it within 30 days? Is the amount what they paid?"
+supervisor guard "Refund guard" on: eu runtime: Acme Desk model: acme-guard role: can block or escalate  tools: none  how: "Is the refund within the limit? Has this case had one before?"
 role tier2 "Tier 2" role: may stop the agent
 system oms "Order system"
 

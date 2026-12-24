@@ -114,8 +114,8 @@ EXAMPLE
   source: call with the clerk
 
   system desk      "Claude Code"  as: support  model: Claude Haiku
-  agent  sorter    "Mail sorter"  runtime: desk                goal: "every mail has a label"        limits: "never answers"
-  agent  writer    "Reply writer" runtime: desk  model: Claude Opus  goal: "a reply the clerk can send"  limits: "never sends"
+  agent  sorter    "Mail sorter"  runtime: desk  goal: "every mail has a label"  limits: "never answers"  tools: "mail (read only)"  how: "Who wrote it? What do they want?"
+  agent  writer    "Reply writer" runtime: desk  model: Claude Opus  goal: "a reply the clerk can send"  limits: "never sends"  instructions: ./skills/reply/SKILL.md
   person clerk     "Clerk"
   store  answers   "Old answers"
 
@@ -138,13 +138,14 @@ EXAMPLE
 
 RULES
   1. An agent is one job. Claude Code that sorts, writes and checks is three agent lines with the same runtime. Gemini is a model, so it goes on model:.
-  2. Follow one piece of work from its trigger to an end. Everything on its way is a step, and by: says who does it: not clerk -> boss, but step approve "Approve it" by: boss. Its ct: and wait: stand on the step.
-  3. An arrow out of a step says what the work is by then: write -> check "draft", check -> send "checked draft".
-  4. A choice is a gate. Every way out says the answer, has a share, p: 40% or p: unknown, and leads to an end.
-  5. Several arrows out of one step go at the same time. Where arrows meet, the run waits for all of them.
-  6. Do not fill in what you do not know: 15m? is a guess to confirm, unknown is a question to ask. source: at the top says where the numbers come from.
-  7. Where people's data is used, write data: personal on the store that holds it, and on: with a zone on everybody who works with it.
-  8. Keep the short names when something is renamed, so that a comparison shows one change.
+  2. Say how each agent does its job: tools: is all it can open or use, how: what it goes through, instructions: the file of its skill or prompt. tools: none and tools: unknown are answers too.
+  3. Follow one piece of work from its trigger to an end. Everything on its way is a step, and by: says who does it: not clerk -> boss, but step approve "Approve it" by: boss. Its ct: and wait: stand on the step.
+  4. An arrow out of a step says what the work is by then: write -> check "draft", check -> send "checked draft".
+  5. A choice is a gate. Every way out says the answer, has a share, p: 40% or p: unknown, and leads to an end.
+  6. Several arrows out of one step go at the same time. Where arrows meet, the run waits for all of them.
+  7. Do not fill in what you do not know: 15m? is a guess to confirm, unknown is a question to ask. source: at the top says where the numbers come from.
+  8. Where people's data is used, write data: personal on the store that holds it, and on: with a zone on everybody who works with it.
+  9. Keep the short names when something is renamed, so that a comparison shows one change.
 
 ON TOP OF THE FILE
   title:      the name of the process
@@ -157,7 +158,7 @@ ON TOP OF THE FILE
 KINDS
   person      a named human
   role        a seat that one or more people fill
-  agent       AI with one job: a goal, instructions and limits of its own
+  agent       AI with one job: a goal, limits and a way of working of its own
   supervisor  watches agents while they work, and can stop them
   model       AI used as a machine, or what agents think with
   system      software, also the program that runs agents
@@ -190,7 +191,9 @@ VERBS
 
 KEYS: ON AN AGENT
   goal:          what is true when its job is done (agent, supervisor)
-  instructions:  the file or address where its instructions stand (agent, supervisor)
+  how:           what it goes through to do the job, in order: "Is there a source? Does it say this?". A question mark or a semicolon ends each point (agent, supervisor, step)
+  tools:         everything it can open or use, such as "web browser, mail (read only)"; none, or unknown. What it reads, writes or calls by arrow counts as well (agent, supervisor)
+  instructions:  where its instructions or its skill stand: a file or an https address, or several with commas between them (agent, supervisor, step)
   runtime:       what runs it, such as Claude Code: the name, or the short name of a system line (agent, supervisor)
   model:         the model it uses, such as Gemini 3 Pro: the name, or the short name of a model line. On a system it holds for every agent that system runs (agent, supervisor, system)
   limits:        what it may not do alone (who and what, step)

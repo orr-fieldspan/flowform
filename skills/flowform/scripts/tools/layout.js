@@ -10,7 +10,7 @@ const SIGNS = ['trigger', 'gate', 'end'], U = 12, RIM = 16, up = v => Math.ceil(
 
 // participants that only perform steps are drawn on their steps, not on their own, and what runs agents or is their model is told
 // on the agents
-const drawn = g => { const f = facts(g), linked = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via])), told = new Set(g.nodes.flatMap(n => [n.a.by, ...['runtime', 'model'].map(k => (f[n.id][k] || {}).id)])); return g.nodes.filter(n => (linked.has(n.id) || !told.has(n.id)) && !(g.hidden || []).includes(n.id)); };
+const drawn = g => { const f = facts(g), linked = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via])), told = new Set(g.nodes.flatMap(n => [n.a.by, ...['runtime', 'model'].map(k => (f[n.id][k] || {}).id), ...((f[n.id].uses || {}).all || []).map(t => t.id)])); return g.nodes.filter(n => (linked.has(n.id) || !told.has(n.id)) && !(g.hidden || []).includes(n.id)); };
 
 // The main way as a chain in which everybody gets the work from the one before. A round trip (Claude asks a tool and gets an answer)
 // is cut out of the chain, so that it hangs below it.

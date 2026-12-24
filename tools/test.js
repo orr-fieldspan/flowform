@@ -166,6 +166,38 @@ b -> e`), f = facts(g);
     assert.deepEqual([f.translator.on, f.translator.as, f.lead.model.name, f.a.who, f.a.model.id], ['mac', 'owner', 'Claude Opus', 'translator', 'gemini'], 'an agent takes place, login and model from its runtime, a step from its agent');
     const r = run(g); near(r.main.total, 2 * 4 + 2, 'three at a time'); near(r.main.work, 6 * 4 + 2); assert(Math.abs(r.main.cost.USD - .7) < 1e-9, 'each use of the model costs');
   },
+  'a map says how a job is done: tools, points and links, for the agent and for its step'() {
+    const { facts, address, online, points } = require('./parse.js'), g = parse(`store past "Past issues"
+store src "Sources"
+agent fc "Fact checker" tools: "web browser, Past Issues (read only), mail (read, send)" how: "Is there a source? Does it say this? mark it; never guess" instructions: "./skills/fact-check/SKILL.md, https://acme.example/docs/tone.md"
+agent plain "Namer" tools: Unknown
+agent quiet "Quiet"
+step a "Check" by: fc
+step b "Check again" by: fc how: "Is it new?" instructions: ./b.md
+step c "Name it" by: plain
+step d "Rest" by: quiet
+a reads past
+a reads src
+a -> b
+b -> c
+c -> d`), f = facts(g);
+    assert.deepEqual(f.a.uses, { said: 'listed', all: [{ name: 'web browser' }, { name: 'Past issues', id: 'past', note: 'read only', how: ['reads'] }, { name: 'mail', note: 'read, send' }, { name: 'Sources', id: 'src', how: ['reads'] }] });
+    assert.deepEqual(f.a.way, [{ text: 'Is there a source?', question: true }, { text: 'Does it say this?', question: true }, { text: 'mark it' }, { text: 'never guess' }]); assert.deepEqual(f.b.way.map(p => p.text), ['Is it new?'], 'the points of a step go before those of its agent');
+    assert.deepEqual(f.b.links.map(l => [l.name, !!l.skill, l.file || l.href]), [['b.md', false, './b.md'], ['fact-check', true, './skills/fact-check/SKILL.md'], ['tone.md', false, 'https://acme.example/docs/tone.md']]);
+    assert.deepEqual([f.c.uses, f.d.uses, f.d.way], [{ said: 'unknown', all: [] }, undefined, undefined], 'unknown is an answer, and silence is not');
+    // only a plain https address is ever a link
+    for (const v of ['javascript:alert(1)', 'JAVASCRIPT:x', ' data:text/html,x', 'http://a.example', 'https://github.com@evil.example/x', '//evil.example/x', '/\\\\evil.example', 'file:///etc/passwd', 'vbscript:x', 'https://']) assert(!address(v).href && !address(v).file, v);
+    const at = { root: 'https://github.com/acme/repo/blob/main', dir: 'maps' }, to = v => online(address(v), at).href; assert.equal(to('../skills/ab/SKILL.md'), 'https://github.com/acme/repo/blob/main/skills/ab/SKILL.md'); assert.equal(to('x.md'), 'https://github.com/acme/repo/blob/main/maps/x.md');
+    assert.equal(to('../../../../../evil/repo/x.md'), undefined, 'it never leaves the repository'); assert.equal(online(address('./x.md'), { root: 'javascript:alert(1)' }).href, undefined); assert.equal(points('one point').length, 1);
+  },
+  'the page and the pull request tell how a job is done, and carry no markup from the map'() {
+    const { load } = require('./files.js'), { book } = require('./book.js'), ff = require('./flowform.js'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'flowform-')), f = path.join(dir, 'm.flow'), cli = a => require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'cli.js'), ...a], { cwd: dir, encoding: 'utf8' });
+    fs.writeFileSync(f, 'title: T\nagent fc "Fact checker" tools: "web browser, </script><b>x" how: "Is it *true*? Is it new?" instructions: "./skills/check/SKILL.md, javascript:alert(1)"\ntrigger t "T"\nstep a "Check" by: fc ct: 1m\nend e "E"\nt starts a\na -> e "x"\n');
+    const about = JSON.parse(book({ main: load(f), home: () => ({ root: 'https://acme.example/r' }), draw: () => '<svg/>' }).match(/id="data">(.*?)<\/script>/)[1]).pages.main.about.a.rows, row = h => (about.find(r => r[0] === h) || [])[1];
+    assert.deepEqual([row('Can use')[0], row('How it is done').length, row('Skill'), row('Instructions')], ['web browser', 2, [{ text: 'check', href: 'https://acme.example/r/skills/check/SKILL.md' }], ['javascript:alert(1)']]);
+    fs.writeFileSync(path.join(dir, 'none.flow'), ''); cli(['diff', 'none.flow', 'm.flow', 'out', '--repo', 'https://acme.example/r']);
+    const md = fs.readFileSync(path.join(dir, 'out/summary.md'), 'utf8'); assert.match(md, /How the agents do their jobs/); assert.match(md, /skill \[check\]\(https:\/\/acme\.example\/r\/skills\/check\/SKILL\.md\)/); assert(!/<b>x|<\/script>/.test(md)); assert(!/\]\(javascript/.test(md));
+  },
   'a map inside another one knows the programs and models around it'() {
     const { load } = require('./files.js'), { facts } = require('./parse.js'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'flowform-')), put = (f, t) => { fs.writeFileSync(path.join(dir, f), t); return path.join(dir, f); };
     put('in.flow', 'agent t "Translator" runtime: cc\nstep a "A" by: t ct: 1m'); const m = load(put('out.flow', 'system cc "Claude Code" model: opus as: owner\nmodel opus "Claude Opus"\ntrigger t "T"\nstep s "S" drill: ./in.flow\nt starts s'));

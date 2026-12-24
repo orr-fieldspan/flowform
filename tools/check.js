@@ -4,7 +4,7 @@
 // edit to that line: { line, old, new } replaces old by new, an empty old adds new at the end (before a # comment), and
 // { after: line, new } puts in a new line. Several fixes of one line can be made one after the other. One that is `alone` turns an
 // arrow around: make it, and check again before the next one.
-const { guess, mins, share, fmt, sums } = require('./time.js'), { FLOW, KEYS, VALUES, READ, ACTORS, AGENTS, KINDS, fits, byId, facts, shared, carried, same, readTime, uncomment } = require('./parse.js');
+const { guess, mins, share, fmt, sums } = require('./time.js'), { FLOW, KEYS, VALUES, READ, ACTORS, AGENTS, KINDS, fits, byId, facts, shared, carried, address, items, same, readTime, uncomment } = require('./parse.js');
 const { WITHIN, QUIET, sum, timed } = require('./walk.js'), W = require('./words.js'), { far, list } = W;
 const isFlow = l => FLOW.includes(l.type), HANDS = ['person', 'role', 'agent', 'model', 'supervisor', 'system', 'external', 'pool', 'resource'], TEAM = ['person', 'role', 'external'];
 
@@ -41,8 +41,8 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   for (const { x, a } of all) for (const [k, v] of Object.entries(a)) {
     if (k.includes('.')) continue; // somebody's own key, such as com.acme.queue
     if (!Object.hasOwn(KEYS, k)) {
-      const n = k === 'tools' ? null : W.near(k, Object.keys(KEYS).filter(q => fits(q, x) && !stands(x, q)), W.KEY);
-      err(`"${k}: ${v}" is lost, because there is no key ${k}:. ${k === 'tools' ? 'Show each tool as an arrow: agent calls tool, agent reads store' : n ? `Did you mean ${n}:?` : 'If it is part of the words before it, put them all in quotes'}`, x, n && !(Object.hasOwn(READ, n) && READ[n](v).bad) ? swap(x, `${k}:`, `${n}:`) : undefined); continue;
+      const n = W.near(k, Object.keys(KEYS).filter(q => fits(q, x) && !stands(x, q)), W.KEY);
+      err(`"${k}: ${v}" is lost, because there is no key ${k}:. ${n ? `Did you mean ${n}:?` : 'If it is part of the words before it, put them all in quotes'}`, x, n && !(Object.hasOwn(READ, n) && READ[n](v).bad) ? swap(x, `${k}:`, `${n}:`) : undefined); continue;
     }
     if (!fits(k, x)) {
       if (k === 'holders' && x.kind === 'person') continue; // a person with holders: is a role, and that is said below
@@ -72,6 +72,25 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     }
     if (n.a.mode === 'deterministic') err(`${nm(n.id)} is scripted, so it is a system; an agent is AI that decides`, n, kindOf(n, 'system'));
     else if (n.kind === 'agent' && !n.a.limits) warn(`agent ${nm(n.id)} has no limits:; say what it may not do alone, such as limits: "never sends anything itself"`, n);
+  }
+  // ---- how they do it: what they can use, what they go through, where that is written down ----
+  const mute = agents.filter(n => ![n, ...does(n.id)].some(x => F[x.id].way || F[x.id].links || F[x.id].drill)), blind = agents.filter(n => !F[n.id].uses);
+  if (mute.length || blind.length) {
+    const who = l => list(l.map(n => nm(n.id)), 'and'), twins = who(mute) === who(blind), say = [mute.length && `how ${who(mute)} ${mute.length > 1 ? 'do their jobs' : 'does its job'}`, blind.length && `what ${twins ? (blind.length > 1 ? 'they' : 'it') : who(blind)} can open or use`].filter(Boolean);
+    note(`the map does not say ${list(say)}; write ${list([mute.length && 'how: "Is there a source? Does it say this?", or instructions: with the file of its skill', blind.length && 'tools: "web browser, mail (read only)", with none or unknown where that is the answer'].filter(Boolean), 'and')}`, mute[0] || blind[0]);
+  }
+  for (const n of [...agents, ...g.nodes.filter(n => n.kind === 'step')]) for (const t of items(n.a.instructions)) {
+    const l = address(t), scheme = t.match(/^([a-z][a-z\d+.-]*):(?!\d)/i); if (l.href || l.file || /^sha256:/i.test(t)) continue;
+    if (/^http:\/\//i.test(t)) err(`instructions: ${t} is not a safe address; write it with https://`, n, address(t.replace(/^http/i, 'https')).href ? swap(n, t, t.replace(/^http/i, 'https')) : undefined);
+    else if (scheme) err(`instructions: ${t} cannot be a link; name a file beside the map or an https:// address without a name or password in it`, n);
+    else warn(`instructions: ${t} is not a file or an address, so nobody can open it. Put what it goes through in how:, and here where the rest stands, such as ./skills/check/SKILL.md`, n);
+  }
+  for (const n of agents) {
+    const u = F[n.id].uses; if (!u) continue;
+    const arrows = u.all.filter(t => t.how);
+    if (u.said === 'none' && arrows.length) err(`${nm(n.id)} has tools: none, but an arrow says that it ${arrows[0].how[0]} ${nm(arrows[0].id)}`, n);
+    for (const t of u.all) if (t.id && !t.how && by[t.id].a.data) warn(`${nm(n.id)} can use ${nm(t.id)}, which holds ${by[t.id].a.data} data, and no arrow shows that data move; write: ${(does(n.id)[0] || n).id} reads ${t.id}`, n);
+    const looks = does(n.id).find(s => W.CHECKING.test(s.name)); if (u.said === 'none' && !u.all.length && looks) note(`${nm(n.id)} does ${nm(looks.id)} with nothing to look things up in, so it checks from memory. If it should compare with a source, give it that source`, n);
   }
   // a product does not do a step: the agent does that it runs, or that thinks with it
   for (const n of g.nodes) {
@@ -148,7 +167,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     const pays = l.type === 'money' && by[l.from].kind === 'external' && (l.a.income || l.a.cost);
     err(pays ? `what ${nm(l.from)} pays comes in; write income: ${pays} on the step or the end where it arrives, such as: end paid "Paid" status: done income: ${pays}` : l.type === 'checks' ? `${what} on a checks line does not count; give the checking a step of its own` : `${what} on the arrow from ${arrow(l)} does not count, because ${unseen.includes(l.from) ? `nothing leads to ${nm(l.from)}; lead an arrow there, or make it a step of the run` : 'no run gets there'}`, l);
   }
-  const told = new Set(R.missed.map(l => l.from)), used = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via]).concat(g.nodes.map(n => n.a.by), S.runtime.map(t => t.id), S.model.map(t => t.id), g.nodes.filter(n => n.a.model).map(n => (F[n.id].model || {}).id)));
+  const told = new Set(R.missed.map(l => l.from)), used = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via]).concat(g.nodes.map(n => n.a.by), S.runtime.map(t => t.id), S.model.map(t => t.id), agents.flatMap(n => ((F[n.id].uses || {}).all || []).map(t => t.id)), g.nodes.filter(n => n.a.model).map(n => (F[n.id].model || {}).id)));
   R.unseen.filter(n => ['step', 'gate', 'end'].includes(n.kind) && !told.has(n.id)).forEach(n => (timed(n) ? err : warn)(`nothing leads to ${nm(n.id)}, so it never happens`, n));
   g.nodes.filter(n => !used.has(n.id) && ACTORS.includes(n.kind)).forEach(n => warn(`${nm(n.id)} takes no part in anything on this map`, n));
 

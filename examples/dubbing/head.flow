@@ -10,10 +10,10 @@ system claude_code "Claude Code"  on: laptop  as: owner  model: Claude Opus
 model  gemini      "Gemini"       on: cloud
 
 # One line for each job. Four of them run in the same program, and two of those think with another model.
-agent lead        "Dubbing lead"    runtime: claude_code                 goal: "an episode the owner approves"    limits: "never publishes; stays inside the credit budget"
-agent translator  "Translator"      runtime: claude_code  model: gemini  goal: "English that keeps the jokes"     limits: "writes text only"
-agent critic      "Script checker"  runtime: claude_code                 goal: "no lost meaning, no wrong names"  limits: "sends back, never rewrites"
-agent listener    "Voice checker"   runtime: claude_code  model: gemini  goal: "every line has the right voice"   limits: "flags lines, changes nothing"
+agent lead        "Dubbing lead"    runtime: claude_code                 goal: "an episode the owner approves"    limits: "never publishes; stays inside the credit budget"  tools: "files, command line"  how: "Did the last step finish? Is there credit left for the next one?"
+agent translator  "Translator"      runtime: claude_code  model: gemini  goal: "English that keeps the jokes"     limits: "writes text only"  tools: "files (read only)"  how: "What is said here? Is it a joke or a name? Does the English fit the time?"
+agent critic      "Script checker"  runtime: claude_code                 goal: "no lost meaning, no wrong names"  limits: "sends back, never rewrites"  tools: "files (read only)"  how: "Is the meaning the same? Is every name right? Can a child follow it?"
+agent listener    "Voice checker"   runtime: claude_code  model: gemini  goal: "every line has the right voice"   limits: "flags lines, changes nothing"  tools: "files (read only)"  how: "Who is on the picture? Is that the voice we hear?"
 person owner      "Owner"
 
 # Models and programs that do one thing

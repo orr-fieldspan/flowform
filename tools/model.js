@@ -1,6 +1,6 @@
 // The map part of a document in the YAML model (schema/flowform.schema.json), made from the text form. Bindings, policies, evals
 // and releases are added there. Names and numbers stay as they were written, so nothing gets more exact than it was.
-const { ACTORS, FLOW, byId } = require('./parse.js');
+const { ACTORS, FLOW, byId, items, points } = require('./parse.js');
 
 const VIEW = ['at', 'icon', 'initials', 'image', 'tint', 'fg', 'scale'], EDGE = { hand: 'handoff', event: 'trigger', wait: 'handoff' }, SAME = { role: 'description', review: 'verify', p: 'share', rework: 'share' };
 const pick = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && !(typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length)));
@@ -9,7 +9,7 @@ function said(a, not = []) {
   const out = {};
   for (const [k, v] of Object.entries(a)) {
     if (VIEW.includes(k) || not.includes(k) || v === '') continue;
-    if (k === 'api') out.interface = 'ui-only'; else if (k === 'data') out.data_classes = v.split(/\s*,\s*/).filter(Boolean); else if (k === 'orchestrator') out[k] = v === 'true'; else if (k === 'step') out.verify ??= v === 'judge' ? 'human' : 'rule'; else out[SAME[k] || k] = v;
+    if (k === 'api') out.interface = 'ui-only'; else if (k === 'data') out.data_classes = v.split(/\s*,\s*/).filter(Boolean); else if (k === 'how') out.how = points(v).map(p => p.text); else if (k === 'tools') out.tools = /^(none|unknown)$/i.test(v) ? v.toLowerCase() : items(v); else if (k === 'instructions' && items(v).length > 1) out.instructions = items(v); else if (k === 'orchestrator') out[k] = v === 'true'; else if (k === 'step') out.verify ??= v === 'judge' ? 'human' : 'rule'; else out[SAME[k] || k] = v;
   }
   const view = Object.fromEntries(VIEW.filter(k => a[k]).map(k => [k, a[k]]));
   return Object.keys(view).length ? { ...out, view } : out;

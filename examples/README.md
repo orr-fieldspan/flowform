@@ -48,6 +48,7 @@ Each folder follows one piece of work through a business. It holds the call as i
 <!-- /agents -->
 
 ## The language at work
+- [`newsletter/newsletter.flow`](newsletter/newsletter.flow): a weekly newsletter made by six agents and one editor. Shows how each agent does its job: what it can open, what it goes through, and the [skill](newsletter/skills) behind it.
 - [`supplier-bills/today.flow`](supplier-bills/today.flow), [`query.flow`](supplier-bills/query.flow) and [`proposed.flow`](supplier-bills/proposed.flow): a fictional bakery chain paying supplier bills. Shows gates with shares, dropped work, a step with its own map, and a proposal with two agents, measured against today.
 - [`dubbing/base.flow`](dubbing/base.flow) and [`head.flow`](dubbing/head.flow): an AI dubbing pipeline. One Claude Code does several jobs, and each job is an agent of its own, two of them with Gemini as their model. The change adds one agent and a review dashboard; `tools/cli.js diff` draws it.
 - [`returns.flow`](returns.flow): the map part of `returns.yaml` in text form (also in SPEC.md section 12; a test keeps them the same). One agent, a supervisor that watches it, and a person who takes the late cases.
