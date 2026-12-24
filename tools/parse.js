@@ -21,7 +21,9 @@ const ACTORS = ['person', 'role', 'agent', 'model', 'supervisor', 'system', 'sto
 const KEYS = {
   // an agent is one job. What runs it and which model it uses are facts about it, so six agents can share both
   goal: ['agent', 'what is true when its job is done'],
-  instructions: ['agent', 'the file or address where its instructions stand'],
+  how: ['agent step', 'what it goes through to do the job, in order: "Is there a source? Does it say this?". A question mark or a semicolon ends each point'],
+  tools: ['agent', 'everything it can open or use, such as "web browser, mail (read only)"; none, or unknown. What it reads, writes or calls by arrow counts as well'],
+  instructions: ['agent step', 'where its instructions or its skill stand: a file or an https address, or several with commas between them'],
   runtime: ['agent', 'what runs it, such as Claude Code: the name, or the short name of a system line'],
   model: ['agent system', 'the model it uses, such as Gemini 3 Pro: the name, or the short name of a model line. On a system it holds for every agent that system runs'],
   limits: ['actor step', 'what it may not do alone'],
@@ -29,7 +31,7 @@ const KEYS = {
   by: ['step gate', 'who does it: the short name of an actor, or nobody'],
   on: ['actor step', 'the zone it runs in'],
   as: ['actor step arrow', 'whose login it uses'],
-  holders: ['role person', 'how many people fill the seat'],
+  holders: ['role', 'how many people fill the seat'],
   review: ['node arrow', 'how the work is checked: rule, model or human'],
   mode: ['system step gate model agent', 'how it decides: deterministic, reasoning or human'],
   status: ['end step', 'on an end: done, dropped or aside. On a step: live, partial, experiment or absent'],
@@ -37,6 +39,7 @@ const KEYS = {
   orchestrator: ['actor', 'true: it conducts the others, and stands in the middle of the picture'],
   via: ['arrow', 'who carries it: the short name of an actor'],
   channel: ['step arrow', 'how it travels, such as email'],
+  data: ['system external store knowledge item arrow', 'what kind of data it holds or carries: personal, health, payment, secret, or a word of your own'],
   api: ['system external', 'none: only a person or a screen robot can use it'],
   form: ['external', 'system: it is software of somebody else'],
   // numbers
@@ -48,7 +51,8 @@ const KEYS = {
   parallel: ['node arrow', 'how many of these times run side by side'],
   people: ['node arrow', 'how many people do it together'],
   batch: ['node arrow', 'how many units are done in one go; work and cost are shared between them'],
-  cost: ['node arrow', 'what it costs each time, 0.30 USD, or 90 ILS/h for an hour of its work'],
+  cost: ['node arrow', 'what it costs you each time, 0.30 USD, or 90 ILS/h for an hour of its work'],
+  income: ['step end arrow', 'what comes in each time, written like a cost'],
   source: ['zone node arrow', 'where a number or a fact comes from'],
   // the picture
   role: ['node', 'a few words under the name: what it does here'],
@@ -56,6 +60,7 @@ const KEYS = {
   at: ['node', 'place on the picture: column,row'], scale: ['node', 'size, 1 is normal'], mark: ['node', 'a milestone, shown with the time it is reached'],
   load: ['resource', 'how much of it is in use'], capacity: ['resource', 'how much of it there is'],
   kind: ['zone', 'local, cloud, vendor or customer'],
+  region: ['zone', 'where it stands: a country, or EU'],
   // older spellings, still read
   rework: ['back', 'the same as p: on a back line'], step: ['step arrow', 'write review: instead'],
 };
@@ -130,7 +135,7 @@ const readMoney = v => {
     return { v: +m[2], currency: c ? SIGN[c.toLowerCase()] || c.toUpperCase() : next.currency, hourly: h.test(t) || !!(next && next.hourly) };
   }, () => 'write an amount and a currency: 0.30 USD each time, or 90 ILS/h for an hour of work');
 };
-const READ = { ct: v => { const r = readTime(v); return r.days ? { bad: 'days of the week belong on wait:' } : r; }, wait: readTime, p: readShare, rework: readShare, times: readCount, parallel: readCount, people: readCount, batch: readCount, max: readCount, holders: readCount, cost: readMoney };
+const READ = { ct: v => { const r = readTime(v); return r.days ? { bad: 'days of the week belong on wait:' } : r; }, wait: readTime, p: readShare, rework: readShare, times: readCount, parallel: readCount, people: readCount, batch: readCount, max: readCount, holders: readCount, cost: readMoney, income: readMoney };
 
 // ---- lines ----
 // An error about one line. `fix` is the edit that repairs it, `rest` says that the line is lost.
@@ -252,9 +257,33 @@ function plain(g) {
   return { ...tidy(g), zones: g.zones.map(z => tidy(z)), nodes: g.nodes.map(n => ({ ...n, a: tidy(n.a, n.kind) })), links: g.links.map(l => ({ ...l, a: tidy(l.a) })) };
 }
 
+// ---- how a job is done ----
+// Something a map says in a list, "web browser, mail (read, send)": the commas inside brackets belong to the words before them.
+const items = v => String(v || '').split(/,(?![^(]*\))/).map(s => s.trim()).filter(Boolean);
+// the points of `how:`, in order: [{ text: 'Is there a source?', question: true }, { text: 'mark what is wrong' }]
+const points = v => String(v || '').split(/\s*;\s*|(?<=[?\u061f\uff1f])\s+/).map(s => s.trim()).filter(Boolean).map(text => ({ text, ...(/[?\u061f\uff1f]$/.test(text) ? { question: true } : {}) }));
+// Where instructions stand: { name, href } for an address, { name, file } for a file beside the map, { name } for anything else.
+// A map can come from a stranger, so only href may become a link, and only a plain https address becomes an href: no script, no
+// other scheme, and no name or password in front of the host, which would make it look like another one.
+const FILE = /^(?!.*[\\\0-\x1f])(?:\.{0,2}\/(?!\/)\S+|[\w.-]+(?:\/[\w.@ -]+)*\.(?:md|mdc|txt|ya?ml|json|toml)|(?:[\w.@-]+\/)+[\w.@-]*)$/i;
+function address(v) {
+  const s = String(v).trim(), last = p => { const all = p.split('/').filter(x => x && x !== '.' && x !== '..'), end = all.pop() || p, skill = /^skill\.md$/i.test(end); return { name: (skill && all.pop()) || end, ...(skill || all.includes('skills') ? { skill: true } : {}) }; };
+  if (/^https:\/\//i.test(s)) { try { const u = new URL(s); if (u.username || u.password) return { name: s }; const q = last(decodeURIComponent(u.pathname)); return { ...q, name: q.name === '/' ? u.hostname : q.name, href: u.href }; } catch { return { name: s }; } }
+  return FILE.test(s) ? { ...last(s), file: s } : { name: s };
+}
+// The address of such a file on the web. at: { root: the address of the repository's files, dir: the folder of the map in it }, given by
+// the reader and never by the map. A path that climbs out of root stays text.
+function online(l, at) {
+  if (l.href || !l.file || !at) return l;
+  const root = address(`${at.root.replace(/\/+$/, '')}/`).href; if (!root) return l;
+  const u = new URL([...String(at.dir || '').split(/[\\/]/), ...l.file.split('/')].filter(Boolean).map(encodeURIComponent).join('/'), root).href; return u.startsWith(root) ? { ...l, href: u } : l;
+}
+
 // What holds for each node, its own line first: an agent stands where its runtime stands and takes its login and its model from
 // it, and a step takes everything from the actor that does it.
-// { translator: { who: 'translator', runtime: { id: 'claude_code', name: 'Claude Code' }, model: { name: 'Gemini 3 Pro' }, on: 'laptop', as: 'owner', limits, drill } }
+// { translator: { who: 'translator', runtime: { id: 'claude_code', name: 'Claude Code' }, model: { name: 'Gemini 3 Pro' }, on: 'laptop', as: 'owner', limits, drill, uses, way, links } }
+// uses: what it can open or use, { said: 'listed' | 'none' | 'unknown', all: [{ name, note, id, how }] }, with what it reads, writes or
+// calls by arrow; `said` is missing when the map has no tools: for it. way: the points of how:. links: where its instructions stand.
 // A runtime or a model without a line of its own has a name and no id.
 const same = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 function facts(g) {
@@ -268,6 +297,16 @@ function facts(g) {
   for (const n of g.nodes) if (n.kind !== 'step') out[n.id] = own(n);
   // the map of an agent that does one step is the map of that step
   for (const n of g.nodes) if (n.kind === 'step') { const w = by[n.a.by], o = (w && out[w.id]) || {}; out[n.id] = pick({ ...o, on: n.a.on ?? o.on, as: n.a.as ?? o.as, limits: n.a.limits ?? o.limits, drill: n.a.drill ?? (w && work[w.id].length < 2 ? o.drill : undefined) }); }
+  // how the job is done: a step has its own points or those of who does it, and the instructions and tools of both
+  const TOOL = ['system', 'store', 'knowledge', 'external', 'resource', 'model'], verb = l => ({ calls: 'uses', reads: 'reads', writes: 'writes' })[l.type];
+  for (const n of g.nodes) {
+    const w = n.kind === 'step' ? by[n.a.by] : n, ai = w && AGENTS.includes(w.kind); if (!ai && n.kind !== 'step') continue;
+    const word = ai && w.a.tools, said = !word ? undefined : /^(none|unknown)$/i.test(word.trim()) ? word.trim().toLowerCase() : 'listed', all = [], mine = n.kind === 'step' ? [n.id, ...(ai ? [w.id] : [])] : [n.id, ...(work[n.id] || [])];
+    if (said === 'listed') for (const t of items(word)) { const [, name, note] = t.match(/^(.*?)\s*(?:\(([^()]*)\))?$/), at = name && named(name, TOOL); all.push(pick({ name: at ? at.name : t, id: at && at.id, note: note || undefined })); }
+    if (ai) for (const l of g.links) { if (!verb(l) || !mine.includes(l.from) || !TOOL.includes(by[l.to].kind)) continue; const t = all.find(x => x.id === l.to || same(x.name) === same(by[l.to].name)) || (all.push({ name: by[l.to].name }), all[all.length - 1]); t.id = l.to; t.how = [...new Set([...(t.how || []), verb(l)])]; }
+    const way = points(n.a.how ?? (ai ? w.a.how : '')), links = [...new Set([...items(n.a.instructions), ...(ai ? items(w.a.instructions) : [])])].map(address);
+    Object.assign(out[n.id], pick({ uses: said || all.length ? pick({ said, all }) : undefined, way: way.length ? way : undefined, links: links.length ? links : undefined }));
+  }
   return out;
 }
 // Which agents share a runtime or a model: { runtime: [{ id, name, agents: ['lead', 'translator'] }], model: [...] }
@@ -275,7 +314,17 @@ function shared(g, f = facts(g)) {
   const list = k => { const out = byId(); for (const n of g.nodes) if (AGENTS.includes(n.kind) && f[n.id][k]) { const t = f[n.id][k]; (out[t.id || same(t.name)] ??= { ...t, agents: [] }).agents.push(n.id); } return Object.values(out); };
   return { runtime: list('runtime'), model: list('model') };
 }
+// Which data goes where: every arrow that carries data of some kind, written on the arrow or on what it reads or writes, with the
+// zone it leaves and the zone it gets to. What an agent gets, its model gets as well.
+function carried(g, f = facts(g)) {
+  const by = byId(g.nodes), zones = byId(g.zones), kinds = v => String(v || '').split(/\s*,\s*/).filter(Boolean), zone = n => zones[(f[n.id] || {}).on];
+  return g.links.flatMap(l => {
+    const data = kinds(l.a.data || ([...DATA, 'calls'].includes(l.type) && by[l.to].a.data)); if (!data.length) return [];
+    const [a, b] = ['reads', 'calls'].includes(l.type) ? [by[l.to], by[l.from]] : [by[l.from], by[l.to]], who = n => (n.kind === 'step' && by[n.a.by]) || n, m = AGENTS.includes(who(b).kind) && (f[b.id].model || {}).id;
+    return [b, ...(m && by[m].a.on ? [by[m]] : [])].map(to => ({ link: l, data, from: who(a), to: who(to), out: zone(a), into: zone(to) }));
+  });
+}
 
 // Two arrows can join the same two things (two answers of one gate that lead to one step); the second one gets a number.
 const linkKey = l => `${l.from}|${l.type}|${l.to}${l.nth > 1 ? '|' + l.nth : ''}`;
-module.exports = { parse, plain, endsAs, byId, attrs, uncomment, linkKey, facts, shared, same, fits, guess, readTime, readShare, readCount, readMoney, KINDS, ACTORS, AGENTS, VERBS, HEADERS, FLOW, DATA, KEYS, VALUES, READ };
+module.exports = { parse, plain, endsAs, byId, attrs, uncomment, linkKey, facts, shared, carried, address, online, items, points, same, fits, guess, readTime, readShare, readCount, readMoney, KINDS, ACTORS, AGENTS, VERBS, HEADERS, FLOW, DATA, KEYS, VALUES, READ };

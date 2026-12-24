@@ -23,6 +23,8 @@ const labour = m => (m < 600 ? fmt(m) : `${(+(m / 60).toFixed(m < 6000 ? 1 : 0))
 const pct = (p, digits = 0) => { const v = p * 100; return v > 0 && v < .05 ? 'under 0.1%' : v > 99.95 && v < 100 - 1e-9 ? 'over 99.9%' : +v.toFixed(v < 1 || (v > 99 && v < 100) ? 1 : digits) + '%'; };
 // { ILS: 1234.5, USD: 0.3 } -> "1,235 ILS + 0.30 USD"
 const money = cost => Object.entries(cost || {}).map(([k, v]) => `${v.toLocaleString('en-US', { minimumFractionDigits: v % 1 && v < 100 ? 2 : 0, maximumFractionDigits: v < 100 ? 2 : 0 })} ${k}`).join(' + ');
+// what a day, a week or a month adds up to, in words
+const sums = t => [t.staff && `${labour(t.staff)} of people's work`, money(t.cost) && `${money(t.cost)} of costs`, money(t.income) && `${money(t.income)} of income`].filter(Boolean);
 const many = u => (/[^aeiou]y$/i.test(u) ? u.slice(0, -1) + 'ies' : /(s|x|z|ch|sh)$/i.test(u) ? u + 'es' : u + 's');
 // ("2 crews. ~40 new requests a month", "request") -> { n: 40, per: 'month', month: 40, about: true }; null unless the words say
 // how many of the unit come in a time, because "180 clients at $20 a month" is no such number
@@ -46,19 +48,19 @@ function run(g, drills = {}) {
   // ---- what one way adds up to ----
   function total(x) {
     const t = schedule(x), { over } = t, n = i => x.n.get(i), rank = e => ['aside', 'done', 'dropped'].indexOf(endsAs(e.node));
-    // a run is over when it has reached the last of its ends; an end that only some runs reach does not hold up the rest
-    const sure = x.ends.filter(e => e.N.n >= 1), ends = sure.length ? sure : x.ends, late = (a, b) => (over.get(b) > over.get(a) ? b : a);
+    // a run is over when it has reached the last of its ends. An end that only some runs reach does not hold up the rest, and
+    // neither does work that goes on elsewhere, on a branch that ends `aside`
+    const sure = x.ends.filter(e => e.N.n >= 1), here = sure.filter(e => rank(e)), ends = [here, sure, x.ends].find(l => l.length) || [], late = (a, b) => (over.get(b) > over.get(a) ? b : a);
     const last = ends.length ? ends.map(e => e.N).reduce(late) : x.items.length ? x.items.reduce(late) : null, end = ends.reduce((a, b) => (!a || rank(b) > rank(a) || (rank(b) === rank(a) && over.get(b.N) > over.get(a.N)) ? b : a), null);
     const { chain, busy } = longest(x, last, t), all = last ? over.get(last) : 0, again = new Map();
     for (const [f, rows] of x.extra) for (const [key, e] of rows) { const on = e.on && chain.has(f), have = again.get(key); if (have) { e.n.forEach((k, i) => { have.n[i] += k; }); have.on ||= on; } else again.set(key, { ...e, n: e.n.slice(), on }); }
-    const stretches = [...x.items.map(i => [i, n(i)]), ...[...again.values()].flatMap(e => parts(e.v).map((i, k) => [i, e.n[k]]))], cost = {};
-    for (const [i, k] of stretches) for (const c in i.cost) cost[c] = (cost[c] || 0) + i.cost[c] * k;
+    const stretches = [...x.items.map(i => [i, n(i)]), ...[...again.values()].flatMap(e => parts(e.v).map((i, k) => [i, e.n[k]]))], adds = m => { const out = {}; for (const [i, k] of stretches) for (const c in i[m]) out[c] = (out[c] || 0) + i[m][c] * k; return out; };
     const clock = new Map(x.items.map(i => [i.id, [t.begun.get(i), over.get(i)]]));
     const items = listed(x, chain, i => clock.get(i.id), again), staff = items.filter(i => ['person', 'role'].includes(i.kind));
     return {
       end: end && { id: end.node.id, name: end.node.name, status: endsAs(end.node) }, items, steps: items.filter(i => i.wait || i.ct),
       marks: x.visits.filter(v => v.N && v.node.a.mark).map(v => ({ name: v.node.a.mark, at: over.get(v.N) })).sort((a, b) => a.at - b.at),
-      work: sum(stretches.map(([i, k]) => i.work * k)), staff: sum(staff.map(i => i.work)), wait: Math.max(0, all - busy), total: all, cost,
+      work: sum(stretches.map(([i, k]) => i.work * k)), staff: sum(staff.map(i => i.work)), wait: Math.max(0, all - busy), total: all, cost: adds('cost'), income: adds('income'),
       share: x.unknown ? null : x.p, atMost: Math.min(1, x.p), mass: x.mass, branches: x.branches, untimed: untimed(x, items),
     };
   }
@@ -106,11 +108,14 @@ function run(g, drills = {}) {
 
   // ---- all ways together ----
   const done = paths.filter(x => !x.end || x.end.status === 'done'), often = l => l.reduce((a, b) => (!a || b.mass > a.mass ? b : a), null);
-  const main = often(g.nodes.map(n => done.filter(p => p.end && p.end.id === n.id)).find(p => p.length) || done) || often(paths) || { steps: [], items: [], marks: [], work: 0, staff: 0, wait: 0, total: 0, cost: {}, share: 1, atMost: 1, mass: 1, untimed: [], branches: [] };
+  const main = often(g.nodes.map(n => done.filter(p => p.end && p.end.id === n.id)).find(p => p.length) || done) || often(paths) || { steps: [], items: [], marks: [], work: 0, staff: 0, wait: 0, total: 0, cost: {}, income: {}, share: 1, atMost: 1, mass: 1, untimed: [], branches: [] };
   const known = l => l.every(x => x.share != null), whole = sum(paths.map(x => x.mass)) || 1, mean = (l, f) => sum(l.map(x => f(x) * x.share)) / (sum(l.map(x => x.share)) || 1);
   const part = status => { const l = paths.filter(x => x.end && x.end.status === status); return known(l) ? sum(l.map(x => x.share)) / whole : null; };
-  const expect = f => (known(paths) ? mean(paths, f) : f(main)), dropped = part('dropped');
-  const expected = { work: expect(x => x.work), staff: expect(x => x.staff), wait: expect(x => x.wait), clock: expect(x => x.total - x.wait), cost: Object.fromEntries([...new Set(paths.flatMap(x => Object.keys(x.cost)))].map(k => [k, expect(x => x.cost[k] || 0)])) };
+  const kinds = m => [...new Set(paths.flatMap(x => Object.keys(x[m])))], dropped = part('dropped');
+  // without all the shares there is an average only when every way takes the same
+  const weighed = known(paths) || [x => x.work, x => x.staff, x => x.wait, x => x.total, ...['cost', 'income'].flatMap(m => kinds(m).map(k => x => x[m][k] || 0))].every(f => paths.every(x => Math.abs(f(x) - f(paths[0])) < 1e-9));
+  const expect = f => (known(paths) ? mean(paths, f) : f(main));
+  const each = (m, f) => Object.fromEntries(kinds(m).map(k => [k, f(k)])), expected = { work: expect(x => x.work), staff: expect(x => x.staff), wait: expect(x => x.wait), clock: expect(x => x.total - x.wait), cost: each('cost', k => expect(x => x.cost[k] || 0)), income: each('income', k => expect(x => x.income[k] || 0)) };
   const load = volume(g.volume, g.unit), top = paths.length > SHOWN ? new Set(paths.slice().sort((a, b) => b.mass - a.mass).slice(0, SHOWN)) : null;
   const again = g.links.some(l => l.type === 'rework' && guess(l.a.rework ?? l.a.p)), guesses = { work: again || paths.some(x => x.steps.some(y => y.est)), wait: again || paths.some(x => x.steps.some(y => y.estWait)) };
   return {
@@ -119,12 +124,12 @@ function run(g, drills = {}) {
     // shares of all runs; null when the map does not say
     finishes: dropped == null ? null : 1 - dropped, aside: part('aside'), dropped: paths.some(x => x.end && x.end.status === 'dropped'), endless: paths.some(x => !x.end),
     average: done.length > 1 && known(done) ? { total: mean(done, x => x.total), work: mean(done, x => x.work), wait: mean(done, x => x.wait) } : null,
-    // what a parent map takes from this one: per run over every outcome, or the main way when shares are unknown
-    expected,
-    // what all runs of a day, a week or a month add up to, when `volume:` says how many there are
-    load: load && { ...load, work: expected.work * load.n, staff: expected.staff * load.n, cost: Object.fromEntries(Object.entries(expected.cost).map(([k, v]) => [k, v * load.n])) },
+    // what a parent map takes from this one: per run over every outcome, or the main way when there is no average (`weighed` is false)
+    expected, weighed,
+    // what all runs of a day, a week or a month add up to, when `volume:` says how many there are and there is an average
+    per: load && load.per, load: load && weighed ? { ...load, work: expected.work * load.n, staff: expected.staff * load.n, cost: each('cost', k => expected.cost[k] * load.n), income: each('income', k => expected.income[k] * load.n) } : null,
     rework: g.links.filter(l => l.type === 'rework' && (l.a.rework || l.a.p)),
-    missed: g.links.filter((l, i) => (timed(l) || l.a.cost) && !reached.has(i) && l.type !== 'rework'), unseen: g.nodes.filter(n => !seen.has(n.id)), odd, reached: g.links.filter((l, i) => reached.has(i)),
+    missed: g.links.filter((l, i) => (timed(l) || l.a.cost || l.a.income) && !reached.has(i) && l.type !== 'rework'), unseen: g.nodes.filter(n => !seen.has(n.id)), odd, reached: g.links.filter((l, i) => reached.has(i)),
     order: number(g, w), names: byId(g.nodes, n => n.name),
   };
 }
@@ -262,4 +267,4 @@ function number(g, { by, free, leads, groups }) {
   return Object.fromEntries(Object.entries(num).map(([i, v]) => [linkKey(g.links[i]), v]));
 }
 
-module.exports = { guess, run, alike, mins, fmt, labour, money, share, pct, many, volume, people, starts };
+module.exports = { guess, run, alike, mins, fmt, labour, money, sums, share, pct, many, volume, people, starts };

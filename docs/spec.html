@@ -156,10 +156,11 @@ pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:v
 <div>
 <div class="code"><button class="copy" data-t="t">Copy</button><pre id="t"><span class="k">title</span>: Resolve a return
 <span class="k">unit</span>: case
+<span class="k">source</span>: made-up example
 <span class="k">zone</span> eu <span class="s">"EU cloud"</span> kind: vendor
 
-<span class="k">agent</span> helper <span class="s">"Returns helper"</span> on: eu runtime: Acme Desk model: acme-large limits: <span class="s">"refunds up to 200 EUR per case"</span>
-<span class="k">supervisor</span> guard <span class="s">"Refund guard"</span> on: eu role: can block or escalate
+<span class="k">agent</span> helper <span class="s">"Returns helper"</span> on: eu runtime: Acme Desk model: acme-large limits: <span class="s">"refunds up to 200 EUR per case"</span>  how: <span class="s">"Is it their order? Is it within 30 days? Is the amount what they paid?"</span>
+<span class="k">supervisor</span> guard <span class="s">"Refund guard"</span> on: eu runtime: Acme Desk model: acme-guard role: can block or escalate  tools: none  how: <span class="s">"Is the refund within the limit? Has this case had one before?"</span>
 <span class="k">role</span> tier2 <span class="s">"Tier 2"</span> role: may stop the agent
 <span class="k">system</span> oms <span class="s">"Order system"</span>
 
@@ -167,7 +168,7 @@ pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:v
 <span class="k">step</span> find <span class="s">"Find the order"</span> by: helper ct: 40s
 <span class="k">gate</span> window <span class="s">"Within 30 days?"</span> mode: deterministic
 <span class="k">step</span> pay <span class="s">"Refund"</span> by: helper review: rule
-<span class="k">step</span> take <span class="s">"Take the case over"</span> by: tier2
+<span class="k">step</span> take <span class="s">"Take the case over"</span> by: tier2 ct: unknown
 <span class="k">end</span> closed <span class="s">"Case closed"</span> status: done
 <span class="k">end</span> handed <span class="s">"With a person"</span> status: aside
 

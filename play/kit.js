@@ -1,0 +1,18 @@
+// Small helpers that every part of the page uses.
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const icon = (n, more = '') => `<svg class="i ${more}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : ''), has = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : null);
+// a name keeps its own direction, in markup and in plain text
+const bdi = s => `<bdi>${esc(s)}</bdi>`, { iso } = FF('story');
+// map and panel side by side, from tablet size on and on a phone held sideways
+const SIDE = matchMedia('(min-width:900px),(min-width:600px) and (max-height:520px)'), wide = () => SIDE.matches;
+// a phone held sideways, where a card on the map would hide the map
+const LOW = matchMedia('(min-width:600px) and (max-height:520px)');
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MARK = { added: ['+', 'New'], removed: ['−', 'Gone'], changed: ['=', 'Changed'] };
+const mark = m => `<span class="mk ${m}" aria-label="${MARK[m][1]}">${MARK[m][0]}</span>`;
+// one of a fixed set of buttons was pressed: data-<name>="value" -> what[value]
+const pressed = (e, name) => { const b = e.target.closest(`[data-${name}]`); return b && !b.disabled ? b.dataset[name] : null; };
+// the colour of a participant, as on the map
+const TONE = { person: 'person', role: 'person', agent: 'agent', supervisor: 'agent', model: 'model', store: 'store', external: 'outside', gate: 'system', end: 'added' }, tone = kind => `var(--p-${TONE[kind] || 'system'})`;

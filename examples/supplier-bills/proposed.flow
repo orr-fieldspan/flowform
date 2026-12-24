@@ -8,10 +8,10 @@ source: made-up example; new times are targets
 zone cloud "Our cloud"  kind: cloud
 zone bank  "The bank"   kind: vendor
 
-agent    reader   "Bill reader"        on: cloud  goal: "every bill compared the day it arrives"  limits: "never pays; never changes a supplier's bank details"  runtime: n8n  model: Claude Haiku
-agent    chaser   "Answer chaser"      on: cloud  goal: "no bill waits without an answer"         limits: "asks and reminds; never settles a price"               runtime: n8n  model: Claude Haiku
-role     books    "Bookkeeper"         holders: 1
-role     manager  "Shop manager"       holders: 6
+agent    reader   "Bill reader"        on: cloud  goal: "every bill compared the day it arrives"  limits: "never pays; never changes a supplier's bank details"  runtime: n8n  model: Claude Haiku  cost: 0.02 EUR?  tools: "mail with the bills (read only)"  how: "Which order is this bill for? Is every price the same? Is every count the same? Did the bank details change?"
+agent    chaser   "Answer chaser"      on: cloud  goal: "no bill waits without an answer"         limits: "asks and reminds; never settles a price"               runtime: n8n  model: Claude Haiku  cost: 0.02 EUR?  tools: "chat with the shops"  how: "Which shop ordered this? Did they answer today? Is it three days yet?"
+role     books    "Bookkeeper"         holders: 1  cost: 25 EUR/h?
+role     manager  "Shop manager"       holders: 6  cost: 30 EUR/h?
 system   ledger   "Accounting system"  on: cloud  icon: table
 external portal   "Bank portal"        on: bank   icon: laptop  form: system  api: none
 
@@ -19,10 +19,12 @@ trigger bill   "Supplier bill"                role: arrives by email
 step enter     "Read the bill in"             by: reader   ct: 1m?
 step compare   "Compare it with the order"    by: reader   ct: 1m?
 gate match     "Same price and count?"
-step pay       "Approve and pay the batch"    by: books    ct: 1m?  review: human
+step pay       "Approve and pay the batch"    by: books    ct: 1m?  wait: until tue, thu  review: human
 step ask       "Ask the shop, remind daily"   by: chaser   ct: 1m?
-step sort      "Sort it out with the shop"    by: manager  drill: ./query.flow
-step late_pay  "Pay the right amount"         by: books    ct: 1m?  review: human
+gate heard     "Answer in three days?"
+step call      "Call the shop"                by: books    ct: 5m?  wait: 3d?
+step sort      "Sort it out with the shop"    by: manager  wait: 1d?  drill: ./query.flow
+step late_pay  "Pay the right amount"         by: books    ct: 1m?  wait: until tue, thu  review: human
 end paid       "Bill paid"                    status: done
 end asked      "Paid after a check"           status: done
 
@@ -32,7 +34,10 @@ enter -> compare   "bill in the books"
 compare -> match   "compared bill"
 match -> pay       "yes"            p: 80%
 match -> ask       "no"             p: 20%?
-ask -> sort        "question to the shop"
+ask -> heard       "question to the shop"
+heard -> sort      "yes"            p: 85%?
+heard -> call      "no"             p: 15%?
+call -> sort       "question by phone"
 pay writes portal
 pay -> paid
 sort -> late_pay   "agreed bill"

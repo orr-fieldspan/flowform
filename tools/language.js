@@ -4,7 +4,7 @@ const { KEYS, VERBS } = require('./parse.js');
 
 const KINDS = {
   person: 'a named human', role: 'a seat that one or more people fill',
-  agent: 'AI with one job: a goal, instructions and limits of its own', supervisor: 'watches agents while they work, and can stop them',
+  agent: 'AI with one job: a goal, limits and a way of working of its own', supervisor: 'watches agents while they work, and can stop them',
   model: 'AI used as a machine, or what agents think with', system: 'software, also the program that runs agents',
   store: 'data that is kept between runs', knowledge: 'what agents look things up in', external: 'somebody outside the organisation',
   item: 'what moves through the process', resource: 'something there is only so much of, such as ovens', queue: 'where work waits in line', pool: 'a stock of cases that work is picked from',
@@ -22,9 +22,9 @@ const HEADERS = {
   source: 'where the numbers come from', baseline: 'the map this one is compared with, such as ./today.flow',
 };
 const VALUES = {
-  time: '`40s`, `15m`, `3h 30m`, `2d`, and on `wait:` also `until tue, thu`. A day of waiting is 24 hours, a day of work 8',
+  time: '`40s`, `15m`, `3h 30m`, `2d`, and on `wait:` also `until tue, thu`. A day of waiting is 24 hours, a day of work 8, or 24 for a machine',
   share: '`40%`, `12/40`', count: '`4`', money: '`0.30 USD` each time, `90 ILS/h` for an hour of work',
-  'any number': '`~20` when the source said "about", `10m..15m` for a range, `15m?` for a guess of yours, `unknown` when nobody knows',
+  'any number': '`~20` when the source said "about", `10m..15m` for a range, `0d..14d` for "within two weeks", `15m?` for a guess of yours, `unknown` when nobody knows',
 };
 const OLD = Object.keys(KEYS).filter(k => ['rework', 'step'].includes(k)); // still read, no longer taught
 const ON = { node: 'any line with a name', actor: 'who and what', arrow: 'arrow', back: 'back', agent: 'agent, supervisor' };
@@ -37,10 +37,11 @@ const code = s => s.replace(/`/g, '');
 const EXAMPLE = `title: Answer the support mail
 unit: mail
 volume: 60 mails a day
+source: call with the clerk
 
 system desk      "Claude Code"  as: support  model: Claude Haiku
-agent  sorter    "Mail sorter"  runtime: desk                goal: "every mail has a label"        limits: "never answers"
-agent  writer    "Reply writer" runtime: desk  model: Claude Opus  goal: "a reply the clerk can send"  limits: "never sends"
+agent  sorter    "Mail sorter"  runtime: desk  goal: "every mail has a label"  limits: "never answers"  tools: "mail (read only)"  how: "Who wrote it? What do they want?"
+agent  writer    "Reply writer" runtime: desk  model: Claude Opus  goal: "a reply the clerk can send"  limits: "never sends"  instructions: ./skills/reply/SKILL.md
 person clerk     "Clerk"
 store  answers   "Old answers"
 
@@ -63,11 +64,13 @@ send -> sent
 `;
 const RULES = [
   'An agent is one job. Claude Code that sorts, writes and checks is three agent lines with the same runtime. Gemini is a model, so it goes on model:.',
+  'Say how each agent does its job: tools: is all it can open or use, how: what it goes through, instructions: the file of its skill or prompt. tools: none and tools: unknown are answers too.',
   'Follow one piece of work from its trigger to an end. Everything on its way is a step, and by: says who does it: not clerk -> boss, but step approve "Approve it" by: boss. Its ct: and wait: stand on the step.',
   'An arrow out of a step says what the work is by then: write -> check "draft", check -> send "checked draft".',
   'A choice is a gate. Every way out says the answer, has a share, p: 40% or p: unknown, and leads to an end.',
   'Several arrows out of one step go at the same time. Where arrows meet, the run waits for all of them.',
-  'Do not fill in what you do not know: 15m? is a guess to confirm, unknown is a question to ask.',
+  'Do not fill in what you do not know: 15m? is a guess to confirm, unknown is a question to ask. source: at the top says where the numbers come from.',
+  'Where people\'s data is used, write data: personal on the store that holds it, and on: with a zone on everybody who works with it.',
   'Keep the short names when something is renamed, so that a comparison shows one change.',
 ];
 const pad = (rows, n) => rows.map(([a, b]) => `  ${a.padEnd(n)}  ${b}`);

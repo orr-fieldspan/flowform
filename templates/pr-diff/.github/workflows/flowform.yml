@@ -16,7 +16,7 @@ jobs:
         run: |
           git worktree add -q --detach /tmp/base "origin/${{ github.base_ref }}"   # a full copy, so maps inside maps are found
           [ -f /tmp/base/process.flow ] || : > /tmp/base/process.flow
-          node .flowform/cli.js diff /tmp/base/process.flow process.flow /tmp/ff
+          node .flowform/cli.js diff /tmp/base/process.flow process.flow /tmp/ff --repo "${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha }}"
           bash .flowform/shot.sh /tmp/ff
           git diff --name-only "origin/${{ github.base_ref }}...HEAD" > /tmp/changed.txt
       - name: Store pictures

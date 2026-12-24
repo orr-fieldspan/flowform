@@ -1,0 +1,42 @@
+title: Weekly newsletter
+state: proposed
+unit: issue
+volume: One issue a week, in two languages
+source: made-up example
+
+zone laptop "Editor's laptop" kind: local
+
+system cc      "Claude Code"  on: laptop  as: editor
+model  gemini  "Gemini 3 Pro"
+
+agent scout       "Story scout"   runtime: cc  model: gemini  icon: search  tools: "web browser, past issues (read only)"  how: "Is it from this week? Did we cover it already? Would our readers care?"  instructions: ./skills/find-stories/SKILL.md  limits: "only sources on the list"
+agent writer      "Writer"        runtime: cc  tools: "files"  how: "What is new here? Why does it matter to the reader?"  instructions: ./skills/house-style/SKILL.md  limits: "no claim without a source"
+agent checker     "Fact checker"  runtime: cc  model: gemini  tools: "web browser, web search, files (read only)"  how: "Does the claim have a source? Does the source still open? Does it say the same thing? Are names, dates and numbers right? Mark each claim: right, wrong or not found"  instructions: ./skills/fact-check/SKILL.md  limits: "never rewrites, only marks"
+agent illustrator "Illustrator"   runtime: cc  tools: "image maker, files"  how: "Does the picture show the story? Does it fit the house style?"  instructions: ./skills/pictures/SKILL.md  limits: "no real people"
+agent translator  "Translator"    runtime: cc  model: gemini  tools: none  how: "Does it say the same? Would a native reader write it so?"  instructions: ./skills/translate/SKILL.md  limits: "changes no facts"
+agent sender      "Mail sender"   runtime: cc  tools: "mail (send only)"  how: "Did the editor approve this version? Is it going to the right list?"  limits: "sends only what the editor approved"
+person editor     "Editor"
+store past        "Past issues"   on: laptop  icon: doc
+
+trigger monday "Monday 8:00"
+step find      "Find this week's stories"  by: scout       ct: 6m   cost: 0.10 USD
+step write     "Write the draft"           by: writer      ct: 9m   cost: 0.12 USD
+step check     "Check every fact"          by: checker     ct: 4m   times: 6  parallel: 6  cost: 0.01 USD
+gate right     "All facts right?"
+step draw      "Draw the pictures"         by: illustrator ct: 5m   cost: 0.08 USD
+step translate "Translate it"              by: translator  ct: 3m   cost: 0.02 USD
+step approve   "Read and approve"          by: editor      ct: 15m  wait: 3h  review: human
+step send      "Send it out"               by: sender      ct: 1m
+end sent       "Issue sent"                status: done
+
+monday starts find
+find -> write          "10 stories"
+write reads past       "house style"
+write -> check         "draft"
+check -> right         "marked draft"
+right -> draw          "yes"  p: 70%
+right back write       "no"   p: 30%
+draw -> translate      "illustrated issue"
+translate -> approve   "issue in two languages"
+approve -> send        "approved issue"
+send -> sent

@@ -28,7 +28,7 @@ procedures:
       - { id: check,   type: review, reviewer: human, title: "Check allergy notes before baking", status: absent }
       - { id: send,    type: move, by: front, title: "Send confirmation" }
 edges:
-  - { from: caterer, to: owner, type: money, label: "order payment", amount: "~300 EUR" }
+  - { from: caterer, to: owner, type: money, label: "order payment", amount: { value: "~300 EUR", source: "owner estimate" } }
 kaizen:
   - { steps: [check], change: "Assistant checks every tray list against the allergy notes before baking", yield: "no missed allergies" }
   - { steps: [ask], change: "Automatic reminder; a person calls after 2 tries", ct: "-P1D" }

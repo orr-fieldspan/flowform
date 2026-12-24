@@ -2,10 +2,10 @@
 // status: 'n:<node>' and 'l:<link>' -> added, removed or changed; 'd:<node>' and 'w:<link>' -> what changed, in a few words.
 // An agent that only stands on the steps it does shows its changes there: another model, other limits, a new goal.
 // marks: which steps of the run are new or changed, for the time rows
-const { linkKey, byId, facts, shared } = require('./parse.js'), { drawn } = require('./layout.js'), { KIND, show } = require('./nodes.js'), { list } = require('./words.js');
+const { linkKey, byId, facts, shared, items } = require('./parse.js'), { drawn } = require('./layout.js'), { KIND, show } = require('./nodes.js'), { list } = require('./words.js');
 const HINTS = ['at', 'icon', 'tint', 'fg', 'image', 'initials', 'scale'], TAKEN = ['runtime', 'model', 'on', 'as', 'limits', 'drill']; // only looks; what a step takes from its agent, and an agent from what runs it
 const real = a => Object.fromEntries(Object.entries(a).filter(([k]) => !HINTS.includes(k)));
-const WORD = { ct: 'work', wait: 'waiting', p: 'share', rework: 'sent back', by: 'done by', on: 'runs in', role: 'task', holders: 'people', drill: 'map inside', as: 'login', api: 'API', mode: 'way of deciding', step: 'kind of step', status: 'ending', load: 'in use', orchestrator: 'conductor', via: 'goes through', mark: 'milestone', runtime: 'run by', goal: 'goal', instructions: 'instructions', times: 'times', parallel: 'at once', people: 'people together', batch: 'done together', max: 'most rounds' };
+const WORD = { ct: 'work', wait: 'waiting', p: 'share', rework: 'sent back', by: 'done by', on: 'runs in', role: 'task', holders: 'people', drill: 'map inside', as: 'login', api: 'API', mode: 'way of deciding', step: 'kind of step', status: 'ending', load: 'in use', orchestrator: 'conductor', via: 'goes through', mark: 'milestone', runtime: 'run by', goal: 'goal', instructions: 'instructions', how: 'way of working', tools: 'tools', times: 'times', parallel: 'at once', people: 'people together', batch: 'done together', max: 'most rounds' };
 const SAYS = { hand: 'hands to', event: 'starts', wait: 'waits before', escalate: 'escalates to', money: 'pays', rework: 'sends back to', assigns: 'assigns', writes: 'writes to', calls: 'uses' };
 
 function diff(a, b) {
@@ -21,6 +21,8 @@ function diff(a, b) {
     if (['holders', 'times', 'parallel', 'people', 'batch'].includes(k)) return `was ${p === 'none' ? 1 : p}${k === 'holders' ? '' : ` ${WORD[k]}`}`;
     if (k === 'runtime') return x == null ? 'now on ' + say(k, y) : `ran on ${p}`;
     if (k === 'role') return x == null ? '' : `was "${p.length > 40 ? p.slice(0, 38).replace(/\W*\w*$/, '') + '…' : p}"`;
+    // what somebody can do now and could not before is what a reviewer has to see
+    if (k === 'tools') { const [a, b] = [x, y].map(v => (/^(none|unknown)$/i.test(v || '') ? [] : items(v))), more = b.filter(t => !a.includes(t)), less = a.filter(t => !b.includes(t)); return [more.length && `can now use ${list(more, 'and')}`, less.length && `can no longer use ${list(less, 'and')}`].filter(Boolean).join(', ') || (y == null ? 'no more tools' : `tools: ${y}`); }
     if (x == null) return ['ct', 'wait', 'p', 'rework', 'cost'].includes(k) ? 'new number' : `new ${WORD[k] || k}`;
     if (['ct', 'p', 'model', 'cost'].includes(k)) return `was ${p}`;
     if (k === 'wait') return y == null ? `no longer waits ${p}` : `waited ${p}`;
@@ -28,12 +30,12 @@ function diff(a, b) {
     if (k === 'by') return `was done by ${p}`;
     return `${y == null ? 'no more' : 'other'} ${WORD[k] || k}`;
   };
-  const FIRST = ['ct', 'wait', 'p', 'by', 'runtime', 'model'], differ = (x, y) => [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(k => x[k] !== y[k]).sort((p, q) => FIRST.indexOf(q) - FIRST.indexOf(p));
+  const FIRST = ['ct', 'wait', 'p', 'by', 'tools', 'runtime', 'model'], differ = (x, y) => [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(k => x[k] !== y[k]).sort((p, q) => FIRST.indexOf(q) - FIRST.indexOf(p));
   const what = n => `${n.name} (${KIND[n.kind].replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())})`;
 
   // What the picture shows of a node is more than its own line says: a step also tells who does it, what runs them and their limits.
   const fa = facts(a), fb = facts(b), team = shared(b, fb), seen = new Set([...drawn(a), ...drawn(b)].map(n => n.id)), word = (f, k) => (f[k] && f[k].name ? f[k].name : f[k]);
-  const sight = (n, map, f, same) => { const p = same && map[n.a.by], own = real(n.a), all = { ...(p && !seen.has(p.id) ? { goal: p.a.goal, role: p.a.role, instructions: p.a.instructions, cost: p.a.cost } : {}), ...own }; for (const k of TAKEN) all[k] = word(f[n.id], k); return Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined)); };
+  const sight = (n, map, f, same) => { const p = same && map[n.a.by], own = real(n.a), all = { ...(p && !seen.has(p.id) ? { goal: p.a.goal, role: p.a.role, instructions: p.a.instructions, how: p.a.how, tools: p.a.tools, cost: p.a.cost } : {}), ...own }; for (const k of TAKEN) all[k] = word(f[n.id], k); return Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined)); };
   for (const n of b.nodes) {
     U.nodes.push(n); const o = an[n.id], key = 'n:' + n.id;
     if (!o) { S[key] = 'added'; changes.push(['+', what(n), key]); continue; }

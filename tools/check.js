@@ -4,12 +4,16 @@
 // edit to that line: { line, old, new } replaces old by new, an empty old adds new at the end (before a # comment), and
 // { after: line, new } puts in a new line. Several fixes of one line can be made one after the other. One that is `alone` turns an
 // arrow around: make it, and check again before the next one.
-const { guess, mins, share, fmt, labour, money } = require('./time.js'), { FLOW, KEYS, VALUES, READ, ACTORS, AGENTS, KINDS, fits, byId, facts, shared, same, readTime, uncomment } = require('./parse.js');
+const { guess, mins, share, fmt, sums } = require('./time.js'), { FLOW, KEYS, VALUES, READ, ACTORS, AGENTS, KINDS, fits, byId, facts, shared, carried, address, items, same, readTime, uncomment } = require('./parse.js');
 const { WITHIN, QUIET, sum, timed } = require('./walk.js'), W = require('./words.js'), { far, list } = W;
 const isFlow = l => FLOW.includes(l.type), HANDS = ['person', 'role', 'agent', 'model', 'supervisor', 'system', 'external', 'pool', 'resource'], TEAM = ['person', 'role', 'external'];
 
 const GROUP = { actor: 'an actor', agent: 'an agent', node: 'a step or an actor', arrow: 'an arrow', back: 'a back line', step: 'a step', end: 'an end', gate: 'a gate', zone: 'a zone', external: 'an external', role: 'a role', system: 'a system', resource: 'a resource', person: 'a person', model: 'a model' };
 const HOLDS = ['store', 'knowledge', 'item']; // things that keep something and do nothing themselves
+const IDLE = [...QUIET, ...HOLDS, 'queue']; // nobody works there
+// "Bake for 40 minutes" -> 40m; a rule such as "older than 30 days" is no time that passes
+const UNIT = { sec: 's', min: 'm', hour: 'h', hr: 'h', day: 'd', week: 'w', month: 'mo' }, SPAN = /(?<!\b(?:within|under|over|than|last|past|next|every|each|first|to|least|most|before)\s+(?:the\s+)?)(?<![\w.,-])(\d+(?:\.\d+)?)\s*(sec|min|hour|hr|day|week|month)(?:ond|ute)?s?\b(?!-)/i;
+const spoken = t => { const m = String(t || '').match(SPAN); return m && m[1] + UNIT[m[2].toLowerCase()]; };
 
 // m: what files.js loads. icons: names the drawing knows. text: the file itself, for ready-made fixes.
 function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost = [], base, text }, { icons } = {}) {
@@ -21,7 +25,8 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   // a key that is there already, but cannot be read, is not written a second time
   // an arrow that turns around changes what comes before what, so only one of those is made at a time, and none while a line is lost
   const turn = (at, from, to) => { const f = !errors.some(e => e.lost) && swap(at, from, to); return f ? { ...f, alone: true } : undefined; };
-  const add = (at, t) => { const row = at && rows[at.line - 1]; return row != null && !new RegExp(`(?<![\\w.])${t.split(':')[0]}:`).test(uncomment(row)) ? { line: at.line, old: '', new: t } : undefined; };
+  const stands = (at, k) => new RegExp(`(?<![\\w.])${k}:`).test(uncomment(rows[at.line - 1] || '')); // is there such a key on this line, even one that could not be read?
+  const add = (at, t) => (at && rows[at.line - 1] != null && !stands(at, t.split(':')[0]) ? { line: at.line, old: '', new: t } : undefined);
   const by = byId(g.nodes), nm = id => `"${(by[id] || { name: id }).name}"`, arrow = l => `${nm(l.from)} to ${nm(l.to)}`, F = facts(g);
   const ways = id => g.links.filter(l => isFlow(l) && l.from === id), back = id => g.links.filter(l => l.type === 'rework' && l.from === id), said = l => l.a.p ?? l.a.rework;
   errors.forEach(e => err(e.text, e, e.fix));
@@ -36,10 +41,11 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   for (const { x, a } of all) for (const [k, v] of Object.entries(a)) {
     if (k.includes('.')) continue; // somebody's own key, such as com.acme.queue
     if (!Object.hasOwn(KEYS, k)) {
-      const n = k === 'tools' ? null : W.near(k, Object.keys(KEYS).filter(q => fits(q, x) && !Object.hasOwn(a, q)), W.KEY);
-      err(`"${k}: ${v}" is lost, because there is no key ${k}:. ${k === 'tools' ? 'Show each tool as an arrow: agent calls tool, agent reads store' : n ? `Did you mean ${n}:?` : 'If it is part of the words before it, put them all in quotes'}`, x, n && !(Object.hasOwn(READ, n) && READ[n](v).bad) ? swap(x, `${k}:`, `${n}:`) : undefined); continue;
+      const n = W.near(k, Object.keys(KEYS).filter(q => fits(q, x) && !stands(x, q)), W.KEY);
+      err(`"${k}: ${v}" is lost, because there is no key ${k}:. ${n ? `Did you mean ${n}:?` : 'If it is part of the words before it, put them all in quotes'}`, x, n && !(Object.hasOwn(READ, n) && READ[n](v).bad) ? swap(x, `${k}:`, `${n}:`) : undefined); continue;
     }
     if (!fits(k, x)) {
+      if (k === 'holders' && x.kind === 'person') continue; // a person with holders: is a role, and that is said below
       const who = x.kind === 'step' && by[a.by], move = who && fits(k, who);
       err(`"${k}: ${v}" does nothing on ${thing(x)}; it belongs on ${list(KEYS[k][0].split(' ').map(w => GROUP[w]))}${move ? `: write it on line ${who.line}, ${who.kind} ${who.id}` : ''}`, x); continue;
     }
@@ -66,6 +72,25 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     }
     if (n.a.mode === 'deterministic') err(`${nm(n.id)} is scripted, so it is a system; an agent is AI that decides`, n, kindOf(n, 'system'));
     else if (n.kind === 'agent' && !n.a.limits) warn(`agent ${nm(n.id)} has no limits:; say what it may not do alone, such as limits: "never sends anything itself"`, n);
+  }
+  // ---- how they do it: what they can use, what they go through, where that is written down ----
+  const mute = agents.filter(n => ![n, ...does(n.id)].some(x => F[x.id].way || F[x.id].links || F[x.id].drill)), blind = agents.filter(n => !F[n.id].uses);
+  if (mute.length || blind.length) {
+    const who = l => list(l.map(n => nm(n.id)), 'and'), twins = who(mute) === who(blind), say = [mute.length && `how ${who(mute)} ${mute.length > 1 ? 'do their jobs' : 'does its job'}`, blind.length && `what ${twins ? (blind.length > 1 ? 'they' : 'it') : who(blind)} can open or use`].filter(Boolean);
+    note(`the map does not say ${list(say)}; write ${list([mute.length && 'how: "Is there a source? Does it say this?", or instructions: with the file of its skill', blind.length && 'tools: "web browser, mail (read only)", with none or unknown where that is the answer'].filter(Boolean), 'and')}`, mute[0] || blind[0]);
+  }
+  for (const n of [...agents, ...g.nodes.filter(n => n.kind === 'step')]) for (const t of items(n.a.instructions)) {
+    const l = address(t), scheme = t.match(/^([a-z][a-z\d+.-]*):(?!\d)/i); if (l.href || l.file || /^sha256:/i.test(t)) continue;
+    if (/^http:\/\//i.test(t)) err(`instructions: ${t} is not a safe address; write it with https://`, n, address(t.replace(/^http/i, 'https')).href ? swap(n, t, t.replace(/^http/i, 'https')) : undefined);
+    else if (scheme) err(`instructions: ${t} cannot be a link; name a file beside the map or an https:// address without a name or password in it`, n);
+    else warn(`instructions: ${t} is not a file or an address, so nobody can open it. Put what it goes through in how:, and here where the rest stands, such as ./skills/check/SKILL.md`, n);
+  }
+  for (const n of agents) {
+    const u = F[n.id].uses; if (!u) continue;
+    const arrows = u.all.filter(t => t.how);
+    if (u.said === 'none' && arrows.length) err(`${nm(n.id)} has tools: none, but an arrow says that it ${arrows[0].how[0]} ${nm(arrows[0].id)}`, n);
+    for (const t of u.all) if (t.id && !t.how && by[t.id].a.data) warn(`${nm(n.id)} can use ${nm(t.id)}, which holds ${by[t.id].a.data} data, and no arrow shows that data move; write: ${(does(n.id)[0] || n).id} reads ${t.id}`, n);
+    const looks = does(n.id).find(s => W.CHECKING.test(s.name)); if (u.said === 'none' && !u.all.length && looks) note(`${nm(n.id)} does ${nm(looks.id)} with nothing to look things up in, so it checks from memory. If it should compare with a source, give it that source`, n);
   }
   // a product does not do a step: the agent does that it runs, or that thinks with it
   for (const n of g.nodes) {
@@ -98,6 +123,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
         const left = each.filter(x => share(said(x)) == null).length === 1 && s < .995 ? `${+((1 - s) * 100).toFixed(1)}%` : null;
         if (s > .995) err(`gate ${nm(n.id)}: the other ways already make up 100%, so nothing is left for the way to ${nm(l.to)}`, l);
         else if (!said(l)) warn(`gate ${nm(n.id)}: way to ${nm(l.to)} has no share; ${left ? `the others leave ${left}, so write p: ${left}` : 'write p: 40%, or p: unknown'}`, l, left && add(l, `p: ${left}`));
+        else if (left) warn(`gate ${nm(n.id)}: the share of the way to ${nm(l.to)} is known after all: the others leave ${left}; write p: ${left}`, l, swap(l, `p: ${said(l)}`, `p: ${left}`));
       }
     } else if (n.kind !== 'end') {
       const p = away.filter(l => l.a.p);
@@ -120,7 +146,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   for (const { x, a } of all) {
     const idle = ['times', 'parallel', 'people', 'batch'].filter(k => a[k] && KEYS[k]); if (!idle.length || !x.a) continue;
     const does = by[x.type ? x.from : a.by || x.id], paid = does && [does, ...['runtime', 'model'].map(k => by[((F[does.id] || {})[k] || {}).id])].some(q => q && q.a.cost);
-    if (!(a.ct || a.wait || a.cost || paid || (x.kind && rolled(x)))) warn(`${idle.map(k => `${k}: ${a[k]}`).join(' ')} has no time or cost to count on ${thing(x)}; put it on the line that has the ct:`, x);
+    if (!(a.ct || a.wait || a.cost || a.income || paid || (x.kind && rolled(x)))) warn(`${idle.map(k => `${k}: ${a[k]}`).join(' ')} has no time or cost to count on ${thing(x)}; put it on the line that has the ct:`, x);
     else if (a.parallel && !a.times) warn(`parallel: ${a.parallel} needs times: as well, such as times: 6 parallel: 3`, x);
     else if (a.people && AGENTS.includes((by[a.by] || x).kind)) { const to = `${a.times ? '' : `times: ${a.people} `}parallel: ${a.people}`; warn(`people: counts people. For copies of an agent that work side by side write ${to}`, x, a.parallel ? undefined : value(x, 'people', a.people, to)); }
   }
@@ -133,13 +159,15 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     if (HOLDS.includes(from.kind) && ['reads', 'writes', 'calls', 'checks', 'runs', 'asks'].includes(l.type)) { const verb = l.type === 'reads' ? 'writes' : 'reads'; warn(`${nm(l.from)} is ${thing(from)} and does nothing itself; write: ${l.to} ${verb} ${l.from}`, l, ['reads', 'writes'].includes(l.type) && !HOLDS.includes(to.kind) ? swap(l, `${l.from} ${l.type} ${l.to}`, `${l.to} ${verb} ${l.from}`) : undefined); }
     if (HOLDS.includes(to.kind) && l.type === 'hand' && !ways(to.id).length) warn(`work ends up in ${nm(l.to)} and nobody takes it on; to file something there write: ${l.from} writes ${l.to}, and lead the run on to who comes next`, l, swap(l, `${l.from} -> ${l.to}`, `${l.from} writes ${l.to}`));
     if (l.type === 'runs' && TEAM.includes(to.kind)) warn(`${nm(l.from)} runs a person; use assigns or asks`, l, swap(l, ' runs ', ' assigns '));
-    if (l.type === 'money' && l.a.cost && from.kind === 'external') note(`money that ${nm(l.from)} pays is not a cost of yours, so it is not counted`, l);
+    if (isFlow(l) && mins(l.a.ct) && IDLE.includes(from.kind) && IDLE.includes(to.kind)) warn(`ct: ${l.a.ct} on the arrow from ${arrow(l)} is work that nobody does, because neither of them can work. Put a step between them: step next "What is done" by: ann ct: ${l.a.ct}`, l);
+    if (l.type === 'money' && l.a.cost && from.kind === 'external' && !R.missed.includes(l)) warn(`what ${nm(l.from)} pays is not a cost of yours, so it does not count; write income: ${l.a.cost}`, l, l.a.income ? undefined : swap(l, `cost: ${l.a.cost}`, `income: ${l.a.cost}`));
   }
   for (const l of R.missed) {
-    const what = ['wait', 'ct', 'cost'].filter(k => l.a[k]).map(k => `${k}: ${l.a[k]}`).join(', ');
-    err(l.type === 'checks' ? `${what} on a checks line does not count; give the checking a step of its own` : `${what} on the arrow from ${arrow(l)} does not count, because ${unseen.includes(l.from) ? `nothing leads to ${nm(l.from)}; lead an arrow there, or make it a step of the run` : 'no run gets there'}`, l);
+    const what = ['wait', 'ct', 'cost', 'income'].filter(k => l.a[k]).map(k => `${k}: ${l.a[k]}`).join(', ');
+    const pays = l.type === 'money' && by[l.from].kind === 'external' && (l.a.income || l.a.cost);
+    err(pays ? `what ${nm(l.from)} pays comes in; write income: ${pays} on the step or the end where it arrives, such as: end paid "Paid" status: done income: ${pays}` : l.type === 'checks' ? `${what} on a checks line does not count; give the checking a step of its own` : `${what} on the arrow from ${arrow(l)} does not count, because ${unseen.includes(l.from) ? `nothing leads to ${nm(l.from)}; lead an arrow there, or make it a step of the run` : 'no run gets there'}`, l);
   }
-  const told = new Set(R.missed.map(l => l.from)), used = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via]).concat(g.nodes.map(n => n.a.by), S.runtime.map(t => t.id), S.model.map(t => t.id), g.nodes.filter(n => n.a.model).map(n => (F[n.id].model || {}).id)));
+  const told = new Set(R.missed.map(l => l.from)), used = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via]).concat(g.nodes.map(n => n.a.by), S.runtime.map(t => t.id), S.model.map(t => t.id), agents.flatMap(n => ((F[n.id].uses || {}).all || []).map(t => t.id)), g.nodes.filter(n => n.a.model).map(n => (F[n.id].model || {}).id)));
   R.unseen.filter(n => ['step', 'gate', 'end'].includes(n.kind) && !told.has(n.id)).forEach(n => (timed(n) ? err : warn)(`nothing leads to ${nm(n.id)}, so it never happens`, n));
   g.nodes.filter(n => !used.has(n.id) && ACTORS.includes(n.kind)).forEach(n => warn(`${nm(n.id)} takes no part in anything on this map`, n));
 
@@ -158,7 +186,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   const stops = [...new Set(R.paths.filter(p => !p.end && p.items.length).map(p => p.items[p.items.length - 1].to))].filter(id => !HOLDS.includes(by[id].kind));
   if (!g.nodes.some(n => n.kind === 'trigger') && g.links.some(isFlow)) { const id = (g.links.find(l => isFlow(l) && !g.links.some(x => isFlow(x) && x.to === l.from)) || g.links.find(isFlow)).from; warn(`nothing says what sets a run off; add: trigger start "What sets it off" and: start starts ${id}`); }
   if (stops.length) warn(`a run can stop after ${list(stops.map(nm))} without an end; lead it to an end line, such as: end finished "Finished" status: done`, by[stops[0]]);
-  if (R.cut) warn('there are more than 1,024 ways through this map, so the times count only the most common ones; move some gates into a map of their own with drill:');
+  if (R.cut) warn('there are more than 1,024 ways through this map, so the runs on the rarest ones are counted with the most common way beside them, and the averages are close but not exact; move some gates into a map of their own with drill:');
 
   // ---- can a reader follow the work? ----
   const passes = l => isFlow(l) && ![...WITHIN, 'runs', 'money'].includes(l.type), bareArrows = g.links.filter(l => passes(l) && by[l.from].kind === 'step' && by[l.to].kind !== 'end' && !l.label);
@@ -167,6 +195,19 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   if (onWay.length) { const n = onWay[0]; note(`${list(onWay.map(x => nm(x.id)), 'and')} ${onWay.length > 1 ? 'stand' : 'stands'} on the way of the work, so the map does not show what happens to it there. Write what they do as a step, as in: step approve "Approve it" by: ${n.id}`, n); }
 
   const spot = {}; for (const n of g.nodes) if (n.a.at) { const k = n.a.at.replace(/\s+/g, ''); if (spot[k]) warn(`${nm(spot[k].id)} and ${nm(n.id)} stand on the same place, at: ${k}`, n); else spot[k] = n; }
+
+  // ---- where does the data go? ----
+  const place = z => `"${z.name}"${z.region ? ` (${z.region})` : ''}`, trips = new Map(), moved = carried(g, F);
+  for (const m of moved) {
+    if (m.into ? m.into === m.out || (!m.out && m.to.kind !== 'external' && m.into.kind !== 'vendor') : m.to.kind !== 'external') continue; // it stays where it is
+    const to = m.into ? place(m.into) : nm(m.to.id), k = `${m.out ? `from ${place(m.out)} ` : ''}to ${to}`, t = trips.get(k) || { link: m.link, data: [], ways: [] };
+    t.data.push(...m.data); t.ways.push(`${nm(m.from.id)} to ${nm(m.to.id)}${m.link.a.channel ? ` by ${m.link.a.channel}` : ''} (line ${m.link.line})`); trips.set(k, t);
+  }
+  for (const [k, t] of trips) note(`${list([...new Set(t.data)], 'and')} data goes ${k}: ${list([...new Set(t.ways)], 'and')}`, t.link);
+  for (const n of agents) { const m = moved.filter(x => x.to === n && !x.into); if (m.length) warn(`${nm(n.id)} gets ${list([...new Set(m.flatMap(x => x.data))], 'and')} data, and the map does not say where it runs; add on: with a zone, such as: zone us "US cloud" kind: vendor region: US`, n); }
+  const minds = new Map(); // models that get such data as well, and stand nowhere on the map
+  for (const m of moved) { const t = AGENTS.includes(m.to.kind) && F[m.to.id].model; if (t && !(t.id && by[t.id].a.on)) { const s = minds.get(t.name) || { t, who: [], data: [] }; s.who.push(nm(m.to.id)); s.data.push(...m.data); minds.set(t.name, s); } }
+  for (const { t, who, data } of minds.values()) { const w = [...new Set(who)], id = t.id || t.name.toLowerCase().split(/[^a-z0-9]+/).filter(x => /^[a-z]/.test(x)).pop() || 'brain'; note(`${list(w, 'and')} ${w.length > 1 ? 'get' : 'gets'} ${list([...new Set(data)], 'and')} data, and so does the model, ${t.name}. The map does not say where that runs; ${t.id ? `add on: with a zone to line ${by[t.id].line}` : `give it a line, such as: model ${id} "${t.name}" on: us, and write model: ${id}`}`, t.id ? by[t.id] : g.nodes.find(n => nm(n.id) === w[0])); }
 
   // ---- maps inside this one ----
   missing.forEach(f => err(`drill map not found: ${f}`, g.nodes.find(n => n.a.drill === f)));
@@ -177,6 +218,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     if (stated && c.expected.clock && Math.abs(stated - c.expected.clock) > Math.max(1, stated * .25)) err(`${nm(n.id)} says ${fmt(stated)} but ${file} adds to ${fmt(c.expected.clock)}; drop the ct: and let it roll up`, n, n.a.ct && value(n, 'ct', n.a.ct, ''));
     if (!stands && n.kind !== 'step' && does(n.id).length > 1 && c.main.total) note(`the time in ${file} does not count here, because ${nm(n.id)} does ${does(n.id).length} steps; put drill: on the step it belongs to`, n);
     // what the inner map loses has to end somewhere on this one, after the step that contains it
+    if (stands && n.kind === 'step' && !c.weighed) note(`${file} does not say how often each way is taken, so ${nm(n.id)} takes the numbers of its most common way`, n);
     const drops = c.paths.filter(p => p.end && p.end.status === 'dropped');
     if (stands && drops.length && !reach(n.id).some(id => by[id].kind === 'end' && by[id].a.status === 'dropped')) err(`${file} drops work ("${drops[0].end.name}"), but nothing after ${nm(n.id)} shows it; add a gate with a way to an end with status: dropped`, n);
     const inner = m && n.a.drill ? check({ ...m, base: null }, { icons }).filter(x => x.level === 'error').length : 0; if (inner) err(`${file} has ${inner} error${inner > 1 ? 's' : ''} of its own; run flowform check on it`, n);
@@ -190,11 +232,17 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   }
 
   // ---- what the numbers rest on ----
-  const numbers = [...g.nodes, ...g.links].flatMap(x => ['ct', 'wait', 'rework', 'p', 'times', 'people', 'batch', 'cost', 'max'].filter(k => x.a[k] && x.a[k] !== 'unknown').map(k => ({ x, v: x.a[k] }))), guesses = numbers.filter(q => guess(q.v)), open = numbers.filter(q => !guess(q.v) && !q.x.a.source);
+  const numbers = [...g.nodes, ...g.links].flatMap(x => ['ct', 'wait', 'rework', 'p', 'times', 'people', 'batch', 'cost', 'income', 'max'].filter(k => x.a[k] && x.a[k] !== 'unknown').map(k => ({ x, v: x.a[k] }))), guesses = numbers.filter(q => guess(q.v)), open = numbers.filter(q => !guess(q.v) && !q.x.a.source);
+  const inWords = [...g.nodes.filter(n => n.kind === 'step'), ...g.links.filter(l => isFlow(l) && by[l.from].kind !== 'trigger')].filter(x => !x.a.ct && !x.a.wait && !x.a.drill && spoken(x.name || x.label));
+  for (const x of inWords) { const t = spoken(x.name || x.label); note(`"${x.name || x.label}" has a time in its words, where the tools cannot count it. If that is how long the work takes, write ct: ${t}; if it is a wait, wait: ${t}`, x); }
+  const names = new Set(R.paths.flatMap(p => p.untimed)), gaps = R.main.total ? g.nodes.filter(n => names.has(n.name) && !readTime(n.a.ct).unknown && !inWords.includes(n)) : [];
+  if (gaps.length) note(`no time on the map for ${list(gaps.slice(0, 6).map(n => `${nm(n.id)} (line ${n.line})`), 'and')}${gaps.length > 6 ? ` and ${gaps.length - 6} more` : ''}, so the totals leave that work out; write ct: 10m, ct: 10m? for a guess, or ct: unknown`);
   if (guesses.length) note(`${guesses.length} number${guesses.length > 1 ? 's are' : ' is'} marked ? as an estimate; confirm with the people who do the work`);
-  if (open.length && open.length < numbers.length - guesses.length) note(`${open.length} of ${numbers.length} numbers have neither a source: nor a ?, the first on line ${open[0].x.line}`);
+  if (open.length && !g.source) note(`${open.length} of ${numbers.length} numbers have neither a source: nor a ?, the first on line ${open[0].x.line}. One line at the top can say it for the whole map, such as source: call with the owner, 3 March`, open[0].x);
   if (R.ways > R.paths.length) note(`${R.ways} ways through this map; the time table shows the ${R.paths.length} most common ones, and the averages count all of them`);
-  if (R.load && (R.load.staff || Object.keys(R.load.cost).length)) note(`a ${R.load.per} adds up to ${[R.load.staff && `${labour(R.load.staff)} of people's work`, money(R.load.cost)].filter(Boolean).join(' and ')}`);
+  const lacks = R.weighed ? [] : g.nodes.filter(n => n.kind === 'gate' && R.paths.some(p => p.branches.some(l => l.from === n.id && share(said(l)) == null)));
+  if (R.per && lacks.length) note(`nobody knows how often a run takes each way out of ${list(lacks.slice(0, 4).map(n => nm(n.id)), 'and')}, so there is no average and no total for a ${R.per}`, lacks[0]);
+  if (R.load && sums(R.load).length) note(`a ${R.load.per} adds up to ${list(sums(R.load), 'and')}`);
   const rank = { error: 0, warn: 1, note: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level] || (a.line || 0) - (b.line || 0));
 }
