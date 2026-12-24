@@ -15,6 +15,7 @@ Watch for a change of rhythm. "For each booking I send a form, and at the end of
 - A fixed slot is the same thing. "We order steel on Thursdays": `wait: until thu`. Twice a week: `wait: until tue, thu`.
 - Write a fixed day on one step only, the first that has to wait for it. The van goes out on Tuesday and Thursday and is packed the evening before: `wait: until mon, wed` on the packing, then `wait: 12h` on the delivery. With `until` on both, the days count twice.
 - The pile may hold something else than your unit. "One round with the van takes two hours, for about seven orders": the unit is an order, so `ct: 2h  batch: 7`.
+- "Last day of the month, all in one go" is `wait: 15d  # "last day of the month", so half a month on average`, with its `batch:`.
 - Two days to dry, and then the crane on Thursday: no key says both. Write the average, and how you got there: `wait: 5.5d  # "two days", then half a week until the next Thursday`.
 - When the whole pile is there from the start ("sixty orders when I sit down at three, done by half past five"), leave the wait out: `ct: 2h 30m  batch: 60`. The clock then counts the two and a half hours, the work two and a half minutes each.
 
@@ -31,6 +32,8 @@ order -> install     "parts"
 ```
 The clock counts the longer way, the hours of work count both. Give each its own `wait:`. If one of the two is short and the same person does both, make it part of the other step.
 
+The two have to meet again, at a step or at the same end. If each runs on to an end of its own, the picture counts a request only at the end it reaches last, and the shares at both are wrong.
+
 ## Done again and again
 - Sent back to be repaired: `back` with its share. "One in five comes back" is `p: 20%`. If it never happens twice, add `max: 1`.
 - Chasing the same person three times: one step, "Chase the deposit", with `ct: 5m  times: 3  # "three calls, five minutes each"`. `times:` repeats the `wait:` as well, so give the days between two calls, not all of them.
@@ -45,7 +48,14 @@ check back book  "page missing"  p: 25%  ct: 10m  wait: 2w  # "one in four", "te
 The two times are the whole extra round, so write both: one that you leave out counts as nothing. The ten minutes count for whoever does the step it goes back to. When it takes another way or several people, give it a gate and steps of its own, and let it rejoin the main way.
 
 ## Sent back past a gate
-Six of thirty come back after the end, and on their way they meet the first gate a second time. There some of them leave as well, so the four that got stuck there show up as 17% and not as 13%. If the four were counted over everything that came in, write what the extra round takes on the arrow itself (`ct:`, `wait:`, as above). Then nobody passes that gate twice, and the shares stay as they were counted.
+A client looks at a proof and says yes, wants changes, or never answers. "Of twenty-four, ten came back with something, and four never said another word." Drawn as three answers of one gate, the ten meet that gate a second time, some of them stop answering then, and the picture says 29% where the call says 4 of 24. When the counts are of all requests, once each was over, let the way back start one step earlier. The gate then gets what comes out in the end:
+```
+look back draw   "changes"      p: 10/24  max: 2  ct: 20m  wait: 2d  # "ten", "three of those twice", "twenty minutes, and another two days"
+look -> reply    "their answer"
+reply -> make    "yes"          p: 20/24  # the other 20 of 24
+reply -> silent  "no answer"    p: 4/24   # "four never said another word"
+```
+The same from further on. Six of thirty come back after the end, and on their way they meet the first gate a second time. There some of them leave as well, so the four that got stuck there show up as 17% and not as 13%. If the four were counted over everything that came in, write what the extra round takes on the arrow itself (`ct:`, `wait:`, as above). Then nobody passes that gate twice, and the shares stay as they were counted.
 
 ## Two at one step
 - They do it together: `people: 2`. The hours count twice, the clock once.
@@ -63,7 +73,7 @@ step  ask    "Ring after 4 weeks"   by: desk  wait: 4w  ct: 5m
 
 give -> ask  "patient's number"
 ```
-The picture and `numbers` then tell both times. Quote the first one.
+The picture and `numbers` then tell both times. Quote the first one. In a proposal that adds such a call, give today's map the same `mark:`, so that both show the time people wait for. The whole gets longer only because somebody rings now; say so. Do not lead the call to an end of its own beside the bill (see "Things done side by side").
 
 ## Several ways in
 Phone, web form and WhatsApp that lead to the same first step are one trigger with `role: phone, web form, WhatsApp`. Draw separate triggers only when they lead to different first steps, and say how the runs split: `form starts read p: 70%`, `call starts note p: 30%`.
@@ -73,6 +83,8 @@ Take the usual case and say how usual: `ct: ~40m  # "anything from 20 minutes to
 
 ## A time that holds for some of them
 The insurer pays after thirty days, private customers pay at the counter. One `wait: 30d` on "Pay the bill" is wrong for half of them. When the two ways already have an arrow or a step each, put the time there. If not, and the difference is big, it is a gate: "Insured?". And if nobody said how long the others take, theirs is a question, not the thirty days. If it is small, take the average and show the sum in the comment.
+
+Is it the very last thing on the map, and the call was not about getting paid? Then spare the gate: let the map end with the bill, write `role: firms pay after 30 days` on that end, and ask about the others.
 
 The same goes for a gate at the end of a try: "a yes comes within ten minutes, and after half an hour I give up". Write `wait: 10m` on the arrow of the yes and `wait: 30m` on the arrow of the no, not half an hour for both.
 

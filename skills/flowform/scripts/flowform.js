@@ -27,7 +27,7 @@ const plain = (...a) => spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'),
 const isMap = f => /\.(flow|ya?ml|json)$/i.test(f);
 const MARK = { fix: 'FIX ', look: 'look', note: 'note' };
 
-const findings = file => require('./kit/lint.js').findings(file, plain);
+const findings = file => require('./kit/lint.js').findings(file, plain), repair = file => require('./kit/lint.js').repair(file);
 const say = (...t) => { if (!json) console.log(...t); }, data = x => console.log(JSON.stringify(x, null, 1));
 const drawTo = (file, stem, ...flags) => {
   const { picture } = require('./kit/picture.js'), r = plain('render', file, stem + '.svg', '--still', ...flags);
@@ -43,7 +43,10 @@ function lookPage(file) {
 
 function look(file) {
   if (/\.html?$/.test(file)) return lookPage(file);
-  if (argv.includes('--fix')) plain('check', file, '--fix').stdout.split('\n').filter(l => /^\s+repaired/.test(l)).forEach(l => say(l.trim().replace(/^r/, 'R')));
+  if (argv.includes('--fix')) {
+    plain('check', file, '--fix').stdout.split('\n').filter(l => /^\s+repaired/.test(l)).forEach(l => say(l.trim().replace(/^r/, 'R')));
+    repair(file).forEach(x => say(`Repaired line ${x.line}: ${x.old}   =>   ${x.new}`));
+  }
   const { average, lost, per, time, pad } = require('./kit/numbers.js'), { labour } = require('./kit/words.js');
   const f = findings(file), g = f.m.g, stem = file.replace(/\.flow$/, ''), count = k => f.all.filter(x => x.level === k).length, fix = count('fix'), eye = count('look');
   say(`\n${file}  ${g.title ? `"${g.title}"  ` : ''}${fix ? `${fix} to fix` : 'nothing to fix'}${eye ? `, ${eye} to look at` : ''}`);

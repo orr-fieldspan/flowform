@@ -36,7 +36,7 @@ If they only asked for the map, stop after today's map, the message and the page
 Other ways in:
 - **You are about to work in a process that has a map:** `node "$KIT" read map.flow --for <id>` prints your own brief: goal, limits, what reaches you, who gets the result. Stay inside the limits, and give a case that fits none of it to a person. Without `--for` you get the whole map in words.
 - **The work is done by AI agents,** or somebody says "Claude does all that": read `references/agents.md` first.
-- **There is a flowchart already,** in Mermaid: `node "$KIT" mermaid chart.mmd today.flow` makes a map of it. It says nothing about who, how long and how often, and often shows what should happen: hold it against the call, and ask for the rest. `mermaid today.flow` goes the other way, for a README or a wiki.
+- **There is a flowchart already,** in Mermaid: `node "$KIT" mermaid chart.mmd today.flow` makes a map of it. It says nothing about who, how long and how often, and often shows what should happen: hold it against the call, and ask for the rest. `mermaid today.flow chart.mmd` goes the other way, for a README, a wiki or another chat. Did somebody change that flowchart? Run the first command again: only what they changed goes into the map, and times, limits and their words stay.
 - **You need the answers as data:** add `--json` to any command. `look` leaves with code 1 while something is to fix.
 
 ## How to work
@@ -103,12 +103,12 @@ reply -> silent       "no answer"   p: 45%   # the other 18 of 40; "honestly I j
 # ask: how long does the quote usually take once the price is there?
 ```
 
-Lines are `kind id "Name" key: value` and `from verb to "words" key: value`. An id is letters, digits and `_`. Quote a value that has `word:` inside it.
+Lines are `kind id "Name" key: value` and `from verb to "words" key: value`. An id is letters, digits and `_`. Quote a value that has `word:` inside it. What stands behind a `#` is a comment and not on the map, so every key goes before it, and their words behind it.
 
 | Write | For |
 |---|---|
 | `trigger` | what starts one run |
-| `step` | work somebody does; always `by:` |
+| `step` | work somebody does; always `by:`. Nobody said who? Write who it most likely is, and `# ask:` below it |
 | `gate` | a question whose answer changes what happens next; every arrow out has an answer and a share `p:` |
 | `end` | how a run finishes. `status: done`: it got where it was going, or there is a clear answer, and a no is one. `dropped`: it is lost, whether somebody forgot it or tried and failed. `aside`: it ends here on purpose and nobody is left with a loss: sent elsewhere, called off, closed after they were asked twice. In doubt: would the owner call it a loss? Write the good ending first: the headline of the picture counts to it |
 | `role`, `person` | a seat in the business; one named human. Only those who do a step; a name in the call is not a reason to be on the map |
@@ -138,7 +138,7 @@ How to write them:
 - **A number holds for those it was said about, and for nobody else.** The insurer pays after thirty days, and nobody spoke of the owners who pay themselves: then the thirty days go on the arrow of that answer (`insured -> pay "yes" wait: 30d`), and the others are a question. A month that couples take to choose says nothing about those who never choose.
 - Units are `m`, `h`, `d`, `w` and `mo`. "Ten to twenty minutes" is `10m..20m`, "about a week" is `~1w`.
 - **`ct` is work, `wait` is time on the calendar.** `ct: 2d` counts 16 hours of work, `wait: 2d` counts 48 hours. "It takes three days to get the quote out" is nearly all `wait`.
-- **Write a pile as they said it.** "Two hours every Friday for the whole pile of thirty" is `ct: 2h  batch: 30  wait: until fri`: four minutes each, and half a week in the pile on average. Three calls of five minutes are `ct: 5m  times: 3`, a minute for each of 600 photos is `ct: 1m  times: 600`; two people together are `people: 2`.
+- **Write a pile as they said it.** "Two hours every Friday for the whole pile of thirty" is `ct: 2h  batch: 30  wait: until fri`: four minutes each, and half a week in the pile on average. "Last day of the month, all in one go" is `wait: 15d`. Three calls of five minutes are `ct: 5m  times: 3`, a minute for each of 600 photos is `ct: 1m  times: 600`; two people together are `people: 2`.
 - Times go on steps. A time on the arrow counts as well, so never write the same one twice.
 - When only one or two steps have a time, the number at the top of the picture is the time of those steps and not of the whole. Ask for the others before you show it, or leave a lone guess out.
 - Shares out of a gate add up to 100%, and count from those who reach that gate, not from all that came in. A count will do: `p: 12/40`. The last one is the rest: `p: 45%  # the other 18 of 40`.
@@ -190,14 +190,14 @@ So when a picture is hard to read, change the words or the map: fewer things, sh
 - **Tell the story from the picture alone,** like somebody who never heard the call: what comes in, what it becomes, who has it, where it waits, how it ends. If you can start another agent, give it nothing but the picture and ask for that story. What it gets wrong, the client will too.
 - Do words sit on words, or does a road run through them? Shorten them, or put their second half in `role:` or a `note:`.
 - Is anything floating with no line?
-- More than 18 things drawn (steps, gates, ends and tools together; about 21 with 12 to 14 steps), or more than 6 ways through? Drop a gate, or take a step's detail into its own map with `drill:`.
+- More than 18 things drawn (steps, gates, ends and tools together; on a map of more than ten steps, eight more than it has steps), or more than 6 ways through (every mix of answers is one)? Drop a gate, or take a step's detail into its own map with `drill:`.
 - Would the owner recognise the words, and would somebody who was not on the call understand them? "Mostly in my head", "a note on the pass" and "if it clicks who it was" all lost readers. Say whose head, which place, what happens.
 
 ## The proposal
 
 Copy `today.flow` to `proposed.flow`, set `state: proposed` and add `baseline: ./today.flow`. **Keep the id of everything that stays,** even when its name changes, or the comparison shows it as removed and added.
 
-- **Change two or three things and leave the rest alone.** Same order, same names, and at most one gate more than today. If the owner has to learn a new process to read it, they say no. Start from what hurts, what gets dropped and what they wished for on the call, not from what AI can do. What they told you they have tried without effect is not a proposal.
+- **Change two or three things and leave the rest alone.** Same order, same names, and at most one gate more than today. If the owner has to learn a new process to read it, they say no. Start from what hurts, what gets dropped and what they wished for on the call, not from what AI can do. What they told you they have tried without effect is not a proposal, unless a `# note:` says what is different this time.
 - Every `agent` is one job with a `goal:` and `limits:` in plain words, short enough to read on the picture. `tools:` holds no more than the job needs, and `how:` holds the questions that the person who does it today asks themself: they become its instructions.
 - Where a mistake costs money, trust or safety, a person signs off: `review: human` on that person's step.
 - If an agent does something, show where the cases go that it cannot do. They still happen. Everybody who works there today keeps something that is theirs, usually the sign-off or the exceptions.
