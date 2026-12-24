@@ -12,7 +12,7 @@ function diff(a, b) {
   const S = {}, changes = [], U = { ...b, title: b.title || a.title, zones: [...b.zones], nodes: [], links: [] }, index = l => Object.fromEntries(l);
   const an = byId(a.nodes), bn = byId(b.nodes), nm = id => (bn[id] || an[id] || { name: id }).name, place = id => (U.zones.find(z => z.id === id) || { name: id }).name;
   for (const z of a.zones) if (!U.zones.some(x => x.id === z.id)) U.zones.push(z);
-  const say = (k, v) => (v == null ? 'none' : ['by', 'via', 'as', 'runtime', 'model'].includes(k) ? (v === 'nobody' ? v : nm(v)) : k === 'on' ? place(v) : show(v));
+  const say = (k, v) => (v == null ? 'none' : ['by', 'via', 'as', 'runtime', 'model'].includes(k) ? (v === 'nobody' ? v : nm(v)) : k === 'on' ? place(v) : ['how', 'role', 'goal', 'limits', 'tools', 'instructions'].includes(k) ? v : show(v)); // a question is no guess
   // the list tells old and new; the picture has room for one or two short facts
   const full = (k, x, y) => `${WORD[k] || k} ${say(k, x)} → ${say(k, y)}`;
   const brief = (k, x, y) => {

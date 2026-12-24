@@ -19,6 +19,7 @@ The same file is a shared language between everyone with a stake in a process: t
 | [`SPEC.md`](SPEC.md) | The specification: model, profiles, conformance levels, extensions, versioning, mappings, governance |
 | [`schema/flowform.schema.json`](schema/flowform.schema.json) | JSON Schema 2020-12 for Flowform documents (YAML or JSON) |
 | [`tools/`](tools) | Zero-dependency renderer, checker, reader and diff for the `.flow` text form, plus a validator |
+| [`play/`](play) | [The live page](docs/live-editor.md): follow the work, open steps and agents, change the map, and see every change as a before/after |
 | [`templates/pr-diff/`](templates/pr-diff) | Drop-in GitHub Action that comments a before/after process picture on every pull request |
 | [`skills/flowform/`](skills/flowform) | A skill for AI agents: from a client call to today's map, the questions to ask, a proposal, and one page to show it on |
 | [`examples/`](examples/README.md) | 27 small businesses and teams of AI agents, each with the call, today's map, the message to the client and the proposal. Also a customer-service returns agent, a supplier bill process with a map inside a map, and an AI dubbing pipeline |
@@ -36,6 +37,16 @@ node tools/cli.js book examples/supplier-bills/today.flow page.html --with examp
 ```
 `book` makes one page to send to a client: today, the proposal, what changes, and a click into every step that has its own map.
 The renderer needs only Node 18+. `tools/shot.sh` turns the diff into PNGs with headless Chrome.
+
+## Click through it, and change it together
+```bash
+node tools/cli.js play examples/newsletter/newsletter.flow --with examples/newsletter/today.flow
+```
+The live page follows one piece of work from step to step, opens the maps inside the map, and says how each agent does its job: what it goes through, what it can use, and where its skill is. Change something, and the page shows at once what that does to the work and to its time. It runs on this computer, linked to the file, so that a person on the page and an agent in the folder work on the same map. With a file name at the end, such as `page.html`, it is one file to open on a phone or to send.
+
+![The live page on a desktop and on a phone. An AI fact checker now has a web browser and web search, goes through three more points and has a skill of its own, each marked with a green plus](docs/img/live-editor.webp)
+
+[More about the live page](docs/live-editor.md), also for agents that want to ask a person: `play process.flow --since main --ask "Build this?"` shows the change, waits for the answer and prints it.
 
 ## Map a process with your AI agent
 Give your agent the transcript of a call, and get back a map the client recognises, the questions that stay open, and a proposal with its numbers.
@@ -75,10 +86,10 @@ A map also says how each agent does its job, so nobody has to guess whether it c
 agent checker "Fact checker"      runtime: cc  tools: "web browser, past issues (read only)"  instructions: ./skills/fact-check/SKILL.md
 step  check   "Check every fact"  by: checker  how: "Is there a source? Does the source say this? Is the number right?"
 ```
-`how:` can stand on the agent or on the step. A tap on the agent shows it on the page that `book` makes, with the skill as a link, and the pull request comment lists it. `--repo https://github.com/you/repo/blob/main` says where the files stand on the web.
+`how:` can stand on the agent or on the step. A tap on the agent shows it on the page that `book` makes, with the skill as a link. The live page shows it with every step, and the pull request comment lists it. `--repo https://github.com/you/repo/blob/main` says where the files stand on the web.
 
 ## Add the process diff to your own repository
-1. Copy `tools/` to `.flowform/` and `templates/pr-diff/.github/workflows/flowform.yml` into your repository.
+1. Copy `tools/` to `.flowform/` and `templates/pr-diff/.github/workflows/flowform.yml` into your repository. For the live page, also copy `play/` to `.flowform/play/`.
 2. Write `process.flow` at the root (see [`examples/dubbing/head.flow`](examples/dubbing/head.flow)).
 3. Paste `templates/pr-diff/AGENTS-flowform.md` into your `AGENTS.md` or `CLAUDE.md` so coding agents keep the map up to date.
 

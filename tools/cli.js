@@ -17,7 +17,7 @@
                 [--ask "Build this?"]                        wait until a person keeps or discards the change, then print the answer as JSON
                 [--open] [--port 4173]                       open the browser; use another port
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow)
-                [--repo https://github.com/you/repo/blob/main]  diff and book: where the folder you are in stands on the web, so that skill files become links */
+                [--repo https://github.com/you/repo/blob/main]  diff, book and play with out.html: where the folder you are in stands on the web, so that skill files become links */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
 const { load, baseline, face: typeface } = require('./files.js'), { check, mend } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), N = require('./nest.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
@@ -104,7 +104,7 @@ const DO = {
   }],
   play: [[1, 2], (...files) => {
     const { write, serve } = require('./play.js'), opt = { before: value('with'), since: value('since') }, out = /\.html?$/i.test(files[files.length - 1]) && files.pop();
-    if (out) { write(files[0], out, opt); console.log(`Wrote ${out}`); return; } if (files.length > 1) stop('play takes one map, and out.html as the second name; to compare two maps write --with before.flow');
+    if (out) { write(files[0], out, { ...opt, home: files[0] && home({ file: files[0] }) }); console.log(`Wrote ${out}`); return; } if (files.length > 1) stop('play takes one map, and out.html as the second name; to compare two maps write --with before.flow');
     const ask = flag('ask') ? value('ask') || 'Keep this change?' : null, say = ask == null ? console.log : console.error; // with --ask only the answer goes to the output
     const s = serve(files[0], { ...opt, ask, port: +value('port') || undefined, log: (t, more) => say(flag('json') ? JSON.stringify(more) : t) });
     s.ready.then(url => {

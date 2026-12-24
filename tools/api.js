@@ -1,7 +1,7 @@
 // What an agent can ask of a map, as data: what it says, what is wrong with it, what changed. The page hands these out as
 // functions and as WebMCP tools, and the command line prints them with --json, so an agent meets the same words everywhere.
 // A version is { files: { name: text }, main }.
-const N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), { check, mend } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), Read = require('./read.js'), Jobs = require('./jobs.js');
+const N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), { check, mend } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), { using } = require('./words.js'), Read = require('./read.js'), Jobs = require('./jobs.js');
 
 const load = m => { const errors = []; return { lv: N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors }), errors }; };
 const round = n => Math.round(n * 10) / 10, time = w => ({ minutes: round(w.total), work: round(w.work), waiting: round(w.wait) });
@@ -49,7 +49,7 @@ function workers(lv) {
   const all = team(lv, Story.minutes), name = p => { const at = N.find(lv, p); return at ? at.x.name : p; }, KIND = { job: 'agent', people: 'person', tool: 'tool', outside: 'outside' };
   const both = k => shares(all, k).filter(g => g.key && g.jobs.length > 1).map(g => ({ [k]: g.name, jobs: g.jobs.map(j => j.name) }));
   return {
-    team: all.map(j => ({ id: j.at, name: j.name, is: KIND[j.type], ...(j.goal && { goal: j.goal }), ...(j.limits && { limits: j.limits }), ...(j.runtime && { runtime: j.runtime.name }), ...(j.model && { model: j.model.name }), does: j.steps.map(name), minutes: round(j.minutes), ...(j.opens.length && { opens: j.opens }) })),
+    team: all.map(j => ({ id: j.at, name: j.name, is: KIND[j.type], ...(j.goal && { goal: j.goal }), ...(j.limits && { limits: j.limits }), ...(j.runtime && { runtime: j.runtime.name }), ...(j.model && { model: j.model.name }), ...(j.uses && { can_use: using(j.uses) }), ...(j.way && { how: j.way.map(p => p.text) }), ...(j.links && { instructions: j.links.map(l => l.href || l.file || l.name) }), does: j.steps.map(name), minutes: round(j.minutes), ...(j.opens.length && { opens: j.opens }) })),
     shared: [...both('runtime'), ...both('model')],
   };
 }

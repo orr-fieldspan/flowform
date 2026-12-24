@@ -65,11 +65,11 @@ function createTrip(app) {
   }
 
   // ---- the card ----
-  const EMPTY = { wait: 0, ways: [] };
+  const EMPTY = { wait: 0, ways: [], turns: 1 }; // the card shows these in its own way
   function draw() {
     const { list, i } = T, s = list[i], n = list.length, end = i === n - 1, two = app.pair() && S.view !== 'before', u = unit(), alone = s.who === s.name, wasIt = s.was, M = app.M, at = !s.opens && !S.opened.has(s.id) && app.locate(s.id), inside = at && at.lv.inside[at.n.id] && at.lv.inside[at.n.id].g.nodes, inner = inside ? inside.filter(n => n.kind === 'step').length : 0;
     const by = [s.runtime && `runs on ${bdi(s.runtime)}`, s.model && `thinks with ${bdi(s.model)}`].filter(Boolean).join(', '), was = !wasIt ? '' : [wasIt.other && `by ${iso(wasIt.who)}`, wasIt.longer && [wasIt.ct && say(wasIt.ct), wasIt.wait && `${wasIt.ct ? 'after ' : ''}waiting ${say(wasIt.wait)}`].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    const took = [s.wait && `<li class="lies">${icon('time')}waits ${say(s.wait)}${s.estWait ? ' <small>est.</small>' : ''}</li>`, s.ct && `<li class="does">${say(s.ct / s.turns)} of work${s.est ? ' <small>est.</small>' : ''}</li>`].filter(Boolean).join('');
+    const took = [s.wait && `<li class="lies">${icon('time')}waits ${say(s.wait)}${s.estWait ? ' <small>est.</small>' : ''}</li>`, s.ct && `<li class="does">${say(s.ct / s.turns)} of work${s.est ? ' <small>est.</small>' : ''}</li>`, s.ct && !s.back.length && Math.round(s.turns * 10) > 10 && `<li>${Math.round(s.turns * 10) / 10} rounds on average</li>`].filter(Boolean).join('');
     const sub = s.kind === 'trigger' ? [s.role, M.B.g.volume].filter(Boolean).map(t => esc(cap(t))).join('. ') || `This is where one ${bdi(u)} begins` : s.kind === 'gate' ? 'The work goes one way or the other' : s.kind === 'end' ? '' : [alone ? esc(app.form.KIND[s.by] || '') : `<b>${bdi(s.who)}</b>`, by].filter(Boolean).join(', ');
     const more = Story.tell({ ...s, ...EMPTY, meets: s.meets.length > 1 ? s.meets : [] }, u), ways = s.kind === 'gate' && s.ways.length > 1 ? s.ways : [], turnsInto = !['gate', 'end', 'trigger'].includes(s.kind) && s.gives && s.gives !== s.work;
     // a word at the start on which of the ways this is
@@ -81,11 +81,12 @@ function createTrip(app) {
         ${sort ? `<p class="more" dir="auto">${esc(sort)}</p>` : ''}
         ${turnsInto ? `<p class="into"><span dir="auto">${esc(s.work)}</span>${icon('arrow')}<b dir="auto">${esc(s.gives)}</b></p>` : ''}
         ${more.length ? `<ul class="more">${more.map(l => `<li dir="auto">${esc(l)}</li>`).join('')}</ul>` : ''}
+        ${at && at.n.kind === 'step' ? app.how.short(s.id, T.all === s.id) : ''}
         ${inside && inside.length ? `<button type="button" class="chip dive" data-f="dive">${icon('inside')}<span>${inner > 1 ? `Follow it through the ${inner} steps inside` : 'Follow it inside'}</span></button>` : ''}
         ${ways.length ? `<ul class="fork">${ways.map((w, k) => `<li><button type="button" data-w="${k}"${w.taken ? ' class="on" aria-current="true"' : ''}${s.depth ? ' disabled' : ''}><b>${w.p == null ? '?' : esc(Story.often(w.p))}</b><span dir="auto">${esc(w.words || w.name)}</span>${w.words ? `<small dir="auto">${esc(w.name)}</small>` : ''}</button></li>`).join('')}</ul>` : ''}
         ${others.length ? `<ul class="fork ends">${others.slice(0, 4).map(w => `<li><button type="button" data-end="${esc(taken(w).join(' '))}"><b>${w.share == null ? '?' : esc(Story.often(w.share))}</b><span dir="auto">${esc(w.end.name)}</span>${w.total ? `<small>${say(w.total)}</small>` : ''}</button></li>`).join('')}</ul>` : ''}</div>
       <div class="go2">${i ? `<button type="button" class="btn sq" data-f="back" aria-label="Back" title="Back">${icon('back')}</button>` : ''}${end ? `${two && M.beats.length ? '<button type="button" class="btn main" data-f="changes">What changed</button>' : ''}<button type="button" class="btn${two && M.beats.length ? '' : ' main'}" data-f="stop">Done</button>` : `${calm() ? '' : `<button type="button" class="btn sq" data-f="pause"></button>`}<button type="button" class="btn main" data-f="next">Next${icon('go')}</button>`}</div>`;
-    hold(T.paused); clock(T.at || 0); app.inset();
+    hold(T.paused); clock(T.at || 0); app.inset(); fade($('.said', card));
   }
   // stands still, or goes on
   function hold(v = true) { if (!T) return; T.paused = v; const b = $('[data-f=pause]', card), t = v ? 'Go on' : 'Pause'; if (b) { b.innerHTML = icon(v ? 'play' : 'pause'); b.setAttribute('aria-label', t); b.title = t; } }
@@ -115,8 +116,8 @@ function createTrip(app) {
     if (hit.type === 'link') { const k = s.lines.ways.indexOf(hit.key); if (k >= 0 && !s.depth) return choose(s.ways[k].key); return; }
     const k = T.list.findIndex(q => q.id === hit.id || q.uses.some(u => u.to === hit.id)); if (k >= 0) go(k, { jump: true }); else { const w = s.ways.find(w => w.to === hit.id); if (w && !s.depth) choose(w.key); }
   }
-  const DO = { stop: () => stop(), next: () => { hold(false); go(T.i + 1); }, back: () => go(T.i - 1, { jump: true }), pause: () => hold(!T.paused), dive: () => dive(T.list[T.i].id), changes: () => { stop({ quiet: true }); app.tour.start(); } };
-  card.addEventListener('click', e => { if (!T) return; const f = pressed(e, 'f'), w = pressed(e, 'w'), end = pressed(e, 'end'); if (f) DO[f](); else if (w != null) choose(T.list[T.i].ways[w].key); else if (end) { const p = app.side().R.paths.find(p => taken(p).join(' ') === end); if (p) take(p); } });
+  const DO = { stop: () => stop(), next: () => { hold(false); go(T.i + 1); }, back: () => go(T.i - 1, { jump: true }), pause: () => hold(!T.paused), dive: () => dive(T.list[T.i].id), all: () => { hold(true); T.all = T.list[T.i].id; draw(); }, changes: () => { stop({ quiet: true }); app.tour.start(); } };
+  card.addEventListener('click', e => { if (!T) return; if (e.target.closest('a')) return hold(true); const f = pressed(e, 'f'), w = pressed(e, 'w'), end = pressed(e, 'end'); if (f) DO[f](); else if (w != null) choose(T.list[T.i].ways[w].key); else if (end) { const p = app.side().R.paths.find(p => taken(p).join(' ') === end); if (p) take(p); } });
   addEventListener('keydown', e => { if (!T || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || $('dialog[open]')) return; const f = { ArrowRight: 'next', ArrowLeft: 'back', Escape: 'stop', ' ': e.target.tagName === 'BUTTON' ? '' : 'pause' }[e.key]; if (!f) return; e.preventDefault(); e.stopPropagation(); DO[f](); }, true);
   let x0 = null; card.addEventListener('pointerdown', e => { x0 = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; }); card.addEventListener('pointerup', e => { if (!x0 || !T) return; const dx = e.clientX - x0[0], dy = e.clientY - x0[1]; x0 = null; if (Math.abs(dx) > 48 && Math.abs(dx) > 1.6 * Math.abs(dy)) DO[dx < 0 ? 'next' : 'back'](); });
 

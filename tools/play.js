@@ -1,7 +1,7 @@
 // The live page for a map on disk. write() makes one file of it. serve() shows it on this computer only and links it to the files:
 // an agent or an editor changes a file and the map on the page follows; a person changes the map and the file follows.
 const fs = require('fs'), path = require('path'), http = require('http'), { randomBytes } = require('crypto'), { spawnSync } = require('child_process');
-const N = require('./nest.js'), A = require('./api.js'), { parse } = require('./parse.js'), { page } = require('./bundle.js');
+const N = require('./nest.js'), A = require('./api.js'), { parse, items, address } = require('./parse.js'), { page } = require('./bundle.js');
 
 // ---- the texts of a folder, by name: as the files are now, or as git has them ----
 const plain = t => t.replace(/^\ufeff/, '').replace(/\r\n/g, '\n');
@@ -24,10 +24,11 @@ function versions(file, { before, since, optional } = {}) {
 }
 const title = m => parse(m.files[m.main], []).title || m.main;
 
-// One page with the map inside it, to open, send or put on a server. Without a map it is the editor with the examples.
-function write(file, out, opt) {
+// One page with the map inside it, to open, send or put on a server. Without a map it is the editor with the examples. `home` says where
+// the folder of the map stands on the web, { root, dir } as online() in parse.js takes it, so that the skills it names can be opened.
+function write(file, out, { home, ...opt } = {}) {
   const v = file && versions(file, opt), t = v && title(v.after); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-  fs.writeFileSync(out, page(v ? { title: t, start: { own: true, title: t, after: v.after, before: v.before } } : {}));
+  fs.writeFileSync(out, page(v ? { title: t, start: { own: true, title: t, after: v.after, before: v.before, ...(home && { home }) } } : {}));
 }
 
 // ---- served and linked ----
@@ -53,6 +54,15 @@ function serve(file, { before, since, port = 4173, ask, log = () => {} } = {}) {
     for (const f of names) { const at = path.join(state.dir, f), dos = fs.existsSync(at) && /\r\n/.test(fs.readFileSync(at, 'utf8')); fs.writeFileSync(at, dos ? files[f].replace(/\n/g, '\r\n') : files[f]); }
     look(`the page saved ${names.join(', ')}`); return 200;
   }
+  // A skill that one of the maps names, as text to read: only from the project of the map, which is its git repository, or the folder
+  // that this was started in, or its own folder.
+  const inside = (dir, p) => { const r = path.relative(dir, p); return r !== '..' && !r.startsWith('..' + path.sep) && !path.isAbsolute(r); };
+  function skill(f) {
+    const dir = fs.realpathSync(state.dir), names = v => Object.entries(v.files).flatMap(([at, t]) => parse(t, []).nodes.flatMap(n => items(n.a.instructions)).map(address).filter(l => l.file).map(l => N.join(at.replace(/[^/]*$/, ''), l.file)));
+    if (![state.after, state.before].filter(Boolean).flatMap(names).includes(N.join('', f))) return null;
+    let top = dir; while (!fs.existsSync(path.join(top, '.git')) && path.dirname(top) !== top) top = path.dirname(top); if (!fs.existsSync(path.join(top, '.git'))) top = inside(process.cwd(), dir) ? process.cwd() : dir;
+    try { let p = fs.realpathSync(path.join(dir, f)); if (fs.statSync(p).isDirectory()) p = fs.realpathSync(path.join(p, 'SKILL.md')); const s = fs.statSync(p), text = inside(fs.realpathSync(top), p) && s.isFile() && s.size < 1e6 ? fs.readFileSync(p, 'utf8') : null; return text == null || text.includes('\0') ? null : text; } catch { return null; }
+  }
   const DO = {
     save, answer({ kept, files, was }) {
       const edited = Object.keys(files || {}); if (kept && edited.length) { const r = save({ files, was }); if (r !== 200) return r; }
@@ -64,6 +74,7 @@ function serve(file, { before, since, port = 4173, ask, log = () => {} } = {}) {
     if (what == null) return end(404, 'Use the whole address that flowform play printed.');
     if (q.method === 'GET' && what === '') return end(200, page({ title: title(state.after), live: { main: state.after.main, state: { after: state.after, before: state.before }, ...(ask != null && { ask: String(ask) }) } }), 'text/html', { 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob: https:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'" });
     if (q.method === 'GET' && what === 'events') { r.writeHead(200, { ...head, 'content-type': 'text/event-stream' }); look(); r.write(`retry: 1500\ndata: ${text}\n\n`); pages.add(r); q.on('close', () => pages.delete(r)); return; }
+    if (q.method === 'GET' && what === 'file') { const f = new URL(q.url, 'http://x').searchParams.get('path') || '', t = skill(f); return t == null ? end(404, `There is no text to read at ${f} in this project.`) : end(200, t, 'text/plain', { 'content-security-policy': "default-src 'none'; sandbox" }); }
     if (q.method !== 'POST' || !Object.hasOwn(DO, what)) return end(404);
     let from; try { from = new URL(q.headers.origin).host; } catch { from = null; } if (from !== q.headers.host) return end(403);
     const parts = []; let size = 0; q.on('data', d => { size += d.length; if (size > 4e6) q.destroy(); else parts.push(d); }); q.on('end', () => { try { end(DO[what](JSON.parse(Buffer.concat(parts).toString('utf8')))); } catch (e) { end(400, e.message); } });
