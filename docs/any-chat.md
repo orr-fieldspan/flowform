@@ -209,7 +209,7 @@ KEYS: WHO, WHERE, HOW
   mode:          how it decides: deterministic, reasoning or human (system, step, gate, model, agent, supervisor)
   status:        on an end: done, dropped or aside. On a step: live, partial, experiment or absent (end, step)
   drill:         a more detailed map of it, ./child.flow (who and what, step)
-  orchestrator:  true: it conducts the others, and stands in the middle of the picture (who and what)
+  orchestrator:  true: it conducts the others, and stands at the head of their stage in the picture (who and what)
   via:           who carries it: the short name of an actor (arrow)
   channel:       how it travels, such as email (step, arrow)
   data:          what kind of data it holds or carries: personal, health, payment, secret, or a word of your own (system, external, store, knowledge, item, arrow)
