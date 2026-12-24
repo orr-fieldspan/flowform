@@ -17,7 +17,7 @@ const join = (from, f) => {
 // Which piece of the picture opens which map. A step opens its own, or that of the agent that does it; an agent that is drawn only
 // on several steps opens on the first of them.
 function doors(g) {
-  const F = facts(g), here = new Set(drawn(g).map(n => n.id)), out = {};
+  const F = facts(g), here = new Set(drawn(g).map(n => n.id)), out = byId();
   for (const n of g.nodes) if (here.has(n.id) && F[n.id].drill) out[n.id] = F[n.id].drill;
   for (const n of g.nodes) if (n.a.drill && !here.has(n.id) && !Object.values(out).includes(n.a.drill)) { const s = g.nodes.find(s => s.kind === 'step' && s.a.by === n.id && !out[s.id]); if (s) out[s.id] = n.a.drill; }
   return out;
@@ -44,7 +44,7 @@ function load(read, file, { errors, seen = [], outer = [] } = {}) {
 // ---- versions: { files: { name: text }, main } ----
 // the main file and every map inside it, and nothing else; read(name) returns a text, or null when there is none
 function collect(read, main) {
-  const out = {}, add = f => { const text = f in out ? null : read(f); if (text == null) return; out[f] = text; for (const n of parse(text, []).nodes) if (n.a.drill) add(join(dir(f), n.a.drill)); };
+  const out = {}, add = f => { const text = Object.hasOwn(out, f) ? null : read(f); if (text == null) return; out[f] = text; for (const n of parse(text, []).nodes) if (n.a.drill) add(join(dir(f), n.a.drill)); };
   add(main); return out;
 }
 const reach = (files, main) => collect(f => (Object.hasOwn(files, f) ? files[f] : null), main);
@@ -123,21 +123,23 @@ function wayOf({ g, R, status = {} }) {
   return left.nodes.length ? path(left, R) : { at: {}, on: {}, segments: [], stages: [], told: [] };
 }
 // opened: a Set of paths. Returns { g, numbers, status, children, frames, layout, moved } for render().
-// num: what stands in front of the numbers in this map, or null when they get none.
-function open(level, opened = new Set(), opt = {}, pre = '', num = '') {
+// num: what stands in front of the numbers in this map, or null when they get none. shared: the programs and models that the maps
+// around this one declare, by the names they are called here
+function open(level, opened = new Set(), opt = {}, pre = '', num = '', shared = byId()) {
   if (!drawn(level.g).length) return { g: { ...level.g, nodes: [], links: [], zones: [] }, at: {}, on: {}, status: {}, children: {}, frames: [], moved: {}, layout: { P: {}, W: 0, H: 0 }, entry: null, exits: [], self: () => null, rect: [0, 0, 0, 0], room: { l: 0, r: 0, t: 0, b: 0 } };
-  const { g } = level, F = facts(g), way = wayOf(level), { at, on } = way, status = level.status || {}, by = byId(g.nodes), seats = new Set(drawn(g).map(n => n.id));
+  const { g } = level, F = facts(g), way = wayOf(level), { at, on } = way, status = level.status || {}, by = byId(g.nodes), seats = new Set(drawn(g).map(n => n.id)), names = byId([...Object.keys(shared).map(id => ({ id, full: shared[id] })), ...g.nodes.filter(n => ['system', 'model'].includes(n.kind)).map(n => ({ id: n.id, full: pre + n.id }))], q => q.full);
   // a picture that borrows its places from another one does not look for its own
-  const kids = byId(), flat = f => byId([...seats].map(id => ({ id })), f), L = opt.borrowed ? { P: flat(() => [0, 0]), S: flat(() => ({ l: 0, r: 0, t: 0, b: 0 })), W: 0, H: 0 } : ff.layout(g, seating(opt.memory, pre, g, { ...opt, children: level.children, status }));
+  const kids = byId(), flat = f => byId([...seats].map(id => ({ id })), f), L = opt.borrowed ? { P: flat(() => [0, 0]), S: flat(() => ({ l: 0, r: 0, t: 0, b: 0 })), W: 0, H: 0 } : ff.layout(g, seating(opt.memory, pre, g, { ...opt, ribbons: undefined, run: level.R, children: level.children, status })); // each map by its own main way
   for (const id of seats) if (level.inside[id] && level.inside[id].g.nodes.length && opened.has(pre + id)) {
     // somebody who does several things has a number on each of them, and none on the tile; a conductor has none at all
-    const no = at[id] || Object.keys(on).filter(k => k.startsWith(id + '|')).map(k => on[k])[0]; kids[id] = open(level.inside[id], opened, opt, pre + id + '/', no && num != null ? `${num}${no}.` : null);
+    const no = at[id] || Object.keys(on).filter(k => k.startsWith(id + '|')).map(k => on[k])[0]; kids[id] = open(level.inside[id], opened, opt, pre + id + '/', no && num != null ? `${num}${no}.` : null, names);
   }
   const out = { g: { ...g, nodes: [], links: [], zones: g.zones.map(z => ({ ...z, id: pre + z.id })), hidden: (g.hidden || []).map(id => pre + id) }, at: byId(), on: {}, status: {}, children: {}, frames: [], moved: {} };
   for (const n of g.nodes) {
     const a = { ...n.a }, k = kids[n.id];
     if (a.by) a.by = pre + a.by;
     if (a.on) a.on = pre + a.on;
+    for (const k of ['runtime', 'model']) if (names[a[k]]) a[k] = names[a[k]];
     if (a.drill) { const f = pre + a.drill; if (level.children[a.drill]) out.children[f] = level.children[a.drill]; a.drill = f; }
     // the map of somebody with several steps opens here, but its time belongs to none of them
     else if (level.inside[n.id] && !F[n.id].drill) a.drill = `${pre}inside ${n.id}`;

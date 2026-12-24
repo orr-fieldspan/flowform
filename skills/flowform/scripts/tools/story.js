@@ -63,7 +63,7 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
   const { g } = level, by = byId(g), F = facts(g), P = wayOf(level), staff = index(P.stages, q => q.on), taken = new Set(way.items.map(x => x.key)), out = [], here = index(), seen = new Set();
   const onward = id => g.links.some(l => l.from === id && FLOW.includes(l.type)), use = l => DATA.includes(l.type) || (['calls', 'asks'].includes(l.type) && !onward(l.to) && !['step', 'gate', 'end'].includes(by[l.to].kind));
   const say = l => ({ key: under(pre, linkKey(l)), how: l.type, to: pre + l.to, name: by[l.to].name, words: l.label });
-  const ends = key => { const all = level.R.paths.filter(p => p.branches.some(b => linkKey(b) === key)), n = all.reduce((s, p) => s + p.mass, 0) || 1, out = {}; for (const p of all) (out[p.end ? p.end.id : ''] ??= { id: p.end ? pre + p.end.id : null, name: p.end ? p.end.name : '', status: p.end ? p.end.status : null, p: 0 }).p += p.mass / n; return Object.values(out).sort((a, b) => b.p - a.p); };
+  const ends = key => { const all = level.R.paths.filter(p => p.branches.some(b => linkKey(b) === key)), n = all.reduce((s, p) => s + p.mass, 0) || 1, out = index(); for (const p of all) (out[p.end ? p.end.id : ''] ??= { id: p.end ? pre + p.end.id : null, name: p.end ? p.end.name : '', status: p.end ? p.end.status : null, p: 0 }).p += p.mass / n; return Object.values(out).sort((a, b) => b.p - a.p); };
   const stop = id => {
     const n = by[id], p = performer(by, n), f = F[id] || {}, mine = g.links.filter(l => l.from === id), first = !seen.has(id); seen.add(id);
     const s = here[id] = {
@@ -128,7 +128,7 @@ function turn(R, way, key) {
 // The journey through the later of two versions, with what each stop was before: mark is added, changed or removed. Stops that are
 // gone stand where they used to be, with `gone` set. D: what compare() in nest.js returns.
 function journeys(D, way, opt = {}) {
-  const now = journey(D.to, way, opt), old = journey(D.from, alike(D.to.R, D.from.R), opt), nth = l => { const n = {}; return l.map(s => [`${s.id}#${(n[s.id] = (n[s.id] || 0) + 1)}`, s]); };
+  const now = journey(D.to, way, opt), old = journey(D.from, alike(D.to.R, D.from.R), opt), nth = l => { const n = index(); return l.map(s => [`${s.id}#${(n[s.id] = (n[s.id] || 0) + 1)}`, s]); };
   const was = Object.fromEntries(nth(old)), is = new Set(now.map(s => s.id)), per = s => [s.ct / s.turns, s.wait];
   const status = id => { const p = id.split('/'), lv = p.slice(0, -1).reduce((l, q) => l && l.inside && l.inside[q], D); return lv && lv.status ? lv.status['n:' + p[p.length - 1]] : null; };
   const out = nth(now).map(([k, s]) => {
@@ -179,10 +179,13 @@ function people(level) {
   const part = level.R.paths.reduce((s, p) => s + p.mass * p.steps.reduce((t, x) => { const m = x.rolled && level.inside[x.to]; return t + (m ? (m.R.expected.work ? x.work * people(m) / m.R.expected.work : 0) : HUMAN.includes(x.kind) ? x.work : 0); }, 0), 0);
   return part / all(level.R);
 }
-// { id: minutes } a participant, or a step, takes each time the run comes past
+// { id: minutes } that a participant works in one run it has a part in, and that a step takes each time it is done
 function minutes(level) {
   const by = byId(level.g), out = index(), add = (o, id, m) => { if (id) o[id] = (o[id] || 0) + m; };
-  for (const p of level.R.paths) { const here = index(); for (const x of placed(p, by)) { add(here, x.place, x.ct); if (x.doer !== x.place) add(here, x.doer, x.ct); } for (const id in here) { const o = (out[id] ??= { m: 0, s: 0 }); o.m += p.mass; o.s += p.mass * here[id]; } }
+  for (const p of level.R.paths) {
+    const here = index(), turns = index(); for (const x of placed(p, by)) { add(here, x.place, x.ct); if (x.doer !== x.place) add(here, x.doer, x.ct); if (by[x.to].kind === 'step') add(turns, x.to, x.turns); }
+    for (const id in here) { const o = (out[id] ??= { m: 0, s: 0 }); o.m += p.mass * (turns[id] || 1); o.s += p.mass * here[id]; }
+  }
   for (const id in out) out[id] = out[id].s / out[id].m; return out;
 }
 
@@ -246,7 +249,7 @@ function order(A, B) {
 // gets a beat of its own that points at all of them.
 function change(D, pre = '', inside = []) {
   const { from: A, to: B, status } = D, a = byId(A.g), b = byId(B.g), by = { ...a, ...b }, unit = B.g.unit || 'run', zones = [...B.g.zones, ...A.g.zones], fa = facts(A.g), fb = facts(B.g), ma = minutes(A), mb = minutes(B), up = id => pre + id, hidden = new Set(D.g.hidden || []);
-  const st = id => status['n:' + id], beats = {}, tasks = id => D.g.nodes.filter(s => s.kind === 'step' && [a[s.id], b[s.id]].some(s => s && s.a.by === id)).map(s => s.id), told = new Set();
+  const st = id => status['n:' + id], beats = index(), tasks = id => D.g.nodes.filter(s => s.kind === 'step' && [a[s.id], b[s.id]].some(s => s && s.a.by === id)).map(s => s.id), told = new Set();
   const at = (id, spot = id) => (beats[id] ??= { key: up(id), id: up(spot), name: by[id].name, kind: by[id].kind, mark: st(id) || 'changed', effect: '', lines: [], nodes: [up(spot)], links: [], inside, now: [], gone: [], got: [], lost: [], more: [], own: [] });
   const fresh = (id, intro) => (a[id] && b[id] ? news({ n: a[id], f: fa[id] || {} }, { n: b[id], f: fb[id] || {}, zones }, by, intro) : []);
   // an agent that is new with its steps is introduced at the first of them
@@ -295,7 +298,7 @@ function change(D, pre = '', inside = []) {
         if (ma[id] && Math.abs((mb[id] || 0) - ma[id]) > ma[id] * .1) t.effect = `${time(ma[id])} → ${mb[id] ? time(mb[id]) : 'no time given'}`; else if (!ma[id] && mb[id]) t.effect = `${time(mb[id])} of work`;
         if (t.effect) t.lines = t.lines.filter(l => !l.startsWith('Work: '));
       }
-      if (t.lines.length || t.mark !== 'changed') out.push(t);
+      if (t.lines.length || t.effect || t.mark !== 'changed') out.push(t);
     }
     const c = D.inside[id]; if (c && c.changes && c.changes.length) out.push(...change(c, up(id) + '/', [...inside, n.name]));
   }

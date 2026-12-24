@@ -2,9 +2,9 @@
 // does something to it stands there on a numbered tile, and between two of them the work itself stands on the road, as what it is by
 // then. All else is small and thin: what they read, whom they ask, what is sent back. What surrounds the picture is in page.js, what
 // is on it in nodes.js and lines.js, and the way of the work in path.js.
-const { parse, linkKey, facts, DATA } = require('./parse.js'), { run, fmt, mins, pct, many } = require('./time.js'), { path, conductors } = require('./path.js');
+const { parse, plain, byId, linkKey, facts, DATA } = require('./parse.js'), { run, fmt, mins, pct, many } = require('./time.js'), { path, conductors } = require('./path.js');
 const { layout: place, drawn, U, RIM } = require('./layout.js'), { routeAll, commons, placeTags } = require('./route.js');
-const { studio, Q, n1 } = require('./solid.js'), { look, dress, track, road, broad, LIFT, gaps, linkText, put } = require('./lines.js'), { cards, PITCH } = require('./pieces.js');
+const { studio, Q, n1 } = require('./solid.js'), { look, dress, track, road, crossings, broad, LIFT, gaps, linkText, put } = require('./lines.js'), { cards, PITCH } = require('./pieces.js');
 const { header, legend, timeBlock, describe, ST } = require('./page.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
 const { text, width, wrap, esc } = require('./type.js'), { actor, crew, hue, slab, stage, bead, beadW, plus, THINGS } = require('./nodes.js'), { IC } = require('./icons.js'), { JOBS } = require('./hats.js'), brands = require('./brands.js'), theme = require('./theme.js');
 
@@ -16,17 +16,17 @@ const moving = at => `@keyframes ff-float{to{transform:translateY(-3px)}}@keyfra
 const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (4294967296 * (2097151 & (b ^ (a >>> 15))) + ((a ^ (b >>> 13)) >>> 0)).toString(36); };
 
 const context = (g, opt) => {
-  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), rows = opt.ribbons || [], S = opt.status || {}, R = opt.run || (rows.length && rows[rows.length - 1].R) || run(g, opt.children || {}), all = many(g.unit || 'run'), known = facts(g);
+  const by = byId(g.nodes), rows = opt.ribbons || [], S = opt.status || {}, R = opt.run || (rows.length && rows[rows.length - 1].R) || run(g, opt.children || {}), all = many(g.unit || 'run'), known = facts(g);
   // A picture of a change shows the new way. Stretches that only the old one had are drawn too, as something that is gone
   const only = not => { const stays = id => by[id] && S['n:' + id] !== not; return { ...g, nodes: g.nodes.filter(n => stays(n.id)), links: g.links.filter(l => S['l:' + linkKey(l)] !== not && stays(l.from) && stays(l.to)) }; }, now = path(opt.status ? only('removed') : g, R), old = opt.status ? path(only('added'), rows.length > 1 ? rows[0].R : R) : null, same = (s, w) => w.segments.some(o => o.from === s.from && o.to === s.to);
-  const way = { ...now, ...opt.numbers, gone: old ? old.segments.filter(s => !same(s, now)) : [], fresh: s => !!old && !same(s, old) }, onway = new Set([...way.segments, ...way.gone].flatMap(s => [s.from, s.to, s.l.a.via])), heads = Object.fromEntries(way.stages.map(q => [q.id, q]));
+  const way = { ...now, ...opt.numbers, gone: old ? old.segments.filter(s => !same(s, now)) : [], fresh: s => !!old && !same(s, old) }, onway = new Set([...way.segments, ...way.gone].flatMap(s => [s.from, s.to, s.l.a.via])), heads = byId(way.stages);
   // how often each end is reached, and where work waits and for how long; a picture of what changes leaves this and the piles out
-  const ends = {}, rest = {};
+  const ends = byId(), rest = byId();
   for (const p of R.paths) if (p.end) { const e = (ends[p.end.id] ??= { s: 0, known: true }); e.s += p.share || 0; if (p.share == null) e.known = false; }
   for (const p of R.paths) for (const x of p.items) if (x.wait && !(x.link && DATA.includes(x.link.type))) rest[x.to] = Math.max(rest[x.to] || 0, x.wait / x.turns);
   // A time that the map has on an arrow belongs to whoever works at its one end, or to the wait at the other. It stands there, unless
   // they have several of them
-  const time = {}, said = {}, tell = (id, what, l) => { (time[id] ??= {})[what] = { ...l.a, ...by[id].a }; (said[linkKey(l)] ??= {})[what === 'act' ? 'work' : 'wait'] = true; };
+  const time = byId(), said = {}, tell = (id, what, l) => { (time[id] ??= {})[what] = { ...l.a, ...by[id].a }; (said[linkKey(l)] ??= {})[what === 'act' ? 'work' : 'wait'] = true; };
   for (const id in way.at) {
     const own = g.links.filter(l => l.a.ct && (l.type === 'runs' ? l.to : l.from) === id), into = way.segments.filter(s => s.to === id);
     if (!by[id].a.ct && own.length === 1) tell(id, 'act', own[0]); if (!by[id].a.wait && into.length === 1 && into[0].l.a.wait) tell(id, 'due', into[0].l);
@@ -37,13 +37,13 @@ const context = (g, opt) => {
   const main = way.segments.filter(s => R.main.items.some(x => x.key === s.key)), whole = R.paths.reduce((t, p) => t + p.mass, 0) || 1;
   // how many of all runs come by on one of these arrows
   const among = keys => R.paths.reduce((t, p) => t + p.mass * Math.max(0, ...p.items.filter(x => keys.includes(x.key)).map(x => Math.min(1, x.times))), 0) / whole;
-  return { by, opt, R, way, among, at: way.at, on: way.on, heads, known, crew: team, unit: g.unit, time, said, tint, stops: Math.max(1, ...main.map(s => s.done.length)), place: Object.fromEntries(g.nodes.map(n => [n.id, g.zones.find(q => q.id === known[n.id].on)]).filter(q => q[1])), beside: n => THINGS.includes(n.kind) && !onway.has(n.id) && !way.at[n.id],
+  return { by, opt, R, way, among, at: way.at, on: way.on, heads, known, crew: team, unit: g.unit, time, said, tint, stops: Math.max(1, ...main.map(s => s.done.length)), place: byId(g.nodes, n => g.zones.find(q => q.id === known[n.id].on)), beside: n => THINGS.includes(n.kind) && !onway.has(n.id) && !way.at[n.id],
     rest: n => (opt.status ? 0 : rest[n.id] || 0), sheets: n => (!opt.status && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? Math.max(1, Math.round(24 * ends[n.id].s)) : 0), z: opt.portrait ? 1.3 : 1, status: S, share: n => (n.kind === 'end' && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? `${pct(ends[n.id].s, R.digits)} of ${all}` : '') };
 };
 // Which way signs lean: { id: 1 | -1 }. The question of a gate stands beside a road that comes in from above, on the side away from
 // where most of the work goes next. What ended at an end lies on the other side of it than the road. pos: { id: [x, y] }
 function leaning(way, pos, by) {
-  const out = {}, side = (id, end) => { const s = way.segments.filter(s => s[end === 'to' ? 'from' : 'to'] === id && pos[s[end]] && Math.abs(pos[s[end]][1] - pos[id][1]) < .5).sort((a, b) => b.flow - a.flow)[0]; return s ? Math.sign(pos[s[end]][0] - pos[id][0]) : 0; };
+  const out = byId(), side = (id, end) => { const s = way.segments.filter(s => s[end === 'to' ? 'from' : 'to'] === id && pos[s[end]] && Math.abs(pos[s[end]][1] - pos[id][1]) < .5).sort((a, b) => b.flow - a.flow)[0]; return s ? Math.sign(pos[s[end]][0] - pos[id][0]) : 0; };
   for (const id in pos) if (by[id].kind === 'gate') { if (way.segments.some(s => (s.to === id || s.from === id) && pos[s.from] && pos[s.to] && Math.abs(pos[s.from][0] - pos[s.to][0]) < .5 && pos[s.to === id ? s.from : s.to][1] < pos[id][1])) out[id] = -side(id, 'to') || 1; }
     else if (by[id].kind === 'end') out[id] = side(id, 'from') > 0 ? -1 : 1;
   return out;
@@ -59,7 +59,7 @@ function onRoad(s, { by, z, status: S, said, on, tint, stops, rest, way }) {
   return gate ? [{ ...t, ...work(0), card: null, early: true }, ...(n > 1 ? [{ head: none, meta: none, ...work(n), card: room(n), late: true, spare: true }] : [])] : [{ ...t, ...work(n), no, card: room(n), late: n > 1 }];
 }
 const layout = (g, opt = {}) => {
-  const ctx = context(g, opt), { way, by, z } = ctx, meets = s => way.segments.filter(o => o.to === s.to).length > 1, mine = new Set([...way.segments, ...way.gone].flatMap(s => s.keys)), wide = t => Math.max(t.head.w, t.meta.w);
+  g = plain(g); const ctx = context(g, opt), { way, by, z } = ctx, meets = s => way.segments.filter(o => o.to === s.to).length > 1, mine = new Set([...way.segments, ...way.gone].flatMap(s => s.keys)), wide = t => Math.max(t.head.w, t.meta.w);
   return place(g, { ...opt, run: ctx.R, way, size: (n, C) => { ctx.lean ??= leaning(way, C, by); return actor(n, ctx); }, head: q => actor(by[q.id], ctx).head,
     room: l => {
       if (l.keys) {
@@ -84,11 +84,12 @@ function floorOf(head, on, more = 0) {
 }
 
 function render(g, opt = {}) {
-  const ctx = context(g, opt), { by, R, way, status: S, z, known } = ctx, L = opt.layout || layout(g, opt), P = L.P, lean = ctx.lean = leaning(way, Object.fromEntries(Object.entries(P).filter(([id]) => by[id])), by), nodes = drawn(g).filter(n => P[n.id]), rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
+  g = plain(g);
+  const ctx = context(g, opt), { by, R, way, status: S, z, known } = ctx, L = opt.layout || layout(g, opt), P = L.P, lean = ctx.lean = leaning(way, byId(g.nodes.filter(n => P[n.id]), n => P[n.id]), by), nodes = drawn(g).filter(n => P[n.id]), rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
   const k = studio(`f${opt.uid ?? hash(JSON.stringify([g, S, P, way.at, way.on, opt.theme, opt.portrait, opt.bare, opt.motion, opt.security, rows.length]))}-`);
   const snap = v => Math.round(v / U) * U, W = Math.max(L.W, opt.minW ?? (opt.portrait ? 540 : 1120)), dx = snap((W - L.W) / 2), big = opt.portrait ? 1.35 : 1, page = W / big, header_ = opt.bare ? { svg: '', h: 0 } : header(g, R, page, was, !!opt.status), top = Math.ceil(header_.h * big / U) * U, H = L.H;
   // ---- who stands where ----
-  const art = {}, box = {};
+  const art = byId(), box = byId();
   for (const n of nodes) {
     const x = snap(P[n.id][0] + dx), y = snap(P[n.id][1] + top), a = actor(n, ctx), at = b => [b[0] + x, b[1] + y, b[2] + x, b[3] + y];
     art[n.id] = { ...a, x, y, hit: a.hit.map(at), ports: a.ports.map(p => ({ ...p, x: p.x + x, y: p.y + y })), centre: [a.centre[0] + x, a.centre[1] + y] };
@@ -143,16 +144,18 @@ function render(g, opt = {}) {
   }
   // words that found no room inside the picture get some: the same drawing once more, on a wider sheet
   const boxes = [...spots.values()].flatMap(s => s.boxes), out = [Math.max(0, 4 - Math.min(4, ...boxes.map(b => b[0]))), Math.max(0, Math.max(W - 4, ...boxes.map(b => b[2])) - W + 4)].map(v => Math.ceil(v / U) * U);
-  if ((out[0] || out[1]) && !opt.wider) return render(g, { ...opt, wider: 1, layout: { ...L, W: L.W + out[0] + out[1], P: Object.fromEntries(Object.entries(P).map(([i, p]) => [i, [p[0] + out[0], p[1]]])) }, frames: (opt.frames || []).map(f => ({ ...f, x0: f.x0 + out[0], x1: f.x1 + out[0] })) });
+  if ((out[0] || out[1]) && !opt.wider) return render(g, { ...opt, wider: 1, layout: { ...L, W: L.W + out[0] + out[1], P: byId(Object.entries(P).map(([id, p]) => ({ id, p })), ({ p }) => [p[0] + out[0], p[1]]) }, frames: (opt.frames || []).map(f => ({ ...f, x0: f.x0 + out[0], x1: f.x1 + out[0] })) });
   const M = opt.motion === false ? null : play({ g, R, links, routes, art, k, words: boxes, fills: q => q.s.done.map(ctx.tint), all: ctx.stops, size: z > 1 ? 1.2 : 1 });
   // ---- draw: thin lines first, then the road on top of them. The way most of the work takes comes last, so that others go off from under it ----
   const under = gaps(routes, links.map(q => (q.road ? null : q.v))), order = links.map((q, i) => i), group = (key, body) => `<g class="ff-link" data-key="${esc(key)}">${body}</g>`;
   const lines = order.filter(i => !links[i].road).sort((a, b) => (links[a].v.gone ? 0 : 1) - (links[b].v.gone ? 0 : 1) || links[a].v.w - links[b].v.w).map(i => group(links[i].key, track(routes[i], links[i].v, under[i]))).join('');
   // roads that touch are one drawing. Where several run as one, it is as wide as the share of all runs that come by there
   const team = links.map((q, i) => i), boss = i => (team[i] === i ? i : (team[i] = boss(team[i]))); routes.forEach((r, i) => [r.kin, r.into].forEach(j => { if (j != null) team[boss(i)] = boss(j); }));
+  const met = byId(); links.forEach((q, i) => { if (q.road) for (const id of [q.from, q.to]) if (by[id].kind === 'gate') { met[id] ??= i; team[boss(i)] = boss(met[id]); } }); // under a question they meet
+  const over = crossings(routes, order.filter(i => links[i].road)).map(o => ({ ...o, w: links[o.a].w, under: links[o.b].w, st: links[o.a].st })); for (const { a, b } of over) team[boss(a)] = boss(b);
   const shared = commons(routes), sets = {}; order.filter(i => links[i].road).sort((a, b) => (links[a].st ? 0 : 1) - (links[b].st ? 0 : 1) || links[a].w - links[b].w).forEach(i => (sets[boss(i)] ??= []).push(i));
   const roads = Object.values(sets).sort((a, b) => Math.max(...a.map(i => links[i].w)) - Math.max(...b.map(i => links[i].w))).map(set => road(set.map(i => { const { s, st, w } = links[i], r = routes[i]; return { q: r, own: r.own, w, st, from: r.stem ? 56 : r.tuck || 0, to: r.into != null ? 44 : r.under || 0, wrap: t => group(s.key, t) }; }),
-    shared.filter(c => set.includes(c.ways[0])).map(q => ({ q, w: broad(ctx.among(q.ways.map(i => links[i].key))), st: q.ways.every(i => links[i].st) ? links[q.ways[0]].st : undefined, wrap: t => `<g class="ff-shared" data-keys="${esc([...new Set(q.ways.flatMap(i => links[i].s.keys))].join(' '))}">${t}</g>` })))).join('') +
+    shared.filter(c => set.includes(c.ways[0])).map(q => ({ q, w: broad(ctx.among(q.ways.map(i => links[i].key))), st: q.ways.every(i => links[i].st) ? links[q.ways[0]].st : undefined, wrap: t => `<g class="ff-shared" data-keys="${esc([...new Set(q.ways.flatMap(i => links[i].s.keys))].join(' '))}">${t}</g>` })), over.filter(o => set.includes(o.a)))).join('') +
     order.filter(i => links[i].road).flatMap(i => links[i].s.keys.filter(x => x !== links[i].key).map(x => group(x, `<path d="${routes[i].d}" fill="none" stroke="none"/>`))).join('') + quiet.map(x => group(x, '')).join('');
   let said = '';
   for (const t of words) {

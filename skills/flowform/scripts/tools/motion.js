@@ -2,13 +2,13 @@
 // on it has it beside them, and when it goes on it has one more line. Where work waits the cards stand in a row before the step, and
 // in the end they lie on the pile of their outcome. As many of them take each way as its share says. All of it repeats after `loop`
 // seconds, so an SVG plays by itself, without a script.
-const { card, record, flat, PITCH } = require('./pieces.js'), { DATA, linkKey } = require('./parse.js'), { WITHIN, QUIET, share } = require('./walk.js'), { finish } = require('./route.js'), { TURN } = require('./lines.js'), { n1 } = require('./solid.js');
+const { card, record, flat, PITCH } = require('./pieces.js'), { DATA, byId, linkKey } = require('./parse.js'), { WITHIN, QUIET, share } = require('./walk.js'), { finish } = require('./route.js'), { TURN } = require('./lines.js'), { n1 } = require('./solid.js');
 
 // minutes -> seconds on screen: a week takes longer than an hour, but not 168 times as long
 const WORK = m => (m ? .6 + .35 * Math.log(1 + m / 5) : .5), PATIENCE = m => 1.5 * m ** .42; // working on one; until somebody looks at a row again
 const HOP = d => .5 + d / 215, SPACE = 2.2, CROWD = 5.5, MOST = 5; // pixels -> seconds along a line; seconds between two starts; how many may be under way, and in one row
 const IDLE = ['system', 'store', 'knowledge', 'queue', 'pool', 'resource', 'item']; // work can stand here without anybody working on it
-const senders = (by, l) => l.type !== 'runs' && ![...QUIET, 'store', 'knowledge', 'item', 'queue'].includes(by[l.from].kind); // time on an arrow is work of its sender, if there is somebody to do it
+const senders = (by, l) => !['runs', 'rework'].includes(l.type) && ![...QUIET, 'store', 'knowledge', 'item', 'queue'].includes(by[l.from].kind); // time on an arrow is work of its sender, if there is somebody to do it
 const t4 = v => +v.toFixed(4), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), mod = (v, m) => ((v % m) + m) % m;
 
 // writes one path, and remembers where it is after how many pixels
@@ -30,7 +30,7 @@ const place = (way, v) => { let i = 1; while (i < way.length - 1 && way[i][0] < 
 // Returns { parcels, busy: { id: [[from, to]] }, land: { id: [when] }, loop }, or null when nothing can move.
 function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 }) {
   // the end of a map that is opened inside another one is no end here: the work goes on
-  const on = new Set(R.paths.flatMap(p => p.items.map(x => x.link && x.from))), by = Object.fromEntries(g.nodes.map(n => [n.id, n.kind === 'end' && on.has(n.id) ? { ...n, kind: 'trigger' } : n])), legs = {}; links.forEach((q, i) => { (legs[q.key] ??= []).push(i); });
+  const on = new Set(R.paths.flatMap(p => p.items.map(x => x.link && x.from))), by = byId(g.nodes, n => (n.kind === 'end' && on.has(n.id) ? { ...n, kind: 'trigger' } : n)), legs = {}; links.forEach((q, i) => { (legs[q.key] ??= []).push(i); });
   const abs = (id, p) => [art[id].x + p[0] * (art[id].side || 1), art[id].y + p[1]], mid = id => abs(id, art[id].mid), desk = id => (art[id].desk ? abs(id, art[id].desk) : mid(id));
 
   // ---- the rows of a way as stretches of a journey: what the sender does, the wait, what the receiver does ----
@@ -136,7 +136,7 @@ function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 })
   const sheets = q => [q, ...q.stages.flatMap(s => (s.fork || []).flatMap(sheets))], every = list.flatMap(sheets);
 
   // ---- when. Whoever has a row takes one after the other, and looks at it only now and then ----
-  const longest = Math.max(...every.flatMap(q => q.stages.map(s => (s.id ? s.hold : 0)))), ride = list.reduce((t, q) => t + q.stages.reduce((s, x) => s + (x.s || x.hold || 0), 0), 0) / J, space = Math.max(SPACE, longest + 1, ride / CROWD), loop = J * space, rows = {};
+  const longest = Math.max(...every.flatMap(q => q.stages.map(s => (s.id ? s.hold : 0)))), ride = list.reduce((t, q) => t + q.stages.reduce((s, x) => s + (x.s || x.hold || 0), 0), 0) / J, space = Math.max(SPACE, longest + 1, ride / CROWD), loop = J * space, rows = byId();
   list.forEach((q, i) => { q.off = (i + ((i * .618) % 1 - .5) * .45) * space; });
   for (const q of every) for (const s of q.stages) if (s.row) { const r = (rows[s.row] ??= { free: 0, taken: [], n: 0, wait: 0 }); r.n++; r.wait = Math.max(r.wait, s.wait); }
   Object.values(rows).forEach((r, i) => { r.every = loop / Math.max(1, Math.min(6, Math.round(loop / PATIENCE(r.wait))), Math.ceil(r.n / MOST)); r.phase = i * .382 * loop; });
@@ -199,7 +199,7 @@ function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 })
     if (T.length < 2) continue; T.push([loop, 0]);
     out.push(`<g class="ff-parcel" opacity="0"><set attributeName="opacity" to="1" fill="freeze"/>${k.stamp('record', () => record(k), 0, 0)}<animateMotion dur="${t4(loop)}s" repeatCount="indefinite" calcMode="spline" keyTimes="${T.map((x, i) => (i === T.length - 1 ? 1 : t4(x[0] / loop))).join(';')}" keyPoints="${T.map(x => x[1]).join(';')}" keySplines="${T.slice(1).map((x, i) => (x[1] > T[i][1] ? '.4 0 .3 1' : '0 0 1 1')).join(';')}"><mpath href="#${k.keep('w' + P.d, i => `<path id="${i}" d="${P.d}"/>`)}"/></animateMotion></g>`);
   }
-  const busy = {}, land = {}; for (const e of last) {
+  const busy = byId(), land = byId(); for (const e of last) {
     for (const [id, a, b] of e.work) { const d = (by[id].a.by && by[by[id].a.by]) || by[id]; if (!IDLE.includes(d.kind) && !(d.kind === 'external' && d.a.form === 'system')) (busy[id] ??= []).push([a - shift, b - shift]); }
     if (e.end) (land[e.end[0]] ??= []).push(mod(e.end[1] - shift, loop));
   }

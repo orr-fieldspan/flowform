@@ -18,7 +18,7 @@
                 [--open] [--port 4173]                       open the browser; use another port
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow) */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, baseline, face: typeface } = require('./files.js'), { check, mend } = require('./check.js'), { marks } = require('./diff.js'), { numbers, shift } = require('./page.js'), { linkKey } = require('./parse.js');
+const { load, baseline, face: typeface } = require('./files.js'), { check, mend } = require('./check.js'), { marks } = require('./diff.js'), { numbers, shift } = require('./page.js'), { linkKey } = require('./parse.js'), N = require('./nest.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
 const valued = ['notes', 'with', 'theme', 'for', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
@@ -29,10 +29,21 @@ const one = (m, opt = {}) => ff.render(m.g, { children: m.children, ribbons: [{ 
 // A file has to look right in programs that know neither CSS variables nor the typeface, so both go inside.
 const face = () => (flag('no-font') ? '' : typeface());
 const file = svg => ff.flat(svg, theme).replace('<style>', '<style>' + face());
+// a map that was read, with every map inside it, as nest.js wants it. It is not read again: a pipe can be read only once
+const level = m => {
+  const files = {}, main = path.basename(m.file), add = (q, f) => { files[f] = q.text; for (const [d, x] of Object.entries(q.maps)) add(x, N.join(f.replace(/[^/]*$/, ''), d)); }; add(m, main);
+  return N.load(f => (Object.hasOwn(files, f) ? files[f] : null), main, { errors: [] });
+};
 // What a change did, in one picture. It does not move: a reviewer compares, and nothing should catch the eye except the change.
+// A map inside a step stands open when something changed in it, such as the way an agent does its job.
 function compare(A, B, opt = {}) {
-  const d = ff.diff(A.g, B.g), base = { children: { ...A.children, ...B.children }, status: d.status, security: true, ...LOOK, ...opt, motion: false, ribbons: [{ R: A.R }, { R: B.R, hl: marks(A.R, B.R) }] }, L = ff.layout(d.union, base);
-  return { ...d, L, base, svg: ff.render(d.union, { ...base, layout: L }) };
+  const d = ff.diff(A.g, B.g), base = { children: { ...A.children, ...B.children }, status: d.status, security: true, ...LOOK, ...opt, motion: false, ribbons: [{ R: A.R }, { R: B.R, hl: marks(A.R, B.R) }] }, D = N.compare(level(A), level(B)), opened = N.changedInside(D);
+  if (opened.length) {
+    const { children, status, ...look } = base, both = N.draw(D, { ...look, opened }), side = lv => N.draw(lv, { ...look, ribbons: [{ R: lv.R }], opened: opened.filter(p => N.openable(lv).includes(p)), like: both.opened }).svg;
+    return { ...d, wide: both.opened.layout.W, svg: both.svg, before: side(D.from), after: side(D.to), changes: D.changes.map(c => [c.mark, [...c.path, c.text].join(' \u203a ')]) };
+  }
+  const L = ff.layout(d.union, base), side = m => ff.render(m.g, { ...base, status: undefined, layout: L, ribbons: [{ R: m.R }] });
+  return { ...d, wide: L.W, svg: ff.render(d.union, { ...base, layout: L }), get before() { return side(A); }, get after() { return side(B); } };
 }
 
 // A map to draw: when a line cannot be read, say all of them and stop.
@@ -40,13 +51,15 @@ function open(name, opt) {
   const m = load(name, { ...opt, tolerant: true }), bad = Object.values(m.maps).concat(m).filter(x => x.errors.length); if (!bad.length) return m;
   return stop(bad.flatMap(x => x.errors.map(e => `${x.file} line ${e.line}: ${e.text}`)).join('\n'));
 }
-const name = (m, id) => `"${m.g.nodes.find(n => n.id === id).name}"`;
+const called = (m, id) => `"${m.g.nodes.find(n => n.id === id).name}"`;
 const look = m => {
   const out = check({ ...m, base: baseline(m, { tolerant: true }) }, { icons }), rep = {};
   if (m.errors.length || !m.g.nodes.length) return out; // the picture of half a map says nothing
   one(m, { report: rep });
-  if (rep.crossings) out.push({ level: 'warn', text: 'a line crosses a node; give a node more room with at: column,row' });
-  for (const l of m.g.links.filter(l => rep.covered.includes(linkKey(l)))) out.push({ level: 'warn', line: l.line, text: `the words on the arrow from ${name(m, l.from)} to ${name(m, l.to)} lie on top of something else on the picture; write fewer of them, or give both ends more room with at: column,row` });
+  // one at: turns the arranging off for the whole map, so it is no advice for a map without any
+  const placed = m.g.nodes.some(n => n.a.at), how = placed ? ', or leave out at: on every line' : '';
+  if (rep.crossings) out.push({ level: 'warn', text: `a line crosses a node${placed ? '; give a node more room with at: column,row, or leave out at: on every line' : ''}` });
+  for (const l of m.g.links.filter(l => rep.covered.includes(linkKey(l)))) out.push({ level: 'warn', line: l.line, text: `the words on the arrow from ${called(m, l.from)} to ${called(m, l.to)} lie on top of something else on the picture; write fewer of them${how}` });
   return out;
 };
 
@@ -103,9 +116,9 @@ const DO = {
     // map yet, everything would be new, so the first one is shown as it is.
     const A = load(base, { tolerant: true, optional: true }), B = load(head, { tolerant: true, optional: true }), first = !A.g.nodes.length, d = compare(A, B); if (first) d.svg = one(B, { security: true, motion: false });
     fs.mkdirSync(out, { recursive: true });
-    const side = m => ff.render(m.g, { ...d.base, status: undefined, layout: d.L, ribbons: [{ R: m.R }] }), title = `${B.g.title || A.g.title || 'Process map'}: what changes`;
+    const title = `${B.g.title || A.g.title || 'Process map'}: what changes`;
     const page = (style, body) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${ff.esc(title)}</title><style>${face()}${ff.css(theme, ':root')}${style}</style></head><body>${body}</body></html>`;
-    for (const [n, s] of [['before', side(A)], ['after', side(B)], ['diff', d.svg]]) {
+    for (const [n, s] of [['before', d.before], ['after', d.after], ['diff', d.svg]]) {
       fs.writeFileSync(path.join(out, n + '.svg'), file(s));
       fs.writeFileSync(path.join(out, n + '-pic.html'), page('body{margin:0}svg{display:block}', s));
       fs.writeFileSync(path.join(out, `size-${n}.txt`), s.match(/viewBox="0 0 (\d+) (\d+)"/).slice(1).join(' '));
@@ -113,7 +126,7 @@ const DO = {
     // the same words as on the picture, and what it says on top
     const WORD = { '+': ['New', 'added'], '~': ['Changed', 'changed'], '−': ['Removed', 'removed'] }, same = 'No change to the process map.', count = Object.entries(WORD).map(([k, [w]]) => [d.changes.filter(c => c[0] === k).length, w.toLowerCase()]).filter(c => c[0]).map(c => c.join(' ')).join(' · ');
     const said = numbers(B.g, B.R, first ? null : A.R), why = first ? 'The first map of this process' : shift(B.R, A.R, B.g.unit || 'run'), list = d.changes.map(([k, t]) => `<li><b class="${WORD[k][1]}">${WORD[k][0]}</b> ${ff.esc(t)}</li>`).join('') || `<li>${same}</li>`;
-    fs.writeFileSync(path.join(out, 'diff.html'), page(`body{margin:0;background:var(--floor2);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink)}main{max-width:${d.L.W + 200}px;margin:auto;padding:24px}h1{font-size:23px;margin:0 0 2px}p{margin:0 0 14px;color:var(--mute)}svg{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line)}ul{list-style:none;padding:0;margin:0 0 18px;columns:2 420px;column-gap:32px}li{margin:0 0 7px;break-inside:avoid}li b{display:inline-block;font-size:12.5px;color:var(--card);background:var(--changed);border-radius:99px;padding:1px 9px;margin-right:4px}li .removed{color:var(--removed);background:none;box-shadow:inset 0 0 0 1.2px var(--removed)}`,
+    fs.writeFileSync(path.join(out, 'diff.html'), page(`body{margin:0;background:var(--floor2);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink)}main{max-width:${d.wide + 200}px;margin:auto;padding:24px}h1{font-size:23px;margin:0 0 2px}p{margin:0 0 14px;color:var(--mute)}svg{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line)}ul{list-style:none;padding:0;margin:0 0 18px;columns:2 420px;column-gap:32px}li{margin:0 0 7px;break-inside:avoid}li b{display:inline-block;font-size:12.5px;color:var(--card);background:var(--changed);border-radius:99px;padding:1px 9px;margin-right:4px}li .removed{color:var(--removed);background:none;box-shadow:inset 0 0 0 1.2px var(--removed)}`,
       `<main><h1>${ff.esc(title)}</h1><p>${ff.esc([!first && count, why].filter(Boolean).join('. ') || same)}</p><ul>${list}</ul>${d.svg}</main>`));
     const found = B.text ? check({ ...B, base: null }, { icons }) : [], wrong = found.filter(x => x.level === 'error').length, lines = d.changes.map(([k, t]) => `**${WORD[k][0]}** ${t}`), more = (head, rows, open) => `<details${open ? ' open' : ''}><summary>${head}</summary>\n\n${rows.map(t => `- ${t}`).join('\n')}\n</details>`;
     fs.writeFileSync(path.join(out, 'summary.md'), [said.map(([v, l]) => `**${v}** ${l}`).join(' · '), why, count && !first && `**${count}**`, !lines.length ? `_${same}_` : lines.length > 10 ? more('All changes', lines) : lines.map(t => `- ${t}`).join('\n'),

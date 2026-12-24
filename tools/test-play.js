@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // usage: node tools/test-play.js    checks what stands behind the live page: the way of one piece of work, who does what, maps inside
 // maps, edits to the text, the page itself, its link to the files, and that odd and broken maps never stop it
-const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), vm = require('vm');
+const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), vm = require('vm'), { spawnSync } = require('child_process');
 const A = require('./api.js'), N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), Jobs = require('./jobs.js'), { team, shares } = require('./team.js'), { parse } = require('./parse.js');
 const map = (text, more = {}) => ({ files: { 'map.flow': text, ...more }, main: 'map.flow' }), level = (text, more) => A.load(map(text, more)).lv, folder = path.join(__dirname, '../examples');
 const example = (dir, main) => ({ main, files: Object.fromEntries(fs.readdirSync(path.join(folder, dir)).filter(f => f.endsWith('.flow')).map(f => [f, fs.readFileSync(path.join(folder, dir, f), 'utf8')])) });
@@ -189,6 +189,20 @@ const tests = {
     const ends = o.opened.g.links.filter(l => l.to === 'write/w' || l.from === 'write/fine').map(l => `${l.from} ${l.to}`); assert(ends.includes('mail write/w') && ends.includes('write/fine done'), 'the arrows from outside meet what is there now');
     assert.doesNotMatch(o.svg, /NaN|undefined/);
   },
+  'an opened map calls programs and models by their names, wherever they are declared'() {
+    const deep = `title: Look twice\nunit: question\nagent reader "Second reader" runtime: cc model: gem limits: "only comments"\ntrigger t "Draft"\nstep again "Read it again" by: reader ct: 1m\nend good "Good"\nt -> again\nagain -> good "read draft"`;
+    const lv = level(OUTER, { 'write.flow': INNER.replace('by: writer ct: 3m', 'by: writer drill: ./deep.flow'), 'deep.flow': deep }), svg = N.draw(lv, { opened: N.openable(lv), motion: false }).svg;
+    assert.deepEqual(N.openable(lv), ['write', 'write/text']); assert.match(svg, /Second reader/); assert.match(svg, /Gemini/); assert.doesNotMatch(svg, />(gem|cc)</);
+  },
+  'a change inside a step is on the picture of a pull request, with that step open'() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), put = (d, f, t) => { fs.mkdirSync(path.join(dir, d), { recursive: true }); fs.writeFileSync(path.join(dir, d, f), t); }, cli = (...a) => spawnSync(process.execPath, [path.join(__dirname, 'cli.js'), ...a], { encoding: 'utf8' });
+    try {
+      for (const d of ['a', 'b']) put(d, 'map.flow', OUTER); put('a', 'write.flow', INNER); put('b', 'write.flow', INNER.replace('ct: 3m', 'ct: 1m'));
+      const r = cli('diff', path.join(dir, 'a/map.flow'), path.join(dir, 'b/map.flow'), path.join(dir, 'out')); assert.equal(r.status, 0, r.stderr); const out = f => fs.readFileSync(path.join(dir, 'out', f), 'utf8');
+      assert.match(out('summary.md'), /\*\*Changed\*\* Write the answer \u203a Write it: work 3m → 1m/); for (const f of ['diff.svg', 'before.svg', 'after.svg']) assert.match(out(f), /Order finder/, `${f} shows the step open`); assert.doesNotMatch(out('before.svg'), /was 3m/);
+      assert.equal(out('size-before.txt').split(' ')[0], out('size-after.txt').split(' ')[0], 'the pictures line up');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  },
   // ---- the text ----
   'one thing on a line changes and the rest of it stays'() {
     const l = 'step read "Read it"   by: clerk  ct: 5m   # every time'; assert.equal(T.setAttr(l, 'ct', '10m?'), 'step read "Read it"   by: clerk  ct: 10m?   # every time');
@@ -236,6 +250,12 @@ const tests = {
       setTimeout(() => fs.writeFileSync(at('map.flow'), ORDER.replace('ct: 5m', 'ct: 7m')), 60); await heard;
     } finally { s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
   },
+  'a step that only takes another time is a change, and an id can be any word'() {
+    const odd = ORDER.replace(/\bpack\b/g, 'constructor').replace(/\bclerk\b/g, 'toString'), D = N.compare(level(ORDER.replace('Pack it', 'Fold it')), level(ORDER.replace('Pack it', 'Fold it').replace('ct: 10m', 'ct: 4m')));
+    assert.deepEqual(Story.change(D).map(b => [b.id, b.mark, b.effect, b.lines]), [['pack', 'changed', '10 min → 4 min', []]]);
+    const E = N.compare(level(ORDER), level(odd)); assert.deepEqual(Story.change(E).map(b => [b.id, b.mark]), [['read', 'changed'], ['pack', 'removed'], ['constructor', 'added']]);
+    const told = t => Story.itinerary(level(t)); assert.deepEqual(told(odd), told(ORDER));
+  },
   // ---- whatever somebody types ----
   'odd and broken maps never stop anything'() {
     let s = 20261224; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, int = n => Math.floor(rnd() * n), one = l => l[int(l.length)];
@@ -247,7 +267,8 @@ const tests = {
         if (what === 0) L.splice(k, 1, ''); else if (what === 1) L.splice(k, 0, one(L)); else if (what === 2) { w.splice(int(w.length), 1); L[k] = w.join(''); } else if (what === 3) { w.splice(int(w.length + 1), 0, ` ${one(WORDS)} `); L[k] = w.join(''); }
         else if (what === 4) { const c = int(L[k].length + 1); L[k] = L[k].slice(0, c) + one(['"', ':', '-', '>', ' ', '%', '\t', '\u200f']) + L[k].slice(c + int(2)); } else if (what === 5) { const ids = L.map(l => l.trim().split(/\s+/)[1]).filter(Boolean); L.push(`${one(ids)} ${one(['->', 'back', 'starts', 'runs', 'reads'])} ${one(ids)}`); } else L[k] = L[k].replace(/\b(\w+)\b/, () => one(WORDS));
       }
-      return L.join('\n');
+      const ids = L.map(l => (l.match(/^(?:role|agent|step|gate|end|trigger|store)\s+(\w+)/) || [])[1]).filter(Boolean), to = one(['constructor', 'toString', '__proto__']), text = L.join('\n');
+      return ids.length && !int(8) ? text.replace(new RegExp(`\\b${one(ids)}\\b`, 'g'), to) : text;
     };
     const maps = [map(ORDER), map(MENU), map(OLD), map(OUTER, { 'write.flow': INNER }), example('supplier-bills', 'proposed.flow'), example('dubbing', 'head.flow')], until = Date.now() + 6000;
     for (let i = 0; i < 300 && Date.now() < until; i++) {

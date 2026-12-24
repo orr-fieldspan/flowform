@@ -165,7 +165,7 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
     const r = found[i], A = nodes[l.from].ports, B = nodes[l.to].ports;
     if (!r) { res[i] = { ...finish([[A[0].x, A[0].y], [B[0].x, B[0].y]]), hits: 1 }; return; }
     // lines are drawn under the pieces, and a road runs on below them
-    const a = A[r.a], b = B[r.b], cells = r.cells.map(pt), q = (l.road ? a.deep : a.tuck) || 0, begin = under(a, q), stop = under(b, l.road ? b.deep : 0), full = [begin, ...cells, stop];
+    const a = A[r.a], b = B[r.b], cells = r.cells.map(pt), q = (l.road ? a.deep : a.tuck) || 0, begin = under(a, q), stop = under(b, l.road ? (b.deep || 0) - (b.short || 0) : 0), full = [begin, ...cells, stop];
     res[i] = { ...finish(full), raw: l.road ? full : null, tuck: q, under: l.road ? b.deep || 0 : 0, hits: r.cells.filter((c, k) => wall[c] && k && k < r.cells.length - 1).length ? 1 : 0, a: r.a, b: r.b };
     // What shares its beginning or its end is drawn from a little before they part, or to a little after they meet, so that its corner
     // grows out of the other one. stem: the shared beginning; meet: how far along its way it runs into the other

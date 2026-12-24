@@ -104,6 +104,7 @@ function createStage(root, on = {}) {
   const at = (s, id) => { const b = s.box[id]; if (b) return [b.cx, b.glyph[3]]; const f = s.frames.find(f => f.id === id); return f && [(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2]; };
   function build(sc) {
     const wrap = document.createElement('div'), out = {}; Object.assign(wrap, { className: 'scene', w: sc.w, h: sc.h });
+    sc.box = Object.assign(Object.create(null), sc.box); // an id can be any word, "constructor" too
     for (const n of NAMES) if (sc.layers[n]) addLayer(wrap, out, n, sc.layers[n]); return [wrap, out];
   }
   function addLayer(wrap, out, name, text) {
@@ -172,7 +173,7 @@ function createStage(root, on = {}) {
     svg.querySelectorAll(LINES + ',.ff-frame').forEach(e => go(e, IN, { duration: 420, delay: 260 + nodes.length * gap * .6 }));
   }
   function change(was, next, old, oldSvg, svg, shift, opt) {
-    const nodes = pick(svg, '.ff-node'), before = pick(oldSvg, '.ff-node'), links = pick(svg, '.ff-link'), oldLinks = pick(oldSvg, '.ff-link'), ms = opt.ms || 520, delta = {}; let moved = 0;
+    const nodes = pick(svg, '.ff-node'), before = pick(oldSvg, '.ff-node'), links = pick(svg, '.ff-link'), oldLinks = pick(oldSvg, '.ff-link'), ms = opt.ms || 520, delta = Object.create(null); let moved = 0;
     for (const [id] of nodes) if (was.box[id]) { const a = at(was, id), b = at(next, id); delta[id] = [a[0] + shift[0] - b[0], a[1] + shift[1] - b[1]]; moved = Math.max(moved, Math.hypot(...delta[id])); }
     const parent = id => { const p = id.split('/').slice(0, -1).join('/'); return p && (was.box[p] || was.frames.some(f => f.id === p)) ? p : null; };
     const grow = (e, id) => {

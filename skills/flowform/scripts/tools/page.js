@@ -1,6 +1,6 @@
 // What stands around the picture: the title with the numbers people ask for first, the legend, one time row for each way
 // through the map, and the whole map in words for people who hear it instead of seeing it.
-const { linkKey, facts } = require('./parse.js'), { fmt, labour, money, pct, many, volume, people } = require('./time.js'), { n1, contrast } = require('./solid.js');
+const { linkKey, byId, facts } = require('./parse.js'), { fmt, labour, money, pct, many, volume, people } = require('./time.js'), { n1, contrast } = require('./solid.js');
 const { piece, coin, cards } = require('./pieces.js'), { LINE, look, sample, crossing } = require('./lines.js'), { text, width, wrap, esc } = require('./type.js');
 const { face, hue, plank, pill, pillW, hatch, badge, bead, beadW, plus, placeTag, placeOf, takes, show, pick, KIND, ENDNAME, STATUS } = require('./nodes.js');
 const { rows: named, spot } = require('./diff.js');
@@ -69,7 +69,7 @@ function legend(g, nodes, links, { status: S, crew, known, way, by, R, rest }, W
 // change, every row has two bars, before and after.
 // The ways a run can go, each by itself or (fold) one per ending: { key: { p: the most common one, more: the others, share, … } }
 function ways(r, fold) {
-  const out = {}; if (!r) return out; const to = p => (p.end ? p.end.id : ''), twins = p => !fold && p.branches.length && r.paths.filter(q => to(q) === to(p)).length > 1;
+  const out = byId(); if (!r) return out; const to = p => (p.end ? p.end.id : ''), twins = p => !fold && p.branches.length && r.paths.filter(q => to(q) === to(p)).length > 1;
   const answer = l => ((l.label || 'other').length > 4 ? l.label || 'other' : `${r.names[l.from]} ${l.label || 'other'}`); // "yes" says nothing without its question
   for (const p of r.paths) (out[to(p) + (twins(p) ? '|' + p.branches.map(l => `${l.from}>${l.label || l.to}`).join() : '')] ??= []).push(p);
   for (const k in out) { const all = out[k].sort((a, b) => (b === r.main) - (a === r.main) || b.mass - a.mass), p = all[0], sum = f => all.reduce((t, q) => t + q[f], 0); out[k] = { p, more: all.slice(1), name: twins(p) ? p.branches.map(answer).join(', ') : p.end ? p.end.name : 'Runs to the end', end: p.end, mass: sum('mass'), atMost: sum('atMost'), share: all.some(q => q.share == null) ? null : sum('share'), digits: r.digits }; }
