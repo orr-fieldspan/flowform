@@ -14,7 +14,7 @@ node tools/cli.js play editor.html                 # the editor with the example
 ```
 For a page that you send, add `--repo https://github.com/you/repo/blob/main`: it says where the folder you are in stands on the web, so that the skills of your agents become links.
 
-A map can also travel in the address: put `#flow=` and the text of the map, URL-encoded, behind the address of the page. Pasting works too, straight from a chat, with other text around the map.
+A map can also travel in the address of a page that stands on a server: **Copy a link to it** in the menu does that, and an agent writes `#flow=` and the text of the map, URL-encoded. The part behind the `#` never reaches the server. `#garage-approvals` opens the example with that name. Pasting works too, straight from a chat, with other text around the map.
 
 ## For people
 - **Follow one piece of work.** Step by step from start to end: what it is by then, who has it, how long it takes, where it waits and where it goes back.
@@ -33,26 +33,26 @@ node tools/cli.js play process.flow --since main --ask "Build this?" --open
 ```
 It waits until the person keeps or discards the change, prints one line of JSON and ends with exit code 0 (kept) or 3 (discarded):
 ```json
-{"answer":"kept","edited":["process.flow"],"changes":[{"change":"changed","what":"step","id":"check","text":"Check the facts: work 20m → 15m","file":"process.flow","line":12}]}
+{"answer":"kept","comment":"Fine, from Monday on.","edited":["process.flow"],"changes":[{"change":"changed","what":"step","id":"check","text":"Check the facts: work 20m → 15m","from":{"ct":"20m"},"to":{"ct":"15m"},"file":"process.flow","line":12}]}
 ```
-`edited` lists the files that the person changed while deciding, and `changes` says what. Read those before you build.
+`comment` is what the person wrote to you with the answer, `edited` lists the files they changed while deciding, and `changes` says what. Read all three before you build, and after a no as well.
 
 **You can run script in the page.** `window.flowform` has everything a person can do. Every function takes one object and returns a promise of plain JSON with `ok: true` or `false`. A browser with WebMCP offers the same functions as tools.
 
 | Function | What it does |
 |---|---|
-| `read_map()` | The text of every map, the way of one piece of work, who does what and with which tools and skill, the times, and what the person has picked |
+| `read_map()` | The text of every map, the way of one piece of work, who does what and with which tools and skill, the times, what the person has picked, and whether they kept your change |
 | `read_brief({ who })` | What one agent has to know to do its job |
 | `read_language()` | The language, with an example |
 | `check_map({ files, edits, repair })` | Every mistake with its line. `repair: true` also returns the repaired text |
-| `list_changes()` | What differs between the two versions, in words, with the file and line |
-| `propose_change({ reason, edits })` | Shows your version to the person, who keeps or discards it. `read_map()` tells you which |
+| `list_changes()` | What differs between the two versions: in words, as keys with their value before and after, and with the file and line |
+| `propose_change({ reason, edits })` | Shows your version to the person, who keeps or discards it. `read_map()` tells you which, and what they wrote to you about it |
 | `open_map({ files, before })` | Opens another map |
 | `show_on_map({ step, view })` | Points the person to a step |
 
 `await flowform.help()` prints all of this with every parameter.
 
-**You only have text.** `node tools/cli.js diff before.flow after.flow --json` prints the changes with file and line, the times of both versions and what the check found.
+**You only have text.** `node tools/cli.js diff before.flow after.flow --json` prints the changes as data, each with its keys before and after, its file and its line, together with the times of both versions and what the check found.
 
 ## What it may touch
 The linked page is served to this computer only, under an address with a key that nobody can guess. It writes to the maps in the folder of the file you named and to nothing else. It also shows the skill files that a map names in `instructions:`, as plain text, if they lie in the same project. No other file can be opened. When a file and the page change at the same moment, both changes are kept where they are on different lines, and shown as a suggestion where they are not.

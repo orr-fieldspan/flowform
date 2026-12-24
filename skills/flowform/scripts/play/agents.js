@@ -16,10 +16,10 @@ function createAgents(app, talk) {
   }
 
   const TOOLS = [
-    { name: 'read_map', reads: true, input: obj({}), about: 'Returns the map on the page: the .flow text of the main map and of every map inside it, the earlier version it is compared with, the way of one piece of work from start to end, who does what, which jobs share a runtime or a model, how long one run takes, what the person has picked, and whether the change you proposed was kept.',
+    { name: 'read_map', reads: true, input: obj({}), about: 'Returns the map on the page: the .flow text of the main map and of every map inside it, the earlier version it is compared with, the way of one piece of work from start to end, who does what, which jobs share a runtime or a model, how long one run takes, what the person has picked, and whether the change you proposed was kept, with what the person wrote to you about it.',
       run() {
         const M = app.M, m = app.now(), s = S.sel, at = s && (s.node ? app.locate(s.node) : app.locateLink(s.link));
-        return { title: M.B.g.title || S.title, ...version(m), earlier: app.pair() ? version(app.was()) : null, shown: SHOWN[S.view], picked: at ? { file: at.file, line: at.line, text: (has(app.cur().files, at.file) || '').split('\n')[at.line - 1].trim() } : null, journey: A.journey(M.B), ...A.workers(M.B), time: A.times(M.B), proposal: S.pending ? 'waiting' : S.answer || 'none' };
+        return { title: M.B.g.title || S.title, ...version(m), earlier: app.pair() ? version(app.was()) : null, shown: SHOWN[S.view], picked: at ? { file: at.file, line: at.line, text: (has(app.cur().files, at.file) || '').split('\n')[at.line - 1].trim() } : null, journey: A.journey(M.B), ...A.workers(M.B), time: A.times(M.B), proposal: S.pending ? 'waiting' : S.answer || 'none', ...(!S.pending && S.comment && { comment: S.comment }) };
       } },
     { name: 'read_brief', reads: true, input: obj({ who: str('The agent, person or team: its id or its name') }, ['who']), about: 'Returns what one agent has to know to do its job on this map, as text to start it with: its goal and limits, its steps, where its work comes from, what it hands on and to whom, and who checks it.',
       run({ who }) { const lv = app.M.B, b = A.brief(lv, who || ''); return b || no(`Nobody on this map is called "${who}". There are ${A.workers(lv).team.map(t => t.name).join(', ') || 'no names yet'}.`); } },
@@ -31,7 +31,7 @@ function createAgents(app, talk) {
         if (wrong.length) return no(wrong.join('. ')); const mended = q.repair && A.repair(next); if (mended) next = { ...next, files: mended.files };
         const found = A.findings(next); return { ok: !found.some(x => x.level === 'error'), findings: found, ...(mended && { repaired: mended.made.map(({ file, text, fix }) => ({ file, text, fix })), files: N.reach(next.files, next.main) }) };
       } },
-    { name: 'list_changes', reads: true, input: obj({}), about: 'Returns what differs between the earlier version and the one on the page, in words, with the file and line of each difference and the time one run takes in both.',
+    { name: 'list_changes', reads: true, input: obj({}), about: 'Returns what differs between the earlier version and the one on the page: in words, as the keys that differ with their value before and after, and with the file and line of each. Also the time one run takes in both.',
       run: () => (app.pair() ? A.changes(app.was(), app.now()) : { headline: '', changes: [] }) },
     { name: 'propose_change', input: obj({ reason: str('One or two plain sentences for a busy owner: what changes and why it helps'), files: FILES, edits: EDITS }, ['reason']), about: 'Puts a new version of the map in front of the person: a picture with the changes marked, your reason, and two buttons, keep or discard. Give files, edits, or both. It answers at once with what the page made of your change; read_map tells you later whether the person kept it.',
       run(q) {
@@ -40,7 +40,7 @@ function createAgents(app, talk) {
         if (loose.length) return no(`No step opens ${loose.join(' or ')}. The main map is ${base.main}; to put a map inside a step, write drill: ./${loose[0]} on that step.`);
         const bad = broken(next); if (bad.length) return no(`${bad.length > 1 ? `${bad.length} lines cannot be read` : 'One line cannot be read'}, so nothing was shown. Correct ${bad.length > 1 ? 'them' : 'it'} and propose again.`, { findings: bad });
         if (Object.keys(next.files).every(f => next.files[f] === base.files[f])) return no('This is the same as the map on the page.');
-        stop(); if (S.sel) app.select(null, { quiet: true }); if (S.pending) app.decide(false); talk.propose(next, String(q.reason || '').trim(), 'An agent suggests'); S.agent = true; S.answer = null;
+        stop(); if (S.sel) app.select(null, { quiet: true }); if (S.pending) app.decide(false); S.answer = null; S.comment = ''; talk.propose(next, String(q.reason || '').trim(), 'An agent suggests', true);
         return { shown: true, ...A.changes(base, next), findings: soft(next) };
       } },
     { name: 'open_map', input: obj({ files: { ...FILES, description: 'File name, such as map.flow, to the full text of that file: the map, every map inside it and, if there is one, the earlier version' }, main: str('Which file is the main map; the first one when left out'), before: str('Which file holds the earlier version, when there is one') }, ['files']), about: 'Opens another map in place of the one on the page, which stays under "Your maps". With an earlier version, both are shown as one picture with the changes marked.',

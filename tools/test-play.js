@@ -229,6 +229,15 @@ const tests = {
   'what changed is given as data, with the time before and after'() {
     const c = A.changes(map(ORDER), map(ORDER.replace('ct: 10m wait: 1h', 'ct: 10m'))); assert.equal(c.changes.length, 1); assert.deepEqual([c.changes[0].change, c.changes[0].id, c.changes[0].line], ['changed', 'pack', 8]); assert(c.before.one_run.minutes - c.after.one_run.minutes > 60);
   },
+  'each change names the thing itself, the keys that differ and their values, also inside a step and around the steps'() {
+    const now = example('newsletter', 'newsletter.flow'), c = A.changes(example('newsletter', 'today.flow'), now).changes, at = (what, id) => c.find(x => x.what === what && x.id === id), job = at('agent', 'checker');
+    assert.deepEqual([job.shown_on, job.from.tools, job.to.tools, job.from.instructions], ['check', 'files (read only)', 'web browser, web search, files (read only)', null]); assert.match(now.files['newsletter.flow'].split('\n')[job.line - 1], /^agent checker /);
+    assert.deepEqual([at('step', 'check').from, at('step', 'check').to, at('link', 'right|rework|write').to, at('map').to], [{ ct: '2m' }, { ct: '4m' }, { p: '30%' }, { state: 'proposed' }]);
+    const zone = 'zone here "This computer" kind: local\n', a = map(zone + OUTER, { 'write.flow': INNER }), b = map(zone.replace('local', 'cloud region: eu') + OUTER.replace('unit: question', 'unit: email'), { 'write.flow': INNER.replace('"Write it" by: writer ct: 3m', '"Write a draft" by: writer ct: 1m').replace('title: Write the answer', 'title: Write') });
+    assert.deepEqual(A.changes(a, b).changes.map(x => [x.what, x.id, x.inside, x.from, x.to, x.file]), [['step', 'write/text', ['Write the answer'], { name: 'Write it', ct: '3m' }, { name: 'Write a draft', ct: '1m' }, 'write.flow'], ['map', undefined, undefined, { unit: 'question' }, { unit: 'email' }, 'map.flow'],
+      ['zone', 'here', undefined, { kind: 'local', region: null }, { kind: 'cloud', region: 'eu' }, 'map.flow'], ['map', undefined, ['Write the answer'], { title: 'Write the answer' }, { title: 'Write' }, 'write.flow']]);
+    assert.deepEqual(A.changes(a, a).changes, []); assert.deepEqual(A.changes(map(ORDER), map(zone + ORDER)).changes.map(x => [x.change, x.text]), [['added', 'This computer (zone)']]);
+  },
   // ---- the page ----
   'the page is one file that loads nothing, and its tools give the same answers in a browser'() {
     const { page, engine, examples } = require('./bundle.js'), html = page(); assert.doesNotMatch(html, /<(script|link|img|iframe)[^>]+(src|href)="?(https?:)?\/\//i); assert.doesNotMatch(html, /<!--(STYLE|DATA|ENGINE|APP)-->/);
@@ -279,6 +288,17 @@ const tests = {
   },
   'how often each answer comes is told once, at the decision'() {
     const D = N.compare(level(ORDER), level(ORDER.replace('p: 80%', 'p: 60%').replace('p: 20%', 'p: 40%'))); assert.deepEqual(Story.change(D).map(b => [b.id, b.lines]), [['ok', ['Yes: 8 in 10 orders \u2192 6 in 10 orders', 'No: 2 in 10 orders \u2192 4 in 10 orders']]]);
+  },
+  async 'an agent that asks hears the answer, what the person wrote with it, and what they changed first'() {
+    const { serve } = require('./play.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), at = f => path.join(dir, f), next = ORDER.replace('ct: 5m', 'ct: 2m'); let port = 4760;
+    const asked = async body => {
+      fs.writeFileSync(at('before.flow'), ORDER); fs.writeFileSync(at('map.flow'), next); const s = serve(at('map.flow'), { before: at('before.flow'), ask: 'Build this?', port: (port += 5) });
+      try { const url = new URL(await s.ready), r = await fetch(url + 'answer', { method: 'POST', headers: { origin: url.origin, 'content-type': 'application/json' }, body: JSON.stringify(body) }); return [r.status, r.status === 200 && (await s.answer)]; } finally { s.close(); }
+    };
+    try {
+      assert.deepEqual(await asked({ kept: false, comment: ' not before June ' }), [200, { answer: 'discarded', comment: 'not before June', edited: [] }]); assert.deepEqual(await asked({ kept: true, comment: 7 }), [200, { answer: 'kept', edited: [] }]);
+      const [code, a] = await asked({ kept: true, files: { 'map.flow': next.replace('ct: 2m', 'ct: 3m') }, was: { 'map.flow': next } }); assert.equal(code, 200); assert.deepEqual([a.answer, a.edited, a.changes.map(c => [c.id, c.from, c.to])], ['kept', ['map.flow'], [['read', { ct: '2m' }, { ct: '3m' }]]]);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   },
   async 'the page on this computer opens the skills that the map names, and no other file'() {
     const { serve } = require('./play.js'), top = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), put = (f, t) => { fs.mkdirSync(path.dirname(path.join(top, f)), { recursive: true }); fs.writeFileSync(path.join(top, f), t); }; fs.mkdirSync(path.join(top, 'repo/.git'), { recursive: true });
