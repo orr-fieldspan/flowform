@@ -1,7 +1,8 @@
 // The pieces: every kind of actor as a small solid object standing at the origin, on its own shadow.
 // One kind is one shape and one colour, so a reader who learns a piece once knows it on every map.
-// The tool's own mark sits on the object (a visor, a screen, a label), never in a sticker beside it.
-const S = require('./solid.js'), { Q, tone, mix, ramp, contrast, luminance, apart, rgb, disc, diamond, block, n1 } = S;
+// The tool's own mark sits on the object (a screen, a chip, a label). An agent wears the hat of its job, and carries the mark of
+// what runs it as a coin.
+const S = require('./solid.js'), { Q, tone, mix, ramp, contrast, luminance, apart, rgb, disc, diamond, block, n1 } = S, { IC, SOLID } = require('./icons.js'), { wear } = require('./hats.js');
 
 // five tones each, from deep shade to catch-light
 const C = {
@@ -21,42 +22,6 @@ const C = {
   kraft: ['#7d4d1c', '#b3763a', '#dba05c', '#f0c68f', '#fbe6c6'],
 };
 
-// ---- small line icons on a 16 x 16 grid, for things that have no mark of their own ----
-const IC = {
-  spark: 'M8 1.5V14.5M1.5 8H14.5M3.4 3.4L12.6 12.6M12.6 3.4L3.4 12.6',
-  star4: 'M8 1C8.6 5.4 10.6 7.4 15 8C10.6 8.6 8.6 10.6 8 15C7.4 10.6 5.4 8.6 1 8C5.4 7.4 7.4 5.4 8 1Z',
-  bolt: 'M9.5 1L3 9H7.5L6.5 15L13 7H8.5Z',
-  chat: 'M2 3.5h12v7.5H7l-3.5 3v-3H2z',
-  doc: 'M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3M5.5 8h5M5.5 11h5',
-  table: 'M1.5 3h13v10h-13zM1.5 6.5h13M1.5 10h13M6 3v10',
-  wave: 'M1 8h1.5M4 5v6M6.5 2.5v11M9 5v6M11.5 6.5v3M14 8h1',
-  flow: 'M2 4h4v4H2zM10 8h4v4h-4zM6 6h2.5v4H10',
-  form: 'M3 1.5h10v13H3zM5.5 5h5M5.5 8h5M5.5 11h3',
-  clock: 'M8 1.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M8 4.5V8l2.5 1.8',
-  unplug: 'M5 2v3M9 2v3M3.5 5h7v3a3.5 3.5 0 0 1-7 0zM7 11.5V14M2 14L14 2',
-  check: 'M3 8.5l3 3l7-7',
-  cloud: 'M4.6 12.5h7a3 3 0 0 0 .5-6a4.2 4.2 0 0 0-8.1-.6A3.3 3.3 0 0 0 4.6 12.5z',
-  laptop: 'M3.5 3.5h9v6.5h-9zM1.5 12.5h13',
-  user: 'M8 2.2a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 1 0 0-5.4M2.8 14.2c.6-3.1 2.6-4.7 5.2-4.7s4.6 1.6 5.2 4.7',
-  building: 'M3 14.5V2.5h7v12M10 6.5h3.5v8M1.5 14.5h13M5.4 5.4h2.2M5.4 8.2h2.2M5.4 11h2.2',
-  key: 'M5.2 4.2a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4M8.1 7.4h6.4M12.2 7.4v2.6M14.3 7.4v1.9',
-  gpu: 'M2 4h12v8H2zM5 4V2M8 4V2M11 4V2M5 12v2M8 12v2M11 12v2M5.5 6.5h5v3h-5z',
-  dots4: 'M4.5 4.5h.01M11.5 4.5h.01M4.5 11.5h.01M11.5 11.5h.01',
-  mail: 'M1.5 3.5h13v9.5h-13zM1.5 4.5L8 9.4L14.5 4.5',
-  phone: 'M4.2 1.8h2.3l1.1 3.3l-1.7 1.4a9 9 0 0 0 3.6 3.6l1.4-1.7l3.3 1.1v2.3a2.1 2.1 0 0 1-2.3 2.1C6.5 13.4 2.6 9.5 2.1 4.1A2.1 2.1 0 0 1 4.2 1.8z',
-  calendar: 'M2 3.5h12v10.5h-12zM2 6.8h12M5.2 1.8v3M10.8 1.8v3',
-  shop: 'M3 7.4v6.6h10V7.4M2 5.6L3.3 2h9.4L14 5.6a2 2 0 0 1-4 .3a2 2 0 0 1-4 0a2 2 0 0 1-4-.3zM6.4 14v-3.8h3.2V14',
-  cart: 'M1.2 2.2h2l1.8 7.9h7.4l1.6-5.6H3.7M6 13.4h.01M11.4 13.4h.01',
-  truck: 'M1.2 3.6h8.3v7.6H1.2zM9.5 6.4h2.9l2.4 2.5v2.3H9.5M4.2 13.6a1.2 1.2 0 1 0 0-2.4a1.2 1.2 0 0 0 0 2.4M11.9 13.6a1.2 1.2 0 1 0 0-2.4a1.2 1.2 0 0 0 0 2.4',
-  tool: 'M13.7 4.4a3.7 3.7 0 0 1-4.9 4.4l-4.5 4.6a1.6 1.6 0 0 1-2.3-2.3l4.6-4.5a3.7 3.7 0 0 1 4.4-4.9L8.8 3.9l.5 2.3l2.3.5z',
-  calc: 'M3 1.5h10v13H3zM5.3 4h5.4v2.4H5.3zM5.5 9.2h.01M8 9.2h.01M10.5 9.2h.01M5.5 12h.01M8 12h.01M10.5 12h.01',
-  pen: 'M2.4 13.6l.9-3.5L10.7 2.7l2.6 2.6L5.9 12.7z',
-  eye: 'M1.2 8C3 4.8 5.3 3.4 8 3.4S13 4.8 14.8 8C13 11.2 10.7 12.6 8 12.6S3 11.2 1.2 8M8 5.9a2.1 2.1 0 1 0 0 4.2a2.1 2.1 0 1 0 0-4.2',
-  shield: 'M8 1.3C9.9 2.7 11.7 3.2 13.5 3.3C13.7 8.6 11.9 12.3 8 14.7C4.1 12.3 2.3 8.6 2.5 3.3C4.3 3.2 6.1 2.7 8 1.3z',
-  search: 'M6.8 2a4.8 4.8 0 1 0 0 9.6a4.8 4.8 0 1 0 0-9.6M10.4 10.4L14.4 14.4',
-  coin: 'M8 1.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M10.2 5.9C9.7 5.2 8.9 4.8 8 4.8C6.8 4.8 5.9 5.4 5.9 6.3C5.9 8.5 10.3 7.3 10.3 9.7C10.3 10.7 9.3 11.2 8 11.2C7 11.2 6.2 10.8 5.7 10.1M8 3.6v1.2M8 11.2v1.2',
-};
-const FILLED = { star4: 1, bolt: 1 };
 
 // a colour that can be seen on a surface: neutral marks flip to black or white, the rest move only as far as they must
 function legible(c, on, min = 2.4) {
@@ -79,7 +44,7 @@ function emblem(k, m, x, y, s, on, squash = 1, min = 2.4) {
   if (m.d) return `<path d="${m.d}" ${place(s / 24)} translate(-12,-12)" fill="${legible(m.c, on, min)}"/>`;
   if (m.image) { const r = s * .22, q = s / 2; return `<g ${place(1)}"><rect x="${-q - 1.5}" y="${-q - 1.5}" width="${s + 3}" height="${s + 3}" rx="${r + 1.5}" fill="#fff"/><image href="${m.image}" x="${-q}" y="${-q}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet" clip-path="${k.clip(`M${-q + r},${-q}h${s - 2 * r}a${r},${r} 0 0 1 ${r},${r}v${s - 2 * r}a${r},${r} 0 0 1 ${-r},${r}h${2 * r - s}a${r},${r} 0 0 1 ${-r},${-r}v${2 * r - s}a${r},${r} 0 0 1 ${r},${-r}Z`)}"/></g>`; }
   const c = legible(m.c || (contrast('#ffffff', on) > 4 ? '#ffffff' : '#23252e'), on, Math.max(3, min));
-  if (m.icon) return `<path d="${IC[m.icon]}" ${place(s * .94 / 16)} translate(-8,-8)" fill="${FILLED[m.icon] ? c : 'none'}" stroke="${c}" stroke-width="${m.icon === 'dots4' ? 3.4 : 1.7}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if (m.icon) return `<path d="${IC[m.icon]}" ${place(s * .94 / 16)} translate(-8,-8)" fill="${SOLID[m.icon] ? c : 'none'}" stroke="${c}" stroke-width="${m.icon === 'dots4' ? 3.4 : 1.7}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const f = s * ([.9, .78, .6][[...m.text].length - 1] || .46);
   return `<text ${place(1)}" y="${n1(f * .355)}" text-anchor="middle" font-size="${n1(f)}" font-weight="800" fill="${c}">${m.text}</text>`;
 }
@@ -114,22 +79,19 @@ const poly = (pts, q, y) => {
 };
 
 // ---- the actors ----
-// an AI agent looks back at you, and its visor is the app icon of the model or product it is
-function agent(k, m, extra = '') {
-  const r = C.agent, R = 28, cy = -45, v = `M-22.5,${cy + 1}C-22.5,${cy - 10} -15,${cy - 13.6} 0,${cy - 13.6}S22.5,${cy - 10} 22.5,${cy + 1}S15,${cy + 15.8} 0,${cy + 15.8}S-22.5,${cy + 12} -22.5,${cy + 1}Z`;
-  const [ground, ink] = !m ? ['#171a38', '#d5e4ff'] : m.image ? ['#ffffff', '#23252e'] : appIcon(m.c || '#171a38', r[2]), own = m && m.c ? (ground === '#ffffff' ? m.c : ground) : r[3], light = luminance(own) < .03 ? r[2] : own;
-  return `<ellipse rx="33" ry="${n1(33 * Q)}" fill="${k.radial([[0, light, .55], [.5, light, .24], [1, light, 0]])}"/><ellipse rx="13" ry="${n1(13 * Q)}" fill="${r[0]}" fill-opacity=".22"/><g class="ff-float">` +
-    `<path d="M0,${cy - R + 2}V${cy - R - 6}" stroke="${r[1]}" stroke-width="3"/><circle cy="${cy - R - 8}" r="4.4" fill="${k.radial([[0, '#fff'], [.4, light], [1, mix(light, '#101430', .3)]], .5, .5, .5, .36, .3)}"/>` +
+// An AI agent looks back at you. All of them are the same robot; m = { hat: its job, and the mark of what runs it }
+function agent(k, m) {
+  const r = C.agent, R = 28, cy = -45, v = `M-22.5,${cy + 1}C-22.5,${cy - 10} -15,${cy - 13.6} 0,${cy - 13.6}S22.5,${cy - 10} 22.5,${cy + 1}S15,${cy + 15.8} 0,${cy + 15.8}S-22.5,${cy + 12} -22.5,${cy + 1}Z`, hat = m && m.hat;
+  return `<ellipse rx="33" ry="${n1(33 * Q)}" fill="${k.radial([[0, r[3], .55], [.5, r[3], .24], [1, r[3], 0]])}"/><ellipse rx="13" ry="${n1(13 * Q)}" fill="${r[0]}" fill-opacity=".22"/><g class="ff-float">` +
+    (hat ? '' : `<path d="M0,${cy - R + 2}V${cy - R - 6}" stroke="${r[1]}" stroke-width="3"/><circle cy="${cy - R - 8}" r="4.4" fill="${k.radial([[0, '#fff'], [.4, r[3]], [1, r[1]]], .5, .5, .5, .36, .3)}"/>`) +
     `<rect x="${-R - 5}" y="${cy - 7}" width="10" height="17" rx="5" fill="${k.linear([[0, r[3]], [1, r[1]]])}"/><rect x="${R - 5}" y="${cy - 7}" width="10" height="17" rx="5" fill="${k.linear([[0, r[2]], [1, r[0]]])}"/>` +
-    ball(k, r, 0, cy, R, '#f1f3ff') + `<path d="${v}" fill="${k.linear([[0, mix(ground, '#ffffff', ground === '#ffffff' ? 0 : .14)], [1, mix(ground, '#0b0d20', ground === '#ffffff' ? .07 : .16)]], 0, 0, 0, 1)}" stroke="${r[0]}" stroke-opacity=".8" stroke-width="1.3"/>` +
-    (m ? emblem(k, m.image ? m : { ...m, c: ink }, 0, cy + 1.2, m.d ? 21.5 : 20, ground, 1, 1) : [-10.4, 4.6].map(x => `<rect class="ff-eye" x="${x}" y="${cy - 4.6}" width="5.8" height="11.4" rx="2.9" fill="${ink}"/>`).join('')) +
-    `<path d="M-19,${cy - 2.4}C-18,${cy - 8.4} -12,${cy - 10.8} -4,${cy - 11.4}" fill="none" stroke="#fff" stroke-opacity="${luminance(ground) > .6 ? 0 : .42}" stroke-width="1.6" stroke-linecap="round"/>${extra}</g>`;
+    ball(k, r, 0, cy, R, '#f1f3ff') + `<path d="${v}" fill="${k.linear([[0, '#343757'], [1, '#13162f']], 0, 0, 0, 1)}" stroke="${r[0]}" stroke-opacity=".8" stroke-width="1.3"/>` +
+    [-10.4, 4.6].map(x => `<rect class="ff-eye" x="${x}" y="${cy + (hat ? -1.8 : -4.6)}" width="5.8" height="${hat ? 10.6 : 11.4}" rx="2.9" fill="#d5e4ff"/>`).join('') +
+    (hat ? wear(k, hat) : `<path d="M-19,${cy - 2.4}C-18,${cy - 8.4} -12,${cy - 10.8} -4,${cy - 11.4}" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="1.6" stroke-linecap="round"/>`) +
+    (m && (m.d || m.image || m.text || m.icon) ? coin(k, m, 23, -22) : '') + '</g>';
 }
-function shield(k, x, y, s = 1) {
-  const d = 'M0,-15C4.4,-11.8 8.6,-10.6 13,-10.4C13.4,2.4 9.4,10.6 0,15.4C-9.4,10.6 -13.4,2.4 -13,-10.4C-8.6,-10.6 -4.4,-11.8 0,-15Z', r = C.outside;
-  return `<g transform="translate(${x},${y}) scale(${s})"><path d="${d}" transform="translate(0,-4)" fill="${k.linear([[0, r[4]], [.5, r[3]], [1, r[1]]])}"/><path d="${d}" fill="${k.linear([[0, '#ffffff'], [1, '#dfe4f0']], 0, 0, 1, 1)}" stroke="${r[2]}" stroke-width=".9" stroke-linejoin="round"/><path d="M-5.6,-.4l4,4.2l7.4,-8" fill="none" stroke="${C.ok[2]}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-}
-const supervisor = (k, m) => agent(k, m, shield(k, 22, -17));
+// a mark on a white coin
+const coin = (k, m, x, y, r = 11) => `<g transform="translate(${n1(x)},${n1(y)})"><circle cx=".8" cy="1.8" r="${r}" fill="#1b1f36" fill-opacity=".22"/><circle r="${r}" fill="#fff" stroke="#d9deea" stroke-width="${n1(r / 11)}"/>${emblem(k, { ...m, c: m.d ? m.c : m.c || C.agent[1] }, 0, 0, r * (m.d ? 1.24 : m.image ? 1.2 : 1.12), '#ffffff')}</g>`;
 
 function person(k, m, r = C.person, badge) {
   const b = `M-26,-1V-10C-26,-27 -16,-36.5 0,-36.5S26,-27 26,-10V-1A26,${n1(26 * Q)} 0 0 1 -26,-1Z`;
@@ -255,8 +217,7 @@ function piece(k, kind, m, a = {}) {
     case 'person': return person(k, m);
     case 'role': return role(k, m, +(a.holders || 1));
     case 'external': return a.form === 'system' ? system(k, m, a.api === 'none', 1) : person(k, m, C.outside);
-    case 'agent': return agent(k, m);
-    case 'supervisor': return supervisor(k, m);
+    case 'agent': case 'supervisor': return agent(k, m);
     case 'model': return model(k, m);
     case 'system': return system(k, m, a.api === 'none');
     case 'store': return store(k, m);
@@ -271,4 +232,4 @@ function piece(k, kind, m, a = {}) {
     default: return step(k);
   }
 }
-module.exports = { piece, emblem, legible, shield, parcel, token, record, flat, pile, FLAT, setsOff, C, IC };
+module.exports = { piece, emblem, coin, legible, parcel, token, record, flat, pile, FLAT, setsOff, C, IC };

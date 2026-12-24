@@ -26,6 +26,8 @@ function hex([L, a, b]) {
 // how different two colours look: 0 the same, .2 clearly two colours
 const apart = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
 const mix = (a, b, t) => { const p = lab(a), q = lab(b); return hex(p.map((v, i) => v + (q[i] - v) * t)); };
+// the same colour, further round the colour wheel
+const turn = (c, deg) => { const [L, a, b] = lab(c), q = deg * Math.PI / 180; return hex([L, a * Math.cos(q) - b * Math.sin(q), a * Math.sin(q) + b * Math.cos(q)]); };
 const luminance = c => { const [r, g, b] = rgb(c).map(lin); return .2126 * r + .7152 * g + .0722 * b; };
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
 // five steps from deep shade to catch-light, for any base colour
@@ -93,4 +95,4 @@ function studio(id = '') {
   }
   return { id, linear, radial, clip, stamp, solid, side, shade, foot, cast, keep, defs: () => `<defs>${[...parts.values()].map(p => p.svg).join('')}</defs>` };
 }
-module.exports = { Q, mix, apart, luminance, contrast, ramp, tone, rgb, disc, diamond, block, outline, front, run, wall, lit, studio, n1 };
+module.exports = { Q, mix, turn, apart, luminance, contrast, ramp, tone, rgb, disc, diamond, block, outline, front, run, wall, lit, studio, n1 };

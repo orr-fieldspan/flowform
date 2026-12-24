@@ -1,10 +1,11 @@
 // One actor on the map: the tile it stands on, the piece, its words, and where lines may touch it. Everything is measured from
 // the actor's place: x in the middle, y where the main line passes.
-const { Q, contrast, n1 } = require('./solid.js'), { piece, token, pile, FLAT, setsOff, IC } = require('./pieces.js'), { width, wrap, esc, text } = require('./type.js');
+const { Q, contrast, n1 } = require('./solid.js'), { piece, coin, token, pile, FLAT, setsOff } = require('./pieces.js'), { width, wrap, esc, text } = require('./type.js');
+const { IC, glyph } = require('./icons.js'), { JOBS, jobOf, hatOf } = require('./hats.js');
 const { fmt, labour, guess } = require('./time.js'), brands = require('./brands.js');
 
 const HALF = 84, TOP = 46, INNER = 148, LIP = 8, FEET = 28; // half a tile, how far it reaches above the line, room for words, thickness, where pieces stand
-const FREE = ['trigger', 'gate', 'end'], PEOPLE = ['person', 'role'], OWN = ['agent', 'supervisor', 'model', 'system', 'store', 'knowledge'];
+const FREE = ['trigger', 'gate', 'end'], PEOPLE = ['person', 'role'], AI = ['agent', 'supervisor'], OWN = ['agent', 'supervisor', 'model', 'system', 'store', 'knowledge'];
 const KIND = { person: 'Person', role: 'Role', agent: 'AI agent', model: 'AI model', supervisor: 'AI supervisor', system: 'Software', store: 'Data store', knowledge: 'Knowledge', external: 'Outside party', item: 'Work item', resource: 'Limited capacity', queue: 'Queue', pool: 'Pool', trigger: 'Starts here', step: 'Step', gate: 'Decision', end: 'End' };
 const ENDNAME = { done: 'Done', dropped: 'Dropped', aside: 'Not finished here' };
 // the theme colour that names a kind
@@ -28,6 +29,36 @@ function emblem(n) {
   return pick(IC, a.icon) && !(letters && PEOPLE.includes(n.kind)) ? { icon: a.icon, c: tint } : letters || null;
 }
 
+// ---- who an agent is ----
+// Its job comes first and gives it a hat. What runs it and the model it thinks with are facts about it: products, named in free
+// words or by the id of a node that stands for them.
+function product(v, by) {
+  if (!v) return null;
+  const n = Object.hasOwn(by, v) ? by[v] : null, name = n ? n.name : v, b = brands.find(n && n.a.icon) || brands.find(name), image = n && picture(n.a.image);
+  return { name, mark: image ? { image } : b ? { d: b.d, c: b.c, id: b.id } : { text: esc((name.match(/[\p{L}\p{N}]+/gu) || ['?']).slice(0, 2).map(w => [...w][0].toUpperCase()).join('')) } };
+}
+// { "<node id>": { hat: { job, n }, runs, model, host } } for every agent and every step an agent does. host = the product on its
+// coin; n counts agents with the same job, so that two of them do not look alike.
+function crew(g, hub) {
+  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), out = {}, worn = {};
+  for (const n of g.nodes) {
+    const p = n.kind === 'step' ? by[n.a.by] : n; if (!p || !AI.includes(p.kind)) continue;
+    const set = a => hatOf(a.hat) || (Object.hasOwn(JOBS, a.icon || '') ? a.icon : null), job = brands.rest(p.name), task = n === p ? null : n;
+    // an agent with a name of its own always wears the same hat; one that is only called after its product changes hats with the step
+    const hat = (task && set(task.a)) || set(p.a) || (n.id === hub && 'captain') || jobOf(job) || (task && jobOf(task.name, true)) || jobOf(p.a.role, true) || (p.kind === 'supervisor' ? 'shield' : null);
+    const own = brands.find(p.name), runs = product((task && task.a.runtime) || p.a.runtime, by), model = product((task && task.a.model) || p.a.model, by), host = runs || (own && !job ? product(p.name, {}) : null) || model;
+    const same = hat ? (worn[hat] ??= []) : []; if (hat && !same.includes(p.id)) same.push(p.id);
+    out[n.id] = { hat: hat && { job: hat, n: same.indexOf(p.id) }, runs, model, host };
+  }
+  return out;
+}
+// what a piece shows of its actor; `who` is its entry in crew()
+function face(n, who) {
+  if (!AI.includes(n.kind)) return emblem(n);
+  const own = emblem(n) || {}, m = own.image ? own : (who && who.runs && who.runs.mark) || (own.icon ? null : own.d || own.text ? own : null) || (who && who.host && who.host.mark) || {};
+  return { ...m, hat: who && who.hat };
+}
+
 // how far each piece reaches from its foot: half its width, up, down, and how large it is drawn on a tile
 function reach({ kind, a }) {
   switch (kind) {
@@ -49,22 +80,22 @@ function pill(x, y, t, { icon, fill = 'var(--card)', ink = 'var(--ink)', line = 
   const mark = !icon ? '' : icon[0] === 'M' ? `<path d="${icon}" transform="translate(${n1(l + 13 * z)},${n1(y + h / 2)}) scale(${n1(8.4 * z) / 10})" fill="none" stroke="${ink}" stroke-width="2.3" stroke-linecap="round"/>` : glyph(icon, l + 13 * z, y + h / 2, 11 * z, ink);
   return r(`fill="${fill}"`) + (over ? r(`fill="${over}"`) : '') + r(`fill="none" stroke="${line}" stroke-width="1.2"`) + mark + text(l + (icon ? 20.5 : 9) * z, y + 13.3 * z, t, n1(11 * z), { w: 700, c: ink });
 }
-// one of the 16 x 16 icons with its middle at (x, y)
-const glyph = (icon, x, y, s, c, w = 1.9) => `<path d="${IC[icon]}" transform="translate(${n1(x - s / 2)},${n1(y - s / 2)}) scale(${+(s / 16).toFixed(3)})" fill="${icon === 'star4' ? c : 'none'}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const waits = (k, t, z) => ({ t, o: { icon: 'clock', line: 'var(--wait)', over: hatch(k), z } });
 const hatch = k => `url(#${k.keep('hatch', i => `<pattern id="${i}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0,0V6" stroke="var(--wait)" stroke-opacity=".34" stroke-width="2"/></pattern>`)})`;
 
 // what is written under a piece; z enlarges the type, for phones
 function words(n, ctx) {
-  const { by, opt, hub, z = 1 } = ctx, a = n.a, p = a.by && by[a.by], c = opt.children && opt.children[a.drill], rows = [], free = FREE.includes(n.kind), st = ctx.status['n:' + n.id], what = ctx.status['d:' + n.id], gone = st === 'removed';
-  const line = (t, size, o = {}, most = 9) => { if (t) for (const [i, s] of wrap(t, size * z, (free ? 160 : INNER) - (o.icon ? 16 : 0), o.w, most).entries()) rows.push({ t: s, size: size * z, h: (size * .82 + 5.5) * z, w: width(s, size * z, o.w) + (o.icon ? 16 : 0), o: { ...o, icon: i ? null : o.icon } }); };
+  const { by, opt, hub, z = 1 } = ctx, a = n.a, p = a.by && by[a.by], c = opt.children && opt.children[a.drill], rows = [], free = FREE.includes(n.kind), st = ctx.status['n:' + n.id], what = ctx.status['d:' + n.id], gone = st === 'removed', who = ctx.crew && ctx.crew[n.id];
+  const line = (t, size, o = {}, most = 9) => { const mark = o.icon || o.coin ? 16 : 0; if (t) for (const [i, s] of wrap(t, size * z, (free ? 160 : INNER) - mark, o.w, most).entries()) rows.push({ t: s, size: size * z, h: (size * .82 + 5.5) * z, w: width(s, size * z, o.w) + mark, o: { ...o, icon: i ? null : o.icon, coin: i ? null : o.coin } }); };
   const small = (t, o, most) => line(t, 12, { c: 'var(--mute)', ...o }, most), pills = [];
   if (st) pills.push({ first: 1, t: STATUS[st][0], o: gone ? { icon: STATUS[st][1], fill: 'var(--card)', ink: 'var(--removed)' } : { icon: STATUS[st][1], fill: `var(--${st})`, ink: 'var(--card)', line: `var(--${st})` } });
   line(n.name, 15, { w: 700, c: gone ? 'var(--removed)' : 'var(--ink)', strike: gone }, 4);
-  if (p) small(p.name + (a.channel ? `, by ${a.channel}` : ''), { w: 600 });
+  const more = (name, x) => (x && !name.toLowerCase().includes(x.name.toLowerCase()) ? x : null), runs = who && more((p || n).name, who.runs), model = who && more((p || n).name, who.model);
+  if (p) small(p.name + (runs ? ` on ${runs.name}` : '') + (a.channel ? `, by ${a.channel}` : ''), { w: 600 });
   // the piece already says person or role; what it cannot say is how many, or that a system belongs to somebody else
-  const over = n.kind === 'end' && a.status !== 'done' && pick(ENDNAME, a.status), kind = n.kind === 'end' ? (over && !n.name.toLowerCase().includes(over.toLowerCase()) ? over : '') : n.kind === 'trigger' ? KIND.trigger : free || (n.kind === 'step' && p) || PEOPLE.includes(n.kind) ? '' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : KIND[n.kind];
+  const over = n.kind === 'end' && a.status !== 'done' && pick(ENDNAME, a.status), kind = n.kind === 'end' ? (over && !n.name.toLowerCase().includes(over.toLowerCase()) ? over : '') : n.kind === 'trigger' ? KIND.trigger : free || (n.kind === 'step' && p) || PEOPLE.includes(n.kind) ? '' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : runs ? KIND[n.kind].replace('AI', runs.name).replace(/(agent) agent$/i, '$1') : KIND[n.kind];
   small([n.id === hub ? 'Conductor' : '', kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
+  if (model) small(model.name, { coin: model.mark });
   small(a.role, {}, 4);
   if (free && p) small(`decided by ${p.name}`);
   const share = ctx.share && ctx.share(n);
@@ -87,7 +118,8 @@ function words(n, ctx) {
     let s = '', yy = y, low = 0;
     for (const r of all) {
       if (r.q) { if (!r.q[0].first && !low) { low = 1; yy += 4; } let l = x - r.w / 2; for (const q of r.q) { const w = size(q), v = q.wait ? waits(k, q.wait, z) : q; s += pill(l + w / 2, n1(yy), v.t, { ...v.o, z }); l += w + 5; } yy += r.h; continue; }
-      yy += r.h; const cx = x + (r.o.icon || (r.w > width(r.t, r.size, r.o.w) + 1) ? 8 : 0);
+      yy += r.h; const cx = x + (r.w > width(r.t, r.size, r.o.w) + 1 ? 8 : 0);
+      if (r.o.coin) s += coin(k, r.o.coin, x - r.w / 2 + 6 * z, yy - 8.6 * z, 6.6 * z);
       if (r.o.icon) s += glyph(r.o.icon, x - r.w / 2 + 6 * z, yy - 8.2 * z, 12.5 * z, 'var(--mute)');
       s += text(cx, yy - 4.4 * z, r.t, n1(r.size), { w: r.o.w, c: r.o.c, a: 'middle', strike: r.o.strike });
     }
@@ -123,7 +155,7 @@ const queued = m => (m <= 0 ? 0 : m < 60 ? 1 : m < 1440 ? 2 : m < 10080 ? 3 : 4)
 
 // Geometry and drawing of one actor, still at the origin.
 function actor(n, ctx) {
-  const p = n.kind === 'step' && n.a.by ? ctx.by[n.a.by] : n, m = emblem(p), w = words(n, ctx), st = ctx.status['n:' + n.id], gone = st === 'removed';
+  const p = n.kind === 'step' && n.a.by ? ctx.by[n.a.by] : n, m = face(p, ctx.crew && ctx.crew[n.id]), w = words(n, ctx), st = ctx.status['n:' + n.id], gone = st === 'removed';
   const stand = (k, kind, a, x, y, s) => `<g class="ff-piece"${gone ? ' opacity=".38"' : ''} transform="translate(${x},${n1(y)})${s === 1 ? '' : ` scale(${s})`}">${piece(k, kind, m, a)}</g>`;
   if (FREE.includes(n.kind)) {
     const gate = n.kind === 'gate', [dy, half, high, low] = pick(SIGN, n.kind === 'end' ? n.a.status || 'done' : n.kind) || SIGN.done, a = n.kind === 'trigger' ? { ...n.a, sign: setsOff(n) } : n.a;
@@ -159,4 +191,4 @@ const glow = (beat, shape) => `<g class="anim" opacity="0"><animate attributeNam
 const badge = (x, y, st, r = 11) => `<g transform="translate(${n1(x)},${n1(y)}) scale(${+(r / 11).toFixed(3)})"><circle r="11" fill="var(--${st})" stroke="var(--card)" stroke-width="2"/><path d="${STATUS[st][1]}" fill="none" stroke="var(--card)" stroke-width="2.6" stroke-linecap="round"/></g>`;
 // opens the map inside
 const plus = (x, y) => `<g class="ff-plus" transform="translate(${n1(x)},${n1(y)})"><circle r="11" fill="var(--drill)" stroke="var(--card)" stroke-width="2"/>${glyph('search', .3, .3, 11.5, 'var(--card)', 2.6)}</g>`;
-module.exports = { actor, words, emblem, slab, tray, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, ROW, KIND, ENDNAME, TONE, REVIEW, STATUS };
+module.exports = { actor, words, emblem, face, crew, slab, tray, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, ROW, KIND, ENDNAME, TONE, REVIEW, STATUS };

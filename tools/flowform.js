@@ -4,7 +4,7 @@ const { parse, linkKey, DATA } = require('./parse.js'), { run, fmt, mins, pct, m
 const { layout: place, drawn, hubOf, U } = require('./layout.js'), { routeAll, placeTags } = require('./route.js');
 const { studio, Q, n1 } = require('./solid.js'), { look, dress, track, trunks, gaps, linkText, put } = require('./lines.js');
 const { header, legend, timeBlock, describe, ST } = require('./page.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
-const { text, width, wrap, esc } = require('./type.js'), { actor, slab, tray, glyph, badge, plus, pick } = require('./nodes.js'), theme = require('./theme.js');
+const { text, width, wrap, esc } = require('./type.js'), { actor, crew, slab, tray, badge, plus, pick } = require('./nodes.js'), { glyph } = require('./icons.js'), theme = require('./theme.js');
 
 const ZONE = { cloud: ['cloud', 'cloud'], local: ['local', 'laptop'], vendor: ['theirs', 'building'], customer: ['theirs', 'user'] };
 // The typeface, and what moves by itself: on paper and for readers who asked their system for less motion it stands still.
@@ -21,7 +21,8 @@ const context = (g, opt) => {
   for (const p of R.paths) { if (p.end) { const e = (ends[p.end.id] ??= { s: 0, known: true }); e.s += p.share || 0; if (p.share == null) e.known = false; } for (const k of new Set(p.items.map(x => x.key))) if (k) flow[k] = (flow[k] || 0) + p.mass / mass; }
   // where work waits, and for how long; a picture of what changes leaves this and the piles out
   const rest = {}; for (const p of R.paths) for (const x of p.items) if (x.wait && !(x.link && DATA.includes(x.link.type))) rest[x.to] = Math.max(rest[x.to] || 0, x.wait / x.times);
-  return { by, opt, R, flow, unit: g.unit, first: id => (g.links.some(l => l.from === id || l.to === id) ? '' : (g.nodes.find(n => n.a.by === id) || {}).id), rest: n => (opt.status ? 0 : rest[n.id] || 0), sheets: n => (!opt.status && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? Math.max(1, Math.round(24 * ends[n.id].s)) : 0), z: opt.portrait ? 1.3 : 1, status: opt.status || {}, hub: opt.layout ? opt.layout.hub : opt.hub === undefined ? hubOf(g) : opt.hub, share: n => (n.kind === 'end' && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? `${pct(ends[n.id].s, R.digits)} of ${all}` : '') };
+  const hub = opt.layout ? opt.layout.hub : opt.hub === undefined ? hubOf(g) : opt.hub;
+  return { by, opt, R, flow, hub, crew: crew(g, hub), unit: g.unit, first: id => (g.links.some(l => l.from === id || l.to === id) ? '' : (g.nodes.find(n => n.a.by === id) || {}).id), rest: n => (opt.status ? 0 : rest[n.id] || 0), sheets: n => (!opt.status && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? Math.max(1, Math.round(24 * ends[n.id].s)) : 0), z: opt.portrait ? 1.3 : 1, status: opt.status || {}, share: n => (n.kind === 'end' && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? `${pct(ends[n.id].s, R.digits)} of ${all}` : '') };
 };
 const zoneOf = (n, by) => (n.a.by && by[n.a.by] && by[n.a.by].a.on) || n.a.on;
 const layout = (g, opt = {}) => {
