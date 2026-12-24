@@ -5,7 +5,7 @@
 // on the way without a step is one too, as long as they do one thing there; if they do several, each of their arrows is a stop.
 // An arrow of the way says what the work is by then. Behind a gate it says the answer, and the work is what it was before.
 // A conductor does not touch the work. It has others do things, so the work goes from one of them to the next, and past the conductor.
-const { linkKey } = require('./parse.js'), { wiring, starts, timed, isFlow, isData, WITHIN, QUIET } = require('./walk.js');
+const { linkKey, byId } = require('./parse.js'), { wiring, starts, timed, isFlow, isData, WITHIN, QUIET } = require('./walk.js');
 
 const PASSED = ['hand', 'wait', 'escalate', 'money'], IN_CHARGE = ['runs', 'assigns', 'calls', 'asks'], THINGS = ['store', 'knowledge', 'trigger', 'end'];
 // everybody who runs others, and who is said to
@@ -14,7 +14,7 @@ const conductors = g => { const runs = new Set(g.links.filter(l => l.type === 'r
 // Whom a conductor has do something, in order: everybody it starts and stays in charge of, everybody who reports back to it, and
 // whoever the work passes in between.
 function staff(g, id) {
-  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), out = x => g.links.filter(l => isFlow(l) && l.from === x && l.to !== id), calls = g.links.filter(l => isFlow(l) && l.from === id && l.to !== id);
+  const by = byId(g.nodes), out = x => g.links.filter(l => isFlow(l) && l.from === x && l.to !== id), calls = g.links.filter(l => isFlow(l) && l.from === id && l.to !== id);
   // who hands it the work in the first place is its client, not its staff
   const client = new Set(), up = x => { if (x === id || client.has(x)) return; client.add(x); out(x).forEach(l => up(l.to)); }; starts(g).filter(x => x !== id).forEach(up); calls.forEach(l => { if (IN_CHARGE.includes(l.type)) client.delete(l.to); });
   const on = [], back = x => !client.has(x) && g.links.some(l => isFlow(l) && l.from === x && l.to === id), put = x => { if (!on.includes(x) && !THINGS.includes(by[x].kind)) on.push(x); };
@@ -34,7 +34,7 @@ function staff(g, id) {
 //   told: [arrows]                                             a conductor tells somebody to start who already has the work
 // }
 function path(g, R) {
-  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), w = wiring(g), teams = conductors(g).map(id => ({ id, on: staff(g, id) })).filter(t => t.on.length > 1), stages = teams.filter(t => !teams.some(o => o !== t && o.on.includes(t.id) && !t.on.includes(o.id))), hubs = new Set(stages.map(t => t.id));
+  const by = byId(g.nodes), w = wiring(g), teams = conductors(g).map(id => ({ id, on: staff(g, id) })).filter(t => t.on.length > 1), stages = teams.filter(t => !teams.some(o => o !== t && o.on.includes(t.id) && !t.on.includes(o.id))), hubs = new Set(stages.map(t => t.id));
   const onward = id => g.links.some(l => isFlow(l) && l.from === id);
   // asking somebody or calling a tool is part of what a step does, unless the work goes on from there; so is filing something away
   const moves = l => (isFlow(l) && !(WITHIN.includes(l.type) && !onward(l.to))) || (l.type === 'writes' && onward(l.to));
@@ -55,7 +55,7 @@ function path(g, R) {
   for (const { id: hub } of stages) {
     // where the work comes to rest when it goes on from `id` without the conductor
     const rest = id => { const seen = new Set(); for (let x = id; ;) { seen.add(x); const next = way.find(l => l.from === x && !hubs.has(l.to) && !seen.has(l.to)); if (!next || by[next.to].kind === 'end') return x; x = next.to; } };
-    const reports = [], begun = {}; let last = null;
+    const reports = [], begun = byId(); let last = null;
     for (const l of way.filter(l => l.from === hub || l.to === hub).sort((a, b) => early(a) - early(b))) {
       if (l.to === hub) { reports.push(l); continue; }
       // a second arrow to the same one belongs to the first, and knows better what the work is
@@ -70,7 +70,7 @@ function path(g, R) {
   // ---- what the work is on each stretch, and what has been done to it ----
   const mine = key => segments.find(s => s.keys.includes(key)), ways = R.paths.slice().sort((a, b) => b.mass - a.mass), flow = {};
   for (const p of ways) {
-    const has = {}, name = {}, often = new Map();
+    const has = byId(), name = byId(), often = new Map();
     for (const x of p.items) {
       const s = x.key && mine(x.key); if (!s || s.key !== x.key) continue;
       const before = new Set(has[s.from] || []); if (at[s.from]) before.add(s.from); if (on[s.key]) before.add(s.key);
@@ -89,7 +89,7 @@ function path(g, R) {
 // The numbers. They climb in the order of a run. Where it splits, at a gate or because a step hands work to several at once, the
 // ways get letters (4a, 4b, and b1, b2 after another split on way b); where they meet again the plain numbers go on.
 function count(g, { by, free, leads, groups }, tile, arrow) {
-  const at = {}, on = {}, used = new Set(), here = id => tile.has(id) && !(id in at);
+  const at = byId(), on = {}, used = new Set(), here = id => tile.has(id) && !(id in at);
   const flows = id => free(id, used).filter(e => isFlow(e.l) || arrow.has(e.l) || (isData(e.l) && e.l.type === 'writes' && free(e.l.to).some(x => isFlow(x.l)))), onward = e => e.l.type !== 'reads';
   const reach = (id, wall, seen = new Set()) => { if (id !== wall && !seen.has(id)) { seen.add(id); flows(id).filter(onward).forEach(e => reach(e.l.to, wall, seen)); } return seen; };
   const shared = (es, from) => { const sets = es.map(e => reach(e.l.to, from)); return new Set([...new Set(sets.flatMap(s => [...s]))].filter(x => sets.filter(s => s.has(x)).length > 1 && !(from && leads(x, from, used)))); };

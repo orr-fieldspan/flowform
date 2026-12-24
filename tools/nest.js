@@ -2,7 +2,7 @@
 // A level is one map: { file, text, g, R, children, maps, missing, errors, inside }. inside[<node id>] is the level of the map in that node.
 // Opening a node seats its map where the node stood: links into the node reach the inner start, links out leave from the
 // inner end, and the rest of the picture makes room. Inner ids and numbers carry the outer ones: manager/supplier, 3b.2.
-const { parse, linkKey, facts, FLOW } = require('./parse.js');
+const { parse, linkKey, facts, byId, FLOW } = require('./parse.js');
 const { run, starts, mins, fmt } = require('./time.js');
 const { drawn, cells } = require('./layout.js'), { path } = require('./path.js');
 const ff = require('./flowform.js'), text = require('./text.js');
@@ -24,7 +24,7 @@ function doors(g) {
 }
 // read(name) returns the text of a file, or null when there is none. With `errors`, trouble is listed there as { file, line, text, fix }.
 function load(read, file, { errors, seen = [], outer = [] } = {}) {
-  const bad = errors && [], text = read(file) || '', g = Object.assign(parse(text, bad), { outer }), children = {}, maps = {}, inside = {}, missing = [], door = doors(g);
+  const bad = errors && [], text = read(file) || '', g = Object.assign(parse(text, bad), { outer }), children = {}, maps = {}, inside = byId(), missing = [], door = doors(g);
   if (errors) for (const e of bad) if (!errors.some(x => x.file === file && x.line === e.line && x.text === e.text)) errors.push({ file, ...e });
   for (const n of g.nodes) if (n.a.drill) {
     const f = join(dir(file), n.a.drill), way = [...seen, file];
@@ -79,10 +79,10 @@ function openable(level, pre = '') {
 
 // ---- compare ----
 // The same step in two versions: its status, and what changed inside it. A child map that moved to another file is still the same map.
-const paint = (level, st) => ({ ...level, status: Object.fromEntries([...level.g.nodes.map(n => ['n:' + n.id, st]), ...level.g.links.map(l => ['l:' + linkKey(l), st])]), changes: [], inside: Object.fromEntries(Object.entries(level.inside).map(([k, m]) => [k, paint(m, st)])) });
+const paint = (level, st) => ({ ...level, status: Object.fromEntries([...level.g.nodes.map(n => ['n:' + n.id, st]), ...level.g.links.map(l => ['l:' + linkKey(l), st])]), changes: [], inside: byId(Object.entries(level.inside).map(([id, m]) => ({ id, m })), q => paint(q.m, st)) });
 function compare(A, B) {
-  const to = Object.fromEntries(B.g.nodes.map(n => [n.id, n.a.drill])), twin = { ...A.g, nodes: A.g.nodes.map(n => (A.maps[n.a.drill] && B.maps[to[n.id]] ? { ...n, a: { ...n.a, drill: to[n.id] } } : n)) };
-  const d = ff.diff(twin, B.g), inside = {}, status = d.status, changes = d.changes.map(([mark, text, at]) => ({ mark, text, at, path: [] }));
+  const to = byId(B.g.nodes, n => n.a.drill), twin = { ...A.g, nodes: A.g.nodes.map(n => (A.maps[n.a.drill] && B.maps[to[n.id]] ? { ...n, a: { ...n.a, drill: to[n.id] } } : n)) };
+  const d = ff.diff(twin, B.g), inside = byId(), status = d.status, changes = d.changes.map(([mark, text, at]) => ({ mark, text, at, path: [] }));
   for (const n of d.union.nodes) {
     const a = A.inside[n.id], b = B.inside[n.id], st = status['n:' + n.id];
     if (a && b) {
@@ -126,14 +126,14 @@ function wayOf({ g, R, status = {} }) {
 // num: what stands in front of the numbers in this map, or null when they get none.
 function open(level, opened = new Set(), opt = {}, pre = '', num = '') {
   if (!drawn(level.g).length) return { g: { ...level.g, nodes: [], links: [], zones: [] }, at: {}, on: {}, status: {}, children: {}, frames: [], moved: {}, layout: { P: {}, W: 0, H: 0 }, entry: null, exits: [], self: () => null, rect: [0, 0, 0, 0], room: { l: 0, r: 0, t: 0, b: 0 } };
-  const { g } = level, F = facts(g), way = wayOf(level), { at, on } = way, status = level.status || {}, by = Object.fromEntries(g.nodes.map(n => [n.id, n])), seats = new Set(drawn(g).map(n => n.id));
+  const { g } = level, F = facts(g), way = wayOf(level), { at, on } = way, status = level.status || {}, by = byId(g.nodes), seats = new Set(drawn(g).map(n => n.id));
   // a picture that borrows its places from another one does not look for its own
-  const kids = {}, flat = f => Object.fromEntries([...seats].map(id => [id, f()])), L = opt.borrowed ? { P: flat(() => [0, 0]), S: flat(() => ({ l: 0, r: 0, t: 0, b: 0 })), W: 0, H: 0 } : ff.layout(g, seating(opt.memory, pre, g, { ...opt, children: level.children, status }));
+  const kids = byId(), flat = f => byId([...seats].map(id => ({ id })), f), L = opt.borrowed ? { P: flat(() => [0, 0]), S: flat(() => ({ l: 0, r: 0, t: 0, b: 0 })), W: 0, H: 0 } : ff.layout(g, seating(opt.memory, pre, g, { ...opt, children: level.children, status }));
   for (const id of seats) if (level.inside[id] && level.inside[id].g.nodes.length && opened.has(pre + id)) {
     // somebody who does several things has a number on each of them, and none on the tile; a conductor has none at all
     const no = at[id] || Object.keys(on).filter(k => k.startsWith(id + '|')).map(k => on[k])[0]; kids[id] = open(level.inside[id], opened, opt, pre + id + '/', no && num != null ? `${num}${no}.` : null);
   }
-  const out = { g: { ...g, nodes: [], links: [], zones: g.zones.map(z => ({ ...z, id: pre + z.id })), hidden: (g.hidden || []).map(id => pre + id) }, at: {}, on: {}, status: {}, children: {}, frames: [], moved: {} };
+  const out = { g: { ...g, nodes: [], links: [], zones: g.zones.map(z => ({ ...z, id: pre + z.id })), hidden: (g.hidden || []).map(id => pre + id) }, at: byId(), on: {}, status: {}, children: {}, frames: [], moved: {} };
   for (const n of g.nodes) {
     const a = { ...n.a }, k = kids[n.id];
     if (a.by) a.by = pre + a.by;
@@ -160,7 +160,7 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '') {
   };
   // The work goes past a conductor from one of its staff to the next. When its map is open, only what comes from outside the stage
   // goes through that map, and the others hand over directly.
-  const lead = Object.fromEntries(way.stages.filter(q => kids[q.id]).map(q => [q.id, q.on])), past = way.segments.filter(s => s.first && lead[s.first.to] && lead[s.first.to].includes(s.first.from)), told = way.told.filter(l => lead[l.from]), skip = new Set([...past.flatMap(s => s.keys), ...told.map(linkKey)]);
+  const lead = byId(way.stages.filter(q => kids[q.id]), q => q.on), past = way.segments.filter(s => s.first && lead[s.first.to] && lead[s.first.to].includes(s.first.from)), told = way.told.filter(l => lead[l.from]), skip = new Set([...past.flatMap(s => s.keys), ...told.map(linkKey)]);
   for (const s of past) {
     const l = { ...s.first, type: 'hand', from: self(s.from), to: into(s.to), label: s.name, a: { ...s.first.a, ...(s.l.type === 'runs' ? { ...s.l.a, ct: s.first.a.ct } : s.l.a) } }, key = linkKey(l), n = s.l.type === 'runs' && s.l.a.ct && out.g.nodes.find(n => n.id === l.to); if (n) n.a.ct ??= s.l.a.ct;
     const st = s.keys.map(k => status['l:' + k]).find(Boolean); out.g.links.push(l); if (st) out.status['l:' + key] = st; for (const k of s.keys) { out.moved[under(pre, k)] = key; if (on[k] && num != null) out.on[key] ??= num + on[k]; }
@@ -180,14 +180,14 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '') {
   // the map of a conductor begins right above the first one it conducts
   for (const { id, on } of way.stages) { const first = kids[id] && on.find(i => L.P[i]); if (first) L.P[id] = [L.P[first][0], L.P[id][1]]; }
   // The opened node has grown to the size of its map. Everything else steps aside, whole rows and columns of it, and keeps its distance.
-  const P = Object.fromEntries([...seats].map(id => [id, [...L.P[id]]])), size = id => (kids[id] ? kids[id].room : L.S[id]);
+  const P = byId([...seats].map(id => ({ id })), q => [...L.P[q.id]]), size = id => (kids[id] ? kids[id].room : L.S[id]);
   const push = (o, axis, sign, far, near, meets) => {
     const on = id => sign * (L.P[id][axis] - L.P[o][axis]) > NEAR, gap = id => Math.max(48, Math.min(150, sign * (L.P[id][axis] - L.P[o][axis]) - L.S[o][far] - L.S[id][near]));
     const by = Math.max(0, ...[...seats].filter(id => on(id) && meets(id)).map(id => size(o)[far] + gap(id) + size(id)[near] - sign * (P[id][axis] - P[o][axis]))); for (const id of seats) if (on(id)) P[id][axis] += sign * Math.ceil(by / U) * U;
   };
   for (const o in kids) for (const [sign, far, near] of [[1, 'r', 'l'], [-1, 'l', 'r']]) push(o, 0, sign, far, near, id => Math.abs(L.P[id][1] - L.P[o][1]) <= NEAR);
   for (const o in kids) for (const [sign, far, near] of [[1, 'b', 't'], [-1, 't', 'b']]) push(o, 1, sign, far, near, id => P[id][0] - size(id).l < P[o][0] + size(o).r + 20 && P[id][0] + size(id).r > P[o][0] - size(o).l - 20);
-  const box = [1e9, 1e9, -1e9, -1e9], all = {};
+  const box = [1e9, 1e9, -1e9, -1e9], all = byId();
   for (const id of seats) {
     const [x, y] = P[id], q = size(id), k = kids[id]; [x - q.l, y - q.t, x + q.r, y + q.b].forEach((v, i) => { box[i] = (i < 2 ? Math.min : Math.max)(box[i], v); });
     if (!k) { all[pre + id] = [x, y]; continue; }

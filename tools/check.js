@@ -2,8 +2,9 @@
 // Returns [{ level: 'error' | 'warn' | 'note', line, text, fix }]. An error means that the map says something false or loses
 // something its author wrote; a warning is a gap or a likely slip; a note is good to know. `fix`, when one repair stands out, is an
 // edit to that line: { line, old, new } replaces old by new, an empty old adds new at the end (before a # comment), and
-// { after: line, new } puts in a new line. Several fixes of one line can be made one after the other.
-const { guess, mins, share, fmt, labour, money } = require('./time.js'), { FLOW, KEYS, VALUES, ACTORS, AGENTS, KINDS, fits, facts, shared, same, readTime } = require('./parse.js');
+// { after: line, new } puts in a new line. Several fixes of one line can be made one after the other. One that is `alone` turns an
+// arrow around: make it, and check again before the next one.
+const { guess, mins, share, fmt, labour, money } = require('./time.js'), { FLOW, KEYS, VALUES, READ, ACTORS, AGENTS, KINDS, fits, byId, facts, shared, same, readTime, uncomment } = require('./parse.js');
 const { WITHIN, QUIET, sum, timed } = require('./walk.js'), W = require('./words.js'), { far, list } = W;
 const isFlow = l => FLOW.includes(l.type), HANDS = ['person', 'role', 'agent', 'model', 'supervisor', 'system', 'external', 'pool', 'resource'], TEAM = ['person', 'role', 'external'];
 
@@ -17,10 +18,14 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   const swap = (at, from, to) => { const row = at && rows[at.line - 1], i = row ? row.indexOf(from) : -1; return i < 0 || row.indexOf(from, i + 1) >= 0 ? undefined : { line: at.line, old: from, new: to }; };
   const value = (at, k, v, to) => { const row = (at && rows[at.line - 1]) || '', m = row.match(new RegExp(`(?<![\\w.])${k}:\\s*"?${String(v).replace(/[^\w\s]/g, '\\$&')}"?(?![\\w%])`)); return m ? swap(at, m[0], to) : undefined; };
   const kindOf = (n, to) => { const m = (rows[n.line - 1] || '').match(new RegExp(`^\\s*${n.kind}\\s+${n.id}\\b`)); return m ? swap(n, m[0].trim(), `${to} ${n.id}`) : undefined; };
-  const add = (at, t) => (at && rows[at.line - 1] != null ? { line: at.line, old: '', new: t } : undefined);
-  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), nm = id => `"${(by[id] || { name: id }).name}"`, arrow = l => `${nm(l.from)} to ${nm(l.to)}`, F = facts(g);
+  // a key that is there already, but cannot be read, is not written a second time
+  // an arrow that turns around changes what comes before what, so only one of those is made at a time, and none while a line is lost
+  const turn = (at, from, to) => { const f = !errors.some(e => e.lost) && swap(at, from, to); return f ? { ...f, alone: true } : undefined; };
+  const add = (at, t) => { const row = at && rows[at.line - 1]; return row != null && !new RegExp(`(?<![\\w.])${t.split(':')[0]}:`).test(uncomment(row)) ? { line: at.line, old: '', new: t } : undefined; };
+  const by = byId(g.nodes), nm = id => `"${(by[id] || { name: id }).name}"`, arrow = l => `${nm(l.from)} to ${nm(l.to)}`, F = facts(g);
   const ways = id => g.links.filter(l => isFlow(l) && l.from === id), back = id => g.links.filter(l => l.type === 'rework' && l.from === id), said = l => l.a.p ?? l.a.rework;
   errors.forEach(e => err(e.text, e, e.fix));
+  const broken = new Set(errors.map(e => e.line)); // what is missing there may only be unreadable
   if (!g.title) warn('no title; begin with: title: What this process does', { line: 1 });
 
   // ---- words the tools do not know: nobody would see that they are lost ----
@@ -31,8 +36,8 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   for (const { x, a } of all) for (const [k, v] of Object.entries(a)) {
     if (k.includes('.')) continue; // somebody's own key, such as com.acme.queue
     if (!Object.hasOwn(KEYS, k)) {
-      const n = k === 'tools' ? null : W.near(k, Object.keys(KEYS).filter(q => fits(q, x)), W.KEY);
-      err(`"${k}: ${v}" is lost, because there is no key ${k}:. ${k === 'tools' ? 'Show each tool as an arrow: agent calls tool, agent reads store' : n ? `Did you mean ${n}:?` : 'If it is part of the words before it, put them all in quotes'}`, x, n && swap(x, `${k}:`, `${n}:`)); continue;
+      const n = k === 'tools' ? null : W.near(k, Object.keys(KEYS).filter(q => fits(q, x) && !Object.hasOwn(a, q)), W.KEY);
+      err(`"${k}: ${v}" is lost, because there is no key ${k}:. ${k === 'tools' ? 'Show each tool as an arrow: agent calls tool, agent reads store' : n ? `Did you mean ${n}:?` : 'If it is part of the words before it, put them all in quotes'}`, x, n && !(Object.hasOwn(READ, n) && READ[n](v).bad) ? swap(x, `${k}:`, `${n}:`) : undefined); continue;
     }
     if (!fits(k, x)) {
       const who = x.kind === 'step' && by[a.by], move = who && fits(k, who);
@@ -53,10 +58,10 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     else if (jobs.length > 2) note(`${nm(n.id)} does ${jobs.length} steps here: ${list(jobs.map(s => s.id), 'and')}. Where they need other instructions, limits or another model, they are jobs of their own, each with its own agent line`, n);
     for (const [k, kind] of [['runtime', 'system'], ['model', 'model']]) {
       const v = n.a[k], t = v && (by[v] || g.nodes.find(q => q !== n && same(q.name) === same(v) && ![kind].includes(q.kind) && !g.nodes.some(o => o.kind === kind && same(o.name) === same(v)))); if (!t || t.kind === kind) continue;
-      err(`${k}: ${v} names ${nm(t.id)}, which is ${thing(t)} here; ${AGENTS.includes(t.kind) ? `an agent is a job, so write ${kind} ${t.id} "${t.name}" for the product${k === 'runtime' ? `. To say that one agent starts another, write: ${t.id} runs ${n.id}` : ''}` : `name a ${kind}`}`, n, !does(t.id).length && !g.links.some(l => [l.from, l.to, l.a.via].includes(t.id)) ? kindOf(t, kind) : undefined);
+      err(`${k}: ${v} names ${nm(t.id)}, which is ${thing(t)} here; ${AGENTS.includes(t.kind) ? `an agent is a job, so write ${kind} ${t.id} "${t.name}" for the product${k === 'runtime' ? `. To say that one agent starts another, write: ${t.id} runs ${n.id}` : ''}` : `name a ${kind}`}`, n, !does(t.id).length && !g.links.some(l => [l.from, l.to, l.a.via].includes(t.id)) && !agents.some(q => q.a[k === 'model' ? 'runtime' : 'model'] === v) ? kindOf(t, kind) : undefined);
     }
     for (const [k, to] of [['runtime', 'system'], ['model', 'model']]) {
-      const v = n.a[k]; if (!v || by[v] || !/^[a-z]\w*_\w*$/.test(v) || agents.find(q => q.a[k] === v) !== n) continue;
+      const v = n.a[k]; if (!v || by[v] || (g.outer || []).some(x => x.id === v) || !/^[a-z]\w*_\w*$/.test(v) || agents.find(q => q.a[k] === v) !== n) continue;
       const line = `${to} ${v} "${v.split('_').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ')}"`; warn(`${k}: ${v} looks like a short name, but no line declares it; add: ${line}`, n, rows.length ? { after: n.line - 1, new: line } : undefined);
     }
     if (n.a.mode === 'deterministic') err(`${nm(n.id)} is scripted, so it is a system; an agent is AI that decides`, n, kindOf(n, 'system'));
@@ -89,7 +94,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
       if (each.length < 2) err(`gate ${nm(n.id)} needs at least two ways out`, n);
       else if (each.every(l => share(said(l)) != null) ? Math.abs(s - 1) > .005 && !beside : s > 1.005) err(`gate ${nm(n.id)}: shares add to ${+(s * 100).toFixed(1)}%, not 100%`, n);
       else for (const l of each) {
-        if (share(said(l)) != null || (beside && backs.includes(l) && said(l))) continue;
+        if (share(said(l)) != null || (beside && backs.includes(l) && said(l)) || broken.has(l.line)) continue;
         const left = each.filter(x => share(said(x)) == null).length === 1 && s < .995 ? `${+((1 - s) * 100).toFixed(1)}%` : null;
         if (s > .995) err(`gate ${nm(n.id)}: the other ways already make up 100%, so nothing is left for the way to ${nm(l.to)}`, l);
         else if (!said(l)) warn(`gate ${nm(n.id)}: way to ${nm(l.to)} has no share; ${left ? `the others leave ${left}, so write p: ${left}` : 'write p: 40%, or p: unknown'}`, l, left && add(l, `p: ${left}`));
@@ -117,7 +122,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     const does = by[x.type ? x.from : a.by || x.id], paid = does && [does, ...['runtime', 'model'].map(k => by[((F[does.id] || {})[k] || {}).id])].some(q => q && q.a.cost);
     if (!(a.ct || a.wait || a.cost || paid || (x.kind && rolled(x)))) warn(`${idle.map(k => `${k}: ${a[k]}`).join(' ')} has no time or cost to count on ${thing(x)}; put it on the line that has the ct:`, x);
     else if (a.parallel && !a.times) warn(`parallel: ${a.parallel} needs times: as well, such as times: 6 parallel: 3`, x);
-    else if (a.people && AGENTS.includes((by[a.by] || x).kind)) { const to = `${a.times ? '' : `times: ${a.people} `}parallel: ${a.people}`; warn(`people: counts people. For copies of an agent that work side by side write ${to}`, x, value(x, 'people', a.people, to)); }
+    else if (a.people && AGENTS.includes((by[a.by] || x).kind)) { const to = `${a.times ? '' : `times: ${a.people} `}parallel: ${a.people}`; warn(`people: counts people. For copies of an agent that work side by side write ${to}`, x, a.parallel ? undefined : value(x, 'people', a.people, to)); }
   }
   for (const l of g.links) {
     const from = by[l.from], to = by[l.to], told = (l.label.match(/\d+(?:\.\d+)?\s?%/g) || []);
@@ -125,7 +130,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     if (l.type === 'rework' && l.a.p && l.a.rework && share(l.a.p) !== share(l.a.rework)) err(`p: ${l.a.p} and rework: ${l.a.rework} say different things about the same arrow; keep p:`, l);
     if (l.a.ct && from.a.ct && l.type !== 'runs' && isFlow(l) && mins(l.a.ct) && mins(l.a.ct) === mins(from.a.ct)) warn(`${nm(l.from)} and its arrow to ${nm(l.to)} both say ct: ${l.a.ct}, and both count; keep it on ${nm(l.from)}`, l, value(l, 'ct', l.a.ct, ''));
     if (l.a.wait && to.a.wait && isFlow(l) && mins(l.a.wait) && mins(l.a.wait) === mins(to.a.wait)) warn(`${nm(l.to)} and the arrow to it both say wait: ${l.a.wait}, and both count; keep it on ${nm(l.to)}`, l, value(l, 'wait', l.a.wait, ''));
-    if (HOLDS.includes(from.kind) && ['reads', 'writes', 'calls', 'checks', 'runs', 'asks'].includes(l.type)) { const verb = l.type === 'reads' ? 'writes' : 'reads'; warn(`${nm(l.from)} is ${thing(from)} and does nothing itself; write: ${l.to} ${verb} ${l.from}`, l, ['reads', 'writes'].includes(l.type) ? swap(l, `${l.from} ${l.type} ${l.to}`, `${l.to} ${verb} ${l.from}`) : undefined); }
+    if (HOLDS.includes(from.kind) && ['reads', 'writes', 'calls', 'checks', 'runs', 'asks'].includes(l.type)) { const verb = l.type === 'reads' ? 'writes' : 'reads'; warn(`${nm(l.from)} is ${thing(from)} and does nothing itself; write: ${l.to} ${verb} ${l.from}`, l, ['reads', 'writes'].includes(l.type) && !HOLDS.includes(to.kind) ? swap(l, `${l.from} ${l.type} ${l.to}`, `${l.to} ${verb} ${l.from}`) : undefined); }
     if (HOLDS.includes(to.kind) && l.type === 'hand' && !ways(to.id).length) warn(`work ends up in ${nm(l.to)} and nobody takes it on; to file something there write: ${l.from} writes ${l.to}, and lead the run on to who comes next`, l, swap(l, `${l.from} -> ${l.to}`, `${l.from} writes ${l.to}`));
     if (l.type === 'runs' && TEAM.includes(to.kind)) warn(`${nm(l.from)} runs a person; use assigns or asks`, l, swap(l, ' runs ', ' assigns '));
     if (l.type === 'money' && l.a.cost && from.kind === 'external') note(`money that ${nm(l.from)} pays is not a cost of yours, so it is not counted`, l);
@@ -141,14 +146,19 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   // ---- ways in, ways back, ways that end nowhere ----
   if (odd.starts) (odd.starts.known ? err : warn)(odd.starts.known ? `the shares of the ways in add to ${+(odd.starts.sum * 100).toFixed(1)}%, not 100%` : `a run starts with ${list(odd.starts.ids.map(nm))}, and the map does not say how often each; write p: 60% on their arrows`, by[odd.starts.ids[0]]);
   odd.endless.forEach(l => err(`every run goes back from ${arrow(l)} every time, so none gets past it; write a smaller share, or add max: 3`, l));
-  odd.astray.forEach(l => err(`${nm(l.from)} sends work back to ${nm(l.to)}, but ${nm(l.to)} does not come before it, so the extra round does not count. If the work moves on there, write: ${l.from} -> ${l.to}`, l, swap(l, `${l.from} back ${l.to}`, `${l.from} -> ${l.to}`)));
-  odd.again.forEach(l => err(`the arrow from ${arrow(l)} leads to something that has had its turn. To send work back write: ${l.from} back ${l.to} p: ${l.a.p || '20%'}. If ${nm(l.to)} does something new, make that a step: step next "What it does" by: ${by[l.to].a.by || l.to}`, l, ['step', 'gate'].includes(by[l.to].kind) && l.type === 'hand' ? swap(l, `${l.from} -> ${l.to}`, `${l.from} back ${l.to}`) : undefined));
+  odd.astray.forEach(l => (odd.followed.has(l) ? err(`${nm(l.from)} sends work back to ${nm(l.to)}, but some runs have not been there, and for those the extra round does not count`, l)
+    : err(`${nm(l.from)} sends work back to ${nm(l.to)}, but ${nm(l.to)} does not come before it, so the extra round does not count. If the work moves on there, write: ${l.from} -> ${l.to}`, l, turn(l, `${l.from} back ${l.to}`, `${l.from} -> ${l.to}`))));
+  odd.twice.forEach(l => err(`the arrow from ${arrow(l)} gets there when ${nm(l.to)} has had its turn, and a run does it only once. If ${nm(l.to)} does something new, make that a step: step next "What it does" by: ${by[l.to].a.by || l.to}`, l));
+  odd.again.forEach(l => err(`the arrow from ${arrow(l)} leads to something that has had its turn. To send work back write: ${l.from} back ${l.to} p: ${l.a.p || '20%'}. If ${nm(l.to)} does something new, make that a step: step next "What it does" by: ${by[l.to].a.by || l.to}`, l, ['step', 'gate'].includes(by[l.to].kind) && l.type === 'hand' ? turn(l, `${l.from} -> ${l.to}`, `${l.from} back ${l.to}`) : undefined));
+  odd.partly.forEach(l => warn(`only ${l.a.p} of the runs take the arrow from ${arrow(l)}, but the rest of the work waits for it later on, so no run takes the time that is shown. Put a gate behind ${nm(l.from)}: gate which "Which one?", with one way for each case`, l));
   odd.unsure.filter(l => !said(l) && by[l.from].kind !== 'gate').forEach(l => warn(`the map does not say how often work goes back from ${arrow(l)}; write p: 20%, or p: unknown`, l));
-  if (R.main.total) odd.idle.forEach(l => warn(`going back from ${arrow(l)} repeats nothing that has a time; put the ct: on the steps that are done again`, l));
+  // two machines that send work back to each other need no time; a person does
+  const byHand = id => TEAM.includes((by[by[id].a.by] || by[id]).kind);
+  if (R.main.total) odd.idle.filter(l => byHand(l.from) || byHand(l.to)).forEach(l => warn(`going back from ${arrow(l)} repeats nothing that has a time; put the ct: on the steps that are done again`, l));
   const stops = [...new Set(R.paths.filter(p => !p.end && p.items.length).map(p => p.items[p.items.length - 1].to))].filter(id => !HOLDS.includes(by[id].kind));
   if (!g.nodes.some(n => n.kind === 'trigger') && g.links.some(isFlow)) { const id = (g.links.find(l => isFlow(l) && !g.links.some(x => isFlow(x) && x.to === l.from)) || g.links.find(isFlow)).from; warn(`nothing says what sets a run off; add: trigger start "What sets it off" and: start starts ${id}`); }
   if (stops.length) warn(`a run can stop after ${list(stops.map(nm))} without an end; lead it to an end line, such as: end finished "Finished" status: done`, by[stops[0]]);
-  if (R.cut) warn('there are more than 1,024 ways through this map, and the times count the 1,024 most common ones; move some gates into a map of their own with drill:');
+  if (R.cut) warn('there are more than 1,024 ways through this map, so the times count only the most common ones; move some gates into a map of their own with drill:');
 
   // ---- can a reader follow the work? ----
   const passes = l => isFlow(l) && ![...WITHIN, 'runs', 'money'].includes(l.type), bareArrows = g.links.filter(l => passes(l) && by[l.from].kind === 'step' && by[l.to].kind !== 'end' && !l.label);
@@ -190,9 +200,10 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
 }
 // The text with every fix made that still applies. Run the check again after it: one repair can bring up the next.
 function mend(text, findings) {
-  const rows = text.split('\n'), more = [];
+  const rows = text.split('\n'), more = []; let turned = false;
   for (const { fix: f } of findings) {
-    if (!f) continue;
+    if (!f || (f.alone && turned)) continue;
+    turned ||= !!f.alone;
     if (f.after != null) { if (!more.some(x => x.after === f.after && x.new === f.new)) more.push(f); }
     else if (f.old === '') { const m = rows[f.line - 1].match(/^((?:[^"#]|"[^"]*"|#(?=\S))*?)(\s*)(\s#(?:\s.*)?)?$/); if (m) rows[f.line - 1] = `${m[1]}  ${f.new}${m[3] ? '  ' + m[3].trim() : ''}`; }
     else if (rows[f.line - 1].includes(f.old)) rows[f.line - 1] = rows[f.line - 1].replace(f.old, () => f.new).trimEnd();

@@ -1,6 +1,6 @@
 // A map in plain words: how one piece of work moves from start to end, how long that takes, and what a new version changes. The
 // page, the pull request and an agent all get their sentences here. Everything said is read off the map, and a guess stays one.
-const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND } = require('./nodes.js');
+const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND } = require('./nodes.js');
 
 // ---- numbers, the way people say them ----
 const time = m => {
@@ -20,7 +20,7 @@ const often = p => { const n = Math.round(p * 10); return Math.abs(p * 10 - n) <
 const of = (p, unit) => { const s = often(p); return s + (s.endsWith('%') ? ' of ' : ' ') + iso(many(unit)); };
 const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] || '');
 
-const HUMAN = ['person', 'role'], THINGS = ['store', 'knowledge', 'item', 'queue'], byId = g => Object.fromEntries(g.nodes.map(n => [n.id, n]));
+const HUMAN = ['person', 'role'], THINGS = ['store', 'knowledge', 'item', 'queue'], byId = g => index(g.nodes);
 const under = (pre, key) => (key.includes('|') ? key.split('|').map((x, i) => (i % 2 ? x : pre + x)).join('|') : pre + key), keyIn = (pre, l) => { const [a, t, b, nth] = linkKey(l).split('|'); return `${pre}${a}|${t}|${pre}${b}${nth ? '|' + nth : ''}`; };
 
 // ---- one piece of work, from start to end ----
@@ -44,7 +44,8 @@ function placed(way, by) { const met = new Set(); return way.items.map(x => { co
 //   uses   [{ key, how, to, name, words, ct }]            what is read, stored, called or asked meanwhile
 //   ways   [{ key, to, name, words, p, guess, taken, ends }]  at a decision. ends [{ id, name, status, p }]: where the runs that
 //                                                         take this way end, the most common first; id is null when they do not
-//   back   [{ key, to, name, words, p, guess, max }]      where work is sent back to from here
+//   back   [{ key, to, name, words, p, guess, max, who, ct, wait }]  where work is sent back to from here. ct and wait: of one such
+//                                                         round, when the map gives it a time of its own, and who works then
 //   side   [{ key, id, name, who, words, ct, wait, p, n, then }]  what only happens in some runs (p) before the work goes on, n
 //                                                         times on average, and the step it leads back to
 //   meets  [{ key, from, name, words }]                   more than one when several arrows have to be in before it starts
@@ -59,7 +60,7 @@ function placed(way, by) { const met = new Set(); return way.items.map(x => { co
 const paths = new WeakMap(), wayOf = level => paths.get(level) || (paths.set(level, path(level.g, level.R)), paths.get(level));
 const raw = v => { const r = v ? readTime(v) : {}; return r.days || r.unknown ? plain(v) : ''; };
 function journey(level, way = level.R.main, { opened = new Set(), pre = '', depth = 0, num = '' } = {}) {
-  const { g } = level, by = byId(g), F = facts(g), P = wayOf(level), staff = Object.fromEntries(P.stages.map(q => [q.id, q.on])), taken = new Set(way.items.map(x => x.key)), out = [], here = {}, seen = new Set();
+  const { g } = level, by = byId(g), F = facts(g), P = wayOf(level), staff = index(P.stages, q => q.on), taken = new Set(way.items.map(x => x.key)), out = [], here = index(), seen = new Set();
   const onward = id => g.links.some(l => l.from === id && FLOW.includes(l.type)), use = l => DATA.includes(l.type) || (['calls', 'asks'].includes(l.type) && !onward(l.to) && !['step', 'gate', 'end'].includes(by[l.to].kind));
   const say = l => ({ key: under(pre, linkKey(l)), how: l.type, to: pre + l.to, name: by[l.to].name, words: l.label });
   const ends = key => { const all = level.R.paths.filter(p => p.branches.some(b => linkKey(b) === key)), n = all.reduce((s, p) => s + p.mass, 0) || 1, out = {}; for (const p of all) (out[p.end ? p.end.id : ''] ??= { id: p.end ? pre + p.end.id : null, name: p.end ? p.end.name : '', status: p.end ? p.end.status : null, p: 0 }).p += p.mass / n; return Object.values(out).sort((a, b) => b.p - a.p); };
@@ -79,7 +80,7 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
   for (const x of placed(way, by)) {
     const l = x.link; if (!l) { const s = here[x.to] || stop(x.to); s.wait += x.wait; s.estWait ||= x.estWait; if (x.wait) chain(s, x); spend(s, x); s.start = Math.max(s.arrive, x.begin) + x.wait; s.leave = x.over; continue; }
     const s = here[l.from] || stop(l.from), host = s.host || s; if (num != null && !s.host && !s.no && P.on[x.key]) s.no = num + P.on[x.key]; if (x.mine && !s.host) s.ctText ||= raw(l.a.ct);
-    if (l.type === 'rework') { host.side.push({ key: under(pre, x.key), id: pre + l.from, name: l.label || by[l.to].name, who: x.who, words: '', ct: x.ct, wait: x.wait, n: x.times, p: share(l.a.p ?? l.a.rework) ?? x.times }); continue; }
+    if (l.type === 'rework') { const b = host.back.find(b => b.key === under(pre, x.key)); if (b && x.times) Object.assign(b, { who: x.who, ct: x.ct / x.times, wait: x.wait / x.times }); continue; }
     if (use(l)) { const key = under(pre, x.key), u = host.uses.find(u => u.key === key); if (u) u.ct += x.ct; spend(host, x); host.leave = Math.max(host.leave, x.over); continue; }
     if (x.times < .999 && !taken.has(x.to)) { // only some runs come by here
       if (x.mine && s.host) { const o = host.side.find(o => o.id === s.id); if (o) o.ct += x.ct; } else if (x.mine) spend(s, x);
@@ -155,7 +156,7 @@ function tell(s, unit = 'run') {
   if (s.uses.length) out.push(...s.uses.map(u => cap(used(u)) + (u.ct ? `, ${about(u.ct, s.est)}` : '')));
   if (s.ways.length > 1) out.push(...s.ways.map(w => `${w.p == null ? 'Nobody knows how often' : cap((w.guess ? 'about ' : '') + often(w.p))}: ${iso(w.words || w.name)}${w.ends.length && w.ends[0].name && w.ends[0].id !== w.to ? `, ${w.ends[0].p > .995 ? '' : 'mostly '}ends with ${iso(w.ends[0].name)}` : ''}`));
   out.push(...s.side.map(x => `Only for ${x.p < 1 ? often(x.p) : 'some'}: ${iso(x.name)}${x.ct + x.wait ? `, ${time((x.ct + x.wait) / x.n)}` : ''}${x.then ? `, then back to ${iso(x.then)}` : ''}`));
-  out.push(...s.back.map(b => `${b.p == null ? `Some ${iso(many(unit))} go` : `${cap((b.guess ? 'about ' : '') + often(b.p))} ${/^[^\d]*1 in|^1%/.test(often(b.p)) ? 'goes' : 'go'}`} back to ${iso(b.name)}${b.words ? `: ${iso(b.words)}` : ''}`));
+  out.push(...s.back.map(b => `${b.p == null ? `Some ${iso(many(unit))} go` : `${cap((b.guess ? 'about ' : '') + often(b.p))} ${/^[^\d]*1 in|^1%/.test(often(b.p)) ? 'goes' : 'go'}`} back to ${iso(b.name)}${b.words ? `: ${iso(b.words)}` : ''}${b.ct || b.wait ? `, ${time(b.ct + b.wait)} more each time` : ''}`));
   if (n > 1 && !s.back.length && s.ct) out.push(`${n} rounds on average`);
   if (s.split > 1 && ['step', 'trigger'].includes(s.kind)) out.push(`Goes on in ${s.split} places at the same time`);
   return out;
@@ -178,9 +179,9 @@ function people(level) {
 }
 // { id: minutes } a participant, or a step, takes each time the run comes past
 function minutes(level) {
-  const by = byId(level.g), out = {}, add = (o, id, m) => { if (id) o[id] = (o[id] || 0) + m; };
-  for (const p of level.R.paths) { const here = {}; for (const x of placed(p, by)) { add(here, x.place, x.ct); if (x.doer !== x.place) add(here, x.doer, x.ct); } for (const id in here) { const o = (out[id] ??= { m: 0, s: 0 }); o.m += p.mass; o.s += p.mass * here[id]; } }
-  return Object.fromEntries(Object.entries(out).map(([id, o]) => [id, o.s / o.m]));
+  const by = byId(level.g), out = index(), add = (o, id, m) => { if (id) o[id] = (o[id] || 0) + m; };
+  for (const p of level.R.paths) { const here = index(); for (const x of placed(p, by)) { add(here, x.place, x.ct); if (x.doer !== x.place) add(here, x.doer, x.ct); } for (const id in here) { const o = (out[id] ??= { m: 0, s: 0 }); o.m += p.mass; o.s += p.mass * here[id]; } }
+  for (const id in out) out[id] = out[id].s / out[id].m; return out;
 }
 
 // The message on top: how long one run takes, for how many of them, and what that makes in a month.
