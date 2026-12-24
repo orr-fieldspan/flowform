@@ -1,7 +1,7 @@
 // A draft of the message to the client after the first map: what nobody said and what we guessed, short enough to answer on a phone.
 // Below it, for the consultant: what was left out, and the words behind every number.
 const { tool } = require('./where.js'), { quotes } = require('./read.js'), { an, many, spell, part } = require('./words.js');
-const { guess, share, mins, volume } = tool('time.js'), { FLOW, AGENTS } = tool('parse.js'), { list } = tool('words.js'), { story, short } = require('./story.js');
+const { guess, share, mins, volume } = tool('time.js'), { FLOW, AGENTS } = tool('parse.js'), { list } = tool('words.js'), { story, short } = require('./story.js'), { lost } = require('./numbers.js');
 
 // a message holds six questions at most, and those that would hardly change the picture only fill it up to four
 const MOST = 6, ENOUGH = 4;
@@ -37,12 +37,16 @@ function parts(m) {
   const SPLIT = /how (many|often)|what share|out of|\bof (every|ten|those)/i, LIES = /how (long|soon).*\b(wait|lie|lies|sits?|before|until|after|get back|reach)/i, TAKES = /how (long|much)/i;
 
   if (!v && !asks.some(a => /how many/i.test(a.text))) ask.push(`How many ${many(unit)} do you get in a normal month?`);
+  const tally = [];
   for (const n of g.nodes.filter(x => x.kind === 'gate')) {
-    const ways = g.links.filter(l => l.from === n.id && flow(l)), to = l => `"${l.label || byId[l.to].name}"`, keys = [n.id, ...ways.map(key)];
+    const ways = g.links.filter(l => l.from === n.id && flow(l)), to = l => `"${l.label || byId[l.to].name}"`;
+    // what is sent back is an answer too, and one answer without a share is what the others leave over
+    const every = [...ways, ...g.links.filter(l => l.from === n.id && l.type === 'rework')], keys = [n.id, ...every.map(key)], blank = every.filter(l => share(l.a.p ?? l.a.rework) == null);
     const first = R.paths.length && R.paths.every(p => p.branches[0] && p.branches[0].from === n.id);
-    if (ways.some(l => share(l.a.p) == null) && !keys.some(k => asked.has(k)) && !splits(n, ways)) {
-      const list = ways.map(to).join(', ');
-      ask.push(keys.some(k => UNCOUNTED.test(words(k))) ? `${n.name} Nobody counts this yet. Could someone keep a tally for two weeks: ${ways.map(l => `how many ${to(l)}`).join(', ')}?` : `${n.name} Out of ${first && v ? `${v.n} ${many(unit)} a ${v.per}` : `10 ${many(unit)} that get this far`}, how many go each way: ${list}?`);
+    if (blank.length && (blank.length > 1 || blank[0].a.p || every.length < 2) && !keys.some(k => asked.has(k)) && !splits(n, every)) {
+      const list = every.map(to).join(', ');
+      if (keys.some(k => UNCOUNTED.test(words(k)))) tally.push([n.name, every.map(l => `how many ${to(l)}`).join(', ')]);
+      else ask.push(`${n.name} Out of ${first && v ? `${v.n} ${many(unit)} a ${v.per}` : `10 ${many(unit)} that get this far`}, how many go each way: ${list}?`);
     }
     const sure = ways.filter(l => share(l.a.p) != null && !guess(l.a.p));
     if (sure.length) heard.push(`${n.name} ${sure.map(l => `${to(l)} ${often(l.a.p)}`).join(', ')}${from(...ways.map(key))}`);
@@ -52,6 +56,7 @@ function parts(m) {
       guesses.push([1e6 * (reach(n) || .5), `${n.name} ${open.map(l => `${to(l)} about ${often(l.a.p)}${c ? ` (${c[ways.indexOf(l)]})` : ''}`).join(', ')}${c ? `, out of ${here} ${here === 1 ? unit : many(unit)} a ${v.per}${few ? ' that get this far' : ''}` : ''}`]);
     }
   }
+  if (tally.length) ask.push(tally.length > 1 ? `Nobody counts these yet. Could someone keep a tally for two weeks? ${tally.map(([q, l]) => `${q} ${cap(l)}`).join('. ')}.` : `${tally[0][0]} Nobody counts this yet. Could someone keep a tally for two weeks: ${tally[0][1]}?`);
   for (const n of g.nodes) {
     if (n.kind === 'gate') continue;
     const into = g.links.filter(l => l.to === n.id && flow(l)), near = g.links.filter(l => flow(l) && (l.to === n.id || l.from === n.id)), sure = [], open = [];
@@ -73,7 +78,7 @@ function parts(m) {
   }
   // the first thing anybody asks about an AI on a map: what can it open, what does it go through, where is that written down?
   const does = n => [n, ...g.nodes.filter(s => s.kind === 'step' && s.a.by === n.id)].map(x => m.facts[x.id]), ai = g.state === 'proposed' || asksHow(m) ? [] : g.nodes.filter(n => AGENTS.includes(n.kind));
-  const blind = ai.filter(n => { const u = m.facts[n.id].uses; return !u || (u.said === 'unknown' && !u.all.length); }), mute = ai.filter(n => !does(n).some(f => f.way || f.links || f.drill)), them = l => (l.length > 1 ? list(l.map(n => `"${n.name}"`), 'and') : `"${l[0].name}"`);
+  const blind = ai.filter(n => { const u = m.facts[n.id].uses; return !u || u.said === 'unknown'; }), mute = ai.filter(n => !does(n).some(f => f.way || f.links || f.drill)), them = l => (l.length > 1 ? list(l.map(n => `"${n.name}"`), 'and') : `"${l[0].name}"`);
   if (blind.length) ask.push(`What can ${them(blind)} open by ${blind.length > 1 ? 'themselves' : 'itself'}, such as the web, your mail or your files?${mute.length ? ` And may I see the instructions${mute.length === blind.length ? '' : ` of ${them(mute)}`}?` : ''}`);
   else if (mute.length) ask.push(`What ${mute.length > 1 ? 'do' : 'does'} ${them(mute)} look at before ${mute.length > 1 ? 'they are' : 'it is'} done? May I see the instructions?`);
   const these = (to, l, one, more) => l.length && to.push(l.length > 1 ? `${more}: ${l.join('; ')}?` : `${l[0].replace(/^(.*?)( \([^()]*\))?$/, '"$1"$2')}: ${one}?`);
@@ -88,12 +93,13 @@ function parts(m) {
   }
   const own = asks.map(a => cap(a.text)), G = guesses.sort((a, b) => b[0] - a[0]).map(x => x[1]);
   const first = [...own, ...ask.slice(0, Math.max(0, MOST - own.length))], fill = minor.slice(0, Math.max(0, ENOUGH - first.length));
-  return { title: g.title, unit, from: /\b(call|calls|talk|talked|meeting|interview|visit|conversation|chat)\b/i.test(g.source || 'call') && !/\bno call\b/i.test(g.source || '') ? 'our call' : 'what you sent me', story: g.nodes.some(n => n.kind === 'step') ? short(story(m)) : [], questions: [...first, ...fill], guesses: G.slice(0, MOST), left_out: [...ask, ...minor].filter(x => !first.includes(x) && !fill.includes(x)).concat(G.slice(MOST)), said: heard };
+  return { title: g.title, unit, lost: lost(m), from: /\b(call|calls|talk|talked|meeting|interview|visit|conversation|chat)\b/i.test(g.source || 'call') && !/\bno call\b/i.test(g.source || '') ? 'our call' : 'what you sent me', story: g.nodes.some(n => n.kind === 'step') ? short(story(m)) : [], questions: [...first, ...fill], guesses: G.slice(0, MOST), left_out: [...ask, ...minor].filter(x => !first.includes(x) && !fill.includes(x)).concat(G.slice(MOST)), said: heard };
 }
 
 function confirm(m) {
-  const { title, unit, from, story: way, questions: q, guesses, left_out: rest, said } = parts(m), list = t => t.map(x => `- ${x}`).join('\n'), out = ['Hi [name],', `This is how I understood "${title}". The picture is attached.`];
+  const { title, unit, from, story: way, lost: gone, questions: q, guesses, left_out: rest, said } = parts(m), list = t => t.map(x => `- ${x}`).join('\n'), out = ['Hi [name],', `This is how I understood "${title}". The picture is attached.`];
   if (way.length) out.push(`How one ${unit} moves; the numbers are the ones on the picture\n${list(way)}`);
+  if (gone.length) out.push(`By these numbers, ${gone.map(x => `${x.often} end as "${x.end}"`).join(' and ')}.`);
   if (q.length) out.push(`${q.length > 1 ? 'What' : 'One thing'} I could not tell from ${from}\n${q.map((t, i) => `${i + 1}. ${t}`).join('\n')}`);
   if (guesses.length) out.push(`My own guesses. Correct any that are off\n${list(guesses)}`);
   out.push('If anything else looks wrong, just tell me.', '[your name]');

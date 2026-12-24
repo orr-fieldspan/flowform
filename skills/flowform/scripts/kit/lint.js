@@ -8,7 +8,9 @@ const { guess, share, volume, many, mins, fmt } = tool('time.js');
 const PEOPLE = ['person', 'role', 'external'];
 // words that admit a guess, in a comment behind a number that is not marked as one
 const ADMITS = /\b(guess|guessed|guessing|assum\w*|estimat\w*|made up|not said|nobody said|no idea|placeholder)\b/i;
-const MOST = { things: 18, ways: 6, name: 30, role: 70, arrow: 34 };
+const MOST = { things: 18, ways: 6, name: 30, role: 70, arrow: 34, limits: 54 };
+// a list or a program that nobody goes by any more, in the author's own words
+const UNUSED = /\b(out of date|outdated|not (used|looked at|opened|kept|up to date)|(nobody|no one) (uses|opens|looks|reads|keeps|goes)|never (used|opened|looked at|updated)|no longer (used|kept|updated)|stopped using|given up|hardly (used|looked at|opened))\b/i;
 
 function lint(file) {
   const m = read(file, { tolerant: true }), { g, at, byId, R } = m, out = [], proposed = g.state === 'proposed';
@@ -49,13 +51,16 @@ function lint(file) {
   // ---- names and size ----
   const made = l => [['step', 'step'], ['gate', 'gate'], ['end', 'end'], ['trigger', 'start']].map(([k, w]) => [l.filter(n => n.kind === k).length, w]).concat([[l.filter(n => !['step', 'gate', 'end', 'trigger'].includes(n.kind)).length, 'tool or person standing on it']]).filter(x => x[0]).map(([n, w]) => `${n} ${n === 1 ? w : w.startsWith('tool') ? 'tools and people standing on it' : w + 's'}`).join(', ');
   const drawn = g.nodes.filter(n => !((performs.has(n.id) || told.has(n.id)) && !touched.has(n.id)));
-  if (drawn.length > MOST.things) say('look', 'title:', `${drawn.length} things on one picture is a lot to take in (${made(drawn)}); up to ${MOST.things} read well. Leave out tools that do not matter to the story, join steps that one person does in one go and ends that mean the same, or move the detail of a step into its own map with drill: ./detail.flow`);
+  // a long process, twelve to fourteen steps on two full rows, may hold a few more
+  const things = Math.max(MOST.things, Math.min(14, steps.length) + 8);
+  if (drawn.length > things) say('look', 'title:', `${drawn.length} things on one picture is a lot to take in (${made(drawn)}); up to ${things} read well${things > MOST.things ? ` with ${steps.length} steps` : ''}. Leave out tools that do not matter to the story, join steps that one person does in one go and ends that mean the same, or move the detail of a step into its own map with drill: ./detail.flow`);
   if (R.paths.length > MOST.ways) say('look', 'title:', `${R.paths.length} ways through this map, and each gets its own row of times. ${drawn.filter(n => n.kind === 'gate').length > 3 ? 'Keep the two or three gates that change the story; a fourth only where work gets lost that nothing else shows' : 'Join answers that lead to the same place and ends that mean the same'}. A small difference fits inside a step: if one in three needs 5 minutes more, that is 2 minutes on average`);
   for (const n of drawn) {
     if (n.name.length > MOST.name) say('look', n.id, `"${n.name}" is long for a picture; aim for 2 to 4 words and put the rest in role:`);
     if (n.kind === 'gate' && !/\?$/.test(n.name)) say('look', n.id, `name the gate as a question whose answers are the words on its arrows: "${n.name}?"`);
     if ((n.a.role || '').length > MOST.role) say('look', n.id, `role: on "${n.name}" is ${n.a.role.length} letters; keep it under 60 so that it stays readable`);
   }
+  for (const n of g.nodes) if ((n.a.limits || '').length > MOST.limits) say('look', n.id, `limits: on "${n.name}" is ${n.a.limits.length} letters, and the picture has room for about 50. Keep the one or two things it must never do alone; the rest belongs in its instructions`);
   for (const l of g.links) if (l.label.length > MOST.arrow) say('look', keyOf(l), `"${l.label}" is long for an arrow; aim for 1 to 4 words`);
   const placed = drawn.filter(n => n.a.at);
   if (placed.length) say('look', placed[0].id, `${placed.length === drawn.length ? 'everything has' : `${placed.length} of ${drawn.length} things have`} a fixed place (at:), and one is enough to switch off the arranging for the whole map. Delete every at: and look at the picture again; it is nearly always better`);
@@ -72,6 +77,13 @@ function lint(file) {
   const day = n => n && /^until\b/i.test(n.a.wait || ''), twice = new Set();
   for (const p of R.paths) { const l = [...new Set(p.items.map(x => byId[x.to]).filter(day))]; l.slice(1).forEach((n, i) => twice.add(`${l[i].id} ${n.id}`)); }
   for (const x of twice) { const [a, b] = x.split(' ').map(i => byId[i]); say('look', b.id, `"${a.name}" and "${b.name}" both wait for a fixed day, and those days are counted twice. If the later one decides when it goes on, take the wait off "${a.name}"; if not, write the days between the two on "${b.name}", such as wait: 2d`); }
+
+  // "Insurer or owner" pays after 30 days: do both?
+  for (const n of steps) { const p = byId[n.a.by], t = [n, ...g.links.filter(l => l.to === n.id)].find(x => x.a.wait && mins(x.a.wait) >= 1440); if (t && p && / or |\//.test(p.name)) say('look', n.id, `"${p.name}" are two, and wait: ${t.a.wait} counts for both of them here. Was it said of both? If it holds for one, put it on the arrow of that answer, and ask about the other`); }
+  // an arrow says that the step goes by it. What nobody goes by is worth a note, and often a finding
+  for (const l of g.links) if (l.type === 'reads' && g.state !== 'proposed') { const t = byId[l.to], why = [t.a.role, (at[t.id] || {}).said, (at[keyOf(l)] || {}).said].find(x => UNUSED.test(x || '')); if (why) say('look', keyOf(l), `"${nm(l.from)}" reads "${t.name}" here, and the map says of it: ${why.replace(/^["“]|["”]$/g, '').slice(0, 60)}. If they do not go by it, delete this arrow and say so in the role: of the step or in a # note:`); }
+  const lying = steps.filter(n => ['person', 'role'].includes((byId[n.a.by] || {}).kind) && n.a.wait && !n.a.ct && !n.a.drill && !g.links.some(l => l.a.ct && (l.to === n.id || l.from === n.id)));
+  if (lying.length && !proposed) say('note', lying[0].id, `${lying.map(n => `"${n.name}"`).join(', ')} ${lying.length > 1 ? 'have' : 'has'} a wait and no work time (ct:), so the hours of work on the picture are too low. Did somebody say how long it takes? If not, confirm asks`);
 
   // a check after weeks, or a customer who thinks it over, is not what they mean by "how long does it take"; a map that is about getting paid means it
   const top = R.main && R.main.total ? R.main.items.filter(x => x.wait) : [], last = top[top.length - 1], lies = last && byId[last.to], own = lies && lies.kind === 'step' && byId[lies.a.by] && byId[lies.a.by].kind !== 'external';
@@ -131,11 +143,14 @@ function findings(file, plain) {
   const free = x => /has no time or cost to count/.test(x.text) && g.nodes.some(n => n.kind === 'step' && here(n.id, x) && !person(n.id));
   // How an AI does its job: today that is a question for the client, and the message asks it. In a proposal it is ours to say
   const HOW = /^the map does not say (how|what) .*(does its job|do their jobs|can open or use);/, ours = g.state === 'proposed', level = x => (HOW.test(x.text) && ours ? 'look' : LEVEL[x.level]);
-  const more = x => (HOW.test(x.text) && !ours ? `${x.text}. Did nobody say? Leave it out, and confirm asks the client` : x.text);
+  const short = x => { const l = /lie on top of something else/.test(x.text) && g.links.find(l => (at[`${l.from}|${l.type}|${l.to}`] || {}).no === x.line); return l && l.label.length < 14; };
+  const more = x => (HOW.test(x.text) && !ours ? `${x.text}. Did nobody say? Leave it out, and confirm asks the client` : short(x) ? x.text.replace('write fewer of them', 'they are short already, so make room: shorten the names on both sides of it, or take away a tool that stands there') : x.text);
   // a line that cannot be read takes its short name with it; every arrow that uses the name would be reported as well
   const lines = fs.readFileSync(file, 'utf8').split('\n'), gone = new Set(own.filter(x => x.level === 'error' && x.line).map(x => (lines[x.line - 1].match(/^\s*[a-z]+\s+(\w+)\s+"/) || [])[1]).filter(Boolean));
   const after = x => gone.has((x.text.match(/^link names unknown actor "(\w+)"/) || [])[1]);
-  for (const x of own) if ((!SAID.test(x.text) || !r.out.length) && !free(x) && !after(x) && !(HOW.test(x.text) && !ours && asksHow(r.m))) r.out.push({ level: SERIOUS.test(x.text) ? 'fix' : level(x), ...(x.line ? { line: x.line } : {}), text: named(more(x)), ...(x.fix ? { fix: x.fix } : {}) });
+  // "2 days or less" on the answer of a gate is what it decides by, and no time that is missing
+  const rule = x => /has a time in its words/.test(x.text) && g.links.some(l => byId[l.from] && byId[l.from].kind === 'gate' && here(`${l.from}|${l.type}|${l.to}`, x));
+  for (const x of own) if ((!SAID.test(x.text) || !r.out.length) && !free(x) && !rule(x) && !after(x) && !(HOW.test(x.text) && !ours && asksHow(r.m))) r.out.push({ level: SERIOUS.test(x.text) ? 'fix' : level(x), ...(x.line ? { line: x.line } : {}), text: named(more(x)), ...(x.fix ? { fix: x.fix } : {}) });
   // while a line cannot be read, whatever is said about the rest of the map is a guess
   const broken = r.m.errors.length > 0, all = broken && r.out.some(x => x.level === 'fix') ? r.out.filter(x => x.level === 'fix') : r.out;
   return { ...r, broken, all: all.sort((x, y) => 'fln'.indexOf(x.level[0]) - 'fln'.indexOf(y.level[0]) || (x.line || 0) - (y.line || 0)) };

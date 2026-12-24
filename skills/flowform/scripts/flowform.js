@@ -43,7 +43,7 @@ function lookPage(file) {
 function look(file) {
   if (/\.html?$/.test(file)) return lookPage(file);
   if (argv.includes('--fix')) plain('check', file, '--fix').stdout.split('\n').filter(l => /^\s+repaired/.test(l)).forEach(l => say(l.trim().replace(/^r/, 'R')));
-  const { average, per, time, pad } = require('./kit/numbers.js'), { labour } = require('./kit/words.js');
+  const { average, lost, per, time, pad } = require('./kit/numbers.js'), { labour } = require('./kit/words.js');
   const f = findings(file), g = f.m.g, stem = file.replace(/\.flow$/, ''), count = k => f.all.filter(x => x.level === k).length, fix = count('fix'), eye = count('look');
   say(`\n${file}  ${g.title ? `"${g.title}"  ` : ''}${fix ? `${fix} to fix` : 'nothing to fix'}${eye ? `, ${eye} to look at` : ''}`);
   f.all.forEach(x => say(`  ${MARK[x.level]} ${x.line ? `line ${x.line}: ` : ''}${x.text}`));
@@ -55,11 +55,15 @@ function look(file) {
     say(`\n  ${pad(`Ways one ${g.unit || 'run'} can go`, w + 2)}${pad('share', 9)}${pad('start to end', 17)}people's work`);
     list.forEach(x => say(`    ${pad(x.name, w)}${pad(per(x.share), 9)}${pad(time({ ...x, total: [x.total, x.total] }), 17)}${x.work ? labour(x.work) : a.unworked.length ? 'not known' : 'none'}${['', 'done'].includes(x.status) ? '' : `   ${x.status}`}`));
     if (list.length < a.ways.length) say(`    and ${a.ways.length - list.length} smaller ones`);
+    const gone = lost(f.m); if (gone.length) say(`    Lost: ${gone.map(x => `${x.often} end as "${x.end}"`).join(', ')}`);
     if (list.some(x => x.open && x.total)) say(`    + = not all of it: nobody gave a time for ${a.untimed.join('; ')}`);
   }
   const pic = drawTo(file, stem), changes = pic && g.baseline && f.base ? drawTo(file, stem + '-changes', '--changes') : null;
   if (pic) say(/png$/.test(pic) ? `\n  Picture: ${pic}\n  Open it and look before anyone else does.` : `\n  Drawing: ${pic}\n  Nothing here can turn it into a .png, so go by the list above, and open the drawing in a browser if you can.`);
   if (changes) say(`  What changes: ${changes}`);
+  // what comes after a clean map, because it is easily forgotten
+  const next = fix ? '' : g.state === 'proposed' ? (f.base ? `book ${path.join(path.dirname(file), g.baseline)} map.html --with ${file}` : '') : `missed ${file} <the call> shows what was said and is not on the map, then confirm ${file} drafts the message to the client`;
+  if (next) say(`  Next: ${next}`);
   if (json) data({ map: file, title: g.title, ok: !fix, findings: f.all, story: tale ? tale.story : [], ...require('./kit/numbers.js').data(f.m).today, picture: pic, changes });
   return fix;
 }
@@ -86,7 +90,7 @@ try {
   else if (cmd === 'story' && files.length === 1) { const t = require('./kit/story.js'), s = t.story(require('./kit/read.js').read(files[0])); json ? data(s) : console.log(t.text(s)); }
   else if (cmd === 'missed' && files.some(isMap) && !files.every(isMap)) {
     const c = require('./kit/call.js'), maps = files.filter(isMap), calls = files.filter(f => !isMap(f)), m = maps.map(f => require('./kit/read.js').read(f, { tolerant: true }));
-    const r = calls.map(f => ({ call: f, ...c.missed(m, fs.readFileSync(f, 'utf8')) })); json ? data(r.length > 1 ? r : r[0]) : console.log(r.map(x => c.tell(x, maps.join(' and '), x.call, argv.includes('--all'))).join('\n\n'));
+    const said = calls.map(f => fs.readFileSync(f, 'utf8')), r = calls.map((f, i) => ({ call: f, ...c.missed(m, said[i], said.filter((_, j) => j !== i)) })); json ? data(r.length > 1 ? r : r[0]) : console.log(c.tell(r, maps.join(' and '), argv.includes('--all')));
   }
   else if (cmd === 'numbers' && files.length && files.length < 3) { const n = require('./kit/numbers.js'), m = files.map(f => require('./kit/read.js').read(f)); json ? data(n.data(...m)) : console.log(n.table(...m)); }
   else if (cmd === 'examples') {

@@ -15,6 +15,7 @@ Watch for a change of rhythm. "For each booking I send a form, and at the end of
 - A fixed slot is the same thing. "We order steel on Thursdays": `wait: until thu`. Twice a week: `wait: until tue, thu`.
 - Write a fixed day on one step only, the first that has to wait for it. The van goes out on Tuesday and Thursday and is packed the evening before: `wait: until mon, wed` on the packing, then `wait: 12h` on the delivery. With `until` on both, the days count twice.
 - The pile may hold something else than your unit. "One round with the van takes two hours, for about seven orders": the unit is an order, so `ct: 2h  batch: 7`.
+- Two days to dry, and then the crane on Thursday: no key says both. Write the average, and how you got there: `wait: 5.5d  # "two days", then half a week until the next Thursday`.
 - When the whole pile is there from the start ("sixty orders when I sit down at three, done by half past five"), leave the wait out: `ct: 2h 30m  batch: 60`. The clock then counts the two and a half hours, the work two and a half minutes each.
 
 ## A pile
@@ -50,7 +51,9 @@ Six of thirty come back after the end, and on their way they meet the first gate
 - They do it together: `people: 2`. The hours count twice, the clock once.
 - One does it and the other has to be there, holds the ladder or signs: `by:` the one whose hours count, the other one in the `role:`.
 - Each has work of their own in it: two steps, one after the other or side by side.
-- Nobody knows which of the two does it: see "Two people, two stories".
+- They take turns: one seat for both, named after what it is: `role lead "Lead of the day"  role: the two owners, by turns`.
+- It gets done, but nobody could say which of the two does it: write the firm, `role shop "The shop"`, and ask.
+- Each thinks that the other one does it: see "Two people, two stories".
 
 ## A check weeks later
 "Four weeks on we ring and ask how they are." That call is part of the story, but it makes the whole thing four weeks longer, and nobody waits for that. Give the moment that counts a name, on the step where the work is really out:
@@ -69,7 +72,7 @@ Phone, web form and WhatsApp that lead to the same first step are one trigger wi
 Take the usual case and say how usual: `ct: ~40m  # "anything from 20 minutes to two hours, mostly around 40"`. If two kinds of case really go different ways, that is a gate: "Big job?". If a kind of case is rare, leave it off and mention it.
 
 ## A time that holds for some of them
-The insurer pays after thirty days, private customers pay at the counter. One `wait: 30d` on "Pay the bill" is wrong for half of them. When the two ways already have an arrow or a step each, put the time there. If not, and the difference is big, it is a gate: "Insured?". If it is small, take the average and show the sum in the comment.
+The insurer pays after thirty days, private customers pay at the counter. One `wait: 30d` on "Pay the bill" is wrong for half of them. When the two ways already have an arrow or a step each, put the time there. If not, and the difference is big, it is a gate: "Insured?". And if nobody said how long the others take, theirs is a question, not the thirty days. If it is small, take the average and show the sum in the comment.
 
 The same goes for a gate at the end of a try: "a yes comes within ten minutes, and after half an hour I give up". Write `wait: 10m` on the arrow of the yes and `wait: 30m` on the arrow of the no, not half an hour for both.
 
@@ -78,7 +81,7 @@ The owner says a reply goes out the same day; the assistant says Thursday. Take 
 
 A list, a tally or a till beats what anyone remembers, also when it is the boss who remembers. "Hardly ever", says the driver; one in fifteen, says the list: map the list, without a `?`, because somebody counted it. Ask whether the weeks it covers were normal ones.
 
-Each says the other one does it? Then, as far as you know, nobody does. Write the firm as the one who does it (`role shop "The shop"`), and put it to both as a question.
+Each says the other one does it? Then, as far as you know, nobody does. A step would tell the owner that it happens. So end the run where the work is really over, say there what is missing (`role: the call after four weeks: each thinks the other makes it`), and put it to both as a question. If things get lost that way, it is a `dropped` end.
 
 Was one of them out of the room when the other spoke? What would surprise or embarrass the one who was out stays out of a message that both read; ask the one who spoke, alone. Plain facts, such as how long something takes, can go in.
 

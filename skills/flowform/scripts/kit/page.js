@@ -1,20 +1,25 @@
 // What stands below the picture on the client's page. Under today: what the picture leaves out, our estimates and the open
 // questions. Under the proposal: what it should bring, next to today. Under both: how each AI job is done. All of it comes out of
 // the maps, so the page never says anything else.
-const { parts } = require('./confirm.js'), { sheet } = require('./numbers.js'), { count } = require('./words.js'), { tool } = require('./where.js');
+const { parts } = require('./confirm.js'), { story } = require('./story.js'), { sheet } = require('./numbers.js'), { count } = require('./words.js'), { tool } = require('./where.js');
 const { AGENTS, online } = tool('parse.js');
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), cap = t => t.charAt(0).toUpperCase() + t.slice(1), stop = t => (/[.?!…]$/.test(t) ? t : t + '.');
 
 // a note says which step it is about; one behind an arrow is about the step that the arrow leaves
-const about = (m, key) => (key && (m.byId[key] || (key.includes('|') && m.byId[key.split('|')[0]])) || {}).name || '';
-function notes(m) {
-  const by = new Map(), add = (k, t) => by.set(k, [...(by.get(k) || []), stop(cap(t))]);
-  // what a person goes through to do a step; the AI jobs have a part of their own
-  for (const n of m.g.nodes) if (n.kind === 'step' && n.a.how && !AGENTS.includes((m.byId[n.a.by] || {}).kind)) add(n.name, m.facts[n.id].way.map(p => stop(cap(p.text))).join(' '));
-  for (const n of m.notes) add(about(m, n.key), n.text);
-  return [...by].sort((a, b) => !!a[0] - !!b[0]).flatMap(([k, l]) => (k ? [`<b>${esc(k)}.</b> ${esc(l.join(' '))}`] : l.map(esc)));
+const about = (m, key) => (key && (m.byId[key] || (key.includes('|') && m.byId[key.split('|')[0]]))) || {};
+// the numbers that the steps have on the picture
+function numbers(m) {
+  const no = {}; (function walk(v) { if (!v || typeof v !== 'object') return; if (v.id && v.no) no[v.id] ??= v.no; Object.values(v).forEach(walk); })(story(m)); return no;
 }
-const part = (title, l, tag = 'ul') => (l.length ? `<div><h2>${title}</h2><${tag}>${l.map(x => `<li>${x}</li>`).join('')}</${tag}></div>` : '');
+function notes(m) {
+  const by = new Map(), no = numbers(m), add = (n, t) => by.set(n.id, [...(by.get(n.id) || []), stop(cap(t))]);
+  // what a person goes through to do a step; the AI jobs have a part of their own
+  for (const n of m.g.nodes) if (n.kind === 'step' && n.a.how && !AGENTS.includes((m.byId[n.a.by] || {}).kind)) add(n, m.facts[n.id].way.map(p => stop(cap(p.text))).join(' '));
+  for (const n of m.notes) add(about(m, n.key), n.text);
+  // what holds for the whole comes first, then step by step
+  return [...by].sort((a, b) => !!a[0] - !!b[0]).flatMap(([k, l]) => (k ? [`<b>${no[k] ? `${no[k]} ` : ''}${esc(m.byId[k].name)}${/[?.!]$/.test(m.byId[k].name) ? '' : '.'}</b> ${esc(l.join(' '))}`] : l.map(esc)));
+}
+const part = (title, l, tag = 'ul', cls = '') => (l.length ? `<div${cls && ` class="${cls}"`}><h2>${title}</h2><${tag}>${l.map(x => `<li>${x}</li>`).join('')}</${tag}></div>` : '');
 
 // The first thing anybody asks in front of an AI on a map: how does it do that? What it goes through, what it can open, and where that
 // is written down. home: where the map stands on the web, so that a skill file becomes a link.
@@ -41,6 +46,8 @@ function gains(today, next) {
 
 const CSS = `.more{display:none;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 52px;padding:18px 32px 56px;max-width:1280px}
 .more h2{font-size:18px;line-height:1.3;margin:0 0 8px}.more ul,.more ol{margin:0;padding:0 0 0 19px}.more li{margin:0 0 7px;padding-left:3px}.more li::marker{color:var(--mute,#6b7080)}.more p{color:var(--mute,#6b7080);font-size:13.5px;margin:10px 0 0;max-width:62ch}
+.more div>div+div{margin-top:28px}.more li{break-inside:avoid}
+@media(min-width:1160px){.more .wide{grid-column:span 2}.more .wide ul{columns:2;column-gap:52px}}
 .more .sums{overflow-x:auto}.more table{border-collapse:collapse;width:100%}.more td,.more th{text-align:left;vertical-align:baseline;padding:5px 28px 5px 0;border-bottom:1px solid var(--line,#dfe2ea)}.more th[colspan]{padding-top:16px;font-weight:700}.more thead th{font-weight:700}.more td+td{font-variant-numeric:tabular-nums;white-space:nowrap}.more i{font-style:normal;color:var(--mute,#6b7080)}
 .jobs.more{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:26px 52px}.jobs h2{grid-column:1/-1;margin:0 0 -10px}
 .jobs h3{font-size:15px;font-weight:700;line-height:1.35;color:inherit;margin:0 0 6px}.jobs li{margin:0 0 4px}.jobs.more p{color:inherit;font-size:inherit;margin:0}.more dl{margin:10px 0 0;font-size:14px}.more dl div{display:grid;grid-template-columns:86px 1fr;gap:0 10px;padding:4px 0;border-top:1px solid var(--line,#dfe2ea)}.more dt{color:var(--mute,#6b7080)}.more dd{margin:0;overflow-wrap:anywhere}.more dd a{color:var(--drill,#4f46e5);font-weight:700}
@@ -49,8 +56,9 @@ body:not(:has(#tabs)) .more.now,body:has(#tabs [data-v="main"].on) .more.now,bod
 
 // html: the page that the tools made; home(m): where a map stands on the web, if the reader said so
 function dress(html, today, next, home = () => undefined) {
-  const p = parts(today), now = part('Not on the picture', notes(today)) + part('Our estimates. Are they right?', p.guesses.map(esc)) + part('What we still need to know', p.questions.map(esc), 'ol');
-  const then = next ? gains(today, next) + part('Good to know', notes(next)) : '', row = (cls, t) => (t ? `<section class="${cls}">${t}</section>` : '');
+  const p = parts(today), left = m => { const l = notes(m); return part(m === today ? 'Not on the picture' : 'Good to know', l, 'ul', l.length > 7 ? 'wide' : ''); }, stack = t => (t ? `<div>${t}</div>` : '');
+  const now = left(today) + stack(part('Our estimates. Are they right?', p.guesses.map(esc)) + part('What we still need to know', p.questions.map(esc), 'ol'));
+  const then = next ? gains(today, next) + left(next) : '', row = (cls, t) => (t ? `<section class="${cls}">${t}</section>` : '');
   const more = row('more now jobs', jobs(today, home(today))) + row('more now', now) + row('more next', then) + (next ? row('more next jobs', jobs(next, home(next))) : '');
   return more ? html.replace('</style>', () => `${CSS}\n</style>`).replace('</main>', () => `${more}</main>`) : html;
 }
