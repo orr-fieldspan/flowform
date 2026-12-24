@@ -56,7 +56,8 @@ const DO = {
       // one repair can bring up the next, such as a name that can be found once its own line can be read
       for (let i = 0; m && f !== '-' && flag('fix') && i < 9 && out.some(x => x.fix); i++) {
         const text = mend(m.text, out); if (text === m.text) break;
-        made.push(...out.filter(x => x.fix)); fs.writeFileSync(f, text); m = load(f, { tolerant: true }); out = look(m);
+        for (const x of out) if (x.fix && !made.some(y => JSON.stringify(y.fix) === JSON.stringify(x.fix))) made.push(x);
+        fs.writeFileSync(f, text); m = load(f, { tolerant: true }); out = look(m);
       }
       all.push(...out.map(({ level, line, text, fix }) => ({ file: f, line, level, text, fix })));
       if (flag('json')) continue;

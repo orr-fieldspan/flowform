@@ -1,7 +1,7 @@
 // The mistakes that people and AI models make, and what `flowform check` has to say about each. Every case is the good map below
-// with one thing changed: [what is wrong, text, what stands there instead, 'error' | 'warn' | 'note', words of the answer, the line after the repair].
+// without the words on its arrows and with one thing changed: [what is wrong, text, what stands there instead, 'error' | 'warn' | 'note', words of the answer, the line after the repair].
 const assert = require('node:assert'), { parse } = require('./parse.js'), { run, fmt } = require('./time.js'), { check, mend } = require('./check.js');
-const GOOD = `title: Answer a request
+const PLAIN = `title: Answer a request
 state: as-is
 zone office "Office" kind: local
 role clerk "Clerk" on: office
@@ -19,7 +19,7 @@ answer -> ok
 ok back answer "one more thing" p: 20%
 ok -> done "yes" p: 70%
 ok -> lost "silence" p: 10%
-`;
+`, GOOD = PLAIN.replace('read -> answer', 'read -> answer "labelled mail"').replace('answer -> ok', 'answer -> ok "answer"');
 const look = (text, more = {}) => { const errors = [], g = parse(text, errors); return check({ g, R: run(g, more.children), errors, text, ...more }, { icons: ['mail', 'robot'] }); };
 const WRONG = [
   // ---- lines that cannot be read ----
@@ -108,6 +108,9 @@ const WRONG = [
   ['work that ends in a store', 'mail starts read', 'store box "Mailbox"\nread -> box "a copy"\nmail starts read', 'warn', /write: read writes box/, 'read writes box "a copy"'],
   ['no trigger', 'trigger mail "Mail comes in"', 'item mail "Mail"', 'warn', /nothing says what sets a run off/],
   ['two things on one place', 'on: office\nsystem', 'on: office at: 2, 0\nperson boss "Owner" at: 2,0\nboss checks clerk\nsystem', 'warn', /"Clerk" and "Owner" stand on the same place, at: 2,0/],
+  ['arrows that do not say what the work is by then', 'read -> answer', 'read -> answer', 'note', /2 arrows out of a step do not say what the work is by then: read -> answer \(line 14\) and answer -> ok \(line 15\)/],
+  ['somebody who stands on the way', 'read -> answer', 'read -> clerk "mail"\nclerk -> answer', 'note', /"Clerk" stands on the way of the work, .* by: clerk/],
+  ['work sent back to what comes later', 'ok back answer', 'read back ok', 'error', /"Is that all\?" does not come before it.* write: read -> ok/, 'read -> ok "one more thing" p: 20%'],
   ['three ways in without shares', 'mail starts read', 'trigger call "Phone rings"\ncall starts answer\nmail starts read', 'warn', /does not say how often each/],
 ];
 const tests = {
@@ -115,8 +118,8 @@ const tests = {
   'every mistake is found, with its line and what to write'() {
     const bad = [];
     for (const [what, from, to, level, say, after] of WRONG) {
-      if (GOOD.split(from).length !== 2) { bad.push(`${what}: the test itself is wrong, "${from}" stands there ${GOOD.split(from).length - 1} times`); continue; }
-      const text = GOOD.replace(from, () => to), found = look(text), hit = found.find(x => x.level === level && say.test(x.text));
+      if (PLAIN.split(from).length !== 2) { bad.push(`${what}: the test itself is wrong, "${from}" stands there ${PLAIN.split(from).length - 1} times`); continue; }
+      const text = PLAIN.replace(from, () => to), found = look(text), hit = found.find(x => x.level === level && say.test(x.text));
       if (!hit) { bad.push(`${what}: not found among\n${found.map(x => `          ${x.level} ${x.line || ''}: ${x.text}`).join('\n') || '          nothing'}`); continue; }
       if (level !== 'note' && !hit.line && what !== 'no trigger') bad.push(`${what}: no line`);
       if (after === undefined) continue;
@@ -139,9 +142,9 @@ const tests = {
     const o = read(load(file)), words = tell(o), mine = brief(o, 'reader');
     assert.deepEqual([o.agents.map(a => [a.id, a.runtime, a.model, a.on, a.does]), o.shared.runtime[0].agents], [[['reader', 'Claude Code', 'Claude Opus', 'Office', ['read']]], ['reader']], 'what the runtime says holds for the agent');
     assert.deepEqual(o.steps.map(s => s.id), ['mail', 'read', 'answer', 'ok'], 'in the order of a run'); assert.deepEqual(o.ends.map(e => [e.id, e.share]), [['done', .875], ['lost', .125]]);
-    assert.equal(Math.round(o.run.total), 164); assert.match(words, /One run takes 2h 44m, of which 14m is work and 2h 30m is waiting/); assert.match(words, /sends back to answer "Answer it": one more thing \(20% of the time\)/);
-    assert.match(mine.text, /^You are "Mail reader".*\nYour goal: every mail has a label\.\nYour limits: never answers\.\nYour setup: runs on Claude Code, uses Claude Opus, in Office\./s); assert.match(mine.text, /then hands on to answer "Answer it", done by Clerk/);
-    assert.match(brief(o, 'clerk').text, /if silence: hands on to lost "No reply"/); assert.throws(() => brief(o, 'boss'), /use reader or clerk/);
+    assert.equal(Math.round(o.run.total), 164); assert.match(words, /One run takes 2h 44m, of which 14m is work and 2h 30m is waiting/); assert.match(words, /hands on "labelled mail" to answer "Answer it"/); assert.match(words, /one more thing: back to answer "Answer it" \(20% of the time\)/);
+    assert.match(mine.text, /^You are "Mail reader".*\nYour goal: every mail has a label\.\nYour limits: never answers\.\nYour setup: runs on Claude Code, uses Claude Opus, in Office\./s); assert.match(mine.text, /then hands on "labelled mail" to answer "Answer it", done by Clerk/);
+    assert.match(brief(o, 'clerk').text, /if silence: on to lost "No reply"/); assert.throws(() => brief(o, 'boss'), /use reader or clerk/);
   },
 };
 let failed = 0;

@@ -11,15 +11,16 @@ trigger ask "Customer asks"
 step find "Find the order" by: helper ct: 40s
 gate window "Within 30 days?" mode: deterministic
 step pay "Refund" by: helper review: rule
+step take "Take the case over" by: tier2
 end closed "Case closed" status: done
 end handed "With a person" status: aside
 
 ask starts find
 find reads oms "order"
-find -> window
+find -> window "case with its order"
 window -> pay "yes" p: unknown
 pay calls oms "refund"
 guard checks pay
 pay -> closed
-window -> tier2 "late, warm handoff" p: unknown
-tier2 -> handed
+window -> take "late, warm handoff" p: unknown
+take -> handed
