@@ -86,6 +86,23 @@ fs.cpSync(path.join(root, 'tools'), path.join(project, '.flowform'), { recursive
 const job = (fs.readFileSync(path.join(root, 'templates/pr-diff/.github/workflows/flowform.yml'), 'utf8').match(/^\s*node (\.flowform\/cli\.js diff .*)$/m) || ['', ''])[1].replace('/tmp/base/process.flow', 'base.flow').replace('/tmp/ff', 'ff').split(' '), three = go(...job);
 is(`the template for pull requests works in a project of modules${why(three)}`, !three.status && ['ff/diff.html', 'ff/after.svg', 'ff/summary.md'].every(made));
 
+// the cases for agents in evals/: the program that runs them refuses a whole case for one wrong key, and a run without its material costs money for nothing
+const heads = { prompt: 'runs max_turns timeout_seconds tags allowed_tools', llm: 'type focus weight', regex: 'type target match pattern flags weight', tool_used: 'type tool input_match weight' };
+const cases = fs.readdirSync(path.join(root, 'evals'), { withFileTypes: true }).filter(d => d.isDirectory() && d.name !== 'results').map(d => d.name);
+for (const c of cases) {
+  const dir = path.join(root, 'evals', c), desk = path.join(tmp, c), get = f => fs.readFileSync(path.join(dir, f), 'utf8'), wrong = (f, what) => bad.push(`evals/${c}/${f}: ${what}`);
+  const parts = f => { const [, h, body] = get(f).match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/) || ['', '', '']; return { body: body.trim(), of: Object.fromEntries(h.split('\n').map(l => [l.split(':')[0], l.slice(l.indexOf(':') + 2)])) }; };
+  const odd = (f, of, kind) => { const x = Object.keys(of).filter(k => !(heads[kind] || '').split(' ').includes(k)); if (x.length) wrong(f, `does not know ${x.join(', ')}`); };
+  const ask = parts('prompt.md'); odd('prompt.md', ask.of, 'prompt');
+  if (!get('case.yaml').includes(`\nname: ${c}\n`)) wrong('case.yaml', 'the name is not the name of the folder');
+  fs.mkdirSync(desk); const put = spawnSync('bash', [path.join(dir, 'place-files.sh')], { cwd: desk, encoding: 'utf8' });
+  if (!put.error) for (const f of (ask.body.match(/^Input files: (.*)$/m) || ['', 'nothing'])[1].split(', ')) if (!fs.existsSync(path.join(desk, f))) wrong('place-files.sh', `does not bring ${f}`);
+  for (const f of fs.readdirSync(path.join(dir, 'graders'))) {
+    const g = parts('graders/' + f); odd('graders/' + f, g.of, g.of.type);
+    if (g.of.type === 'llm' && !/^PASS if [\s\S]*^FAIL if /m.test(g.body)) wrong('graders/' + f, 'says what passes with "PASS if" and what fails with "FAIL if"');
+  }
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
-console.log(`${maps} example maps have nothing to fix, ${snippets} snippets in the instructions can be read`);
+console.log(`${maps} example maps have nothing to fix, ${snippets} snippets in the instructions can be read, ${cases.length} cases for agents are complete`);

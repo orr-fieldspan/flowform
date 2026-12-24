@@ -13,6 +13,7 @@ Thank you for helping. Everything changes through pull requests, so every change
 - **An extension** for your product under your own reverse-DNS namespace (for example `ai.example/journey`). Document it in `extensions/<namespace>.md`. You own your namespace.
 - **A change to the spec or schema** (a Flowform Enhancement Proposal, FEP). Open an issue first for anything beyond a fix.
 - **Tools**: importers from other formats, exporters, renderers, validators.
+- **The kit for consultants and their agents** in `skills/flowform/`. Try a change on the cases in [`evals/`](evals/README.md), and add a case for whatever went wrong for you.
 
 ## Rules for a pull request
 1. One topic per pull request.
