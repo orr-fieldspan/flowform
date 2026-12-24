@@ -89,7 +89,7 @@ function compare(A, B) {
       const c = inside[n.id] = compare(a, b);
       if (!c.changes.length) continue;
       const k = `${c.changes.length} change${c.changes.length > 1 ? 's' : ''} inside`;
-      status['d:' + n.id] = st === 'changed' ? `${status['d:' + n.id]}, ${k}` : k;
+      status['d:' + n.id] = [status['d:' + n.id], k].filter(Boolean).join('\n');
       status['n:' + n.id] = status['n:' + n.id] || 'changed';
       const deep = at => at.replace(/^(..)(.*)$/, (_, t, key) => t + under(n.id + '/', key)); changes.push(...c.changes.map(x => ({ ...x, at: deep(x.at), of: deep(x.of), path: [n.name, ...x.path] })));
     } else if (b || a) inside[n.id] = st === 'added' || st === 'removed' ? paint(b || a, st) : b || a;
@@ -144,7 +144,7 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '', shared = 
     // the map of somebody with several steps opens here, but its time belongs to none of them
     else if (level.inside[n.id] && !F[n.id].drill) a.drill = `${pre}inside ${n.id}`;
     out.g.nodes.push({ ...n, id: pre + n.id, a });
-    for (const t of ['n:', 'd:']) if (status[t + n.id]) out.status[t + pre + n.id] = status[t + n.id];
+    for (const t of ['n:', 'd:', 'o:']) if (status[t + n.id]) out.status[t + pre + n.id] = status[t + n.id];
     if (!k) { if (at[n.id] && num != null) out.at[pre + n.id] = num + at[n.id]; continue; }
     for (const f of ['nodes', 'links', 'zones', 'hidden']) out.g[f].push(...(k.g[f] || []));
     for (const f of ['at', 'on', 'status', 'children', 'moved']) Object.assign(out[f], k[f]);

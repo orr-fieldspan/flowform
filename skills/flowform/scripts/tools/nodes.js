@@ -1,25 +1,26 @@
 // One actor on the map: the tile it stands on, the piece, its words, and where lines may touch it. Everything is measured from
 // the actor's place: x in the middle, y where the main line passes.
 const { Q, contrast, n1 } = require('./solid.js'), { piece, coin, pile, FLAT, setsOff, C } = require('./pieces.js'), { width, wrap, esc, text } = require('./type.js');
-const { IC, glyph } = require('./icons.js'), { jobOf, isHat, dyed } = require('./hats.js'), brands = require('./brands.js');
+const { IC, SOLID, glyph } = require('./icons.js'), { jobOf, isHat, suit } = require('./hats.js'), { signOf } = require('./gear.js'), brands = require('./brands.js');
 const { facts, byId, AGENTS: AI, readCount } = require('./parse.js'), { fmt, labour, guess } = require('./time.js');
 
-const HALF = 84, TOP = 46, INNER = 148, LIP = 8, FEET = 28; // half a tile, how far it reaches above the line, room for words, thickness, where pieces stand
+const HALF = 84, TOP = 58, INNER = 148, LIP = 8, FEET = 16; // half a tile, how far it reaches above the road, room for words, thickness, where pieces stand
 const FREE = ['trigger', 'gate', 'end'], PEOPLE = ['person', 'role'], OWN = ['agent', 'supervisor', 'model', 'system', 'store', 'knowledge'];
 const KIND = { person: 'Person', role: 'Role', agent: 'AI agent', model: 'AI model', supervisor: 'AI supervisor', system: 'Software', store: 'Data store', knowledge: 'Knowledge', external: 'Outside party', item: 'Work item', resource: 'Limited capacity', queue: 'Queue', pool: 'Pool', trigger: 'Starts here', step: 'Step', gate: 'Decision', end: 'End' };
 const ENDNAME = { done: 'Done', dropped: 'Dropped', aside: 'Not finished here' };
 const REVIEW = { rule: ['Automatic check', 'check'], model: ['Checked by AI', 'star4'], human: ['Human sign-off', 'user'] };
-const STATUS = { added: ['New', 'M-4.6,0H4.6M0,-4.6V4.6'], removed: ['Removed', 'M-4.6,0H4.6'], changed: ['Changed', 'M-4.8,-2.2H4.8M-4.8,2.2H4.8'] };
+// what became of something, in a picture of a change: its name, its sign and its colour
+const MARKED = { added: '#15803d', changed: '#1f5fd0', same: '#8a90a3' };
+const STATUS = { added: ['New', 'M-4.6,0H4.6M0,-4.6V4.6'], removed: ['Removed', 'M-4.6,0H4.6'], changed: ['Changed', 'M-4.7,4.7l.8,-3l5.9,-5.9l2.2,2.2l-5.9,5.9z'] };
 // a value from a map may be any word, also one that every object knows, such as "constructor"
 const pick = (table, name) => (Object.hasOwn(table, name || '') ? table[name] : undefined);
-const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v);
+const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v), days = t => t.replace(/\b(mon|tue|wed|thu|fri|sat|sun)(?=\b|day|s?day)/g, d => d[0].toUpperCase() + d.slice(1));
 
 // How much work something is, in words: "4m work, 6 times, 3 at once". What it costs: "costs 0.30 USD each time".
 const count = v => readCount(v).v || 1, together = a => Math.min(count(a.times), count(a.parallel)); // how many work at the same time
-function effort(a) {
-  const n = k => count(a[k]), times = n('times'), side = together(a), rest = [times > 1 && side < times && `${show(a.times)} times`, side > 1 && `${side} at once`, n('people') > 1 && `${show(a.people)} people`, n('batch') > 1 && `for ${show(a.batch)} together`].filter(Boolean);
-  return a.ct ? [`${show(a.ct)} work`, ...rest].join(', ') : '';
-}
+// each: the time of one of them stands with it
+const often = (a, each) => { const n = k => count(a[k]), side = together(a); return [n('times') > 1 && side < n('times') && `${show(a.times)} times${each && a.ct ? ` ${show(a.ct)}` : ''}`, side > 1 && `${side} at once`, n('people') > 1 && `${show(a.people)} people`, n('batch') > 1 && `for ${show(a.batch)} together`].filter(Boolean); };
+const effort = a => (a.ct ? [`${show(a.ct)} work`, ...often(a)].join(', ') : '');
 const price = a => (a.cost ? `costs ${show(a.cost).replace(/\s*\/\s*h\b/, ' an hour')}${/\/\s*h\b/.test(a.cost) || count(a.times) < 2 ? '' : ' each time'}` : '');
 
 // ---- a map can come from anyone, so nothing in it may reach the page as markup, and nothing in it may call home ----
@@ -41,30 +42,42 @@ const mark = ({ id, name }, by) => {
   const n = by[id], image = n && picture(n.a.image), b = brands.find(n && n.a.icon) || brands.find(name);
   return image ? { image } : b ? { d: b.d, c: b.c, id: b.id } : { text: esc((name.match(/[\p{L}\p{N}]+/gu) || ['?']).slice(0, 2).map(w => [...w][0].toUpperCase()).join('')) };
 };
-// For every agent, and for every step that an agent does: { hat: { job, n }, runs, model, host }.
-// runs and model are { id, name, mark }; host is the one of them on its coin. n counts the agents with the same job, so that two of
-// them do not look alike.
+// For every agent, and for every step that an agent does: { hat: { job, c }, runs, model, host }.
+// runs and model are { id, name, mark }; host is the one of them on its coin. c is the colour of the hat, one of its own for everybody.
 function crew(g, heads = []) {
-  const by = byId(g.nodes), known = facts(g), out = byId(), worn = {}, chip = q => (q ? { ...q, mark: mark(q, by) } : null), set = n => (isHat(n.a.icon) ? n.a.icon : null);
+  const by = byId(g.nodes), known = facts(g), out = byId(), worn = byId(), others = [...new Set(g.nodes.map(n => (n.kind === 'step' && by[n.a.by] || {}).kind))].filter(k => ['model', 'system'].includes(k)).map(kind => hue({ kind })), chip = q => (q ? { ...q, mark: mark(q, by) } : null), set = n => (isHat(n.a.icon) ? n.a.icon : null);
   for (const n of g.nodes) {
     const p = n.kind === 'step' ? by[n.a.by] : n; if (!p || !AI.includes(p.kind)) continue;
     // Its line says which hat, or its name does. "Claude Code" names a product and no job, so there each step tells what it takes.
     const named = brands.rest(p.name), task = !named && n !== p ? set(n) || jobOf(n.name, true) : null, does = () => g.nodes.filter(s => s.kind === 'step' && s.a.by === p.id).map(s => jobOf(s.name, true)).find(Boolean);
     const job = set(p) || task || (heads.includes(p.id) ? 'captain' : jobOf(named) || jobOf(p.a.role, true) || jobOf(p.a.goal, true) || (named && does()) || (p.kind === 'supervisor' ? 'shield' : null));
-    const same = job ? (worn[job] ??= []) : []; if (job && !same.includes(p.id)) same.push(p.id);
+    const as = `${p.id} ${job}`; if (job) worn[as] ??= suit(job, [...others, ...Object.values(worn)]);
     const { runtime, model } = known[p.id], runs = chip(runtime), thinks = chip(model), own = brands.find(p.name) && { name: p.name, mark: mark(p, by) };
-    out[n.id] = { hat: job && { job, n: same.indexOf(p.id) }, runs, model: thinks, host: runs || own || thinks };
+    out[n.id] = { hat: job && { job, c: worn[as] }, runs, model: thinks, host: runs || own || thinks };
   }
   return out;
 }
 // The colour of whoever does a step: an agent's is that of its hat. The number of the step and its line on the work have it too.
 const HUE = { person: ['person', 2], role: ['person', 2], agent: ['agent', 2], supervisor: ['agent', 2], model: ['model', 2], system: ['system', 1], store: ['store', 2], knowledge: ['book', 2], external: ['outside', 2] };
-const hue = (p, who) => { if (who && who.hat) return dyed(who.hat.job, who.hat.n); const [c, i] = pick(HUE, p && p.kind) || HUE.system; return C[c][i]; };
+const hue = (p, who) => { if (who && who.hat) return who.hat.c; const [c, i] = pick(HUE, p && p.kind) || HUE.system; return C[c][i]; };
 // what a piece shows of its actor; `who` is its entry in crew()
 function face(n, who) {
   if (!AI.includes(n.kind)) return emblem(n);
   const own = emblem(n) || {}; return { ...(own.image || own.text ? own : who && who.host ? who.host.mark : {}), hat: who && who.hat };
 }
+
+// What somebody works with, as [{ as, name, note, sign }]: the model behind an agent when its coin shows something else, where it works
+// when not all are at one place, every tool that no arrow shows, and a book for written instructions.
+function gear(n, ctx) {
+  const f = ctx.known[n.id], who = ctx.crew && ctx.crew[n.id], p = (n.kind === 'step' && ctx.by[n.a.by]) || n, own = p.name.toLowerCase(), out = [];
+  const at = ctx.place && ctx.place[n.id]; if (at && ctx.at[n.id]) out.push({ as: 'place', name: at.name, kind: at.kind });
+  if (who && who.model && who.host !== who.model && !own.includes(who.model.name.toLowerCase())) out.push({ as: 'model', name: who.model.name, sign: who.model.mark, id: who.model.id });
+  for (const { id, name, note, how } of (f.uses && f.uses.all) || []) if (!how) out.push({ as: 'tool', name, note, sign: (id && ctx.by[id] && emblem(ctx.by[id])) || signOf(name) });
+  if (f.links) out.push({ as: 'skill', name: f.links.map(l => l.name).join(', '), sign: { icon: 'book' } });
+  return out;
+}
+// one such sign with its middle at (x, y)
+const token = (k, { as, sign, kind }, x, y, r = 10) => (as === 'place' ? placeTag(x, y, kind, r / 11) : as === 'model' ? `<g class="ff-model">${coin(k, sign, x, y - .5, r * .92)}</g>` : `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="var(--chip)"/>` + (sign.icon && IC[sign.icon] ? glyph(sign.icon, x, y, r * 1.22, 'var(--mute)', 1.8) : sign.d ? `<path d="${sign.d}" transform="translate(${n1(x)},${n1(y)}) scale(${n1(r * 5.2) / 100}) translate(-12,-12)" fill="var(--mute)"/>` : coin(k, sign, x, y, r * .8)));
 
 // how far each piece reaches from its foot: half its width, up, down, and how large it is drawn on a tile
 function reach({ kind, a }, copies = 1) {
@@ -94,47 +107,62 @@ const hatch = k => `url(#${k.keep('hatch', i => `<pattern id="${i}" width="6" he
 // a step with a map inside takes as long as that map does.
 function takes(n, { opt, known, time }) {
   const c = opt.children && opt.children[known[n.id].drill], { act = n.a, due = n.a } = (time && time[n.id]) || {}, about = (t, what) => t + (c.guesses[what] ? ' est.' : '');
-  return { work: effort(act) || (c && c.expected.work ? `${about(labour(c.expected.work), 'work')} work` : ''), price: price(act), wait: due.wait ? show(due.wait) : c && c.expected.wait ? about(fmt(c.expected.wait), 'wait') : '' };
+  return { work: effort(act) || (c && c.expected.work ? `${about(labour(c.expected.work), 'work')} work` : ''), price: price(act), wait: due.wait ? days(show(due.wait)) : c && c.expected.wait ? about(fmt(c.expected.wait), 'wait') : '' };
 }
 
+// several steps by their numbers: "step 3", "steps 2 and 3", "steps 1 to 5"
+function span(nos) {
+  const all = [...new Set(nos)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })), v = all.map(q => parseInt(q, 10)), row = v.every((q, i) => !i || q - v[i - 1] <= 1);
+  return all.length < 2 ? `step ${all[0]}` : all.length > 2 && row ? `steps ${v[0]} to ${v.at(-1)}` : all.length > 6 ? `${all.length} steps` : `steps ${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
+}
+const runs = nos => (nos.length ? `runs ${span(nos)}` : 'runs the steps on this stage');
 // what is written under a piece; z enlarges the type, for phones
 function words(n, ctx, { room, big = 15, side = 'middle', lead } = {}) {
-  const { by, opt, z = 1 } = ctx, a = n.a, p = a.by && by[a.by], cost = takes(n, ctx), rows = [], free = FREE.includes(n.kind), st = ctx.status['n:' + n.id], what = ctx.status['d:' + n.id], gone = st === 'removed', who = ctx.crew && ctx.crew[n.id];
-  const line = (t, size, o = {}, most = 9) => { const mark = o.icon || o.coin ? 16 * z : 0; if (t) for (const [i, s] of wrap(t, size * z, (room || (free ? 160 : INNER)) - mark, o.w, most).entries()) rows.push({ t: s, size: size * z, h: (size * .82 + 5.5) * z, w: width(s, size * z, o.w) + mark, o: { ...o, icon: i ? null : o.icon, coin: i ? null : o.coin } }); };
+  const { by, opt, z = 1, status: S } = ctx, a = n.a, p = a.by && by[a.by], cost = takes(n, ctx), rows = [], free = FREE.includes(n.kind), st = S['n:' + n.id], gone = st === 'removed', space = room || (free ? 160 : INNER);
+  // in a picture of a change what stays as it was is told in a low voice, and only what one needs to follow the work
+  const calm = opt.status && !st, loud = calm || gone ? 'var(--mute)' : 'var(--ink)', was = S['o:' + n.id] || {}, blue = { c: 'var(--changed)', w: 700 };
+  const line = (t, size, o = {}, most = 9) => { const mark = o.icon ? 16 * z : 0; if (t) for (const [i, s] of wrap(t, size * z, space - mark, o.w, most).entries()) rows.push({ t: s, size: size * z, h: (size * .82 + 5.5) * z, w: width(s, size * z, o.w) + mark, mark, o: { ...o, icon: i ? null : o.icon } }); };
   const small = (t, o, most) => line(t, 12, { c: 'var(--mute)', ...o }, most), pills = [];
+  // the old value follows the new one, in the same line where it fits
+  const and = (t, o, old) => { const tail = old && `, was ${old}`, w = width(t, 12 * z, o.w) + width(tail || '', 12 * z, 700); if (tail && w <= space) rows.push({ t, size: 12 * z, h: 15.34 * z, w, o: { ...o, tail: [tail, blue.c] } }); else { small(t, o); if (old) small(`was ${old}`, blue, 3); } };
   if (st) pills.push({ first: 1, t: STATUS[st][0], o: gone ? { icon: STATUS[st][1], fill: 'var(--card)', ink: 'var(--removed)' } : { icon: STATUS[st][1], fill: `var(--${st})`, ink: 'var(--card)', line: `var(--${st})` } });
-  line(n.name, big, { w: 700, c: gone ? 'var(--removed)' : 'var(--ink)', strike: gone }, 4);
-  const news = x => (x && !(p || n).name.toLowerCase().includes(x.name.toLowerCase()) ? x : null), runs = who && news(who.runs), model = who && news(who.model);
-  if (p && !free) small(p.name + (runs ? ` on ${runs.name}` : '') + (a.channel ? `, by ${a.channel}` : ''), { w: 600 });
+  line(n.name, big, { w: 700, c: gone ? 'var(--removed)' : loud, strike: gone }, 4);
+  if (was.name) small(`was “${was.name}”`, blue, 3);
+  if (p && !free) { small(p.name + (a.channel ? `, by ${a.channel}` : ''), { w: 600 }); if (was.who) small(`was ${was.who}`, blue, 2); }
   // the piece already says person or role; what it cannot say is how many, or that a system belongs to somebody else
-  const over = n.kind === 'end' && a.status === 'dropped' && ENDNAME.dropped, kind = n.kind === 'end' ? (over && !n.name.toLowerCase().includes(over.toLowerCase()) ? over : '') : n.kind === 'trigger' ? KIND.trigger : free || (n.kind === 'step' && p) || PEOPLE.includes(n.kind) ? '' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : runs ? KIND[n.kind].replace('AI', runs.name).replace(/(agent) agent$/i, '$1') : KIND[n.kind];
-  small([lead ? 'runs the steps on this stage' : kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
-  if (model) small(model.name, { coin: model.mark });
-  small(a.role || (a.goal && `Goal: ${a.goal}`), {}, 4);
-  if (free && p) small(`decided by ${p.name}`);
+  const over = n.kind === 'end' && a.status === 'dropped' && ENDNAME.dropped, kind = n.kind === 'end' ? (over && !n.name.toLowerCase().includes(over.toLowerCase()) ? over : '') : n.kind === 'trigger' ? KIND.trigger : free || (n.kind === 'step' && p) || PEOPLE.includes(n.kind) ? '' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : KIND[n.kind];
+  small([lead ? runs(ctx.heads[n.id].on.map(i => ctx.at[i]).filter(Boolean)) : kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
+  if (!calm) small(a.role || (a.goal && `Goal: ${a.goal}`), {}, 4);
+  if (free && p) { small(`decided by ${p.name}`); if (was.who) small(`was ${was.who}`, blue, 2); }
   const share = ctx.share && ctx.share(n);
-  small(share, { c: 'var(--ink)', w: 700 });
-  if (what) small(what, { c: `var(--${st || 'changed'})`, w: 700 }, 4);
-  small(cost.work, { c: 'var(--ink)', w: 600 });
-  small(cost.price, { c: 'var(--ink)', w: 600 });
-  small(ctx.known[n.id].limits, { icon: 'shield' }, 3);
-  const rv = a.review || pick({ check: 'rule', judge: 'human' }, a.step);
-  if (cost.wait) pills.push({ wait: `waits ${cost.wait}` });
-  if (pick(REVIEW, rv)) pills.push({ t: REVIEW[rv][0], o: rv === 'human' ? { icon: REVIEW[rv][1], fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : { icon: REVIEW[rv][1] } });
-  if (a.api === 'none') pills.push({ t: 'By hand, no API', o: { ink: 'var(--mute)' } });
-  if (a.mode === 'deterministic') pills.push({ t: 'Fixed rules, no AI', o: { ink: 'var(--mute)' } });
-  const login = opt.security && ctx.known[n.id].as; if (login) pills.push({ t: 'acts as ' + (by[login] ? by[login].name : login), o: { icon: 'key', ink: 'var(--mute)' } });
+  small(share, { c: loud, w: 700 });
+  for (const t of (S['d:' + n.id] || '').split('\n')) small(t, { ...blue, c: `var(--${st || 'changed'})` }, 4);
+  // time and money share a line where they fit into one; "4m work, 6 times, 3 at once" breaks after the work
+  const says = { c: loud, w: 600 }, fits = t => width(t, 12 * z, 600) <= space, both = [cost.work, cost.price.replace(/^costs /, '')].join(' · '), [work, more] = fits(cost.work) ? [cost.work] : cost.work.split(/, (.*)/);
+  if (cost.work && cost.price && !('work' in was) && !('price' in was) && fits(both)) small(both, says);
+  else { if (more) small(`${work},`, says); if (work) and(more || work, says, was.work); if (cost.price) and(cost.price, says, was.price); }
+  if (!calm) small(ctx.known[n.id].limits, { icon: 'shield', ...(was.limits != null ? blue : {}) }, was.limits != null ? 4 : 2);
+  if (was.limits) small(`was “${was.limits}”`, blue, 3);
+  // what it works with, as a quiet row of signs
+  const kit = lead || free || calm ? [] : gear(n, ctx), step = 24 * z, per = Math.max(3, Math.floor((space + 4) / step)); for (let i = 0; i < kit.length; i += per) { const some = kit.slice(i, i + per); rows.push({ kit: some, h: (i ? 24 : 27) * z, w: some.length * step - 4 * z }); }
+  const rv = a.review || pick({ check: 'rule', judge: 'human' }, a.step), low = { ink: 'var(--mute)' };
+  if (cost.wait && !(ctx.rest && ctx.rest(n))) { pills.push({ wait: `waits ${cost.wait}`, calm }); if (was.wait) pills.push({ say: `was ${days(was.wait)}` }); } // else it stands on the road, where the work waits
+  if (pick(REVIEW, rv) && (!calm || rv === 'human')) pills.push({ t: REVIEW[rv][0], o: calm ? { icon: REVIEW[rv][1], ...low } : rv === 'human' ? { icon: REVIEW[rv][1], fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : { icon: REVIEW[rv][1] } });
+  if (a.api === 'none' && !calm) pills.push({ t: 'By hand, no API', o: low });
+  if (a.mode === 'deterministic' && !calm) pills.push({ t: 'Fixed rules, no AI', o: low });
+  const login = opt.security && (!opt.status || st === 'added') && ctx.known[n.id].as; if (login) pills.push({ t: 'acts as ' + (by[login] ? by[login].name : login), o: { icon: 'key', ...low } });
   // pills share a row while they fit
-  const size = q => pillW(q.wait || q.t, z, q.wait || q.o.icon), group = list => { const out = []; for (const q of list) { const r = out[out.length - 1], w = size(q); if (r && r.w + 5 + w <= INNER) { r.w += 5 + w; r.q.push(q); } else out.push({ w, q: [q], h: 19 * z + 5 }); } return out; };
+  const size = q => (q.say ? width(q.say, 12 * z, 700) : pillW(q.wait || q.t, z, q.wait || q.o.icon)), group = list => { const out = []; for (const q of list) { const r = out[out.length - 1], w = size(q); if (r && r.w + 5 + w <= INNER) { r.w += 5 + w; r.q.push(q); } else out.push({ w, q: [q], h: q.say ? 16.5 * z : 19 * z + 5 }); } return out; };
   const all = [...group(pills.filter(q => q.first)), ...rows, ...group(pills.filter(q => !q.first))];
   // x is their middle, or where they all begin or end
   return { h: all.reduce((s, r) => s + r.h, 0) + (all.some(r => r.q && !r.q[0].first) ? 3 : 0), w: Math.max(0, ...all.map(r => r.w)), draw(k, x, y) {
     const from = r => (side === 'start' ? x : side === 'end' ? x - r.w : x - r.w / 2); let s = '', yy = y, low = 0;
     for (const r of all) {
-      if (r.q) { if (!r.q[0].first && !low) { low = 1; yy += 4; } let l = from(r); for (const q of r.q) { const w = size(q), v = q.wait ? waits(k, q.wait, z) : q; s += pill(l + w / 2, n1(yy), v.t, { ...v.o, z }); l += w + 5; } yy += r.h; continue; }
-      yy += r.h; const l = from(r), sign = r.w > width(r.t, r.size, r.o.w) + 1 ? 16 * z : 0, t = side !== 'middle' ? text(side === 'end' ? x : l + sign, yy - 4.4 * z, r.t, n1(r.size), { w: r.o.w, c: r.o.c, a: side === 'end' ? 'end' : '', strike: r.o.strike }) : text(x + sign / 2, yy - 4.4 * z, r.t, n1(r.size), { w: r.o.w, c: r.o.c, a: 'middle', strike: r.o.strike });
+      if (r.q) { if (!r.q[0].first && !low) { low = 1; yy += 4; } let l = from(r); for (const q of r.q) { const w = size(q), v = q.wait ? waits(k, q.wait, z) : q; s += q.say ? text(l, yy + (r.h < 18 * z ? 10.4 : 13.6) * z, q.say, n1(12 * z), blue) : pill(l + w / 2, n1(yy), v.t, { ...v.o, ...(q.calm ? { ink: 'var(--mute)' } : {}), z }); l += w + 5; } yy += r.h; continue; }
+      if (r.kit) { yy += r.h; let l = from(r) + 10 * z; for (const q of r.kit) { s += token(k, q, l, yy - 12.5 * z, 10 * z); l += 24 * z; } continue; }
+      yy += r.h; const l = from(r), sign = r.mark || 0, t = side !== 'middle' ? text(side === 'end' ? x : l + sign, yy - 4.4 * z, r.t, n1(r.size), { ...r.o, a: side === 'end' ? 'end' : '' }) : text(x + sign / 2, yy - 4.4 * z, r.t, n1(r.size), { ...r.o, a: 'middle' });
       if (r.o.icon) s += glyph(r.o.icon, l + 6 * z, yy - 8.2 * z, 12.5 * z, 'var(--mute)');
-      s += r.o.coin ? `<g class="ff-model">${coin(k, r.o.coin, l + 6 * z, yy - 8.6 * z, 6.6 * z)}${t}</g>` : t;
+      s += t;
     }
     return s;
   } };
@@ -158,9 +186,9 @@ function outline(bands, r = 20) {
     return `${i ? 'L' : 'M'}${n1(s[0])},${n1(s[1])}A${n1(rx)},${n1(ry)} 0 0 ${turn > 0 ? 1 : 0} ${n1(e[0])},${n1(e[1])}`;
   }).join('') + 'Z';
 }
-function stage(k, bands, line = 'var(--agent)') {
+function stage(k, bands) {
   const d = outline(bands), t = 6;
-  return `<path d="${d}" fill="var(--shade)" fill-opacity=".05" transform="translate(7,${t + 9})"/><path d="${d}" fill="var(--shade)" fill-opacity=".07" transform="translate(3,${t + 4})"/><path d="${d}" fill="${line}" transform="translate(0,${t})"/><path d="${d}" fill="var(--stage)" stroke="${line}" stroke-width="1.6"/>`;
+  return `<path d="${d}" fill="var(--shade)" fill-opacity=".05" transform="translate(7,${t + 9})"/><path d="${d}" fill="var(--shade)" fill-opacity=".07" transform="translate(3,${t + 4})"/><path d="${d}" fill="var(--stage-side)" transform="translate(0,${t})"/><path d="${d}" fill="var(--stage)" stroke="var(--stage-line)" stroke-width="1.2"/>`;
 }
 
 // ---- small signs on a tile ----
@@ -184,23 +212,26 @@ const PILE = [44, 4]; // where the pile of an outcome stands, seen from its sign
 // What nobody hands the work to stands beside the way, without a tile: files, tools and knowledge that a step uses
 const THINGS = ['store', 'knowledge', 'system', 'model', 'external', 'item', 'resource', 'queue', 'pool'];
 
+// A veil over a piece that stays as it was while others change: it steps back, and still nothing shows through it
+const veil = k => `url(#${k.keep('veil', i => `<filter id="${i}" color-interpolation-filters="sRGB"><feFlood flood-color="var(--card)" flood-opacity=".52"/><feComposite in2="SourceAlpha" operator="in" result="v"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="v"/></feMerge></filter>`)})`;
+
 // Geometry and drawing of one actor, still at the origin. A port is where lines may touch it: they come in from outside along
 // (dx, dy), a thin one goes `tuck` further so that no gap shows, and the way itself goes on by `deep`, below the tile or the sign.
 // At a question one that arrives ends a little earlier (`short`), so that it does not stick out behind the one that goes on.
 function actor(n, ctx) {
   const p = n.kind === 'step' && n.a.by ? ctx.by[n.a.by] : n, who = ctx.crew && ctx.crew[n.id], m = face(p, who), st = ctx.status['n:' + n.id], gone = st === 'removed', z = ctx.z || 1;
-  const stand = (kind, a, x, y, s) => k => `<g class="ff-piece"${gone ? ' opacity=".38"' : ''} transform="translate(${x},${n1(y)})${s === 1 ? '' : ` scale(${n1(s * 100) / 100})`}">${piece(k, kind, m, a)}</g>`, sides = (x, y = 0) => [{ x, y, dx: 1, dy: 0 }, { x: -x, y, dx: -1, dy: 0 }];
-  const at = ctx.place && ctx.place[n.id], drill = !!ctx.known[n.id].drill, no = ctx.at && ctx.at[n.id], tint = gone ? 'var(--removed)' : ctx.opt.status ? (st ? `var(--${st})` : 'var(--ink)') : p.kind === 'step' ? 'var(--ink)' : hue(p, who);
+  const stand = (kind, a, x, y, s) => k => `<g class="ff-piece"${gone ? ' opacity=".38"' : ctx.opt.status && !st ? ` filter="${veil(k)}"` : ''} transform="translate(${x},${n1(y)})${s === 1 ? '' : ` scale(${n1(s * 100) / 100})`}">${piece(k, kind, m, a)}</g>`, sides = (x, y = 0) => [{ x, y, dx: 1, dy: 0 }, { x: -x, y, dx: -1, dy: 0 }];
+  const at = ctx.place && ctx.place[n.id], drill = !!ctx.known[n.id].drill, no = ctx.at && ctx.at[n.id], tint = gone ? 'var(--removed)' : ctx.opt.status ? (st ? `var(--${st})` : 'var(--same)') : p.kind === 'step' ? 'var(--ink)' : hue(p, who);
   if (ctx.heads && ctx.heads[n.id]) return head(n, ctx, { p, st, stand, tint });
   if (FREE.includes(n.kind)) {
-    // lean: to which side of a gate its question stands when the way comes from above; on which side of an end the pile of what ended here lies
-    const lean = (ctx.lean && ctx.lean[n.id]) || 0, aside = n.kind === 'gate' && lean, w = words(n, ctx, aside ? { room: 116 * z, side: lean > 0 ? 'start' : 'end' } : {}), above = n.kind === 'gate' && !aside, [dy, half, high, low] = pick(SIGN, n.kind === 'end' ? n.a.status || 'done' : n.kind) || SIGN.done, a = n.kind === 'trigger' ? { ...n.a, sign: setsOff(n) } : n.a;
-    const ty = above ? -high - 7 - w.h : aside ? -high + 20 - w.h : low + 8, tx = aside ? lean * 24 : 0, x0 = aside ? Math.min(tx, tx + lean * w.w) : -w.w / 2, hit = [[-half, -high, half, low], [x0 - 3, ty, x0 + w.w + 3, ty + w.h + 2]];
+    // seat: where the words of a gate stand, above it (0), below (2) or on one side; on which side of an end the pile of what ended here lies
+    const seat = (ctx.lean && ctx.lean[n.id]) || 0, gate = n.kind === 'gate', lean = gate && seat === 2 ? 0 : seat, aside = gate && lean, w = words(n, ctx, aside ? { room: 116 * z, side: lean > 0 ? 'start' : 'end' } : {}), above = gate && !seat, [dy, half, high, low] = pick(SIGN, n.kind === 'end' ? n.a.status || 'done' : n.kind) || SIGN.done, a = n.kind === 'trigger' ? { ...n.a, sign: setsOff(n) } : n.a;
+    const ty = above ? -high - 7 - w.h : aside ? -high + 6 - w.h : low + 8, tx = aside ? lean * 24 : 0, x0 = aside ? Math.min(tx, tx + lean * w.w) : -w.w / 2, hit = [[-half, -high, half, low], [x0 - 3, ty, x0 + w.w + 3, ty + w.h + 2]];
     // everything that ended here lies beside the sign, out of the way of the lines
     const sheets = n.kind === 'end' && ctx.sheets ? ctx.sheets(n) : 0, on = lean || 1, px = on * PILE[0], ends = [-half, half]; if (sheets) { ends[on > 0 ? 1 : 0] = px + on * 12; hit[0][0] = ends[0]; hit[0][2] = ends[1]; }
     const ports = [{ x: ends[1] - 1, y: 0, dx: 1, dy: 0, tuck: 14, deep: ends[1] - 1, cost: sheets && on > 0 ? 120 : 0 }, { x: ends[0] + 1, y: 0, dx: -1, dy: 0, tuck: 14, deep: -1 - ends[0], cost: sheets && on < 0 ? 120 : 0 },
       { x: 0, y: above ? ty - 2 : -high - 1, dx: 0, dy: -1, in: above ? 60 : 4, out: above ? 150 : 18, deep: above ? 2 - ty : high + 1 },
-      n.kind === 'gate' ? { x: 0, y: low, dx: 0, dy: 1, in: 12, tuck: 8, deep: low } : { x: 0, y: ty + w.h + 2, dx: 0, dy: 1, cost: 200 }].map(q => (n.kind === 'gate' ? { ...q, short: q.dx ? 6 : 4 } : q));
+      gate && seat !== 2 ? { x: 0, y: low, dx: 0, dy: 1, in: 12, tuck: 8, deep: low } : { x: 0, y: ty + w.h + 9, dx: 0, dy: 1, cost: 200 }].map(q => (gate ? { ...q, short: q.dx ? 6 : 4 } : q));
     const draw = stand(p.kind, a, 0, dy, 1);
     return { l: 2 - Math.min(ends[0], x0), r: 2 + Math.max(ends[1], x0 + w.w), t: Math.max(high, -ty), b: Math.max(low, ty + w.h), hit, ports, centre: [0, 0], half, piece: [-half, -high, half, low], text: hit[1], card: null, st, tint, mid: [0, 0], top: sheets ? [px, PILE[1] - sheets * FLAT] : null,
       tile: () => '', draw: k => (sheets ? `<g transform="translate(${px},${PILE[1]})">${pile(k, sheets, n.a.status)}</g>` : '') + draw(k) + w.draw(k, tx, ty) };
@@ -215,19 +246,21 @@ function actor(n, ctx) {
   const s = s0, w = words(n, ctx), foot = FEET - pd * s, rise = foot - ph * s, ty = FEET + 5, h = TOP + ty + w.h + 10, b = h - TOP, wide = pw * s;
   const tall = Math.min(rise, -TOP), base = b + LIP + (drill ? 6 : 0), body = stand(p.kind, { ...p.a, copies }, 0, foot, s);
   const flanks = [0, 24, -24, 48, 72].filter(y => y > -TOP + 14 && y < b - 12), feet = [0, 60, -60, 24, -24];
-  const ports = [...flanks.flatMap(y => [{ x: HALF, y, dx: 1, dy: 0, cost: Math.abs(y) * .6, deep: 24 }, { x: -HALF, y, dx: -1, dy: 0, cost: Math.abs(y) * .6, deep: 24 }]),
-    ...feet.map(x => ({ x, y: base, dx: 0, dy: 1, cost: Math.abs(x) * .4, in: 12, tuck: 14, deep: 30 })),
-    { x: 0, y: tall - 3, dx: 0, dy: -1, in: 4, out: 30, tuck: -TOP + 10 - tall, deep: -TOP + 24 - tall }, ...(wide < 47 ? [60, -60].map(x => ({ x, y: -TOP, dx: 0, dy: -1, cost: x > 0 ? 22 : 34, tuck: 8, deep: 20 })) : [])];
+  // the road goes in at one side and out at the other, past the feet of whoever stands there; other places cost it extra (road)
+  const ports = [...flanks.flatMap(y => [{ x: HALF, y, dx: 1, dy: 0, cost: Math.abs(y) * .6, road: y ? 260 : 0, deep: 24 }, { x: -HALF, y, dx: -1, dy: 0, cost: Math.abs(y) * .6, road: y ? 260 : 0, deep: 24 }]),
+    ...feet.map(x => ({ x, y: base, dx: 0, dy: 1, cost: Math.abs(x) * .4, in: 12, road: 150, tuck: 14, deep: 30 })),
+    { x: 0, y: tall - 3, dx: 0, dy: -1, in: 4, out: 30, road: 130, tuck: -TOP + 10 - tall, deep: -TOP + 24 - tall }, ...(wide < 47 ? [60, -60].map(x => ({ x, y: -TOP, dx: 0, dy: -1, cost: x > 0 ? 22 : 34, tuck: 8, deep: 20 })) : [])];
   const mark = no ? beadW(no, z) : 0;
   return { l: HALF + (no ? Math.max(0, mark - 12) : 0), r: HALF, t: Math.max(-tall, no ? TOP + 8 * z : 0), b: base, desk: desk(wide), mid: [0, n1((rise + FEET) / 2)], hit: [[-HALF, -TOP, HALF, base], ...(tall < -TOP ? [[-wide, tall, wide, -TOP]] : [])], ports, centre: [0, 8], half: HALF, piece: [-wide, rise, wide, FEET], text: [-HALF + 6, ty, HALF - 6, b], card: [-HALF, -TOP, HALF, b + LIP], st, tint,
-    tile(k, beat) {
-      const green = st && !gone ? `var(--${st})` : '';
+    tile(k, beat, strip = '') {
+      const green = st === 'added' ? 'var(--added)' : '';
       if (gone) return plank(-HALF + .5, -TOP + .5, 2 * HALF - 1, h - 1, 15.5, 'fill="var(--card)" fill-opacity=".45" stroke="var(--removed)" stroke-width="1.2" stroke-dasharray="6 5"');
       // a map inside shows as a second tile underneath
       const under = drill ? slab(k, -HALF + 7, -TOP + 14, 2 * HALF - 14, h - 8, { lip: 6, shade: .16 }) : '';
-      return under + slab(k, -HALF, -TOP, 2 * HALF, h, { side: green, line: green, wide: green ? 1.8 : 0 }) + (beat ? glow(beat, plank(-HALF - 2, -TOP - 2, 2 * HALF + 4, h + LIP + 3, 18, `fill="${tint}" fill-opacity=".07" stroke="${tint}" stroke-width="2"`)) : '');
+      return under + slab(k, -HALF, -TOP, 2 * HALF, h, { side: green, line: green, wide: green ? 1.8 : 0 }) + strip + (beat ? glow(beat, plank(-HALF - 2, -TOP - 2, 2 * HALF + 4, h + LIP + 3, 18, `fill="${tint}" fill-opacity=".07" stroke="${tint}" stroke-width="2"`)) : '');
     },
-    draw: k => body(k) + w.draw(k, 0, ty) + (at ? placeTag(HALF - 16 - (drill ? 25 : 0), -TOP + 15, at.kind, z) : '') + (no ? bead(-HALF + 9, -TOP + 8, no, tint, z) : '') };
+    // the number stands where the work comes in, so in a row that runs back it is on the right
+    draw: (k, side = 1) => body(k) + w.draw(k, 0, ty) + (no ? bead(side * (9 - HALF), -TOP + 8, no, tint, z) : '') };
 }
 // Only the figure of a node, without tile and words, for a page that shows who is who: its extent around the foot, and the drawing.
 // who: its entry in crew()
@@ -235,17 +268,17 @@ function figure(n, who) {
   const m = face(n, who), sign = FREE.includes(n.kind), a = n.kind === 'trigger' ? { ...n.a, sign: n.a.sign || setsOff(n) } : n.a, copies = AI.includes(n.kind) ? together(n.a) : 1, [dy, half, high, low] = sign ? pick(SIGN, n.kind === 'end' ? n.a.status || 'done' : n.kind) || SIGN.done : [0, ...reach(n, copies)];
   return { box: [-half, -high, half, low], draw: k => `<g transform="translate(0,${dy})">${piece(k, n.kind, m, { ...a, copies })}</g>` };
 }
-// A conductor stands at the head of its stage, with its words beside it
-const HEAD = { x: 46, y: 12, words: 42 }; // where it stands, seen from the left end and the lower edge of the head
+// A conductor stands at the head of its stage, larger than those it conducts and above its edge, with its words beside it
+const HEAD = { x: 54, y: 14, words: 52, up: 30 }; // where it stands, seen from the left end and the lower edge of the head; how far it reaches over the edge
 function head(n, ctx, { p, st, stand, tint }) {
-  const w = words(n, ctx, { room: 300, big: 16, side: 'start', lead: 1 }), [pw, ph, pd, s0] = reach(p, 1), s = s0 * .86, h = Math.max(ph * s + 20, w.h + 24), wide = HEAD.x + HEAD.words + w.w + 16, top = HEAD.y - h, x1 = wide - HEAD.x, body = stand(p.kind, p.a, 0, 0, s);
-  return { l: HEAD.x, r: x1, t: -top, b: HEAD.y, head: { w: wide, h }, mid: [0, n1(-ph * s / 2)], hit: [[-HEAD.x, top, x1, HEAD.y]], centre: [0, 0], half: HEAD.x, piece: [-pw * s, -ph * s, pw * s, pd * s], text: [HEAD.words - 2, top + 8, x1, HEAD.y], card: null, st, tint,
-    ports: [{ x: 0, y: top - 1, dx: 0, dy: -1, tuck: 4 }, { x: 60, y: top - 1, dx: 0, dy: -1, tuck: 4 }, { x: 120, y: top - 1, dx: 0, dy: -1, tuck: 4 }, { x: -HEAD.x, y: -24, dx: -1, dy: 0, tuck: 8 }, { x: x1, y: -24, dx: 1, dy: 0, tuck: 8, cost: 20 }],
-    tile: () => '', draw: k => body(k) + w.draw(k, HEAD.words, HEAD.y - h + (h - w.h) / 2 - 2) };
+  const w = words(n, ctx, { room: 300, big: 16, side: 'start', lead: 1 }), [pw, ph, pd, s0] = reach(p, 1), s = s0 * 1.08, h = Math.max(ph * s + HEAD.y - HEAD.up, w.h + 26), wide = HEAD.x + HEAD.words + w.w + 16, top = HEAD.y - h, x1 = wide - HEAD.x, body = stand(p.kind, p.a, 0, 0, s);
+  return { l: HEAD.x, r: x1, t: -top, b: HEAD.y, head: { w: wide, h, x: HEAD.x, y: HEAD.y, up: Math.max(0, ph * s + HEAD.y - h) }, mid: [0, n1(-ph * s / 2)], hit: [[-HEAD.x, top, x1, HEAD.y], [-pw * s, -ph * s, pw * s, top]], centre: [0, 0], half: HEAD.x, piece: [-pw * s, -ph * s, pw * s, pd * s], text: [HEAD.words - 2, top + 8, x1, HEAD.y], card: null, st, tint,
+    ports: [{ x: 0, y: -ph * s - 1, dx: 0, dy: -1, tuck: 4 }, { x: 60, y: top - 1, dx: 0, dy: -1, tuck: 4 }, { x: 120, y: top - 1, dx: 0, dy: -1, tuck: 4 }, { x: -HEAD.x, y: -24, dx: -1, dy: 0, tuck: 8 }, { x: x1, y: -24, dx: 1, dy: 0, tuck: 8, cost: 20 }],
+    tile: () => '', draw: k => body(k) + w.draw(k, HEAD.words, HEAD.y - h + (h - w.h) / 2 + 1) };
 }
 // lights up while a parcel is worked on
 const glow = (beat, shape) => `<g class="anim" opacity="0"><animate attributeName="opacity" repeatCount="indefinite" ${beat}/>${shape}</g>`;
 const badge = (x, y, st, r = 11) => `<g transform="translate(${n1(x)},${n1(y)}) scale(${+(r / 11).toFixed(3)})"><circle r="11" fill="var(--${st})" stroke="var(--card)" stroke-width="2"/><path d="${STATUS[st][1]}" fill="none" stroke="var(--card)" stroke-width="2.6" stroke-linecap="round"/></g>`;
 // opens the map inside
 const plus = (x, y) => `<g class="ff-plus" transform="translate(${n1(x)},${n1(y)})"><circle r="11" fill="var(--drill)" stroke="var(--card)" stroke-width="2"/>${glyph('search', .3, .3, 11.5, 'var(--card)', 2.6)}</g>`;
-module.exports = { actor, figure, words, takes, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS };
+module.exports = { actor, figure, words, gear, token, takes, days, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS, MARKED, often, span };

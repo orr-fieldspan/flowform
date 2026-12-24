@@ -1,36 +1,36 @@
 // Hats. An agent is a job, not a product: one Claude Code can plan, write and check, and one model can serve six agents. So all
 // agents are the same robot, and the hat says what each of them does. What runs it is a small coin on its shoulder.
-const { mix, ramp, turn, apart, n1, diamond } = require('./solid.js'), { IC, glyph } = require('./icons.js');
+const { mix, ramp, apart, n1, diamond } = require('./solid.js'), { IC, glyph } = require('./icons.js');
 
 // job: [colour, words that call for it, as the beginnings of words]. A job is named after its icon, which stands on the front
 // of a cap. The first five wear what everybody knows them by.
 const JOBS = {
   captain: ['#22327d', 'conduct|orchestrat|coordinat|dispatch|manag|direct|supervis|lead(?:er)?$'],
   helmet: ['#ffb81c', 'build|cod(?:e|es|er|ing)\\b|develop|engineer|program|deploy|implement|fix|repair|debug|refactor|construct|assembl'],
-  headset: ['#d2452a', 'support|help|reception|answer|call|phone|concierge|hotline|greet|front desk|faq'],
+  headset: ['#0891b2', 'support|help|reception|answer|call|phone|concierge|hotline|greet|front desk|faq'],
   scholar: ['#ffb81c', 'train|teach|tutor|coach|educat|onboard'],
-  beret: ['#c2264b', 'design|illustrat|paint|draw|artist|creative|brand|image|photo|picture|video'],
-  check: ['#1f9d55', 'check|review|verif|validat|audit|judg|test(?:s|er|ing)?\\b|qa\\b|quality|proof|approv|complian|inspect|scor|grad(?:e|es|er|ing)\\b|critic|control|confirm|compar|evaluat|assess'],
-  pen: ['#e0457b', 'writ|draft|copy|edit|author|compos|summar|blog|script|report|caption|note|minute|document'],
-  search: ['#e07a00', 'search|research|find|look|scout|discover|investigat|enrich|explor|brows|crawl|scrap|sourc|hunt'],
-  calendar: ['#0e8f86', 'plan|schedul|calendar|book(?:s|er|ing)?\\b|appointment|roster|rota\\b|agenda|diary|meeting'],
-  globe: ['#9333d6', 'translat|locali[sz]|interpret|language|dub'],
-  mail: ['#1d8fd1', 'mail|e-?mail|inbox|letter|newsletter|send|post(?:s|er|ing)?\\b'],
-  calc: ['#a3562a', 'bookkeep|account|invoic|bill|tax|reconcil|calculat|payroll|number|pric|quot|estimat|count(?:s|er|ing)?\\b|budget|financ|expens|ledger|cost'],
+  beret: ['#b8233a', 'design|illustrat|paint|draw|artist|creative|brand|image|photo|picture|video'],
+  check: ['#0b7f86', 'check|review|verif|validat|audit|judg|test(?:s|er|ing)?\\b|qa\\b|quality|proof|approv|complian|inspect|scor|grad(?:e|es|er|ing)\\b|critic|control|confirm|compar|evaluat|assess'],
+  pen: ['#db3a8c', 'writ|draft|copy|edit|author|compos|summar|blog|script|report|caption|note|minute|document'],
+  search: ['#cc7a00', 'search|research|find|look|scout|discover|investigat|enrich|explor|brows|crawl|scrap|sourc|hunt'],
+  calendar: ['#6b8e10', 'plan|schedul|calendar|book(?:s|er|ing)?\\b|appointment|roster|rota\\b|agenda|diary|meeting'],
+  globe: ['#8b3fd9', 'translat|locali[sz]|interpret|language|dub'],
+  mail: ['#1a7fd6', 'mail|e-?mail|inbox|letter|newsletter|send|post(?:s|er|ing)?\\b'],
+  calc: ['#8a4b1f', 'bookkeep|account|invoic|bill|tax|reconcil|calculat|payroll|number|pric|quot|estimat|count(?:s|er|ing)?\\b|budget|financ|expens|ledger|cost'],
   shield: ['#3b4256', 'guard|secur|fraud|moderat|polic|safe|protect|permission|risk|privacy|legal'],
-  funnel: ['#0891b2', 'sort|triag|rout|classif|categor|priorit|match|assign|filter|pick|select|rank|dedup|label|tag'],
+  funnel: ['#8a2f6b', 'sort|triag|rout|classif|categor|priorit|match|assign|filter|pick|select|rank|dedup|label|tag'],
   book: ['#6b8e10', 'read|extract|pars|scan|ocr\\b|transcri|captur|intake|digest|understand|librar|knowledge'],
   chart: ['#8a2f6b', 'analy|forecast|metric|chart|insight|trend|measur|predict|statist|optimi[sz]'],
   eye: ['#3b4256', 'monitor|watch|track|observ|detect|spot|inspect'],
-  bell: ['#d99100', 'remind|alert|notif|follow|chas|nudg|escalat'],
-  chat: ['#1f9d55', 'chat|repl(?:y|ies)|messag|convers|whatsapp|sms\\b|talk|interview'],
-  mic: ['#e0457b', 'voice|audio|sound|music|speech|speak|narrat|sing|podcast|mix'],
+  bell: ['#cc7a00', 'remind|alert|notif|follow|chas|nudg|escalat'],
+  chat: ['#0891b2', 'chat|repl(?:y|ies)|messag|convers|whatsapp|sms\\b|talk|interview'],
+  mic: ['#db3a8c', 'voice|audio|sound|music|speech|speak|narrat|sing|podcast|mix'],
   table: ['#0891b2', 'data|table|spreadsheet|import|export|sync|enter|entr|fill|updat|record|crm\\b|log(?:s|ger|ging)?\\b|clean'],
-  coin: ['#0e8f86', 'pay|refund|collect|charg|money|purchas'],
-  cart: ['#9333d6', 'order|buy|procur|stock|inventor|shop|sell|sale|lead|outreach|prospect|market'],
-  truck: ['#a3562a', 'deliver|ship|courier|pack|logistic'],
+  coin: ['#0b7f86', 'pay|refund|collect|charg|money|purchas'],
+  cart: ['#8b3fd9', 'order|buy|procur|stock|inventor|shop|sell|sale|lead|outreach|prospect|market'],
+  truck: ['#8a4b1f', 'deliver|ship|courier|pack|logistic'],
   tool: ['#3b4256', 'maintain|operat|tidy|fit(?:s|ter|ting)?\\b|adjust|tun(?:e|es|er|ing)\\b|install|configur|migrat|ops\\b|infra|set ?up'],
-  user: ['#d2452a', 'hr\\b|recruit|hir(?:e|es|ing)\\b|candidate|people|screen'],
+  user: ['#8a2f6b', 'hr\\b|recruit|hir(?:e|es|ing)\\b|candidate|people|screen'],
 };
 const CALLS = Object.entries(JOBS).map(([job, [, words]]) => [job, new RegExp(`\\b(?:${words})`, 'gi')]);
 // The job that some words speak of. In a name the last word tells ("order checker"), in a task the first one ("check the order").
@@ -68,11 +68,16 @@ const WORN = {
     return `<path d="M-23,-57C-14,-52 14,-52 23,-57C22,-49.6 12,-47.4 0,-47.4S-22,-49.6 -23,-57Z" fill="#070a1c" fill-opacity=".26"/><path d="M-29,-64C-32,-79 -13,-88 4,-86.5C24,-85 37,-73.5 29.5,-63.5C22,-55.5 -12,-52.8 -22,-55.8C-26,-57.2 -28.3,-60 -29,-64Z" fill="${shine(k, r)}"/><path d="M-22,-55.8C-12,-52.8 22,-55.5 29.5,-63.5" fill="none" stroke="${r[0]}" stroke-opacity=".6" stroke-width="2.2" stroke-linecap="round"/><path d="M5,-86q.6,-4.5 4,-5.6" stroke="${r[1]}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   },
 };
-// Two agents with the same job wear the same hat in another colour: the nth of them gets the nth turn of the colour wheel that
-// does not end near the blue of the robot itself.
-const TURNS = [0, 150, 250, 75, 200, 320, 110, 285], BODY = '#4754f4';
-const dyed = (job, n = 0) => { const c = (JOBS[job] || ['#3b4256'])[0], all = TURNS.map(t => turn(c, t)).filter(q => apart(q, BODY) > .15); return n ? all[n % all.length] : c; };
-const wear = (k, { job, n = 0 }) => (WORN[job] || WORN.cap)(k, ramp(dyed(job, n)), job);
+// Everybody on a map has a colour of their own, because it tells which step is whose, on the work and in the time row. The first who
+// does a job has the colour of that job. Whoever would look like somebody before them gets the first of these that nobody comes near.
+// Coral is left to people, and green to what is done or new.
+const SPARE = ['#8b3fd9', '#1a7fd6', '#0b7f86', '#db3a8c', '#8a4b1f', '#6b8e10', '#b8233a', '#8a2f6b', '#0891b2', '#3b4256', '#cc7a00'], PEOPLE = '#f3623f', NEAR = .115;
+function suit(job, taken) {
+  const own = (JOBS[job] || ['#3b4256'])[0], far = c => Math.min(1, ...taken.map(t => apart(c, t))), clear = c => Math.min(far(c), apart(c, PEOPLE)); if (far(own) > NEAR) return own;
+  const free = SPARE.find(c => clear(c) > NEAR); if (free) return free;
+  const best = SPARE.reduce((a, b) => (clear(b) > clear(a) ? b : a)); return clear(best) > NEAR / 2 ? best : mix(SPARE[taken.length % SPARE.length], '#0a0f2c', .28);
+}
+const wear = (k, { job, c }) => (WORN[job] || WORN.cap)(k, ramp(c || suit(job, [])), job);
 // what `icon:` may say on an agent: a job, or any icon, which then stands on a cap
 const isHat = v => Object.hasOwn(JOBS, v || '') || (Object.hasOwn(IC, v || '') && !['spark', 'star4'].includes(v)); // those two only say "AI"
-module.exports = { JOBS, WORN, jobOf, isHat, wear, dyed };
+module.exports = { JOBS, WORN, jobOf, isHat, wear, suit };

@@ -19,7 +19,7 @@
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow)
                 [--repo https://github.com/you/repo/blob/main]  diff, book and play with out.html: where the folder you are in stands on the web, so that skill files become links */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, baseline, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers, shift } = require('./page.js'), { linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), N = require('./nest.js');
+const { load, baseline, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), N = require('./nest.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
 const valued = ['notes', 'with', 'theme', 'for', 'repo', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));

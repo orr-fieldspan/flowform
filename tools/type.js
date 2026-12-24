@@ -40,6 +40,7 @@ function wrap(t, size, max, weight = 700, lines = 99) {
 }
 const esc = s => String(s).replace(/[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n1 = v => +(+v).toFixed(1);
-// o: w weight, c colour, a anchor, strike crossed out. That a number is a guess is said in a lower voice than the number.
-const text = (x, y, t, size, o = {}) => `<text x="${n1(x)}" y="${n1(y)}" font-size="${size}"${o.w && o.w !== 500 ? ` font-weight="${o.w}"` : ''} fill="${o.c || 'var(--ink)'}"${o.a ? ` text-anchor="${o.a}"` : ''}${o.strike ? ' text-decoration="line-through"' : ''}>${esc(t).replace(/ est\./g, `<tspan font-size="${n1(size * .86)}" font-weight="500"${/^(var\(--(card|removed)\)|#fff)/.test(o.c || '') ? '' : ' fill="var(--mute)"'}> est.</tspan>`)}</text>`;
+// o: w weight, c colour, a anchor, strike crossed out, tail [words, colour] that follow in the same line. That a number is a guess is
+// said in a lower voice than the number.
+const text = (x, y, t, size, o = {}) => `<text x="${n1(x)}" y="${n1(y)}" font-size="${size}"${o.w && o.w !== 500 ? ` font-weight="${o.w}"` : ''} fill="${o.c || 'var(--ink)'}"${o.a ? ` text-anchor="${o.a}"` : ''}${o.strike ? ' text-decoration="line-through"' : ''}>${esc(t).replace(/ est\./g, `<tspan font-size="${n1(size * .86)}" font-weight="500"${/^(var\(--(card|removed)\)|#fff)/.test(o.c || '') ? '' : ' fill="var(--mute)"'}> est.</tspan>`)}${o.tail ? `<tspan fill="${o.tail[1]}" font-weight="700">${esc(o.tail[0])}</tspan>` : ''}</text>`;
 module.exports = { width, wrap, esc, text };

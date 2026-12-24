@@ -5,7 +5,7 @@
 // on the way without a step is one too, as long as they do one thing there; if they do several, each of their arrows is a stop.
 // An arrow of the way says what the work is by then. Behind a gate it says the answer, and the work is what it was before.
 // A conductor does not touch the work. It has others do things, so the work goes from one of them to the next, and past the conductor.
-const { linkKey, byId } = require('./parse.js'), { wiring, starts, timed, isFlow, isData, WITHIN, QUIET } = require('./walk.js');
+const { linkKey, byId } = require('./parse.js'), { wiring, starts, timed, share, isFlow, isData, WITHIN, QUIET } = require('./walk.js');
 
 const PASSED = ['hand', 'wait', 'escalate', 'money'], IN_CHARGE = ['runs', 'assigns', 'calls', 'asks'], THINGS = ['store', 'knowledge', 'trigger', 'end'];
 // everybody who runs others, and who is said to
@@ -32,6 +32,7 @@ function staff(g, id) {
 //   stops: [{ no, id or key }]                                 in the order of a run
 //   stages: [{ id, on: [nodes] }]                              every conductor with two or more to conduct, and whom it conducts
 //   told: [arrows]                                             a conductor tells somebody to start who already has the work
+//   backs: [segments]                                          the ways on which work is sent back, as it is by then
 // }
 function path(g, R) {
   const by = byId(g.nodes), w = wiring(g), teams = conductors(g).map(id => ({ id, on: staff(g, id) })).filter(t => t.on.length > 1), stages = teams.filter(t => !teams.some(o => o !== t && o.on.includes(t.id) && !t.on.includes(o.id))), hubs = new Set(stages.map(t => t.id));
@@ -83,7 +84,11 @@ function path(g, R) {
   }
   const whole = ways.reduce((t, p) => t + p.mass, 0) || 1;
   for (const s of segments) { s.done ??= []; s.name ??= by[s.from].kind === 'gate' ? '' : s.l.label || ''; s.flow = (flow[s.key] || 0) / whole; }
-  return { segments, at, on, stops, stages, told };
+  const backs = g.links.filter(l => l.type === 'rework' && l.from !== l.to).map(l => {
+    const into = segments.filter(s => s.to === l.from).sort((a, b) => b.flow - a.flow), key = linkKey(l);
+    return { key, keys: [key], l, from: l.from, to: l.to, name: '', done: stops.filter(o => o.id === l.from || (into[0] && into[0].done.includes(o))), flow: Math.min(1, into.reduce((t, s) => t + s.flow, 0) || 1) * (share(l.a.p ?? l.a.rework) ?? .2), back: true };
+  });
+  return { segments, at, on, stops, stages, told, backs };
 }
 
 // The numbers. They climb in the order of a run. Where it splits, at a gate or because a step hands work to several at once, the
