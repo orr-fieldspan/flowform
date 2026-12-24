@@ -13,7 +13,7 @@ trigger   ask      "Customer wants more"     at: 0,0  role: "“while you're her
 step      agree    "Say yes on site"         at: 1,0  by: site   ct: 5m       role: "no price, maybe a WhatsApp"        # "Takes me five minutes to look at it and agree"
 step      do       "Do the extra"            at: 2,0  by: site   ct: 1h 30m   role: "or one of the crew"              # "About an hour and a half on average"
 gate      noted    "Put on a slip?"          at: 3,0
-end       unbilled "Never billed"            at: 4,0  status: dropped
+end       unbilled "Never billed"            at: 4,0  status: dropped  role: no slip, so nobody knows of it
 step      bring    "Take slips to office"    at: 0,2  by: site   wait: until fri  role: "Fridays; big ones told that day"  # "I bring the slips to the office on Fridays"
 step      price    "Price the extra"         at: 1,2  by: owner  ct: 10m                                              # "Ten minutes each"
 step      invoice  "Add to final bill"       at: 2,2  by: owner  wait: ~25d                                           # "About twenty-five days, from me pricing it to it landing with them"

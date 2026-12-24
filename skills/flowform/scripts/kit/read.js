@@ -1,6 +1,7 @@
 // A map with its line numbers and the words behind each line. In a .flow file the comment at the end of a line
-// is where the author keeps the evidence, and any question to the client:
+// is where the author keeps the evidence, a question to the client, and what the client should read below the picture:
 //   step visit "Visit the garden" by: owner ct: 90m   # "an hour and a half on site"  ask: is that with the drive?
+//   step price "Price the job"    by: owner           # note: a job for a neighbour of an old customer goes first
 const fs = require('fs'), path = require('path');
 const { tool } = require('./where.js');
 const { load } = tool('files.js'), { KINDS, VERBS, uncomment, facts } = tool('parse.js');
@@ -9,20 +10,20 @@ const verbs = Object.keys(VERBS).join('|');
 const quotes = s => [...String(s || '').matchAll(/["“]([^"”]+)["”]/g)].map(m => m[1].trim().replace(/[.,;]$/, ''));
 
 function lines(text) {
-  const at = {}, all = [], asks = [];
+  const at = {}, all = [], asks = [], notes = [];
   text.split('\n').forEach((raw, i) => {
-    const code = uncomment(raw), rest = (code ? raw.trim().slice(code.length) : raw).replace(/^\s*#\s?/, '').trim(), q = rest.match(/(^|\s)ask:\s*(.+)$/i);
-    if (!code) { if (q) asks.push({ text: q[2].trim() }); return; }
-    const row = { no: i + 1, raw, code, said: q ? rest.slice(0, q.index).trim() : rest };
+    const code = uncomment(raw), rest = (code ? raw.trim().slice(code.length) : raw).replace(/^\s*#\s?/, '').trim(), [said, ...more] = rest.split(/(?:^|\s+)(ask|note):\s*/i);
+    const keep = key => { for (let k = 0; k < more.length; k += 2) if (more[k + 1].trim()) (/^ask$/i.test(more[k]) ? asks : notes).push({ text: more[k + 1].trim(), key, no: i + 1 }); };
+    if (!code) return keep();
+    const row = { no: i + 1, raw, code, said: said.trim() };
     let m;
     if ((m = code.match(/^(\w+)\s+(\w+)\s+"/)) && (KINDS.includes(m[1]) || m[1] === 'zone')) row.key = m[2];
     else if ((m = code.match(new RegExp(`^(\\w+)\\s+(${verbs})\\s+(\\w+)`)))) row.key = `${m[1]}|${VERBS[m[2]]}|${m[3]}`;
     else if ((m = code.match(/^(\w+):/))) row.key = m[1] + ':';
     if (row.key) at[row.key] ??= row;
-    if (q) asks.push({ text: q[2].trim(), key: row.key });
-    all.push(row);
+    keep(row.key); all.push(row);
   });
-  return { at, all, asks };
+  return { at, all, asks, notes };
 }
 
 // Lines that cannot be read stop it, all of them at once; with `tolerant` they are only listed in `errors`.

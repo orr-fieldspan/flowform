@@ -23,7 +23,7 @@ step      credit  "Decide on money off"       at: 1,3  by: owner  ct: ~20m      
 step      sorted  "Send 'it's sorted'"        at: 2,2  by: mailer                       role: "when the done photo arrives"
 gate      told    "Anyone tell the client?"   at: 3,2
 end       closed  "Client told it's sorted"   at: 4,2  status: done
-end       unsaid  "Client never hears back"   at: 4,3  status: dropped
+end       unsaid  "Client never hears back"   at: 4,3  status: dropped  role: no photo came back, so no message went out
 
 # what they use, under the step that uses it
 store     rota    "Rota spreadsheet"          at: 1,1  icon: table

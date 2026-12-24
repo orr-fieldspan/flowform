@@ -25,7 +25,7 @@ end       unread    "Sent without a check"     at: 6,1  status: done  wait: 10m?
 gate      seen      "Does anyone pick it up?"  at: 3,2  role: "folder for-a-person; nobody has it at weekends"   # "Nobody has that folder at the weekend"
 step      answer    "Answer it by hand"        at: 4,2  by: desk  wait: ~5h  ct: ~6m   # "about five hours before one of us gets to them" / "takes me about six minutes: read, check the order, write"
 end       byhand    "Answered by the desk"     at: 5,2  status: done
-end       never     "Never answered"           at: 3,3  status: dropped
+end       never     "Never answered"           at: 3,3  status: dropped  role: each thought the other had the folder
 
 # what they use
 system    parcel    "Parcel lookup"            at: 3,1  icon: truck  role: only with an order number   # "No model in here."

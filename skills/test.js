@@ -37,6 +37,19 @@ for (const d of docs) {
     try { parse([...new Set(used)].filter(x => !known.has(x)).map(x => `role ${x} "${x}"\n`).join('') + body); } catch (e) { bad.push(`${d}: ${e.message.replace('flowform: ', '')} in the snippet that starts "${body.trim().split('\n')[0]}"`); }
   }
 }
+// what the kit makes of a map: the reasons and notes it asks for, the count of what gets lost, and what stands below the picture
+const { read } = require(path.join(kit, 'read.js')), { dress } = require(path.join(kit, 'page.js')), { table } = require(path.join(kit, 'numbers.js')), { confirm } = require(path.join(kit, 'confirm.js'));
+const small = path.join(tmp, 'small.flow'), is = (what, ok) => { if (!ok) bad.push(`the kit: ${what}`); };
+fs.writeFileSync(small, ['title: Fill a free hour', 'state: as-is', 'volume: Driving school. 12 cancellations a week', 'unit: cancellation', 'source: call with the office', 'role office "Office"', 'trigger off "Lesson is off"',
+  'step offer "Offer the hour" by: office ct: 5m   # "five minutes"  note: a test coming up goes first  ask: how many do you try?', 'gate taken "Taken?"', 'end full "Hour filled" status: done', 'end empty "Hour stays empty" status: dropped',
+  '# note: the owner thought eight <of twelve> are filled', 'off starts offer', 'offer -> taken "answers"', 'taken -> full "yes" p: 4/12  # "four on my list"', 'taken -> empty "no" p: 8/12  # the rest'].join('\n'));
+const m = read(small), page = dress('<style></style><main></main>', m), seen = lint(small).out.map(x => x.text).join('\n');
+is('a note is read, and what was said stays apart from it', m.notes.length === 2 && m.notes[0].key === 'offer' && m.at.offer.said === '"five minutes"' && m.asks.length === 1);
+is('the page shows notes with their step, and writes no tags of its own', /<b>Offer the hour\.<\/b> A test coming up goes first\./.test(page) && page.includes('eight &lt;of twelve&gt; are filled') && page.includes('How many do you try?'));
+is('numbers counts what gets lost by the month', /Hour stays empty, dropped\s+67%, 35 a month/.test(table(m)));
+is('look asks why work gets lost', /"Hour stays empty" does not say why/.test(seen));
+is('the message asks what the author asks', /1\. How many do you try\?/.test(confirm(m)));
+
 fs.rmSync(tmp, { recursive: true, force: true });
 if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
 console.log(`${maps} example maps have nothing to fix, ${snippets} snippets in the instructions can be read`);

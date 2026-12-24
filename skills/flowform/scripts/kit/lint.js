@@ -3,7 +3,7 @@
 // Returns [{ level: 'fix' | 'look' | 'note', line, text, fix }]: fix = the picture says something false; look = judge it; note = good to know.
 const fs = require('fs'), path = require('path');
 const { tool } = require('./where.js'), { read, isLink } = require('./read.js'), { story } = require('./story.js');
-const { guess, share, volume, many } = tool('time.js');
+const { guess, share, volume, many, mins, fmt } = tool('time.js');
 
 const PEOPLE = ['person', 'role', 'external'];
 // words that admit a guess, in a comment behind a number that is not marked as one
@@ -64,6 +64,18 @@ function lint(file) {
   const loose = drawn.filter(n => !n.a.at && touched.has(n.id));
   if (loose.length && loose.length < drawn.length) say('look', loose[0].id, `some things have at: and ${loose.map(n => `"${n.name}"`).join(', ')} ${loose.length > 1 ? 'do' : 'does'} not. Place all of them, or none`);
 
+  // ---- what the client will ask about first ----
+  for (const n of drawn) if (n.kind === 'end' && n.a.status === 'dropped' && !n.a.role) say('look', n.id, `"${n.name}" does not say why work gets lost there. Put the reason in role:, in their words, such as role: nothing shows which ones are still open`);
+  for (const n of steps) { const p = byId[n.a.by], t = p && p.kind === 'system' && !guess(n.a.ct) && mins(n.a.ct); if (t >= 10) say('look', n.id, `"${p.name}" works on "${n.name}" by itself, so for the business that is waiting and nobody's work: wait: ${n.a.ct}. ct: is right only if somebody has to stand there`); }
+  // a fixed day after another fixed day is a known number of days away, not half a week on average
+  const day = n => n && /^until\b/i.test(n.a.wait || ''), twice = new Set();
+  for (const p of R.paths) { const l = [...new Set(p.items.map(x => byId[x.to]).filter(day))]; l.slice(1).forEach((n, i) => twice.add(`${l[i].id} ${n.id}`)); }
+  for (const x of twice) { const [a, b] = x.split(' ').map(i => byId[i]); say('look', b.id, `"${a.name}" and "${b.name}" both wait for a fixed day, and those days are counted twice. If the later one decides when it goes on, take the wait off "${a.name}"; if not, write the days between the two on "${b.name}", such as wait: 2d`); }
+
+  // a check after weeks, or a customer who thinks it over, is not what they mean by "how long does it take"; a map that is about getting paid means it
+  const top = R.main && R.main.total ? R.main.items.filter(x => x.wait) : [], last = top[top.length - 1], lies = last && byId[last.to], own = lies && lies.kind === 'step' && byId[lies.a.by] && byId[lies.a.by].kind !== 'external';
+  if (lies && !own && last.wait >= 10080 && last.wait >= .25 * R.main.total && !g.nodes.some(n => n.a.mark) && !/\b(paid|pay|payment|invoice|bill)/i.test(g.title || '')) say('look', last.to, `the wait at "${lies.name}" makes up ${fmt(last.wait)} of the ${fmt(R.main.total)} at the top of the picture. If the part that people wait for is over before that, name the moment on its step, such as mark: "Offer is out" or mark: "Handed over". The picture then shows both times`);
+
   // ---- numbers: said, worked out, or guessed ----
   if (proposed && !g.baseline) say('fix', 'state:', 'a proposal needs baseline: ./today.flow, or nothing can be compared with today');
   else if (proposed && !base) say('fix', 'baseline:', `baseline: ${g.baseline} is not there`);
@@ -83,6 +95,7 @@ function lint(file) {
       else if (said === words && ADMITS.test(words)) say('fix', key, `${k}: ${v} stands as fact, but the comment calls it a guess. Mark it: ${v}?`);
     }
   }
+  for (const n of m.notes) if (n.text.length > 220) out.push({ level: 'look', line: n.no, text: `this note has ${n.text.length} letters, and the client reads it below the picture. One or two short sentences will do; the rest can wait for the next talk` });
   if (bare.length) out.push({ level: 'fix', line: bare[0][0], text: `${bare.length} number${bare.length > 1 ? 's stand' : ' stands'} as fact with no words behind ${bare.length > 1 ? 'them' : 'it'}. End the line with what was said (ct: 90m  # "an hour and a half") or how you worked it out (p: 45%  # the other 18 of 40), or mark the number as a guess (ct: 90m?):${bare.map(b => `\n         line ${b[0]}  ${b[1]}`).join('')}` });
 
   // ---- a proposal must stay honest about people and what it leaves out ----

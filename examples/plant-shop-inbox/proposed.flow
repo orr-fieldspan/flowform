@@ -26,7 +26,7 @@ step      ping      "Tell whoever has the folder"  at: 2,2  by: runner  role: "s
 gate      seen      "Does anyone pick it up?"  at: 3,2  role: "one name for every day, weekends too"
 step      answer    "Answer it by hand"        at: 4,2  by: desk  wait: ~5h  ct: ~6m
 end       byhand    "Answered by the desk"     at: 5,2  status: done
-end       never     "Never answered"           at: 3,3  status: dropped
+end       never     "Never answered"           at: 3,3  status: dropped  role: told, but nobody opened the folder
 
 # what they use
 system    parcel    "Parcel lookup"            at: 3,1  icon: truck  role: only with an order number

@@ -14,7 +14,7 @@ external  group    "Group organiser"         initials: G
 trigger   ask      "Group request comes in"  at: 0,0  role: cycling clubs, weddings, choirs
 step      check    "Check the rooms"         at: 1,0  by: office  ct: 10m  role: sends a thank-you, when remembered   # "Ten minutes to check the dates and see what can move"  ask: When you do not have the rooms, what happens, and how many of the 28 is that? I drew all 28 as getting an offer.
 step      price    "Work out the price"      at: 2,0  by: owner   wait: ~1.5d   # "One or two days, yes"  ask: For the owner: once you sit down to it, how long does one price take?
-step      offer    "Write the offer"         at: 3,0  by: office  ct: 25m   # "I write the offer. Twenty-five minutes"
+step      offer    "Write the offer"         at: 3,0  by: office  ct: 25m  mark: "Offer is out"   # "I write the offer. Twenty-five minutes"
 step      think    "Think it over"           at: 0,2  by: group   wait: ~10d  role: chased only if someone remembers   # "Ten days, roughly, before something comes back" / "If I remember one"
 gate      reply    "What comes back?"        at: 2,2
 end       won      "Offer signed"            at: 3,2  status: done     role: mostly by email, then a normal booking   # "Email, mostly" / "a booking like any other"

@@ -17,7 +17,7 @@ step      price    "Price the extra"         at: 2,0  by: owner  wait: 10m?   ct
 step      approve  "Say yes to the price"    at: 3,0  by: client wait: 30m?   channel: WhatsApp                        # ask: how long can a job stand while the customer decides?
 gate      noted    "Yes in the log?"         at: 4,0
 step      nod      "Do it anyway"            at: 4,1  by: site   ct: 1h 30m?  role: "spoken yes, then forgotten"
-end       unbilled "Never billed"            at: 5,1  status: dropped
+end       unbilled "Never billed"            at: 5,1  status: dropped  role: never logged, so nobody knows of it
 step      do       "Do the extra"            at: 0,2  by: site   ct: 1h 30m   role: "or one of the crew"
 step      invoice  "Add to final bill"       at: 2,2  by: owner  wait: ~25d                                            # as today
 gate      argue    "Customer argues?"        at: 3,2

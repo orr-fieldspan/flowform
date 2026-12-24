@@ -28,7 +28,7 @@ node "$KIT" language                                 # the whole language on one
 | `today.flow` | how it works today, as text, with the words behind every number |
 | message to the client | how you understood it, the open questions and your guesses, short enough to answer on a phone (`node "$KIT" confirm today.flow` drafts it). `today.png` goes with it |
 | `proposed.flow` | how it could work, measured against today |
-| `map.html` | one page to send or show: today, proposed, what changes |
+| `map.html` | one page to send or show: today, proposed, what changes. Below the picture it lists what the picture leaves out, your estimates, the open questions, and what the change should bring |
 
 If they only asked for the map, stop after today's map, the message and the page, and offer the proposal.
 
@@ -51,8 +51,8 @@ Other ways in:
 4. **Look at a finished map like yours:** `node "$KIT" examples <industry or kind of work>`. Borrow its shape. Never borrow its facts.
 5. **Write `today.flow`:** every stop of the story is a step, in order, using the example and the rules below.
 6. **Run `node "$KIT" look today.flow`.** It tells the story back as the map has it: if that is not what they told you, the map is wrong, however neat the picture. It names every problem at once, with its line and what to write instead; `--fix` makes the repairs that leave no doubt. Repair every `FIX`, judge every `look`. Then **open the picture it saves and look at it** with the list under "Before you show it".
-7. **Read the call again against the map,** line by line. This catches the step you skipped and the number you changed.
-8. **Ask the client:** `node "$KIT" confirm today.flow` drafts the message, and below a line it lists what it left out and what stands behind each number, for you only. Open with how one request moves, in two or three sentences of your own, so that they can say "no, first we…" without opening the picture. Keep the questions that would change it, six at most. Greet the person by name, say "they" of anybody whose "he" or "she" you did not hear, and make every sentence sound like you.
+7. **Read the call again against the map,** line by line. This catches the step you skipped and the number you changed. Then give every fact on your list a place: on the picture, in the `role:` of its step, or in a comment behind that step as `# note: a test coming up goes first`. Notes are for the rule they decide by, the exception, the reason it goes wrong, the tool nobody uses. The page lists them below the picture, so write them for the client to read. Leave out only what belongs to another process or was said in confidence.
+8. **Ask the client:** `node "$KIT" confirm today.flow` drafts the message, and below a line it lists what it left out and what stands behind each number, for you only. Open with how one request moves, in two or three sentences of your own, so that they can say "no, first we…" without opening the picture. Keep the questions that would change it, six at most, and look for the answer in the call before you ask: to ask again for something they told you costs more trust than a gap. Where the map goes against what one of them believes ("I'd have said eight"), say so kindly, and what you went by. Greet the person by name, say "they" of anybody whose "he" or "she" you did not hear, and make every sentence sound like you.
 9. **Write `proposed.flow`** if they want one (rules below, more in `references/proposal.md`), and `look` at that too.
 10. **Make the page:** `node "$KIT" book today.flow map.html --with proposed.flow --notes notes.json`. It saves a picture of the page too: open it, because that is what the client sees first. Take figures from `node "$KIT" numbers today.flow proposed.flow`, never from your own sums.
 
@@ -79,7 +79,7 @@ step      think   "Think it over"       at: 4,0  by: client  wait: 4d?
 gate      reply   "What comes back?"    at: 5,0
 end       won     "Job booked"          at: 6,0  status: done
 end       lost    "Client says no"      at: 6,1  status: done
-end       silent  "Nobody follows up"   at: 5,1  status: dropped
+end       silent  "Nobody follows up"   at: 5,1  status: dropped  role: nothing shows who has not answered
 
 # what they use, under the step that uses it
 knowledge memory  "Owner's memory"      at: 2,1  role: what jobs like this really cost
@@ -96,6 +96,9 @@ think -> reply        "their answer"
 reply -> won          "yes"         p: 30%   # "maybe twelve of the forty"
 reply -> lost         "no"          p: 25%   # "ten say no, too expensive usually"
 reply -> silent       "no answer"   p: 45%   # the other 18 of 40; "honestly I just forget about them"
+
+# note: the spreadsheet has every quote in it, but looking for the open ones is nobody's job
+# ask: how long does the quote usually take once the price is there?
 ```
 
 Lines are `kind id "Name" key: value` and `from verb to "words" key: value`. An id is letters, digits and `_`. Quote a value that has `word:` inside it.
@@ -126,13 +129,13 @@ People forgive a gap. They do not forgive a number they never said.
 - **Hinted** ("quick", "most of them", "it drags on"): words, and the number is yours. Write your best reading with a `?`, which prints as *est.*: `wait: 7d?  # "it drags on"`. A wrong guess gets corrected in seconds.
 - **Silent**, or so vague that you could be wrong by more than double ("sometimes", "a while"). Leave the time out, or write `p: unknown`. It becomes a question to the client.
 
-To put a question into your own words, or to ask about anything else that stayed open, write `ask:` in a comment, behind a line or on a line of its own: `# ask: how long does a request lie there before you ring back?`. `confirm` puts these first.
+To put a question into your own words, or to ask about anything else that stayed open, write `ask:` in a comment, behind a line or on a line of its own, like `note:`: `# ask: how long does a request lie there before you ring back?`. `confirm` puts these first.
 
 How to write them:
 
 - Units are `m`, `h`, `d`, `w` and `mo`. "Ten to twenty minutes" is `10m..20m`, "about a week" is `~1w`.
 - **`ct` is work, `wait` is time on the calendar.** `ct: 2d` counts 16 hours of work, `wait: 2d` counts 48 hours. "It takes three days to get the quote out" is nearly all `wait`.
-- **Write a pile as they said it.** "Two hours every Friday for the whole pile of thirty" is `ct: 2h  batch: 30  wait: until fri`: four minutes each, and half a week in the pile on average. Three calls of five minutes are `ct: 5m  times: 3`; two people together are `people: 2`.
+- **Write a pile as they said it.** "Two hours every Friday for the whole pile of thirty" is `ct: 2h  batch: 30  wait: until fri`: four minutes each, and half a week in the pile on average. Three calls of five minutes are `ct: 5m  times: 3`, a minute for each of 600 photos is `ct: 1m  times: 600`; two people together are `people: 2`.
 - Times go on steps. A time on the arrow counts as well, so never write the same one twice.
 - When only one or two steps have a time, the number at the top of the picture is the time of those steps and not of the whole. Ask for the others before you show it, or leave a lone guess out.
 - Shares out of a gate add up to 100%, and count from those who reach that gate, not from all that came in. A count will do: `p: 12/40`. The last one is the rest: `p: 45%  # the other 18 of 40`.
@@ -149,9 +152,9 @@ How to write them:
 - **A gate only where the answer changes what happens next.** Two or three read well, because every gate doubles the ways to read. A fourth only where work gets lost that nothing else on the map can show. What a gate would say about a small difference fits inside a step: if one in three takes five minutes longer, that is two minutes more. When you leave out a gate, say in the step's `role:` what happens there, and mention at hand-over that it is not in the sums. A gate may be the first thing after the trigger. Three answers are still one gate: "What comes back?" yes, no, nothing.
 - **Only tools and channels they named.** The examples use WhatsApp a lot; your client may not.
 - **Roles, not names.** "Dana" becomes "Office manager". Maps get forwarded, so leave out customers' names and whatever would hurt when the whole team reads it: margins, pay, who made which mistake, anything said "between us".
-- **Ask what happens to the ones that don't.** Whatever is forgotten, lost or never answered gets its own `dropped` end. It is often the most valuable thing on the page.
+- **Ask what happens to the ones that don't.** Whatever is forgotten, lost or never answered gets its own `dropped` end, and its `role:` says why: "nothing shows which ones are open". It is often the most valuable thing on the page.
 - **What only one person knows** is a `knowledge` thing with their name of seat on it: "Owner's memory".
-- An exception stays if it hurts or happens more than about one time in twenty. Otherwise put it in the `role:` of the step where it happens, or mention it when you hand over. If nobody said how often, `ask:`.
+- An exception stays if it hurts or happens more than about one time in twenty. Otherwise it goes in the `role:` of the step where it happens, or in a `note:`. If nobody said how often, `ask:`.
 
 For work done at the same time, loops, a second round, seasons, cancellations, several start points and other awkward cases, look for the heading in `references/hard-cases.md`.
 
@@ -201,13 +204,8 @@ Copy `today.flow` to `proposed.flow`, set `state: proposed` and add `baseline: .
 - Every new number is a target, so it carries a `?`. What does not change keeps today's number. A system or an agent needs no `ct`, unless somebody stands there waiting for it.
 - Stay modest. Of those who never answered, count on a few coming back (`p: 5%?`), and nothing falls to zero while it still depends on somebody remembering.
 
-`notes.json` fills the side panel of the page: what a step knows, where that lives, whether it learns. Add it only for the steps the call told you about, two to four are enough. Every entry needs both `k` (where the know-how is: `written`, `head`, `lost` or `external`) and `loop` (do they hear how it turned out, and does it change the next one: `closed`, `partial` or `broken`).
-
-```json
-{ "main":     { "price": { "k": "head", "loop": "broken", "knows": "What similar gardens really cost", "lives": "Only the owner knows", "learns": "Prices are not checked against what a job cost in the end" } },
-  "proposed": { "price": { "k": "written", "loop": "closed", "knows": "The last jobs like this one", "lives": "Past quotes, with their real cost", "learns": "Each finished job adds its real cost" } } }
-```
+A tap on a step of the page shows what it takes to know there, where that lives and whether anybody learns from the result, if you say so in `notes.json`. Two to four steps are enough; the format is at the end of `references/proposal.md`.
 
 ## Handing over
 
-Say, in a few lines: what you mapped and what you left out, the one finding that matters most (with its number), what you guessed, and what to ask next. Give hours or money only from `numbers`, with "about" while anything is an estimate. Then list the files, with the detail maps if there are any.
+Say, in a few lines: what you mapped and what you left out, the one finding that matters most (with its number, a month: `numbers` has it), what you guessed, and what to ask next. Give hours or money only from `numbers`, with "about" while anything is an estimate. Then list the files, with the detail maps if there are any.

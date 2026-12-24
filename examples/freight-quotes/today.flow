@@ -38,7 +38,7 @@ step      quote    "Build the quote"        at: 1,2  by: clerk     ct: 15m      
 gate      reply    "Do they book?"          at: 2,2
 end       won      "Shipment booked"        at: 3,2  status: done     role: they write back, or ring       # "They reply go ahead. Or they ring"
 end       lost     "Customer says no"       at: 3,3  status: done     role: too dear, gone elsewhere, cancelled                         # "Too expensive, or gone with someone else, or the shipment's cancelled"
-end       silent   "Nobody chases"          at: 2,3  status: dropped                      # "Nobody chases. There's nothing that tells you which ones are still open."
+end       silent   "Nobody chases"          at: 2,3  status: dropped  role: nothing shows which ones are still open   # "Nobody chases. There's nothing that tells you which ones are still open."
 
 # what they use, under the step that uses it
 knowledge memory   "Sales lead's head"      at: 0,3  role: which customer gets which margin   # "It's written here. I'm pointing at my head"

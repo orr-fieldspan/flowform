@@ -19,7 +19,7 @@ gate      money   "Money off asked?"          at: 1,2
 step      credit  "Decide on money off"       at: 1,3  by: owner  ct: ~20m              role: "looks back at what they have paid"   # "Twenty minutes, say."
 gate      told    "Anyone tell the client?"   at: 2,2
 end       closed  "Client told it's sorted"   at: 3,2  status: done
-end       unsaid  "Client never hears back"   at: 3,3  status: dropped
+end       unsaid  "Client never hears back"   at: 3,3  status: dropped  role: the job is done, and telling them is nobody's task
 
 # what they use, under the step that uses it
 store     rota    "Rota spreadsheet"          at: 1,1  icon: table

@@ -54,20 +54,24 @@ const hours = m => { const h = m / 60; return h < .05 ? '0h' : h < 10 ? `${+h.to
 const range = (v, f) => (!v ? 'unknown' : f(v[0]) === f(v[1]) ? f(v[0]) : `${f(v[0])} to ${f(v[1])}`);
 const part = v => (!v ? 'unknown' : per(v[0]) === per(v[1]) ? per(v[0]) : v[0] > .001 ? `${per(v[0])} to ${per(v[1])}` : v[1] > .999 ? 'nobody knows' : `up to ${per(v[1])}`);
 
+// a share of the month as a number of cases: ", 18 a month", ", up to 26 a month", ", 4 a year"
+const often = (s, v) => { if (!s || s[1] * v.month * 12 < 1) return ''; const [a, b] = s.map(x => x * v.month), y = b < 1, n = x => Math.round(y ? x * 12 : x); return `, ${n(a) === n(b) ? n(b) : n(a) ? `${n(a)} to ${n(b)}` : `up to ${n(b)}`} a ${y ? 'year' : 'month'}`; };
+
 // everything as plain data: times in minutes of the clock, work in minutes, every number as [lowest, highest]
 function data(today, next) {
   const v = volume(today.g.volume, today.g.unit), w = next && (volume(next.g.volume, next.g.unit) || v), one = m => { const { known, ways, each, cost, ...a } = average(m); return { all_shares_known: known, ...a, each: Object.fromEntries(each), cost: Object.fromEntries(cost), ways: ways.map(({ name, status, share, total, work, guessed, open }) => ({ name, status, share, total, work, guessed, time_missing: open })) }; };
   return { unit: today.g.unit || 'run', per_month: v && +v.month.toFixed(1), today: one(today), ...(next ? { proposed_per_month: w && +w.month.toFixed(1), proposed: one(next) } : {}) };
 }
 
-function table(today, next) {
+// Today against the proposal as rows: [heading] or [name, today, proposed]. The names are set in by two for each level
+function sheet(today, next) {
   const A = average(today), v = volume(today.g.volume, today.g.unit), B = next && average(next), w = next && (volume(next.g.volume, next.g.unit) || v), unit = today.g.unit || 'run', two = [A, B].filter(Boolean);
   const rows = [['', 'Today', ...(B ? ['Proposed'] : [])]], head = t => rows.push([t]), row = (n, f) => rows.push([n, f(A, v), ...(B ? [f(B, w)] : [])]), est = (s, yes) => s + (yes && !/known|nobody/.test(s) ? ' est.' : '');
   const month = (x, vol) => x && x.map(y => y * vol.month), hand = x => (x == null ? 'unknown' : x < .01 ? '0m' : labour(x)), at = (a, id) => a.ends.find(e => e.id === id), none = a => !a.each.length && a.unworked.length;
   // the same end on both sides, today's first; an end that is called something else in the proposal shows both names
   const ends = [...new Map(two.flatMap(a => a.ends.map(e => [e.id, e]))).values()].map(e => at(A, e.id) || e);
   const NOTE = { dropped: ', dropped', aside: ', set aside' }, tag = e => e.name + (NOTE[e.status] || ''), label = (e, f) => { const x = at(A, e.id), y = B && at(B, e.id); return `  ${x && y && f(x) !== f(y) ? `${f(x)} / ${f(y)}` : f(e)}`; };
-  if (ends.length > 1) { head(`Where ${many(unit)} end`); for (const e of ends) row(label(e, tag), a => (at(a, e.id) ? est(part(at(a, e.id).share), at(a, e.id).roughly) : '-')); }
+  if (ends.length > 1) { head(`Where ${many(unit)} end`); for (const e of ends) row(label(e, tag), (a, x) => { const y = at(a, e.id); return y ? est(part(y.share), y.roughly) + (x && e.status === 'dropped' ? often(y.share, x) : '') : '-'; }); }
   const goals = ends.filter(e => two.some(a => (at(a, e.id) || {}).status === 'done'));
   const marks = [...new Set(two.flatMap(a => a.marks.map(k => k.name)))], mark = (a, n) => a.marks.find(k => k.name === n);
   if (goals.length || marks.length) head('Time from the start until');
@@ -85,6 +89,11 @@ function table(today, next) {
     const sums = (a, n) => a.cost.map(([k, c]) => range(c.map(y => y * n), y => money({ [k]: y }))).join(' + ') || '-';
     head('What the map says it costs'); row(`  one ${unit}, on average`, a => sums(a, 1)); if (v) row('  a month', (a, x) => sums(a, x.month));
   }
+  return { rows, unit, A, B, v, w, two, goals };
+}
+
+function table(today, next) {
+  const { rows, unit, A, B, v, w, two, goals } = sheet(today, next);
   const width = Math.max(...rows.map(r => r[0].length)) + 2, wide = Math.max(14, ...rows.map(r => (r[1] || '').length)) + 2, notes = [];
   const out = rows.map((r, i) => (i && r.length === 1 ? '\n' : '') + (pad(r[0], width) + r.slice(1).map(c => pad(c, wide)).join('')).trimEnd());
   if (v) notes.push(`A month = the work on one ${unit}, averaged over every way it can end, times ${v.about ? 'about ' : ''}${count(+v.month.toFixed(1), unit)}${v.per === 'month' ? '' : ` (${v.n} a ${v.per}${v.per === 'day' ? ', 21 working days' : ''})`}.`);
@@ -118,4 +127,4 @@ function compare(today, next, A, B, v, w, goals, unit) {
   notes.push(`Set-up time${B.cost.length ? '' : ', running cost'} and the price of a mistake are not on the map. Add them before you promise a saving.`);
   return notes;
 }
-module.exports = { table, data, average, per, dur, time, range, pad };
+module.exports = { table, sheet, data, average, per, dur, time, range, pad };

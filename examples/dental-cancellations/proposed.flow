@@ -12,7 +12,7 @@ role      desk     "Receptionist"          initials: R
 trigger   cancel   "Patient cancels"       at: 0,0  role: mostly phone or answering machine
 step      ring     "Text those who fit"    at: 1,0  by: desk  wait: 15m?  ct: 5m?  channel: text  role: first yes gets it; still rings non-texters  # targets: one message in place of about six calls
 gate      taken    "Does someone take it?" at: 2,0
-end       empty    "Chair stays empty"     at: 3,0  status: dropped
+end       empty    "Chair stays empty"     at: 3,0  status: dropped  role: nobody who fits can come in time
 step      rebook   "Rebook and cross off"  at: 1,2  by: desk  ct: ~2m  # "A couple of minutes."
 end       filled   "Chair filled"          at: 2,2  status: done
 

@@ -17,7 +17,7 @@ gate      reply   "What comes back?"    at: 4,0
 step      book    "Book a week"         at: 5,0  by: office
 end       won     "Job booked"          at: 6,0  status: done
 end       lost    "Customer says no"    at: 5,1  status: done
-end       silent  "Nobody follows up"   at: 4,1  status: dropped                   # "honestly I just forget about them"
+end       silent  "Nobody follows up"   at: 4,1  status: dropped  role: nothing shows who has not answered   # "honestly I just forget about them"
 
 # what they use, under the step that uses it
 knowledge memory  "Owner's memory"      at: 2,1  role: what jobs like this one were charged

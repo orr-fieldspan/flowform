@@ -22,7 +22,7 @@ gate      reply    "What comes back?"             at: 2,2
 step      enrol    "Add to the register"          at: 3,2  by: desk
 end       won      "Enrolled"                     at: 4,2  status: done
 end       lost     "Student says no"              at: 3,3  status: done     role: price, evening, moving away
-end       silent   "Gone quiet, not chased"       at: 2,3  status: dropped
+end       silent   "Gone quiet, not chased"       at: 2,3  status: dropped  role: one message, and then the next trials come in
 
 # what they use
 knowledge memory   "Front desk's memory"          at: 2,1  role: which teacher suits whom                  # "I just know" / "None of that's written down"

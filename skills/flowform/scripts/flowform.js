@@ -97,7 +97,8 @@ try {
     if (note) notes(note, files[0], next).forEach(t => console.log(`${note}: ${t}`));
     const r = plain('book', ...argv);
     if (r.status) { console.error(r.stderr.trim()); process.exit(r.status); }
-    const page = files.find(f => /\.html?$/.test(f)) || files[1];
+    const page = files.find(f => /\.html?$/.test(f)) || files[1], { read } = require('./kit/read.js');
+    fs.writeFileSync(page, require('./kit/page.js').dress(fs.readFileSync(page, 'utf8'), read(files[0]), next && read(next)));
     console.log(`Page: ${path.resolve(page)}`); lookPage(page);
   } else if (['read', 'check', 'render', 'diff', 'language', 'model'].includes(cmd)) process.exitCode = spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), cmd, ...argv], { stdio: 'inherit' }).status;
   else usage(cmd && !['help', '--help', '-h'].includes(cmd) ? 2 : 0);

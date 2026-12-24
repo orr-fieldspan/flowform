@@ -17,7 +17,7 @@ trigger   ask      "Group request comes in"  at: 0,0  role: cycling clubs, weddi
 step      check    "Check the rooms"         at: 1,0  by: office  ct: 10m
 step      draft    "Draft offer and price"   at: 2,0  by: drafter
 step      price    "Approve the price"       at: 3,0  by: owner   wait: 1d?  review: human  role: says yes, or names another   # only a yes is needed; today "One or two days"
-step      offer    "Check and send it"       at: 4,0  by: office  ct: 10m?   # today 25m to write it from scratch
+step      offer    "Check and send it"       at: 4,0  by: office  ct: 10m?  mark: "Offer is out"   # today 25m to write it from scratch
 step      think    "Think it over"           at: 0,2  by: group   wait: ~10d
 step      remind   "Send a reminder"         at: 1,2  by: timer   channel: email  role: only if no answer, before the date
 gate      reply    "What comes back?"        at: 2,2

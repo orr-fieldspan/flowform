@@ -2,7 +2,7 @@
 
 Look for the heading that matches; there is no need to read it all. When nothing fits, go back to the one piece of work: where is it now, and what has it become?
 
-- [Several processes in one call](#several-processes-in-one-call) · [Batches](#batches) · [A pile](#a-pile) · [Things done side by side](#things-done-side-by-side) · [Done again and again](#done-again-and-again) · [The second round is shorter](#the-second-round-is-shorter) · [Sent back past a gate](#sent-back-past-a-gate) · [Two at one step](#two-at-one-step) · [A check weeks later](#a-check-weeks-later) · [Several ways in](#several-ways-in) · [It depends](#it-depends) · [Two people, two stories](#two-people-two-stories) · [The rule and what really happens](#the-rule-and-what-really-happens) · [Busy season](#busy-season) · [Time that is not clear](#time-that-is-not-clear) · [The steps and the total do not match](#the-steps-and-the-total-do-not-match) · [Shares that are not clear](#shares-that-are-not-clear) · [Shares count from the gate](#shares-count-from-the-gate) · [Nobody checks how it ended](#nobody-checks-how-it-ended) · [It comes in again as a new one](#it-comes-in-again-as-a-new-one) · [At any time](#at-any-time) · [Waiting for the outside world](#waiting-for-the-outside-world) · ["Where is it?"](#where-is-it) · [Phone calls and interruptions](#phone-calls-and-interruptions) · [Rules in someone's head](#rules-in-someones-head) · [Old tools and paper](#old-tools-and-paper) · [Fixed rules or AI](#fixed-rules-or-ai) · [One very big process](#one-very-big-process)
+- [Several processes in one call](#several-processes-in-one-call) · [Batches](#batches) · [A pile](#a-pile) · [Things done side by side](#things-done-side-by-side) · [Done again and again](#done-again-and-again) · [The second round is shorter](#the-second-round-is-shorter) · [Sent back past a gate](#sent-back-past-a-gate) · [Two at one step](#two-at-one-step) · [A check weeks later](#a-check-weeks-later) · [Several ways in](#several-ways-in) · [It depends](#it-depends) · [A time that holds for some of them](#a-time-that-holds-for-some-of-them) · [Two people, two stories](#two-people-two-stories) · [The rule and what really happens](#the-rule-and-what-really-happens) · [Busy season](#busy-season) · [Time that is not clear](#time-that-is-not-clear) · [The steps and the total do not match](#the-steps-and-the-total-do-not-match) · [Shares that are not clear](#shares-that-are-not-clear) · [Shares count from the gate](#shares-count-from-the-gate) · [Nobody checks how it ended](#nobody-checks-how-it-ended) · [It comes in again as a new one](#it-comes-in-again-as-a-new-one) · [At any time](#at-any-time) · [Waiting for the outside world](#waiting-for-the-outside-world) · ["Where is it?"](#where-is-it) · [Phone calls and interruptions](#phone-calls-and-interruptions) · [Rules in someone's head](#rules-in-someones-head) · [Old tools and paper](#old-tools-and-paper) · [Fixed rules or AI](#fixed-rules-or-ai) · [One very big process](#one-very-big-process)
 
 ## Several processes in one call
 People jump from quoting to invoicing to hiring. Ask of each sentence: what is going through here? A quote, an invoice and a new hire are three units, so three maps. Map the one you were asked for, or the one with the most pain times volume. List the others when you hand over, with the best quote from each.
@@ -67,6 +67,11 @@ Phone, web form and WhatsApp that lead to the same first step are one trigger wi
 
 ## It depends
 Take the usual case and say how usual: `ct: ~40m  # "anything from 20 minutes to two hours, mostly around 40"`. If two kinds of case really go different ways, that is a gate: "Big job?". If a kind of case is rare, leave it off and mention it.
+
+## A time that holds for some of them
+The insurer pays after thirty days, private customers pay at the counter. One `wait: 30d` on "Pay the bill" is wrong for half of them. When the two ways already have an arrow or a step each, put the time there. If not, and the difference is big, it is a gate: "Insured?". If it is small, take the average and show the sum in the comment.
+
+The same goes for a gate at the end of a try: "a yes comes within ten minutes, and after half an hour I give up". Write `wait: 10m` on the arrow of the yes and `wait: 30m` on the arrow of the no, not half an hour for both.
 
 ## Two people, two stories
 The owner says a reply goes out the same day; the assistant says Thursday. Take the one who does the work, mark it `?`, and keep both: `wait: 3d?  # owner: "same day"; assistant: "honestly, Thursday"`. The gap is a finding. Put it to them kindly, as a question.
@@ -162,7 +167,9 @@ Customers who ring to ask where things stand are the price of a long wait. Put t
 Being interrupted is real work without a unit. If they say how many calls a day, map "Answer the phone" as its own process with the call as its unit. Otherwise put it in what you hand over.
 
 ## Rules in someone's head
-"I just know", "you get a feel for it", "only Ruth can do that": put a `knowledge` thing under the step, name whose head it is in, and fill it in in `notes.json` with `"k": "head"`. If the words show the rule ("if it's a north wall I add ten percent"), write the rule into `knows`. These rules are what an assistant would need, and most calls hold two or three.
+"I just know", "you get a feel for it", "only Ruth can do that": put a `knowledge` thing under the step and name whose head it is in. If the words show the rule ("if it's a north wall I add ten percent"), write it down behind the step: `# note: a north wall costs ten percent more`. These rules are what an assistant would need, and most calls hold two or three.
+
+Somebody who goes down a fixed list ("code, stamp, which side") does an ordinary step, and the list goes in its `role:`. `review: rule` is for a check that a program makes.
 
 ## Old tools and paper
 Paper, a whiteboard, a notebook: `store`, with `role: on paper`. Software nobody can connect to: `system … api: none`. Copying from one to the other by hand is a step of its own, and usually a good one to remove.

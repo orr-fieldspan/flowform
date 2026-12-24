@@ -66,3 +66,13 @@ sorted -> person  "no, with a summary"  p: 40%?
 
 ## What to say with it
 One sentence each: what hurts today (with its number), what changes, what stays in human hands, what it might save (from `numbers`, with "about"), what to try first and how you will both know that it worked.
+
+## What a step knows: `notes.json`
+It fills the panel that opens when the client taps a step. Add it only for the steps the call told you about, two to four are enough. The names are the ids of the maps. Every entry needs both `k` (where the know-how is: `written`, `head`, `lost` or `external`) and `loop` (do they hear how it turned out, and does it change the next one: `closed`, `partial` or `broken`).
+
+```json
+{ "main":     { "price": { "k": "head", "loop": "broken", "knows": "What similar gardens really cost", "lives": "Only the owner knows", "learns": "Prices are not checked against what a job cost in the end" } },
+  "proposed": { "price": { "k": "written", "loop": "closed", "knows": "The last jobs like this one", "lives": "Past quotes, with their real cost", "learns": "Each finished job adds its real cost" } } }
+```
+
+A map inside a step has its file name as the key: `"query": { ... }` for `drill: ./query.flow`.
