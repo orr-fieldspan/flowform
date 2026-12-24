@@ -29,6 +29,7 @@ node "$KIT" language                                 # the whole language on one
 | message to the client | how you understood it, the open questions and your guesses, short enough to answer on a phone (`node "$KIT" confirm today.flow` drafts it). `today.png` goes with it |
 | `proposed.flow` | how it could work, measured against today |
 | `map.html` | one page to send or show: today, proposed, what changes. Below the picture it lists what the picture leaves out, your estimates, the open questions, and what the change should bring |
+| `live.html` | for a meeting, or whoever wants to try things: the same maps to click through. They follow one request stop by stop, take a step out, and see what that does to the time (`node "$KIT" play proposed.flow live.html`) |
 
 If they only asked for the map, stop after today's map, the message and the page, and offer the proposal.
 
@@ -54,7 +55,7 @@ Other ways in:
 7. **Read the call again against the map,** line by line. This catches the step you skipped and the number you changed. Then give every fact on your list a place: on the picture, in the `role:` of its step, or in a comment behind that step as `# note: a test coming up goes first`. Notes are for the rule they decide by, the exception, the reason it goes wrong, the tool nobody uses. The page lists them below the picture, so write them for the client to read. Leave out only what belongs to another process or was said in confidence.
 8. **Ask the client:** `node "$KIT" confirm today.flow` drafts the message, and below a line it lists what it left out and what stands behind each number, for you only. Open with how one request moves, in two or three sentences of your own, so that they can say "no, first we…" without opening the picture. Keep the questions that would change it, six at most, and look for the answer in the call before you ask: to ask again for something they told you costs more trust than a gap. Where the map goes against what one of them believes ("I'd have said eight"), say so kindly, and what you went by. Greet the person by name, say "they" of anybody whose "he" or "she" you did not hear, and make every sentence sound like you.
 9. **Write `proposed.flow`** if they want one (rules below, more in `references/proposal.md`), and `look` at that too.
-10. **Make the page:** `node "$KIT" book today.flow map.html --with proposed.flow --notes notes.json`. It saves a picture of the page too: open it, because that is what the client sees first. Take figures from `node "$KIT" numbers today.flow proposed.flow`, never from your own sums.
+10. **Make the page:** `node "$KIT" book today.flow map.html --with proposed.flow --notes notes.json`. It saves a picture of the page too: open it, because that is what the client sees first. When they meet, make the live page as well. Take figures from `node "$KIT" numbers today.flow proposed.flow`, never from your own sums.
 
 ## A whole map
 

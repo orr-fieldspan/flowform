@@ -44,7 +44,7 @@ Give your agent the transcript of a call, and get back a map the client recognis
 |---|---|
 | Claude, in the browser or on the desktop | **Plugins** > **Add marketplace** > `orr-fieldspan/flowform` > **Install** |
 | Claude Code | `/plugin install flowform --marketplace orr-fieldspan/flowform` |
-| Codex, Cursor, Gemini CLI and some 45 other agents | `npx skills add orr-fieldspan/flowform` |
+| Codex, Cursor, Gemini CLI and some 70 other agents | `npx skills add orr-fieldspan/flowform` |
 | Any other chat | paste [this text](docs/any-chat.md) |
 
 Then say: *"Map how they do it today"*, and add the transcript or your notes. The [quickstart](docs/quickstart.md) goes from the first call to the proposal.

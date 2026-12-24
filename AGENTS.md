@@ -13,6 +13,7 @@ Everything runs with plain Node.js 18 or newer: nothing to install, nothing goes
 | understand a map, or answer questions about it | `node tools/cli.js read map.flow`, with `--json` for data |
 | write or repair a `.flow` file | `node tools/cli.js language` prints the whole language on one page, with an example. Then `node tools/cli.js check map.flow --json` until no error is left: each finding has its line and a ready-made edit, and `--fix` makes the safe ones |
 | show what a change does to a process | `node tools/cli.js diff old.flow new.flow folder/` |
+| let people click through a map, or change it together with them | `node tools/cli.js play map.flow live.html` makes one file to open or send. Without `live.html` the page is served on this computer and linked to the file: they change one, you change the other. `--ask "Keep this?"` waits until a person decides, and prints the answer |
 | put that picture on every pull request of a repository | [`templates/pr-diff/`](templates/pr-diff) |
 | find a finished map to learn from | `node skills/flowform/scripts/flowform.js examples <trade or kind of work>`, or the list in [`examples/`](examples/README.md) |
 | change this repository | the end of this page |

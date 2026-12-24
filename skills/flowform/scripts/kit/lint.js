@@ -2,7 +2,7 @@
 // The tools' own check (flowform check) finds what is wrong with the map itself; `findings` puts the two together.
 // Returns [{ level: 'fix' | 'look' | 'note', line, text, fix }]: fix = the picture says something false; look = judge it; note = good to know.
 const fs = require('fs'), path = require('path');
-const { tool } = require('./where.js'), { read, isLink } = require('./read.js'), { story } = require('./story.js');
+const { tool } = require('./where.js'), { read, isLink } = require('./read.js'), { gaps } = require('./story.js');
 const { guess, share, volume, many, mins, fmt } = tool('time.js');
 
 const PEOPLE = ['person', 'role', 'external'];
@@ -43,8 +43,8 @@ function lint(file) {
     const into = g.links.find(l => l.to === n.id && ['hand', 'event'].includes(l.type)), next = into && g.links.find(l => l.from === n.id && l.type === 'hand');
     if (next) say('look', keyOf(into), `the work goes to "${n.name}" here, and the map does not say what they do with it. Write that as a step: step ${n.id}_does "Check the order" by: ${n.id}`);
   }
-  const { gaps } = steps.length ? story(m) : { gaps: [] };
-  if (gaps.length) say('look', gaps[0].link, `the map does not say what the work has become when it leaves ${gaps.map(x => `"${x.from}"`).join(', ')}. Write on the arrow what the next one gets in hand: -> "signed form"`);
+  const silent = gaps(m);
+  if (silent.length) say('look', silent[0].link, `the map does not say what the work has become when it leaves ${silent.map(x => `"${x.from}"`).join(', ')}. Write on the arrow what the next one gets in hand: -> "signed form"`);
 
   // ---- names and size ----
   const made = l => [['step', 'step'], ['gate', 'gate'], ['end', 'end'], ['trigger', 'start']].map(([k, w]) => [l.filter(n => n.kind === k).length, w]).concat([[l.filter(n => !['step', 'gate', 'end', 'trigger'].includes(n.kind)).length, 'tool or person standing on it']]).filter(x => x[0]).map(([n, w]) => `${n} ${n === 1 ? w : w.startsWith('tool') ? 'tools and people standing on it' : w + 's'}`).join(', ');

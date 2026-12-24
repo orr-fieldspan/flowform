@@ -7,6 +7,8 @@
   confirm today.flow                   a draft of the message to the client: what to ask, our guesses, and what stands behind the rest
   numbers today.flow [proposed.flow]   time and work for one run, hours a month by person, today against the proposal
   book today.flow page.html [--with proposed.flow] [--notes notes.json]     the page to send: today, proposed, what changes
+  play map.flow live.html              the live page, in one file: follow one piece of work, open steps, change the map and see what that does. Without live.html
+                                       it is served on this computer until you stop it, linked to the file: one changes, the other follows
   read map.flow [--for id]             the map in words: who takes part, the steps, the ends; --for gives one of them, such as an agent, its own brief
   examples [words]                     finished maps of small businesses, by industry or kind of work; examples <name> prints one
 
@@ -100,6 +102,7 @@ try {
     const page = files.find(f => /\.html?$/.test(f)) || files[1], { read } = require('./kit/read.js');
     fs.writeFileSync(page, require('./kit/page.js').dress(fs.readFileSync(page, 'utf8'), read(files[0]), next && read(next)));
     console.log(`Page: ${path.resolve(page)}`); lookPage(page);
-  } else if (['read', 'check', 'render', 'diff', 'language', 'model'].includes(cmd)) process.exitCode = spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), cmd, ...argv], { stdio: 'inherit' }).status;
+  } else if (cmd === 'play' && !files.some(f => /\.flow$/i.test(f))) throw new Error('play needs a map: play today.flow live.html');
+  else if (['read', 'check', 'render', 'diff', 'language', 'model', 'play'].includes(cmd)) process.exitCode = spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), cmd, ...argv], { stdio: 'inherit' }).status;
   else usage(cmd && !['help', '--help', '-h'].includes(cmd) ? 2 : 0);
 } catch (e) { console.error(e.message.replace(/^flowform: /, '')); process.exit(1); }

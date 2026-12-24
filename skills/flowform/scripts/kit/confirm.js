@@ -86,7 +86,7 @@ function parts(m) {
 
 function confirm(m) {
   const { title, unit, from, story: way, questions: q, guesses, left_out: rest, said } = parts(m), list = t => t.map(x => `- ${x}`).join('\n'), out = ['Hi [name],', `This is how I understood "${title}". The picture is attached.`];
-  if (way.length) out.push(`How one ${unit} moves\n${way.map((t, i) => `${i + 1}. ${t}`).join('\n')}`);
+  if (way.length) out.push(`How one ${unit} moves; the numbers are the ones on the picture\n${list(way)}`);
   if (q.length) out.push(`${q.length > 1 ? 'What' : 'One thing'} I could not tell from ${from}\n${q.map((t, i) => `${i + 1}. ${t}`).join('\n')}`);
   if (guesses.length) out.push(`My own guesses. Correct any that are off\n${list(guesses)}`);
   out.push('If anything else looks wrong, just tell me.', '[your name]');

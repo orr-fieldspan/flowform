@@ -7,7 +7,12 @@ const { lint } = require(path.join(kit, 'lint.js')), { parse } = require('../too
 const { load } = require('../tools/files.js'), check = f => require('../tools/check.js').check(load(f, { tolerant: true })).filter(x => x.level !== 'note');
 const bad = [], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-'));
 
-// the example library: nothing to fix, in any map
+// the example library: nothing to fix, in any map, and its story tells every stop once, with the number it has on the picture
+const { read } = require(path.join(kit, 'read.js')), { story, text, short } = require(path.join(kit, 'story.js')), { path: road } = require('../tools/path.js');
+function told(f) {
+  const m = read(f), s = story(m), at = road(m.g, m.R).at, seen = {}, walk = l => l.forEach(x => { if (!x.joins && !x.again) (seen[x.id] ??= []).push(x.no); (x.ways || []).forEach(w => walk(w.then || [])); }); walk(s.story); s.also.forEach(a => walk(a.then));
+  return [text(s), short(s)] && m.g.nodes.filter(n => ['trigger', 'step', 'gate', 'end'].includes(n.kind)).filter(n => !seen[n.id] || seen[n.id].length > 1 || seen[n.id][0] !== at[n.id]).map(n => n.name);
+}
 const list = JSON.parse(fs.readFileSync(path.join(root, 'examples', 'library.json'), 'utf8'));
 let maps = 0;
 for (const e of list) {
@@ -16,6 +21,7 @@ for (const e of list) {
   for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter(x => x.endsWith('.flow')) : []) {
     maps++;
     for (const x of lint(path.join(dir, f)).out) if (x.level === 'fix') bad.push(`examples/${e.name}/${f}${x.line ? ':' + x.line : ''}: ${x.text}`);
+    for (const n of told(path.join(dir, f))) bad.push(`examples/${e.name}/${f}: the story does not tell "${n}" once, with its number on the picture`);
   }
 }
 
@@ -52,7 +58,7 @@ for (const f of start) for (const [, to] of fs.readFileSync(path.join(root, f), 
 for (const [, body] of fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8').matchAll(/^```\n(title:[\s\S]*?)^```$/gm)) { const f = path.join(tmp, 'agents.flow'); fs.writeFileSync(f, body); for (const x of check(f)) bad.push(`AGENTS.md, its example: ${x.text}`); }
 
 // what the kit makes of a map: the reasons and notes it asks for, the count of what gets lost, and what stands below the picture
-const { read } = require(path.join(kit, 'read.js')), { dress } = require(path.join(kit, 'page.js')), { table } = require(path.join(kit, 'numbers.js')), { confirm } = require(path.join(kit, 'confirm.js'));
+const { dress } = require(path.join(kit, 'page.js')), { table } = require(path.join(kit, 'numbers.js')), { confirm } = require(path.join(kit, 'confirm.js'));
 const small = path.join(tmp, 'small.flow'), is = (what, ok) => { if (!ok) bad.push(`the kit: ${what}`); };
 fs.writeFileSync(small, ['title: Fill a free hour', 'state: as-is', 'volume: Driving school. 12 cancellations a week', 'unit: cancellation', 'source: call with the office', 'role office "Office"', 'trigger off "Lesson is off"',
   'step offer "Offer the hour" by: office ct: 5m   # "five minutes"  note: a test coming up goes first  ask: how many do you try?', 'gate taken "Taken?"', 'end full "Hour filled" status: done', 'end empty "Hour stays empty" status: dropped',
@@ -68,6 +74,12 @@ is('look points out a place that was set by hand', /1 of 5 things have a fixed p
 is('numbers counts what gets lost by the month', /Hour stays empty, dropped\s+67%, 35 a month/.test(table(m)));
 is('look asks why work gets lost', /"Hour stays empty" does not say why/.test(seen));
 is('the message asks what the author asks', /1\. How many do you try\?/.test(confirm(m)));
+
+// the folder of the skill on its own, copied into a project that calls all its scripts modules: it draws a map and makes the live page
+const away = path.join(tmp, 'project', '.claude', 'skills', 'flowform'), go = (...a) => spawnSync(process.execPath, [path.join(away, 'scripts', 'flowform.js'), ...a], { cwd: path.join(tmp, 'project'), encoding: 'utf8' });
+fs.cpSync(path.join(__dirname, 'flowform'), away, { recursive: true }); fs.writeFileSync(path.join(tmp, 'project', 'package.json'), '{ "type": "module" }'); fs.copyFileSync(small, path.join(tmp, 'project', 'small.flow'));
+const seen1 = go('look', 'small.flow'), seen2 = go('play', 'small.flow', 'live.html'), live = path.join(tmp, 'project', 'live.html');
+is(`works when only its folder is copied into a project of modules${seen1.stderr || seen2.stderr ? `: ${(seen1.stderr || seen2.stderr).trim().split('\n').slice(0, 5).join(' ')}` : ''}`, !seen1.status && fs.existsSync(path.join(tmp, 'project', 'small.svg')) && !seen2.status && fs.existsSync(live) && fs.readFileSync(live, 'utf8').includes('Fill a free hour'));
 
 fs.rmSync(tmp, { recursive: true, force: true });
 if (bad.length) { console.error(bad.join('\n')); process.exit(1); }

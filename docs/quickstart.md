@@ -8,7 +8,7 @@ From a call with a client to a map they recognise, and then to a proposal they c
 |---|---|
 | **Claude**, in the browser or on the desktop | Open **Plugins** (in some versions **Customize > Plugins**), choose **Add marketplace**, enter `orr-fieldspan/flowform` and press **Install**. In **Settings > Capabilities**, code execution has to be on |
 | **Claude Code** | `/plugin install flowform --marketplace orr-fieldspan/flowform` |
-| **Codex, Cursor, Gemini CLI** and some 45 other agents | `npx skills add orr-fieldspan/flowform` |
+| **Codex, Cursor, Gemini CLI** and some 70 other agents | `npx skills add orr-fieldspan/flowform` |
 | **Any other chat** | paste the text in [any-chat.md](any-chat.md) |
 
 Try it on an invented call first, such as [this landscaper](../examples/landscaping-quotes/call.md), or take [one from your client's trade](../examples/README.md).
@@ -33,6 +33,7 @@ Ask two questions at every stop, and always apart: *how long does that take you?
 3. **Send the message with the picture, the same day.** People correct a picture faster than they fill in a form.
 4. **"They say it is three days, not five, and the office sends the invoices."** Pass on their answers as they come. The map and all its sums change with them.
 5. **"Now write the proposal and the page."** You get one page that opens in any browser: today, proposed, what changes. Below the picture it says what the picture leaves out, which numbers are estimates, and what the change should bring.
+6. **"Make the live page for our meeting."** One more file, also for a phone. Press **Follow one request** and go through it together, stop by stop. When the client says "what if we skip that?", press the step, then **Edit** and **Delete**, and see what it does to the time.
 
 ## How to read a map
 
