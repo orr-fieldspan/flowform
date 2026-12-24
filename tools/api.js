@@ -78,7 +78,7 @@ function changes(before, after) {
     const gone = c.mark === '−', key = c.of.slice(2), at = N.find(gone ? A : B, key), was = c.keys.length ? N.find(A, key) : null;
     return { change: MARK[c.mark], what: c.of[0] === 'n' ? (at ? at.x.kind : 'node') : 'link', id: key, ...(c.of !== c.at && { shown_on: c.at.slice(2) }), text: c.text, ...(at && was && sides(own(was.x), own(at.x), c.keys)), ...(c.path.length && { inside: c.path }), ...(at && { [gone ? 'was_in' : 'file']: at.level.file, line: at.x.line }) };
   }).concat(around(A, B));
-  return { headline: [h.was && h.now && h.was !== h.now ? `${h.was} → ${h.now} per ${h.unit}` : h.now && `${h.now} per ${h.unit}`, h.gain].filter(Boolean).join('. '), before: times(A), after: times(B), changes: list };
+  return { headline: [h.was && h.now && h.was !== h.now ? `${h.was} → ${h.now} per ${h.unit}` : h.now && `${h.now} per ${h.unit}`, h.gain].filter(Boolean).join('. '), before: times(A), after: times(B), risks: N.risks(D), changes: list };
 }
 
 // A new version from whole files, from edits that replace exact text, or from both. Files that are not named stay as they are.

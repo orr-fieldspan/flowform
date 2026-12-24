@@ -9,7 +9,7 @@ function createPanels(app) {
       const had = !!(S.before || S.pending), empty = !app.M.B.g.nodes.length;
       el.innerHTML = `<h3>${had ? 'Both versions are the same' : 'Nothing has changed yet'}</h3><p class="muted">${had ? 'Change one of them and the difference shows up here and on the map.' : empty ? 'Once there is a map, every change to it is listed here and marked on the picture.' : 'Change the map by hand or ask Claude. Every difference is then listed here and marked on the picture.'}</p>`; return;
     }
-    el.innerHTML = `<ul class="list">${B.map((b, i) => `<li><button type="button" data-beat="${i}"${S.beat === b.key ? ' class="lit" aria-current="true"' : ''}>${mark(b.mark)}<strong>${bdi(b.name)}</strong><em>${esc(b.effect)}</em>${b.inside.length ? `<small>Inside ${bdi(b.inside.join(', '))}</small>` : ''}${b.lines.map(l => `<small dir="auto">${esc(l)}</small>`).join('')}</button></li>`).join('')}</ul>
+    el.innerHTML = `${risks(app.risks())}<ul class="list">${B.map((b, i) => `<li><button type="button" data-beat="${i}"${S.beat === b.key ? ' class="lit" aria-current="true"' : ''}>${mark(b.mark)}<strong>${bdi(b.name)}</strong><em>${esc(b.effect)}</em>${b.inside.length ? `<small>Inside ${bdi(b.inside.join(', '))}</small>` : ''}${b.lines.map(l => `<small dir="auto">${esc(l)}</small>`).join('')}</button></li>`).join('')}</ul>
       <div class="btns"><button type="button" class="btn" data-do="summary">${icon('copy')}Copy the summary</button>${S.pending ? '' : `<button type="button" class="btn" data-do="rebase">Compare from here on</button>`}</div>`;
   }
   $('#p-changes').addEventListener('click', e => {

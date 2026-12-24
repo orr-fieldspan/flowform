@@ -13,7 +13,7 @@ const set = words => new Set(words.trim().split(/\s+/));
 // what somebody does; those in BOTH are also the name of a thing, as in "Order received"
 const BOTH = set(`answer audit book call change charge contact copy cut design draft email estimate export file import invoice issue label
   list log mail match note offer order plan post process query quote record refund repair reply report request research return review run
-  score search start stop store test transfer update upload visit`);
+  score search start stop store test transfer update upload visit work`);
 const DOES = new Set([...BOTH, ...set(`accept add adjust agree allocate analyse analyze apply approve archive arrange ask assemble assess
   assign attach authorise authorize bake balance bring build buy calculate cancel capture categorise categorize check choose classify clean
   clear close collect combine compare compile complete compose confirm connect convert cook correct count create decide define deliver
@@ -101,7 +101,7 @@ function chart(text) {
     }
     const [a, b, shape] = SHAPES.find(([x, y]) => s.startsWith(x) && ends(x, y) > 0) || []; let look = {};
     if (a) { const to = ends(a, b); look = { ...read(s.slice(a.length, to)), shape }; s = s.slice(to + b.length); }
-    take(/^:::[\w-]+/); return node(id, look);
+    const dress = take(/^:::([\w-]+)/); if (dress && /^(?:ai|agents?|bots?|llm|robots?)$/i.test(dress[1])) look = { ...look, ai: true }; return node(id, look);
   };
   const boxes = () => { const all = []; for (let x; (x = box()); ) { all.push(x); if (!take(/^\s*&/)) break; } return all; };
   for (const l of statements(text)) {
@@ -133,6 +133,8 @@ const took = x => { const m = x.match(/^(~|about\s+|ca\.?\s+)?(.*?)(\??)$/i), d 
 const fromMermaid = (text, freshId) => (isFlowchart(text) ? convert(text, freshId, []).text : null);
 // The versions of a flowchart, the oldest first, as maps. A box that only says something else now keeps its short name, so that a comparison shows one change.
 function versions(texts, freshId) { let old = []; return texts.map(t => { if (!isFlowchart(t)) return t; const m = convert(t, freshId, old); old = m.names; return m.text; }); }
+// "This week's stories" and "This week\u2019s stories." are the same words
+const plain = t => (t || '').toLowerCase().replace(/[^\p{L}\p{N}?]+/gu, ' ').trim();
 // old: how the version before was read, as names. Each has the id of a box, its short name on the map and its text.
 function convert(text, freshId, old) {
   const { nodes, edges, groups } = chart(text), at = new Map(nodes.map(n => [n.id, n])), used = new Set();
@@ -156,7 +158,8 @@ function convert(text, freshId, old) {
     if (before && /^(?:step|phase|stage|task)?\s*\d*$/i.test(before[1])) n.name = before[2]; else if (before && (works(before[2]) || somebody(before[1]))) { n.who = cap(before[1]); n.name = cap(before[2]); }
     const behind = n.name.match(/^(.{4,}?)\s*\(([^()]+)\)$/);
     if (behind && took(behind[2])) { n.more.push(behind[2]); n.name = behind[1]; } else if (behind && somebody(behind[2])) { n.who = behind[2]; n.name = behind[1]; }
-    if (out.length > 1 && (n.shape === 'gate' || /\?$/.test(n.name))) { n.kind = 'gate'; continue; }
+    // a question with one answer is still a question; the check says that the other one is missing
+    const asks = /\?$/.test(n.name); if (out.length > 1 ? n.shape === 'gate' || asks : out.length && n.shape === 'gate' && (asks || out[0].label)) { n.kind = 'gate'; continue; }
     // "Clerk checks the order"; what a customer does first is what sets it off
     const w = n.name.split(' '), k = [1, 2, 3].find(i => w.length > i + 1 && does(w[i]) && somebody(w.slice(0, i).join(' '))), who = k && w.slice(0, k).join(' ');
     if (k && n.shape !== 'round' && !(top && kindOf(who) === 'external')) { n.who = cap(who.replace(/^(?:the|an?)\s+/i, '')); n.name = cap([does(w[k]), ...w.slice(k + 1)].join(' ').replace(/(,|\band|\bor|\bthen)\s+(\w+)\b/g, (m, a, v) => (does(v) ? `${a} ${does(v)}` : m))); }
@@ -166,15 +169,15 @@ function convert(text, freshId, old) {
   for (const n of nodes) { let g = groups.get(n.group); const near = g; while (g && !somebody(g.name)) g = groups.get(g.group); if (g) n.who ??= g.name; if (near && near !== g) n.part = near.name; }
 
   const GENERIC = /^(?:node|step|box|task|item|proc|process|decision|start|end)$/, taken = w => used.has(w) || KINDS.includes(w) || VERBS[w] || HEADERS.includes(w) || w === 'zone';
-  const names = [], low = t => t.toLowerCase(), now = new Set(nodes.map(n => low(n.name))), before = new Set(old.map(o => o.to));
-  const kept = (id, name) => { const free = old.filter(o => !used.has(o.to)), same = free.filter(o => low(o.name) === low(name)); return same.find(o => o.id === id) || same[0] || free.find(o => id && o.id === id && !now.has(low(o.name))); };
+  const names = [], low = t => t.toLowerCase(), now = new Set(nodes.map(n => plain(n.name))), before = new Set(old.map(o => o.to));
+  const kept = (id, name) => { const free = old.filter(o => !used.has(o.to)), same = free.filter(o => plain(o.name) === plain(name)); return same.find(o => o.id === id) || same[0] || free.find(o => id && o.id === id && !now.has(plain(o.name))); };
   const short = (id, name, word = name) => {
     const w = low(id), o = kept(id, name), to = o ? o.to : /^[a-z]{3,}(?:_[a-z]+)*$/.test(w) && !GENERIC.test(w) && !taken(w) && !before.has(w) ? w : freshId(new Set([...used, ...before]), word); used.add(to); names.push({ id, to, name }); return to;
   };
   const people = new Map(), lines = [], links = [], link = (from, ...bits) => links.push([from, line(from, ...bits)]), all = nodes.filter(n => n.kind !== 'alone'); let part = '';
   // "Order bot" is order_bot where the work is about orders
   const about = new Set(all.flatMap(n => low(n.name).split(/[^a-z]+/))), call = who => (about.has(freshId(new Set(), who)) ? low(who).replace(/[^a-z]+/g, '_') : '');
-  for (const n of all) if (n.who && ['step', 'gate'].includes(n.kind)) { const k = low(n.who); if (!people.has(k)) people.set(k, { id: short(call(n.who), n.who), kind: kindOf(n.who), name: n.who }); n.by = people.get(k).id; }
+  for (const n of all) if (n.who && ['step', 'gate'].includes(n.kind)) { const k = low(n.who); if (!people.has(k)) people.set(k, { id: short(call(n.who), n.who), kind: n.ai ? 'agent' : kindOf(n.who), name: n.who }); n.by = people.get(k).id; }
   for (const n of all) n.to = short(n.id, n.name, n.kind === 'end' && /^(?:end|stop|finish)$/i.test(n.name) ? 'finished' : n.name);
   for (const n of all) {
     const time = n.more.map(took).find(Boolean), rest = n.more.filter(x => !took(x)), out = outs(n.id), on = out.filter(e => !back.has(e));
@@ -222,4 +225,4 @@ function toMermaid(g) {
   return [...(g.title ? ['---', `title: ${JSON.stringify(g.title)}`, '---'] : []), 'flowchart TD', ...boxes, ...links.map(l => l.text), ...(boxes.some(b => b.endsWith(':::ai')) ? ['  classDef ai fill:#f1ecff,stroke:#7a5af8,color:#1f1147'] : []), ''].join('\n');
 }
 
-module.exports = { isFlowchart, fromMermaid, versions, toMermaid };
+module.exports = { isFlowchart, fromMermaid, versions, convert, plain, toMermaid };

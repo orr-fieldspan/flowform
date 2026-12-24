@@ -7,9 +7,10 @@
                   --fix makes the repairs that leave no doubt; --json prints [{ file, line, level, text, fix }]
   flowform language                                          the whole text form on one page: a complete example, the rules, every kind, verb and key
   flowform read in.flow [--for translator] [--json]          the map in words or as data, for agents: who does what, what they share, times, ends; --for gives one of them its brief
-  flowform mermaid in.flow|chart.mmd [out]                   a map as a Mermaid flowchart, for a README or a wiki, or the other way round: a flowchart as a map
-  flowform model in.flow                                     the map as a document in the model of the spec (JSON, which is also YAML), to add bindings, policies and evals to
+  flowform mermaid in.flow|chart.mmd [out]                   a map as a Mermaid flowchart, for a README or a wiki, or the other way round: a flowchart as a map.
+                                                             Where the map is there already, only what is new in the flowchart goes into it
                                                              (render, read, diff and book also take a flowchart as it is)
+  flowform model in.flow                                     the map as a document in the model of the spec (JSON, which is also YAML), to add bindings, policies and evals to
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
                 [--json]                                     the changes as data instead, each with its file and line, and the times of both; no outdir needed
   flowform play in.flow [out.html]                           the live page, where people and agents change a map together. With out.html it is one file to open or
