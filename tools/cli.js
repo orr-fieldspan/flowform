@@ -14,7 +14,7 @@
                                                              send (only out.html: the editor with the examples). Without, it is served on this computer and linked
                                                              to the files: whoever changes one, a person on the page or an agent in the folder, the other sees it
                 [--with before.flow] [--since main]          compare with another file, or with the same file in git
-                [--ask "Build this?"]                        wait until a person keeps or discards the change, then print the answer as JSON
+                [--ask "Build this?"]                        wait until a person keeps or discards the change, then print the answer and their words as JSON
                 [--open] [--port 4173]                       open the browser; use another port
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow)
                 [--repo https://github.com/you/repo/blob/main]  diff, book and play with out.html: where the folder you are in stands on the web, so that skill files become links */

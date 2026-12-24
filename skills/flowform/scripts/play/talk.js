@@ -33,19 +33,21 @@ function createTalk(app) {
     thinking = null; busy(false); retry = again ? () => send(text, short) : null;
   }
   let retry = null;
-  // a suggestion is shown as before and after until the person decides
-  const offer = () => show(`${S.said && S.said.q ? `<p class="asked" dir="auto">${esc(S.said.q)}</p>` : ''}<p dir="auto">${esc((S.said && S.said.text) || 'Claude changed the map.')}</p><div class="btns"><button type="button" class="btn main" data-o="keep">${icon('check')}Keep it</button><button type="button" class="btn" data-o="drop">Discard</button></div>`, { deciding: true });
-  async function propose(next, text, asked) {
-    app.suggest(next, { q: asked, text }); offer(); const two = app.pair(); if (two) for (const p of N.changedInside(app.M.D)) S.opened.add(p);
+  // A suggestion is shown as before and after until the person decides. An agent that waits for the answer can also get a word with it.
+  const waits = () => S.agent || (!!data.live && data.live.ask != null);
+  const offer = () => show(`${S.said && S.said.q ? `<p class="asked" dir="auto">${esc(S.said.q)}</p>` : ''}<p dir="auto">${esc((S.said && S.said.text) || 'Claude changed the map.')}</p>${waits() ? '<input id="why" type="text" maxlength="4000" dir="auto" autocomplete="off" enterkeyhint="done" aria-label="What your agent should know" placeholder="What your agent should know" hidden>' : ''}<div class="btns"><button type="button" class="btn main" data-o="keep">${icon('check')}Keep it</button><button type="button" class="btn" data-o="drop">Discard</button>${waits() ? '<button type="button" class="btn" data-o="why">Say why</button>' : ''}</div>`, { deciding: true });
+  async function propose(next, text, asked, agent) {
+    app.suggest(next, { q: asked, text }, agent); offer(); const two = app.pair(); if (two) for (const p of N.changedInside(app.M.D)) S.opened.add(p);
     if (!two) return app.refresh({ fit: 'fit', mix: 1 });
     S.view = 'before'; const me = app.cut(), nap = ms => new Promise(ok => setTimeout(ok, ms)); await app.refresh({ mix: 0 }); if (!app.rolling(me)) return;
     const ids = app.changed(); await nap(120); if (app.rolling(me)) stage.reveal(stage.gather(ids, .5), { near: .5, far: 1, ms: 900 }); await nap(920); if (app.rolling(me)) app.setView('changes', { ms: 900, film: true });
   }
   const back = () => { if (wide()) q.focus({ preventScroll: true }); };
   box.addEventListener('click', e => {
-    const o = pressed(e, 'o'); if (!o) return; const was = S.pending, said = S.said;
-    if (o === 'ok') return show(''); if (o === 'again') return retry && retry();
-    show(''); app.decide(o === 'keep'); back(); if (app.live && app.live.asks) return; if (o === 'keep') app.toast('Kept', 'Undo', app.undo); else app.toast('Discarded', 'Bring it back', () => propose(was, said && said.text, said && said.q));
+    const o = pressed(e, 'o'); if (!o) return; const was = S.pending, said = S.said, agent = S.agent;
+    if (o === 'ok') return show(''); if (o === 'again') return retry && retry(); const why = $('#why'), word = why ? why.value.trim() : '';
+    if (o === 'why') { why.hidden = false; e.target.closest('button').hidden = true; app.sheet('low'); return why.focus(); }
+    show(''); app.decide(o === 'keep', word); back(); if (app.live && app.live.asks) return; if (o === 'keep') app.toast('Kept', 'Undo', app.undo); else app.toast('Discarded', 'Bring it back', () => propose(was, said && said.text, said && said.q, agent));
   });
 
   // ---- speaking instead of typing ----

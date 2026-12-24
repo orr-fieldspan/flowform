@@ -60,13 +60,29 @@ function brief(lv, who) {
 }
 
 const MARK = { '+': 'added', '−': 'removed', '~': 'changed' };
-// What became of each part from one version to the next, with the place where it stands (for something that is gone, where it stood)
+// the values of some keys in both versions; null where a version does not say it
+const sides = (o, n, keys) => { const side = x => Object.fromEntries(keys.map(k => [k, x[k] ?? null])); return { from: side(o), to: side(n) }; }, own = x => ({ ...x.a, name: x.name, kind: x.kind, label: x.label }), unlike = (x, y, keys) => keys.filter(k => (x[k] || '') !== (y[k] || ''));
+// what the lines at the top of a map and its zones say; the picture of a change leaves these out, whoever reads the data should not miss them
+const TOP = ['title', 'state', 'unit', 'volume', 'source'];
+function around(A, B, path = []) {
+  const out = [], where = l => ({ ...(path.length && { inside: path }), file: l.file }), keys = unlike(A.g, B.g, TOP), quote = v => (v ? `"${v}"` : 'none');
+  if (keys.length) out.push({ change: 'changed', what: 'map', text: keys.map(k => `${k} ${quote(A.g[k])} → ${quote(B.g[k])}`).join('; '), ...sides(A.g, B.g, keys), ...where(B) });
+  for (const z of B.g.zones) {
+    const o = A.g.zones.find(x => x.id === z.id), all = o ? unlike(o, z, [...new Set([...Object.keys(o), ...Object.keys(z)])].filter(k => !['id', 'line', 'tint'].includes(k))) : [];
+    if (!o || all.length) out.push({ change: o ? 'changed' : 'added', what: 'zone', id: z.id, text: o ? `${z.name}: ${all.map(k => `${k} ${quote(o[k])} → ${quote(z[k])}`).join('; ')}` : `${z.name} (zone)`, ...(o && sides(o, z, all)), ...where(B), line: z.line });
+  }
+  for (const z of A.g.zones) if (!B.g.zones.some(x => x.id === z.id)) out.push({ change: 'removed', what: 'zone', id: z.id, text: `${z.name} (zone)`, ...(path.length && { inside: path }), was_in: A.file, line: z.line });
+  for (const n of B.g.nodes) if (A.inside[n.id] && B.inside[n.id]) out.push(...around(A.inside[n.id], B.inside[n.id], [...path, n.name]));
+  return out;
+}
+// What became of each part from one version to the next: in words, as the keys that differ, and with the place where it stands (for
+// something that is gone, where it stood). An agent that has no tile of its own is shown on a step.
 function changes(before, after) {
   const A = load(before).lv, B = load(after).lv, D = N.compare(A, B), h = Story.headline(B, A);
   const list = D.changes.map(c => {
-    const gone = c.mark === '−', key = c.at.slice(2), at = N.find(gone ? A : B, key);
-    return { change: MARK[c.mark], what: c.at[0] === 'n' ? (at ? at.x.kind : 'node') : 'link', id: key, text: c.text, ...(c.path.length && { inside: c.path }), ...(at && { [gone ? 'was_in' : 'file']: at.level.file, line: at.x.line }) };
-  });
+    const gone = c.mark === '−', key = c.of.slice(2), at = N.find(gone ? A : B, key), was = c.keys.length ? N.find(A, key) : null;
+    return { change: MARK[c.mark], what: c.of[0] === 'n' ? (at ? at.x.kind : 'node') : 'link', id: key, ...(c.of !== c.at && { shown_on: c.at.slice(2) }), text: c.text, ...(at && was && sides(own(was.x), own(at.x), c.keys)), ...(c.path.length && { inside: c.path }), ...(at && { [gone ? 'was_in' : 'file']: at.level.file, line: at.x.line }) };
+  }).concat(around(A, B));
   return { headline: [h.was && h.now && h.was !== h.now ? `${h.was} → ${h.now} per ${h.unit}` : h.now && `${h.now} per ${h.unit}`, h.gain].filter(Boolean).join('. '), before: times(A), after: times(B), changes: list };
 }
 

@@ -64,9 +64,10 @@ function serve(file, { before, since, port = 4173, ask, log = () => {} } = {}) {
     try { let p = fs.realpathSync(path.join(dir, f)); if (fs.statSync(p).isDirectory()) p = fs.realpathSync(path.join(p, 'SKILL.md')); const s = fs.statSync(p), text = inside(fs.realpathSync(top), p) && s.isFile() && s.size < 1e6 ? fs.readFileSync(p, 'utf8') : null; return text == null || text.includes('\0') ? null : text; } catch { return null; }
   }
   const DO = {
-    save, answer({ kept, files, was }) {
+    save, answer({ kept, files, was, comment }) {
       const edited = Object.keys(files || {}); if (kept && edited.length) { const r = save({ files, was }); if (r !== 200) return r; }
-      told({ answer: kept ? 'kept' : 'discarded', edited, ...(edited.length && { changes: A.changes(began, state.after).changes }) }); setTimeout(close, 200); return 200;
+      const word = typeof comment === 'string' ? comment.trim().slice(0, 4000) : '';
+      told({ answer: kept ? 'kept' : 'discarded', ...(word && { comment: word }), edited, ...(edited.length && { changes: A.changes(began, state.after).changes }) }); setTimeout(close, 200); return 200;
     },
   };
   const server = http.createServer((q, r) => {

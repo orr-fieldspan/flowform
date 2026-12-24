@@ -25,9 +25,9 @@ function createLive(app) {
     busy = false; if (up && news().length) save(600);
   }
   // the answer goes to the agent that waits for it, together with whatever the person changed first
-  async function answer(kept) {
+  async function answer(kept, comment) {
     if (link.ask == null || answered) return; answered = true; const names = kept ? news() : [];
-    try { const r = await post('answer', { kept, ...sent(names) }); if (!r.ok) throw new Error(r.status); app.talk.show(`<p>${kept ? 'Your agent knows that you kept it.' : 'Your agent knows that you discarded it.'} You can close this page.</p>`); } catch { answered = false; app.toast('Your agent did not get the answer. Is it still waiting?'); }
+    try { const r = await post('answer', { kept, comment, ...sent(names) }); if (!r.ok) throw new Error(r.status); app.talk.show(`<p>${kept ? 'Your agent knows that you kept it.' : 'Your agent knows that you discarded it.'} You can close this page.</p>`); } catch { answered = false; app.toast('Your agent did not get the answer. Is it still waiting?'); }
   }
 
   const source = new EventSource('events'); source.onopen = () => { up = true; sign(); }; source.onerror = () => { if (up && !answered) app.toast('The link to the files is gone'); up = false; sign(); };

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<!-- For AI agents: this is the library of the Flowform skill as a page. The same maps as text are in text.js next to this page, and in
+     examples/ of the repository. With the skill installed, `flowform.js examples <words>` finds the one that is closest to a client. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flowform example maps</title>
+<meta name="claude:search" content="A gallery of process maps for <!--COUNT--> invented small businesses, from a dental practice to a garage and a team of AI agents. See the words of a client call beside the map they became, search by trade, and open each business to see its page, call, message and map text. White page with a road that leads from sector to sector.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--STYLE-->
+</head>
+<body>
+<header class="band">
+  <h1>How <!--COUNT--> small businesses work</h1>
+  <div><p>An AI agent drew every map here from one client call, or from the files of an AI team. The businesses are invented: borrow how a map is built, never its numbers.</p>
+  <nav><a class="go" href="#find">Find your client’s trade</a> <a href="#make">Map your own call</a> <a href="#live">Try the live editor</a></nav></div>
+</header>
+
+<section class="show" id="show" aria-label="From a call to a map">
+  <div class="call">
+    <h2>The call</h2>
+    <p><!--WHO--></p>
+    <ol id="said">
+<!--SAID-->
+    </ol>
+  </div>
+  <div class="map" id="map">
+    <h2>The map</h2>
+    <button id="pause" aria-pressed="false">Pause</button>
+    <!--MAP-->
+    <p>What nobody said becomes a question to the client: <q><!--ASK--></q> <a href="#<!--NAME-->">Open the page that this client gets</a></p>
+  </div>
+</section>
+
+<main id="find" class="road">
+  <div class="lane" aria-hidden="true"><i></i><i style="animation-delay:-9s"></i><i style="animation-delay:-21s"></i><i style="animation-delay:-33s"></i><i style="animation-delay:-46s"></i></div>
+  <div class="find">
+    <label for="search">Find a business like your client’s</label>
+    <input id="search" type="search" placeholder="Garage, quotes, no-shows, invoices…" autocomplete="off" spellcheck="false">
+    <nav class="stops" aria-label="Sectors">
+<!--STOPS-->
+    </nav>
+    <p id="none" hidden>Nothing like that yet. <a href="#make">Map your own call</a> and it will be the first.</p>
+  </div>
+<!--LIST-->
+</main>
+
+<section class="make" id="make">
+  <div class="band">
+    <h2>Map your own call</h2>
+    <p>Set it up once. It is free. Your client’s call goes only to the AI you give it to; the drawing needs no network.</p>
+    <div class="ways">
+      <div><h3>Claude, in the browser or the desktop app</h3><p>Open Plugins, choose Add marketplace, enter this and press Install.</p><button class="copy" data-copy="orr-fieldspan/flowform"><code>orr-fieldspan/flowform</code></button></div>
+      <div><h3>Claude Code, Codex, Cursor, Gemini CLI and others</h3><p>Run this in the folder where you work.</p><button class="copy" data-copy="npx skills add orr-fieldspan/flowform"><code>npx skills add orr-fieldspan/flowform</code></button></div>
+      <div><h3>Any other chat</h3><p>Nothing to install. Paste this text into the chat, and your call after it.</p><button class="copy" data-from="chat"><code>Copy the whole method</code></button></div>
+    </div>
+    <h3>Then say</h3>
+    <button class="copy say" data-copy="Here is the transcript of my call. Map how they do it today, and write me the message to send back."><code>Here is the transcript of my call. Map how they do it today, and write me the message to send back.</code></button>
+  </div>
+</section>
+
+<footer class="band"><p>Flowform is open source under Apache 2.0: <a href="<!--REPO-->"><!--REPO--></a></p></footer>
+
+<dialog id="view" tabindex="-1" aria-labelledby="view-title">
+  <header><button id="back">All businesses</button><h2 id="view-title"></h2><div class="tabs" id="tabs"></div><span class="next"><button id="prev" aria-label="Previous business">‹</button><button id="next" aria-label="Next business">›</button></span></header>
+  <div id="body"></div>
+</dialog>
+<script type="text/plain" id="chat"><!--CHAT--></script>
+<!--SCRIPT-->
+</body>
+</html>
