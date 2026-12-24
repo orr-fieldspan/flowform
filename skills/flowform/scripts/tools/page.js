@@ -2,7 +2,7 @@
 // who hear it instead of seeing it. The time rows are in rows.js, the agents one by one in cast.js.
 const { linkKey, byId } = require('./parse.js'), { fmt, labour, money, pct, many, volume, people } = require('./time.js'), { n1 } = require('./solid.js');
 const { piece, coin, cards } = require('./pieces.js'), { LINE, look, sample, crossing } = require('./lines.js'), { text, width, wrap, esc } = require('./type.js');
-const { pill, pillW, badge, plus, placeTag, placeOf, takes, show, pick, span, KIND, ENDNAME, STATUS, MARKED } = require('./nodes.js'), { beside, narrow, EDGE } = require('./rows.js'), { using } = require('./words.js');
+const { pill, pillW, badge, bead, beadW, plus, placeTag, placeOf, takes, days, show, pick, span, KIND, ENDNAME, STATUS, MARKED } = require('./nodes.js'), { beside, narrow, EDGE } = require('./rows.js'), { using } = require('./words.js');
 const mute = 'var(--mute)';
 const good = R => R.paths.filter(p => !p.end || p.end.status === 'done');
 
@@ -36,24 +36,44 @@ function header(g, R, W, was, news) {
   if (state) { const w = pillW(state[0]); s += pill(EDGE + w / 2, y - 6, state[0], { fill: `var(--${state[1]})`, ink: 'var(--card)', line: `var(--${state[1]})` }); hx += w + 10; }
   if (g.volume) { const v = wrap(g.volume, 13, Math.max(260, x - hx + 20), 500, 2); v.forEach((t, i) => { s += text(hx, y + 8 + i * 17, t, 13, { c: mute }); }); y += (v.length - 1) * 17; }
   if (!beside && say.length) { let x = EDGE; y += 50; for (const q of say) { if (x > EDGE && x + q.w > W - EDGE + 4) { x = EDGE; y += 50; } s += figure(q, x, y); x += q.w + 28; } y += 14; }
-  if (news && news.length) { y += beside ? 34 : 38; for (const [st, what, t] of news) { const x = EDGE + 96, v = wrap(t, 13, W - EDGE - x, 500, narrow(W) ? 7 : 3); s += badge(EDGE + 8, y - 4.4, st, 8) + text(EDGE + 23, y, what, 13, { w: 700 }); v.forEach((q, i) => { s += text(x, y + i * 17, q, 13); }); y += v.length * 17 + 6; } y -= 10; }
+  if (news && news.length) {
+    // a line for everything with something to say; mere names stand side by side
+    y += beside ? 34 : 38; const slim = narrow(W), left = EDGE + (slim ? 23 : 96), end = W - EDGE;
+    for (const [st, what, items] of news) {
+      s += badge(EDGE + 8, y - 4.4, st, 8) + text(EDGE + 23, y, what, 13, { w: 700 }); if (slim) y += 19;
+      let x = left, alone = false; for (const { no, name, say } of items) {
+        const nw = no ? 2 * beadW(no, .6) + 7 : 0, nm = name ? wrap(name, 13, end - left - nw, 700, 1)[0] : '', bw = nm ? width(nm, 13, 700) + 8 : 0;
+        if (x > left && (say || alone || x + nw + bw > end)) { x = left; y += 19; } alone = !!say;
+        if (no) s += bead(x + nw / 2 - 3, y - 4.4, no, `var(--${st})`, .6); if (nm) s += text(x + nw, y, nm, 13, { w: 700, c: st === 'removed' ? mute : undefined }); x += nw + bw;
+        if (say) { const room = end - x, trim = t => t.replace(/^· | ·$/g, ''), first = room > 120 || !nm ? wrap(say, 13, room, 500)[0] : '', more = trim(say.slice(first.length).trim()), under = more ? wrap(more, 13, end - left - nw, 500, 2) : []; s += first ? text(x, y, trim(first), 13) : ''; for (const t of under) { y += 17; s += text(left + nw, y, trim(t), 13); } } else x += 12;
+      }
+      y += 23;
+    }
+    y -= 10;
+  }
   return { svg: s, h: Math.max(84, y + 26) };
 }
-// What a change comes down to: what is new, what is different and what is gone, a line for each. What several steps have in common is
-// said once, and a way is only worth a word when it is between two who were there before and still are.
-function gist(g, nodes, { status: S, at, by, way }) {
-  const no = n => at[n.id] || '999', call = n => `${at[n.id] ? at[n.id] + ' ' : ''}${n.name}`, brief = id => at[id] || by[id].name, stays = id => !['added', 'removed'].includes(S['n:' + id]) && nodes.includes(by[id]);
-  const facts = n => { const was = S['o:' + n.id] || {}; return [was.who && by[n.a.by] && `now by ${by[n.a.by].name}, was ${was.who}`, ...(S['d:' + n.id] || '').split('\n')].filter(Boolean); };
+// What a change comes down to: what is new, what is different and what is gone, as [status, word, [{ no, name, say }]]. What several
+// steps have in common is said once, and a way is only worth a word when it is between two who were there before and still are.
+function gist(g, nodes, ctx) {
+  const { status: S, at, by, way } = ctx, no = n => at[n.id] || '999', brief = id => (at[id] ? `step ${at[id]}` : `“${by[id].name}”`), stays = id => !['added', 'removed'].includes(S['n:' + id]) && nodes.includes(by[id]);
+  // first who does it and what they may not do any more, then the numbers
+  const facts = n => {
+    const was = S['o:' + n.id] || {}, now = takes(n, ctx), who = by[n.a.by], then = (k, t) => was[k] && t && `${t}, was ${days(was[k])}`;
+    return [was.name && `was “${was.name}”`, was.who && who && `now by ${who.name}, was ${was.who}`, was.limits != null && `limits now “${n.a.limits || (who && who.a.limits)}”${was.limits ? `, were “${was.limits}”` : ''}`, ...(S['d:' + n.id] || '').split('\n'), then('work', now.work), then('wait', now.wait && `waits ${now.wait}`), then('price', now.price)].filter(Boolean);
+  };
   const ways = st => g.links.filter(l => S['l:' + linkKey(l)] === st && stays(l.from) && stays(l.to) && !way.swapped.includes(linkKey(l))).map(l => {
-    const a = brief(l.from), b = brief(l.to), what = S['w:' + linkKey(l)], says = by[l.from].kind === 'gate' && l.label && st !== 'changed'; if (says) return `“${l.label}” ${st === 'added' ? 'now' : 'no longer'} leads ${l.type === 'rework' ? 'back ' : ''}to ${b}`; const line = `way ${l.type === 'rework' ? 'back ' : ''}from ${a} to ${b}`;
-    return st === 'changed' ? what && `${l.label ? `“${l.label}”` : `the ${line}`} ${what}` : ['reads', 'writes'].includes(l.type) ? `${a} ${st === 'added' ? 'now' : 'no longer'} ${l.type === 'reads' ? 'reads' : 'writes to'} ${b}` : `${st === 'added' ? 'a' : 'the'} ${line}`;
+    const a = brief(l.from), b = brief(l.to), what = S['w:' + linkKey(l)], back = l.type === 'rework' ? 'back ' : '', now = st === 'added' ? 'now' : 'no longer';
+    if (st === 'changed') return what && { name: l.label ? `“${l.label}”${by[l.from].kind === 'gate' ? ` to “${by[l.from].name}”` : ''}` : `the way ${back}from ${a} to ${b}`, say: l.a.p && /^was [~\d]/.test(what) ? `now ${show(l.a.p)}, ${what}` : what };
+    return { name: by[l.from].kind === 'gate' && l.label ? `“${l.label}” ${now} leads ${back}to ${b}` : ['reads', 'writes'].includes(l.type) ? `${a} ${now} ${l.type === 'reads' ? 'reads' : 'writes to'} ${b}` : `${st === 'added' ? 'a' : 'the'} way ${back}from ${a} to ${b}` };
   });
   return ['added', 'changed', 'removed'].map(st => {
     const on = nodes.filter(n => S['n:' + n.id] === st).sort((a, b) => no(a).localeCompare(no(b), 'en', { numeric: true })), who = new Map();
     if (st === 'changed') for (const n of on) if (at[n.id]) for (const t of facts(n)) who.set(t, [...(who.get(t) || []), n]);
     const same = [...who].filter(([, l]) => l.length > 1).sort((a, b) => b[1].length - a[1].length).slice(0, 3), more = n => (st === 'changed' ? facts(n) : []).filter(t => !same.some(q => q[0] === t));
-    const say = [...same.map(([t, l]) => `${span(l.map(n => at[n.id]))}: ${t}`), ...on.filter(n => more(n).length || !same.some(q => q[1].includes(n))).map(n => call(n) + (more(n).length ? `: ${more(n).join(', ')}` : '')), ...ways(st)].filter(Boolean);
-    return say.length && [st, { added: 'New', changed: 'Changed', removed: 'Gone' }[st], say.length > 6 ? `${say.slice(0, 5).join('; ')}; and ${say.length - 5} more` : say.join('; ')];
+    const all = new Map(); for (const [t, l] of same) { const name = span(l.map(n => at[n.id])); all.set(name, [...(all.get(name) || []), t]); }
+    const say = [...[...all].map(([name, l]) => ({ name, say: l.join(' · ') })), ...on.filter(n => more(n).length || !same.some(q => q[1].includes(n))).map(n => ({ no: at[n.id], name: n.name, say: more(n).join(' · ') })), ...ways(st)].filter(Boolean), most = 7;
+    return say.length && [st, { added: 'New', changed: 'Changed', removed: 'Gone' }[st], say.length > most ? [...say.slice(0, most - 1), { say: `and ${say.length - most + 1} more` }] : say];
   }).filter(Boolean);
 }
 

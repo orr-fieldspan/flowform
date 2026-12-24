@@ -1,7 +1,7 @@
 // One time row for each way through the map, drawn on the clock: the longest chain of steps as one bar, what is done beside it in
 // lanes below, and what is done again as one pale piece behind the steps that it repeats. Under the bar stand the steps with the
 // times that their tiles have. With a run from before the change every row has two bars, before and after.
-const { byId } = require('./parse.js'), { fmt, labour, pct, many } = require('./time.js'), { n1, contrast } = require('./solid.js');
+const { byId, linkKey } = require('./parse.js'), { fmt, labour, pct, many } = require('./time.js'), { n1, contrast } = require('./solid.js');
 const { piece } = require('./pieces.js'), { text, width, wrap } = require('./type.js'), { rows: named, spot } = require('./diff.js');
 const { face, hue, plank, pill, pillW, hatch, badge, bead, beadW, glyph, show, often, span, MARKED } = require('./nodes.js');
 const EDGE = 32, mute = 'var(--mute)', narrow = W => W < 700; // a narrow page puts below each other what a wide one puts side by side
@@ -43,9 +43,10 @@ function together(rows) {
 
 // ---- one way on the clock ----
 // What is done again: for every way back the steps of its round, and how often that happens. Ways back that share a step are one round.
-function rounds(way, by) {
-  // the share stands on the way back, or on the answer that leads to it
-  const odds = b => { const p = b.l.a.p ?? b.l.a.rework; if (p) return p; for (let id = b.from, n = 0; n < 50; n++) { const into = way.segments.filter(s => s.to === id), l = into.length === 1 && (into[0].first || into[0].l); if (!l) return; if (by[into[0].from].kind === 'gate') return l.a.p; id = into[0].from; } };
+function rounds(way, by, run) {
+  // the share stands on the way back, or on the answer that leads to it; as it was in this run, because a change can touch it
+  const said = new Map((run ? [...run.rework, ...run.paths.flatMap(p => p.items.map(x => x.link))] : []).filter(Boolean).map(l => [linkKey(l), l.a])), own = l => said.get(linkKey(l)) || l.a;
+  const odds = b => { const p = own(b.l).p ?? own(b.l).rework; if (p) return p; for (let id = b.from, n = 0; n < 50; n++) { const into = way.segments.filter(s => s.to === id), l = into.length === 1 && (into[0].first || into[0].l); if (!l) return; if (by[into[0].from].kind === 'gate') return own(l).p; id = into[0].from; } };
   let out = [];
   for (const b of way ? way.backs : []) {
     const near = (id, a, z) => { const seen = new Set([id]); for (const x of seen) for (const s of way.segments) if (s[a] === x) seen.add(s[z]); return seen; }, behind = near(b.from, 'to', 'from');
@@ -95,7 +96,7 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
   const fold = [R, was].some(r => r && r.paths.length > 5), after = ways(R, fold), before = ways(was, fold); pair(before, after); const rows = alike([...new Set([...Object.keys(after), ...Object.keys(before)])].map(k => ({ now: after[k], was: before[k], end: (after[k] || before[k]).end })));
   const size = r => Math.max(r.now ? r.now.mass : 0, r.was ? r.was.mass : 0), first = r => !!r.now && r.now.p === R.main; rows.sort((a, b) => first(b) - first(a) || size(b) - size(a));
   const merged = together(rows), shown = merged.slice(0, merged.length > 6 ? 5 : 6), rest = merged.slice(shown.length).flatMap(r => r.ends), wide = rows.length > 1, same = r => !!(r.now && r.was) && told(r.now.p) === told(r.was.p), two = !!was && !shown.every(same), slim = narrow(W), x0 = EDGE + (wide && !slim ? 236 : 0) + (two ? 54 : 0), room = W - x0 - EDGE;
-  const loops = [rounds(way, by), rounds(was ? old : null, by)], times = new Map(), onClock = (p, now) => { if (!times.has(p)) times.set(p, clock(p, loops[now || !was ? 0 : 1].map(o => ({ ...o })))); return times.get(p); };
+  const loops = [rounds(way, by, R), rounds(was ? old : null, by, was)], times = new Map(), onClock = (p, now) => { if (!times.has(p)) times.set(p, clock(p, loops[now || !was ? 0 : 1].map(o => ({ ...o })))); return times.get(p); };
   // ---- heading ----
   let s = text(EDGE, 32, name, 16, { w: 800 }), y = 58, wider = false; const guess = R.guessed || (was && was.guessed); let hx = EDGE + width(name, 16, 800) + 14;
   if (guess) { const t = 'Includes estimates to confirm', w = pillW(t); s += pill(hx + w / 2, 18, t, { ink: mute }); hx += w + 14; }
@@ -131,7 +132,7 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
     // a step that is only there for what is done again is told with it
     for (const [i, r] of c.list.entries()) { if (r.long > 1e-9) all.push({ r }); if (r.loop && r.loop.v && !c.list.slice(i + 1).some(o => o.loop === r.loop)) all.push({ again: r.loop, on: c.list.filter(o => o.loop === r.loop && o.more > 1e-9) }); }
     for (const [i, { r, again, on: rs }] of all.entries()) {
-      const q = r && r.q, st = !now ? '' : r ? hl[r.id] || '' : (rs.map(o => hl[o.id]).find(Boolean) || ''), no = q && now ? noOf(q) : '', nw = no ? 2 * beadW(no, .62) + 6 : 0, a = q ? (by[spot(q)] || {}).a || {} : {}, some = r && !r.loop && q.times < .955 ? q.times : 1, wt = r && r.wait ? `waits ${fmt(r.wait / some)}` : '', ct = r ? (r.ct ? fmt(r.ct / some) : '') : `+${fmt(again.v < 1 ? again.v : Math.round(again.v))}`;
+      const q = r && r.q, st = !now ? '' : r ? hl[r.id] || '' : (rs.map(o => hl[o.id]).find(Boolean) || ''), no = q && now ? noOf(q) : '', nw = no ? 2 * beadW(no, .62) + 6 : 0, a = q ? { ...(by[spot(q)] || {}).a, ...(now ? null : (S['o:' + spot(q)] || {}).raw) } : {}, some = r && !r.loop && q.times < .955 ? q.times : 1, wt = r && r.wait ? `waits ${fmt(r.wait / some)}` : '', ct = r ? (r.ct ? fmt(r.ct / some) : '') : `+${fmt(again.v < 1 ? again.v : Math.round(again.v))}`;
       const ww = wt ? pillW(wt, 1, 'clock') : 0, cw = ct ? width(ct, 12.4, 700) + (r ? 39 : 34) : 0, w = ww + cw + (ww && cw ? 4 : 0), nos = again ? rs.map(o => now && noOf(o.q)).filter(Boolean) : [];
       const nm = r ? [...wrap(q.name, 11.6, Math.max(w, 114) - nw, 500, 2), ...(some < 1 ? [`in ${pct(some)} of ${many(one)}`] : []), ...often(a, 1), ...(r.inside ? [`waits ${fmt(r.inside / some)} inside`] : [])] : [`${list(again.odds.map(show)) || 'some'} redone`, ...(nos.length ? [`${span(nos)} again`] : [])], full = Math.max(w, ...nm.map(t => nw + width(t, 11.6, 500)));
       // one after the other, or at the same time as what stands before it
@@ -173,8 +174,8 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
     y = Math.max(y, y0 + (slim ? 0 : tall + 4)) + 20;
   }
   // ---- what the rows leave out, and how to read them ----
-  const all = shown.flatMap(r => [r.now, r.was]).filter(Boolean).map(q => q.p), pieces = [...times.values()].flatMap(c => c.main), notes = [`${all.length > 1 ? 'all bars have one scale, and hatched' : 'hatched'} is waiting`], share = rest.reduce((t, r) => t + (r.now ? r.now.mass : 0), 0);
-  if (!all.some(p => p.wait)) notes[0] = all.length > 1 ? 'all bars have one scale' : '';
+  const all = shown.flatMap(r => [r.now, r.was]).filter(Boolean).map(q => q.p), pieces = [...times.values()].flatMap(c => c.main), bars = shown.reduce((t, r) => t + (!was || same(r) ? 1 : [r.now, r.was].filter(Boolean).length), 0), notes = [`${bars > 1 ? 'all bars have one scale, and hatched' : 'hatched'} is waiting`], share = rest.reduce((t, r) => t + (r.now ? r.now.mass : 0), 0);
+  if (!all.some(p => p.wait)) notes[0] = bars > 1 ? 'all bars have one scale' : '';
   if (rest.length) notes.unshift(`${rest.length} more ${fold ? 'endings' : 'ways'}, ${pct(share, R.digits)} together: ${rest.map(r => r.name).join(', ')}`);
   if (pieces.some(a => a.again)) notes.push('pale is what is done again, on average');
   if ([...times.values()].some(c => c.lanes.length)) notes.push('what stands below a bar is done at the same time');

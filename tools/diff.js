@@ -61,7 +61,7 @@ function diff(a, b) {
     const same = o.a.by === n.a.by, p = same && an[n.a.by] && bn[n.a.by], u = sight(o, an, fa, same), v = sight(n, bn, fb, same), keys = differ(u, v).filter(k => same || !TAKEN.includes(k) || x[k] !== y[k]);
     if (p && !seen.has(p.id) && an[p.id].name !== p.name) old.who = an[p.id].name;
     const has = k => keys.includes(k), was = (k, spot = k) => { if (has(k) && v[k]) old[spot] = bare(u[k]); };
-    if (has('by') && u.by) old.who = nm(u.by); if (WORK.some(has) && (u.ct || v.ct)) old.work = effort(u, has);
+    if (has('by') && u.by) old.who = nm(u.by); if (WORK.some(has) && (u.ct || v.ct)) { old.work = effort(u, has); old.raw = Object.fromEntries(WORK.map(k => [k, u[k]])); }
     was('wait'); was('cost', 'price'); if (has('limits') && v.limits) old.limits = u.limits || '';
     const said = k => (WORK.includes(k) ? 'work' : { by: 'who', cost: 'price' }[k] || k) in old, how = ['tools', 'how', 'instructions'], rank = k => (LOUD.indexOf(k) + 1 || 99);
     for (const k of keys.filter(k => !said(k) && !how.includes(k)).concat(how.find(has) || []).sort((x, y) => rank(x) - rank(y))) short.push(...(how.includes(k) ? manner(u, v).map(lower) : [k === 'wait' ? `no longer waits ${bare(u.wait)}` : newly(k, u[k], v[k])]));
