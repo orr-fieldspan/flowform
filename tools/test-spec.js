@@ -37,11 +37,11 @@ const tests = {
     const spec = read('SPEC.md'), rows = spec.slice(spec.indexOf('| Kind | Meaning'), spec.indexOf('**An agent is one job**')).split('\n').slice(2).filter(Boolean).map(l => l.split('|').map(c => c.trim()));
     assert(rows.length > 10);
     for (const [, kind, , keys] of rows) for (const [, f] of keys.matchAll(/`(\w+)`/g)) assert(fields(kind === 'zone' ? $.zone : $.participant).concat(fields($.holder)).includes(f), `${kind}: ${f}`);
-    const steps = spec.slice(spec.indexOf('### 2.3'), spec.indexOf('### 2.4')), known = [...fields($.step), ...fields($.edge), 'any', 'a', 'b', 'end', 'gate', 'review', 'procedure', 'nobody', 'unknown', 'dropped'];
+    const steps = spec.slice(spec.indexOf('### 2.3'), spec.indexOf('### 2.4')), known = [...fields($.step), ...fields($.edge), 'handoff', 'any', 'a', 'b', 'end', 'gate', 'review', 'procedure', 'nobody', 'unknown', 'dropped'];
     for (const [, f] of steps.matchAll(/`(\w+)`/g)) assert(known.includes(f), `section 2.3: ${f}`);
   },
   'what the text form can say, the model can say too'() {
-    const same = { role: 'description', review: 'verify', p: 'share', rework: 'share', api: 'interface', step: 'verify' }, view = fields($.view);
+    const same = { role: 'description', review: 'verify', p: 'share', rework: 'share', api: 'interface', step: 'verify', data: 'data_classes' }, view = fields($.view);
     const places = { node: ['participant', 'step', 'trigger'], actor: ['participant'], agent: ['participant'], arrow: ['edge'], back: ['edge'], zone: ['zone'], step: ['step'], gate: ['step'], end: ['step'] }, late = ['review', 'ct', 'wait', 'times', 'parallel', 'people', 'batch', 'cost', 'source'];
     for (const k in KEYS) for (const w of KEYS[k][0].split(' ')) for (const d of places[w] || ['participant']) {
       if (d === 'trigger' && late.includes(k)) continue; // a trigger does no work
@@ -49,6 +49,14 @@ const tests = {
     }
     for (const k of KINDS) assert($.participant.properties.kind.enum.includes(k) || ['trigger', 'step', 'gate', 'end'].includes(k), k);
     for (const t of new Set(Object.values(VERBS))) assert($.edge.properties.type.enum.includes({ hand: 'handoff', event: 'trigger', wait: 'handoff' }[t] || t), t);
+  },
+  'a document that claims a profile holds what the profile asks for'() {
+    const { claims } = require('./claims.js'), step = { id: 'plan', type: 'do', ct: '20m' }, d = more => ({ profiles: ['improvement'], state: 'as-is', unit: 'order', procedures: { p: { steps: [step] } }, ...more });
+    assert.deepEqual(claims(d()).missing, ['improvement: the ct of plan has no source and is not marked as a guess']);
+    for (const ct of ['20m?', 'unknown', { value: '20m', source: 'owner' }]) assert.deepEqual(claims(d({ procedures: { p: { steps: [{ ...step, ct }] } } })).missing, []);
+    assert.deepEqual(claims(d({ source: 'interview' })).missing, []); assert.deepEqual(claims({ profiles: ['voice'] }), { missing: [], open: ['voice'] });
+    const a = claims({ profiles: ['assurance'], assurance: { owner: 'role:x', risk_class: 'limited' }, participants: { helper: { kind: 'agent', model: 'm' }, m: { kind: 'model' } } }).missing.join('\n');
+    for (const t of [/no subprocessors/, /not signed/, /no role can stop/, /model m is not pinned/, /helper has no route with a fallback/]) assert.match(a, t);
   },
   'a text map becomes a document that the schema accepts'() {
     let Ajv, formats; try { Ajv = require('ajv/dist/2020'); formats = require('ajv-formats'); } catch { return; } // npm install brings the validator

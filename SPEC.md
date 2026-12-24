@@ -9,7 +9,7 @@ OpenAPI says what an API is. Flowform says what an agentic business process is: 
 Agents come first, as workers on the map and as its writers and readers:
 - **An agent is a job, not a product.** "Claude Code" can do six jobs in one process, and "Gemini" can be the model of six agents. The map shows the six, and what they share (2.1).
 - **The text is the source.** An agent can write a map, check it, repair it and read it back without ever seeing the picture (6.1).
-- **There is one plain way to say each thing**, and an error says what to write instead.
+- **There is one plain way to write each thing.** Older spellings are still read, and a line that cannot be read gets an error that says what to write instead.
 - **What nobody knows is said so.** A guess is marked, an unknown share is `unknown`, and no tool fills it in (2.6).
 
 ## 1. Architecture: core, profiles, bindings, extensions
@@ -55,7 +55,7 @@ Steps: do, move, wait (with `timeout`, `retries`, `escalate_to`), store, `end`, 
 - `review` with `reviewer`: rule (automated check), model (judge with `rubric` and `threshold`), human (sign-off; options `four_eyes`, `sample` rate).
 - `end` closes a way through the process, with `status`: done, dropped (work that stops with no result) or aside (it goes on outside this map). Every way out of a gate leads to an end.
 Steps follow each other in the order of the list, unless a gate's `branches` or an edge says otherwise.
-A gate is an exclusive choice. Each branch may carry a `share` of the runs; known shares of one gate add to 100%, and a share nobody knows is written `unknown`, never left out.
+A gate is an exclusive choice. Each branch may carry a `share` of the runs and the `handoff` that says how the case is passed on; known shares of one gate add to 100%, and a share nobody knows is written `unknown`, never left out.
 A step may point at a more detailed map with `drill`. The child's work and waiting roll up into the parent. When some runs of the child end as `dropped`, the parent needs a way for them too.
 Each step has:
 - `mode`: deterministic, reasoning, or human (one name everywhere).
@@ -63,7 +63,7 @@ Each step has:
 - `by`: one performer, or `{any: [a, b]}`, or `nobody`.
 - `status`: live, partial, experiment, absent (holes are findings).
 - `defects`: classes with severity (cosmetic, technical, fatal) and rate.
-- numbers (optional): `ct` working time, `wait` waiting time, `times` it is done in one run, how many of these run in `parallel`, how many `people` do it together, how many units go in one `batch`, `cost` each time, `yield` first-pass, `volume`. ISO 8601 durations and ISO 4217 currencies. Section 2.9 says how they add up.
+- numbers (optional): `ct` working time, `wait` waiting time, `times` it is done in one run, how many of these run in `parallel`, how many `people` do it together, how many units go in one `batch`, `cost` and `income` each time, `yield` first-pass, `volume`. ISO 8601 durations and ISO 4217 currencies. Section 2.9 says how they add up.
 Edges: handoff, reads, writes, trigger, rework (with the `share` that is sent back and the `max` number of rounds), escalate, money, and four that say how work is given: runs (an orchestrator starts a step), calls (uses a tool), assigns (gives work to a person or role), asks (waits for an answer), plus checks (a supervisor watches). The `label` of a handoff out of a step says what the work is by then ("draft", "checked draft"). Edges carry data classes.
 
 ### 2.4 Control
@@ -80,7 +80,7 @@ Edges: handoff, reads, writes, trigger, rework (with the `share` that is sent ba
 - `conformance check`: design vs observed, with a declared deviation threshold.
 
 ### 2.6 Values: uncertain and sourced
-Any number may be exact, approximate (`~20k`, the source said "about"), a range (`3..5`, which counts as its middle), a guess by the map's author (`15m?`, shown as "est."), or `unknown`, with an optional `source` (document, transcript + timestamp, system) and, in the YAML model, a `confidence`. A target is a number on a map whose state is `proposed`; `?` marks it as a guess too, until somebody has measured it. Validators reject unsourced numbers in documents that claim the Improvement profile.
+Any number may be exact, approximate (`~20k`, the source said "about"), a range (`3..5`, which counts as its middle), a guess by the map's author (`15m?`, shown as "est."), or `unknown`, with an optional `source` (document, transcript + timestamp, system) and, in the YAML model, a `confidence`. A target is a number on a map whose state is `proposed`; `?` marks it as a guess too, until somebody has measured it. A document that claims the Improvement profile gives every number a source, on its own line or for the whole document, or marks it as a guess; validators reject it otherwise.
 
 ### 2.7 Releases
 `release`: immutable id, content hash over procedures, instructions, model versions and knowledge snapshot; eval runs that passed; approver and change-record reference; environment; traffic split; rollback target; signature (in-toto / Sigstore). A model swap is a new release.
@@ -91,14 +91,14 @@ A document may hold `states: {as_is, to_be}` and `kaizen` items linking step ids
 ### 2.9 How a run adds up
 Two tools that show times, work or money for the same map MUST give the same numbers. They read a run like this:
 1. **Ways in.** A run starts at one trigger. Several triggers that lead to the same work are several ways in, and the shares on their arrows say how often each is used.
-2. **Choices.** A run takes one way out of a gate. Every way through the gates is counted on its own and never added to another. Averages weigh the ways by their shares; without all the shares there is no average. A tool that cannot count every way of a very large map counts the runs on the rarest ways with the most common way beside them, and MUST say so.
+2. **Choices.** A run takes one way out of a gate. Every way through the gates is counted on its own and never added to another. Averages weigh the ways by their shares; without all the shares there is no average, and no total for a month. A tool that cannot count every way of a very large map counts the runs on the rarest ways with the most common way beside them, and MUST say so.
 3. **At the same time.** Several arrows out of a step or a trigger go at the same time, after everything the step itself reads, writes, calls or asks. A person, agent or system that stands in the flow itself does one thing after the other, in the order of the file. A share on one of several arrows says how often that thing happens, so its time, work and cost count that often. Nobody waits for something that goes on beside the work in only some of the runs. If the work does have to wait for it, the runs differ, and that is a gate.
-4. **Joins.** Where arrows meet, the run waits for all that are on their way. The time of a way is its longest chain; its work is everything that is done.
+4. **Joins.** Where arrows meet, the run waits for all that are on their way. The time of a way is the longest chain to its last end, and its work is everything that is done. A branch that ends `aside` goes on elsewhere, and the run does not wait for it when another end is reached.
 5. **Rework.** An arrow `back` repeats everything done since the step it leads to, with the same chance to be sent back again: with a share of r, 1/(1 - r) times in all, or 1 + r + ... + r^n with at most n extra rounds. One round is over before the next begins. A round that is sent back takes only until it is sent back; what goes on beside it is still done, up to where it would wait for the work that went back. A time on the arrow itself is the whole extra round instead, and it is work of whoever does the step the arrow leads to: with `ct: 10m` on that step and `p: 4/30 ct: 20m` on the arrow back to it, a run takes them 10m + 4/26 x 20m = 13.1m on average. A run that came in further on, and is sent back to a step it has not passed, goes on from there like any other.
 6. **Work and time.** A step takes `ct` times `times` of work, multiplied by `people` and divided by `batch`. `wait` comes before each of the `times`. On the clock, `parallel` of them run side by side, and `people` and `batch` change nothing. A day is 24 hours on the clock. In a day of work a person works 8 hours, a machine 24.
 7. **Arrows.** Times belong on the step. Where an arrow has some as well, they add up. `ct` on an arrow is work of the sender, after its own step. With `runs`, and where the sender cannot work (a gate, a trigger, a store), it is work of the receiver, as if it stood on the receiver's line. `wait` comes before the receiver gets it.
-8. **Money.** `cost` counts each time, or for each hour of work when it is written as an hourly rate. A performer's own cost comes on top of the step's, and an agent also costs what its model and its runtime cost. What an outside party pays is not a cost.
-9. **Maps inside.** A step with `drill` takes on the average waiting and cost of the inner map, and its work as well unless the step has its own `ct`. Where the inner map says what that work costs, the performer's own cost is not added on top.
+8. **Money.** `cost` counts each time, or for each hour of work when it is written as an hourly rate. A performer's own cost comes on top of the step's, and an agent also costs what its model and its runtime cost. `income` is what comes in, and it counts the same way: on the end `Paid` it counts for every run that ends there. What a customer pays is an income, not a cost.
+9. **Maps inside.** A step with `drill` takes on the average waiting and cost of the inner map, and its work as well unless the step has its own `ct`. Where the inner map says what that work costs, the performer's own cost is not added on top. Where the inner map has no average, because shares are missing, the step takes the numbers of its most common way, and the tool MUST say so.
 10. **The headline** is the time to the first `done` end in the file, on the way most runs take there. `dropped` runs are always shown and never count as finished. `aside` runs go on elsewhere and are not lost.
 
 ## 3. Stakeholders and disclosure (the spec is a shared language between them)
@@ -118,7 +118,9 @@ Economics fields can be stripped on export; a stripped export is flagged and can
 | Assurance | regulated buyers | owner, risk class, AI Act role (provider/deployer), DORA criticality, subprocessor chain (jurisdiction, transfer mechanism), data lineage (lawful basis, retention, no-training), signed releases, incident hooks, validator rules (below) |
 | Improvement | consultants, SMBs | as-is/to-be, kaizen, units, sourced values, value-stream and bottleneck views |
 
-Assurance validator rules: AI disclosure at first contact; no customer-facing action with `report: none`; every oversight point names a role with stop authority; every model pinned with a fallback.
+Assurance validator rules: AI disclosure at first contact; no action with `report: none`; every oversight point names a role with stop authority; every model pinned to a version, and every agent with a `route` that has a fallback.
+
+A claim can be checked: `npm run validate` tests a document that claims CX, Improvement or Assurance for what the table asks, and says what is missing. Nobody can check a claim to Voice or Locale yet. A document may hold facts for a profile without claiming it, as the example in section 12 does with its owner and risk class.
 
 ## 5. Conformance
 Technical levels, independent of profiles:
@@ -219,7 +221,7 @@ A `zone` line says where things run, and `on:` puts a participant there.
 | `by` | step, gate | who does it: the short name of an actor, or nobody |
 | `on` | who and what, step | the zone it runs in |
 | `as` | who and what, step, arrow | whose login it uses |
-| `holders` | role, person | how many people fill the seat |
+| `holders` | role | how many people fill the seat |
 | `review` | any line with a name, arrow | how the work is checked: rule, model or human |
 | `mode` | system, step, gate, model, agent, supervisor | how it decides: deterministic, reasoning or human |
 | `status` | end, step | on an end: done, dropped or aside. On a step: live, partial, experiment or absent |
@@ -227,6 +229,7 @@ A `zone` line says where things run, and `on:` puts a participant there.
 | `orchestrator` | who and what | true: it conducts the others, and stands in the middle of the picture |
 | `via` | arrow | who carries it: the short name of an actor |
 | `channel` | step, arrow | how it travels, such as email |
+| `data` | system, external, store, knowledge, item, arrow | what kind of data it holds or carries: personal, health, payment, secret, or a word of your own |
 | `api` | system, external | none: only a person or a screen robot can use it |
 | `form` | external | system: it is software of somebody else |
 
@@ -240,7 +243,8 @@ A `zone` line says where things run, and `on:` puts a participant there.
 | `parallel` | any line with a name, arrow | how many of these times run side by side |
 | `people` | any line with a name, arrow | how many people do it together |
 | `batch` | any line with a name, arrow | how many units are done in one go; work and cost are shared between them |
-| `cost` | any line with a name, arrow | what it costs each time, 0.30 USD, or 90 ILS/h for an hour of its work |
+| `cost` | any line with a name, arrow | what it costs you each time, 0.30 USD, or 90 ILS/h for an hour of its work |
+| `income` | step, end, arrow | what comes in each time, written like a cost |
 | `source` | zone, any line with a name, arrow | where a number or a fact comes from |
 
 | The picture | On | Says |
@@ -260,18 +264,21 @@ A `zone` line says where things run, and `on:` puts a participant there.
 | On a zone | On | Says |
 |---|---|---|
 | `kind` | zone | local, cloud, vendor or customer |
+| `region` | zone | where it stands: a country, or EU |
 
 | A number | Is written |
 |---|---|
-| time | `40s`, `15m`, `3h 30m`, `2d`, and on `wait:` also `until tue, thu`. A day of waiting is 24 hours, a day of work 8 |
+| time | `40s`, `15m`, `3h 30m`, `2d`, and on `wait:` also `until tue, thu`. A day of waiting is 24 hours, a day of work 8, or 24 for a machine |
 | share | `40%`, `12/40` |
 | count | `4` |
 | money | `0.30 USD` each time, `90 ILS/h` for an hour of work |
-| any number | `~20` when the source said "about", `10m..15m` for a range, `15m?` for a guess of yours, `unknown` when nobody knows |
+| any number | `~20` when the source said "about", `10m..15m` for a range, `0d..14d` for "within two weeks", `15m?` for a guess of yours, `unknown` when nobody knows |
 
 **Maps inside maps.** `drill: ./child.flow` puts a more detailed map inside a step or an agent. The inner map can name the programs and models of the maps around it, in `runtime:` and `model:`, without a line of its own for them.
 
 **Who decides.** `by:` on a gate names who answers its question. Without it that is whoever did the step before the gate, or a fixed rule when the gate says `mode: deterministic`.
+
+**Where data goes.** `data: personal` on a store or a system says what kind of data it holds, and on an arrow what kind it carries. `on:` says where somebody works, and `region:` on a zone where that is. `flowform check` then lists every place where such data goes to another zone or to somebody outside. What an agent gets, its model gets as well: when that runs somewhere else, give the model a line with an `on:` of its own.
 
 **What tools do with a mistake.** `flowform check` lists every mistake of a file at once, each with its line and what to write instead, and `--json` gives the same as data with a ready-made edit. An edit marked `alone` can change what the other mistakes are about: make it on its own, then check again. `--fix` makes the edits that way until none is left. A tool MUST NOT skip a line it cannot read, or a key it does not know, without saying so. Older spellings are still read: `hands` and `waits` for `->`, `rework:` for `p:` on a `back` line, `step: check` and `step: judge` for `review: rule` and `review: human`.
 
@@ -303,7 +310,8 @@ Neutral steering group from day one; seats for platform vendors (max one per com
 flowform: 0.0.2
 id: acme.returns
 version: 14
-profiles: [cx, assurance]
+source: made-up example
+profiles: [cx]
 assurance: { owner: role:cx_head, risk_class: limited, ai_act_role: deployer, dora_critical: false }
 zones: { eu: { kind: vendor, region: eu-west, data_plane: customer, keys: customer } }
 participants:
@@ -312,7 +320,8 @@ participants:
   r1:      { kind: route, rules: [{ when: "locale=he", model: m_he }], fallback: [m_main] }
   m_main:  { kind: model, provider: acme, model: acme-large, version: "2026-10-01" }
   m_he:    { kind: model, provider: acme, model: acme-large-he, version: "2026-10-01" }
-  guard:   { kind: supervisor, on: eu, scope: [refund], verdicts: [block, escalate] }
+  guard:   { kind: supervisor, on: eu, runtime: desk, model: m_guard, scope: [refund], verdicts: [block, escalate] }
+  m_guard: { kind: model, provider: acme, model: acme-guard, version: "2026-10-01" }
   oms:     { kind: system, interface: mcp, binding: { mcp: { server: oms, tool: refund } } }
   tier2:   { kind: role, authority: [stop], holders: [{ who: dana, from: "2026-01-01" }] }
 procedures:
@@ -322,10 +331,10 @@ procedures:
     action_limits: [{ action: oms.refund, max: "200 EUR", per: case, else: tier2, report: log }]
     steps:
       - { id: find,  type: do,   mode: reasoning, by: helper, ct: PT40S }
-      - { id: window, type: gate, kind: decision, mode: deterministic, rule: window_30d, branches: { ok: { to: pay, share: unknown }, late: { to: h_late, share: unknown } } }
+      - { id: window, type: gate, kind: decision, mode: deterministic, rule: window_30d, branches: { ok: { to: pay, share: unknown }, late: { to: take, handoff: h_late, share: unknown } } }
       - { id: pay,   type: do,   mode: reasoning, by: helper, verify: rule }
       - { id: closed, type: end, status: done }
-      - { id: take,  type: do,   mode: human, by: tier2 }
+      - { id: take,  type: do,   mode: human, by: tier2, ct: unknown }
       - { id: handed, type: end, status: aside }
 handoffs:  { h_late: { to: tier2, triggers: [rule:window_30d, customer_asks], warm: true } }
 disclosure: { first_contact: { en: "I'm an AI assistant", he: "אני עוזר דיגיטלי" } }
@@ -337,10 +346,11 @@ The map part of it in text form (`examples/returns.flow`):
 ```flow
 title: Resolve a return
 unit: case
+source: made-up example
 zone eu "EU cloud" kind: vendor
 
 agent helper "Returns helper" on: eu runtime: Acme Desk model: acme-large limits: "refunds up to 200 EUR per case"
-supervisor guard "Refund guard" on: eu role: can block or escalate
+supervisor guard "Refund guard" on: eu runtime: Acme Desk model: acme-guard role: can block or escalate
 role tier2 "Tier 2" role: may stop the agent
 system oms "Order system"
 
@@ -348,7 +358,7 @@ trigger ask "Customer asks"
 step find "Find the order" by: helper ct: 40s
 gate window "Within 30 days?" mode: deterministic
 step pay "Refund" by: helper review: rule
-step take "Take the case over" by: tier2
+step take "Take the case over" by: tier2 ct: unknown
 end closed "Case closed" status: done
 end handed "With a person" status: aside
 
@@ -364,4 +374,4 @@ take -> handed
 ```
 
 ## 13. Roadmap
-Q1 2027: 0.3 schema + validator + renderer + import for Agent Script and tau-bench. Q2: CX, Voice, Locale profiles; first vendor exporter. Q3: Assurance profile with a bank pilot; conformance suite. Q4: 1.0 and foundation submission.
+The schema, the validator and the renderer exist as drafts. Q1 2027: 0.1.0 of all three, and import for Agent Script and tau-bench. Q2: CX, Voice, Locale profiles; first vendor exporter. Q3: Assurance profile with a bank pilot; conformance suite. Q4: 1.0 and foundation submission.

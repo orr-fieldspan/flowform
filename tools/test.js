@@ -96,6 +96,20 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
     assert.equal(r.average, null);
     assert.equal(r.paths.length, 2);
   },
+  'a branch that goes on elsewhere does not hold up the run'() {
+    const t = parse('trigger t "T"\nrole me "Me"\nstep a "Fit the bath" by: me ct: 3h\nstep b "Send the bill" by: me ct: 10m\nstep w "Warranty check" by: me ct: 1h wait: 30d\nend paid "Paid"\nend later "Checked" status: aside\nt starts a\na -> b\na -> w\nb -> paid\nw -> later'), r = run(t);
+    near(r.main.total, 190, 'the bill is out after 3h 10m'); near(r.main.work, 250, 'the check is work all the same');
+    near(run(parse('trigger t "T"\nstep w "W" wait: 3d\nend later "L" status: aside\nt starts w\nw -> later')).main.total, 3 * 1440, 'when there is no other end, it is the run');
+  },
+  'without all the shares there is no average and no total'() {
+    const t = p => run(parse(`volume: 30 bills a month\nunit: bill\nrole me "Me"\ntrigger t "T"\nstep a "A" by: me ct: 10m\ngate g "G?"\nstep b "B" by: me ct: 50m\nend x "X"\nend y "Y"\nt starts a\na -> g\ng -> x "no" p: ${p}\ng -> b "yes" p: 10%\nb -> y`));
+    assert.deepEqual([t('90%').weighed, Math.round(t('90%').load.staff)], [true, 30 * 15]); assert.deepEqual([t('unknown').weighed, t('unknown').load, t('unknown').average], [false, null, null]);
+    const same = run(parse('volume: 30 bills a month\nunit: bill\nrole me "Me"\ntrigger t "T"\nstep a "A" by: me ct: 10m\ngate g "G?"\nend x "X"\nend y "Y"\nt starts a\na -> g\ng -> x "no" p: unknown\ng -> y "yes" p: unknown')); near(same.load.staff, 300, 'every way takes the same');
+  },
+  'what comes in is added up like a cost'() {
+    const r = run(parse('volume: 20 moves a month\nunit: move\nrole me "Me" cost: 60 USD/h\ntrigger t "T"\nstep q "Quote" by: me ct: 1h\ngate g "Yes?"\nstep m "Move" by: nobody cost: 650 USD\nend moved "Moved" income: 900 USD\nend no "No" status: dropped\nt starts q\nq -> g\ng -> m "yes" p: 40%\ng -> no "no" p: 60%\nm -> moved'));
+    assert.deepEqual([r.main.cost, r.main.income], [{ USD: 710 }, { USD: 900 }]); near(r.load.cost.USD, 6400); near(r.load.income.USD, 7200);
+  },
   'a drill map supplies its parent step'() {
     const c = run(parse(`step a "A" ct: 20s\nstep b "B" ct: 60s\na -> b`));
     near(run(parse(`trigger t "T"\nstep s "S" drill: ./c.flow\nt starts s`), { './c.flow': c }).main.work, 80 / 60);

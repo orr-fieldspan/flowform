@@ -29,7 +29,7 @@ const KEYS = {
   by: ['step gate', 'who does it: the short name of an actor, or nobody'],
   on: ['actor step', 'the zone it runs in'],
   as: ['actor step arrow', 'whose login it uses'],
-  holders: ['role person', 'how many people fill the seat'],
+  holders: ['role', 'how many people fill the seat'],
   review: ['node arrow', 'how the work is checked: rule, model or human'],
   mode: ['system step gate model agent', 'how it decides: deterministic, reasoning or human'],
   status: ['end step', 'on an end: done, dropped or aside. On a step: live, partial, experiment or absent'],
@@ -37,6 +37,7 @@ const KEYS = {
   orchestrator: ['actor', 'true: it conducts the others, and stands in the middle of the picture'],
   via: ['arrow', 'who carries it: the short name of an actor'],
   channel: ['step arrow', 'how it travels, such as email'],
+  data: ['system external store knowledge item arrow', 'what kind of data it holds or carries: personal, health, payment, secret, or a word of your own'],
   api: ['system external', 'none: only a person or a screen robot can use it'],
   form: ['external', 'system: it is software of somebody else'],
   // numbers
@@ -48,7 +49,8 @@ const KEYS = {
   parallel: ['node arrow', 'how many of these times run side by side'],
   people: ['node arrow', 'how many people do it together'],
   batch: ['node arrow', 'how many units are done in one go; work and cost are shared between them'],
-  cost: ['node arrow', 'what it costs each time, 0.30 USD, or 90 ILS/h for an hour of its work'],
+  cost: ['node arrow', 'what it costs you each time, 0.30 USD, or 90 ILS/h for an hour of its work'],
+  income: ['step end arrow', 'what comes in each time, written like a cost'],
   source: ['zone node arrow', 'where a number or a fact comes from'],
   // the picture
   role: ['node', 'a few words under the name: what it does here'],
@@ -56,6 +58,7 @@ const KEYS = {
   at: ['node', 'place on the picture: column,row'], scale: ['node', 'size, 1 is normal'], mark: ['node', 'a milestone, shown with the time it is reached'],
   load: ['resource', 'how much of it is in use'], capacity: ['resource', 'how much of it there is'],
   kind: ['zone', 'local, cloud, vendor or customer'],
+  region: ['zone', 'where it stands: a country, or EU'],
   // older spellings, still read
   rework: ['back', 'the same as p: on a back line'], step: ['step arrow', 'write review: instead'],
 };
@@ -130,7 +133,7 @@ const readMoney = v => {
     return { v: +m[2], currency: c ? SIGN[c.toLowerCase()] || c.toUpperCase() : next.currency, hourly: h.test(t) || !!(next && next.hourly) };
   }, () => 'write an amount and a currency: 0.30 USD each time, or 90 ILS/h for an hour of work');
 };
-const READ = { ct: v => { const r = readTime(v); return r.days ? { bad: 'days of the week belong on wait:' } : r; }, wait: readTime, p: readShare, rework: readShare, times: readCount, parallel: readCount, people: readCount, batch: readCount, max: readCount, holders: readCount, cost: readMoney };
+const READ = { ct: v => { const r = readTime(v); return r.days ? { bad: 'days of the week belong on wait:' } : r; }, wait: readTime, p: readShare, rework: readShare, times: readCount, parallel: readCount, people: readCount, batch: readCount, max: readCount, holders: readCount, cost: readMoney, income: readMoney };
 
 // ---- lines ----
 // An error about one line. `fix` is the edit that repairs it, `rest` says that the line is lost.
@@ -275,7 +278,17 @@ function shared(g, f = facts(g)) {
   const list = k => { const out = byId(); for (const n of g.nodes) if (AGENTS.includes(n.kind) && f[n.id][k]) { const t = f[n.id][k]; (out[t.id || same(t.name)] ??= { ...t, agents: [] }).agents.push(n.id); } return Object.values(out); };
   return { runtime: list('runtime'), model: list('model') };
 }
+// Which data goes where: every arrow that carries data of some kind, written on the arrow or on what it reads or writes, with the
+// zone it leaves and the zone it gets to. What an agent gets, its model gets as well.
+function carried(g, f = facts(g)) {
+  const by = byId(g.nodes), zones = byId(g.zones), kinds = v => String(v || '').split(/\s*,\s*/).filter(Boolean), zone = n => zones[(f[n.id] || {}).on];
+  return g.links.flatMap(l => {
+    const data = kinds(l.a.data || ([...DATA, 'calls'].includes(l.type) && by[l.to].a.data)); if (!data.length) return [];
+    const [a, b] = ['reads', 'calls'].includes(l.type) ? [by[l.to], by[l.from]] : [by[l.from], by[l.to]], who = n => (n.kind === 'step' && by[n.a.by]) || n, m = AGENTS.includes(who(b).kind) && (f[b.id].model || {}).id;
+    return [b, ...(m && by[m].a.on ? [by[m]] : [])].map(to => ({ link: l, data, from: who(a), to: who(to), out: zone(a), into: zone(to) }));
+  });
+}
 
 // Two arrows can join the same two things (two answers of one gate that lead to one step); the second one gets a number.
 const linkKey = l => `${l.from}|${l.type}|${l.to}${l.nth > 1 ? '|' + l.nth : ''}`;
-module.exports = { parse, plain, endsAs, byId, attrs, uncomment, linkKey, facts, shared, same, fits, guess, readTime, readShare, readCount, readMoney, KINDS, ACTORS, AGENTS, VERBS, HEADERS, FLOW, DATA, KEYS, VALUES, READ };
+module.exports = { parse, plain, endsAs, byId, attrs, uncomment, linkKey, facts, shared, carried, same, fits, guess, readTime, readShare, readCount, readMoney, KINDS, ACTORS, AGENTS, VERBS, HEADERS, FLOW, DATA, KEYS, VALUES, READ };

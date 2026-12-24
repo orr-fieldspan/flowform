@@ -256,6 +256,11 @@ const tests = {
     const E = N.compare(level(ORDER), level(odd)); assert.deepEqual(Story.change(E).map(b => [b.id, b.mark]), [['read', 'changed'], ['pack', 'removed'], ['constructor', 'added']]);
     const told = t => Story.itinerary(level(t)); assert.deepEqual(told(odd), told(ORDER));
   },
+  'nothing is said about a month when nobody knows how often each way is taken'() {
+    const month = ORDER.replace('unit: order', 'unit: order\nvolume: 100 orders a month'), open = month.replace(/ p: [28]0%/g, ''), quick = t => t.replace('ct: 5m', 'ct: 2m');
+    const known = Story.headline(level(quick(month)), level(month)), not = Story.headline(level(quick(open)), level(open));
+    assert.match(known.gain, /^Frees about .* a month$/); assert.equal(known.month.n, 100); assert.match(not.gain, /^Frees 3 min .*of people's work per order$/); assert.equal(not.month, null); assert.match(not.about, /^for one of 2 ways; nobody knows/);
+  },
   // ---- whatever somebody types ----
   'odd and broken maps never stop anything'() {
     let s = 20261224; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, int = n => Math.floor(rnd() * n), one = l => l[int(l.length)];

@@ -8,7 +8,7 @@
 // - A `back` line sends the run to a step it has already passed. What goes on at the same time because of that step is still done,
 //   up to the place where it would wait for the branch that was sent back. A run that came in further on, so that it has not been
 //   at that step, goes on from there like any other.
-const { FLOW, DATA, byId, facts, readTime, readShare, readCount, readMoney } = require('./parse.js');
+const { FLOW, DATA, byId, facts, endsAs, readTime, readShare, readCount, readMoney } = require('./parse.js');
 
 const PEOPLE = ['person', 'role', 'external'], QUIET = ['trigger', 'gate', 'end'], THINGS = ['store', 'knowledge', 'item', 'queue'];
 const WITHIN = ['calls', 'asks', ...DATA];
@@ -63,9 +63,9 @@ const performer = (by, n) => (n.a.by === 'nobody' ? NOBODY : n.a.by ? by[n.a.by]
 // `after` lists the stretches that have to be over first.
 function stretches(by, drills, known) {
   let id = 0;
-  const cost = (x, m, o, work = x.work) => { const r = readMoney(m), v = (r.v || 0) * (r.hourly ? work / 60 : o && o.times / o.batch); if (v) x.cost[r.currency] = (x.cost[r.currency] || 0) + v; };
+  const cost = (x, m, o, work = x.work, sum = x.cost) => { const r = readMoney(m), v = (r.v || 0) * (r.hourly ? work / 60 : o && o.times / o.batch); if (v) sum[r.currency] = (sum[r.currency] || 0) + v; };
   const many = a => { const o = Object.fromEntries(['times', 'people', 'batch'].map(k => [k, readCount(a[k]).v || 1])); return { ...o, turns: a.parallel ? Math.ceil(o.times / readCount(a.parallel).v) : o.times }; };
-  const empty = more => ({ id: ++id, wait: 0, ct: 0, work: 0, inside: 0, estWait: false, estWork: false, cost: {}, ...more });
+  const empty = more => ({ id: ++id, wait: 0, ct: 0, work: 0, inside: 0, estWait: false, estWork: false, cost: {}, income: {}, ...more });
   // adds the times written in `a` to a stretch; a day of a person's work is 8 hours, a machine works around the clock
   const put = (x, a, who) => {
     const c = readTime(a.ct), w = readTime(a.wait), o = many(a), ct = (c.v || 0) * o.turns, had = x.work;
@@ -74,6 +74,7 @@ function stretches(by, drills, known) {
     x.wait += (w.v || 0) * o.turns;
     x.estWait ||= w.guess || !!w.range; x.estWork ||= c.guess || !!c.range;
     cost(x, a.cost, o, x.work - had); // a rate counts for the hours it is written with
+    cost(x, a.income, o, x.work - had, x.income);
     return x;
   };
   // An hour of somebody's work costs what their own line says. An agent also costs what its model and its runtime cost.
@@ -97,7 +98,7 @@ function stretches(by, drills, known) {
       const o = many(n.a), e = child.expected, own = !!x.ct;
       x.inside = e.wait * o.turns; x.wait += x.inside; x.estWait ||= child.guesses.wait; x.estWork ||= !own && child.guesses.work; x.rolled = !own;
       if (!own) { x.ct = e.clock * o.turns; x.work = e.work * o.times * o.people / o.batch; }
-      for (const k in e.cost) x.cost[k] = (x.cost[k] || 0) + e.cost[k] * o.times / o.batch;
+      for (const m of ['cost', 'income']) for (const k in e[m]) x[m][k] = (x[m][k] || 0) + e[m][k] * o.times / o.batch;
     }
     if (x.rolled && Object.keys(child.expected.cost).length) return x; // the map inside says what its work costs
     // its own line is already in when the actor itself stands on the way
@@ -215,13 +216,15 @@ function every(g, w, { empty, onArrow, onNode, onBack }, rare) {
     const N = add(s, onNode(node, l, { after: c.after, n: c.n }));
     c.after = [N]; if (!s.first.has(at)) s.first.set(at, N);
     s.visits.push({ node, xs, N });
-    if (node.kind === 'end') { s.ends.push({ node, N }); return rest(s, c.hold, [N]); }
+    if (node.kind === 'end') { N.away = endsAs(node) === 'aside'; s.ends.push({ node, N }); return rest(s, c.hold, [N]); }
     return node.kind === 'gate' ? decide(s, node, (back[at] || []).filter(b => !s.used.has(b.i)), c) : leave(s, node, c);
   }
-  // Somebody goes on with the next thing on their list, after everything the last one set off has come to rest. Nobody waits for
-  // a side thing that only some runs need.
+  // What has to be over before the run goes on: not a side thing that only some runs need, and not work that goes on elsewhere,
+  // unless there is nothing else.
+  const settled = (xs, n) => { const sure = xs.filter(x => x.n > n - 1e-9); return [sure.filter(x => !x.away), sure, xs].find(l => l.length) || []; };
+  // Somebody goes on with the next thing on their list, after everything the last one set off has come to rest.
   function resume(s, h) {
-    const mine = s.tokens.filter(t => t.hold === s.holds.indexOf(h)), all = [...new Set([...h.rest, ...mine.map(t => t.x)])], sure = all.filter(x => x.n > h.sent - 1e-9), after = sure.length ? sure : all;
+    const mine = s.tokens.filter(t => t.hold === s.holds.indexOf(h)), after = settled([...new Set([...h.rest, ...mine.map(t => t.x)])], h.sent);
     h.done = true; s.slot = s.tokens.length; mine.forEach(t => { t.hold = h.parent; });
     return leave(s, by[h.id], { after: after.length ? after : h.after, n: h.n, hold: h.parent });
   }
@@ -230,7 +233,7 @@ function every(g, w, { empty, onArrow, onNode, onBack }, rare) {
     for (;;) {
       if (s.back) s.tokens = s.tokens.filter(t => !stuck(s, t));
       const t = s.tokens.find(x => !waits(s, x)), h = open(s).pop();
-      if (t || (!h && s.tokens.length)) { if (arrive(s, t || s.tokens[0])) return; } else if (h) { if (resume(s, h)) return; } else if (s.later.length) begin(s, s.later.shift(), s.rest.splice(0));
+      if (t || (!h && s.tokens.length)) { if (arrive(s, t || s.tokens[0])) return; } else if (h) { if (resume(s, h)) return; } else if (s.later.length) begin(s, s.later.shift(), settled(s.rest.splice(0), 1));
       else { ways.push(s); return; }
     }
   }
