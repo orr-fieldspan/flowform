@@ -5,7 +5,7 @@ const { mix, ramp, turn, apart, n1, diamond } = require('./solid.js'), { IC, gly
 // job: [colour, words that call for it, as the beginnings of words]. A job is named after its icon, which stands on the front
 // of a cap. The first five wear what everybody knows them by.
 const JOBS = {
-  captain: ['#22327d', 'conduct|orchestrat|coordinat|dispatch|manag|direct'],
+  captain: ['#22327d', 'conduct|orchestrat|coordinat|dispatch|manag|direct|supervis|lead(?:er)?$'],
   helmet: ['#ffb81c', 'build|cod(?:e|es|er|ing)\\b|develop|engineer|program|deploy|implement|fix|repair|debug|refactor|construct|assembl'],
   headset: ['#d2452a', 'support|help|reception|answer|call|phone|concierge|hotline|greet|front desk|faq'],
   scholar: ['#ffb81c', 'train|teach|tutor|coach|educat|onboard'],
@@ -29,7 +29,7 @@ const JOBS = {
   coin: ['#0e8f86', 'pay|refund|collect|charg|money|purchas'],
   cart: ['#9333d6', 'order|buy|procur|stock|inventor|shop|sell|sale|lead|outreach|prospect|market'],
   truck: ['#a3562a', 'deliver|ship|courier|pack|logistic'],
-  tool: ['#3b4256', 'maintain|operat|tidy|install|configur|migrat|ops\\b|infra|set ?up'],
+  tool: ['#3b4256', 'maintain|operat|tidy|fit(?:s|ter|ting)?\\b|adjust|tun(?:e|es|er|ing)\\b|install|configur|migrat|ops\\b|infra|set ?up'],
   user: ['#d2452a', 'hr\\b|recruit|hir(?:e|es|ing)\\b|candidate|people|screen'],
 };
 const CALLS = Object.entries(JOBS).map(([job, [, words]]) => [job, new RegExp(`\\b(?:${words})`, 'gi')]);
@@ -73,6 +73,6 @@ const WORN = {
 const TURNS = [0, 150, 250, 75, 200, 320, 110, 285], BODY = '#4754f4';
 const dyed = (job, n = 0) => { const c = (JOBS[job] || ['#3b4256'])[0], all = TURNS.map(t => turn(c, t)).filter(q => apart(q, BODY) > .15); return n ? all[n % all.length] : c; };
 const wear = (k, { job, n = 0 }) => (WORN[job] || WORN.cap)(k, ramp(dyed(job, n)), job);
-// what `hat:` may say: a job, an icon, or any words that call for a job
-const hatOf = v => (Object.hasOwn(JOBS, v || '') || Object.hasOwn(IC, v || '') ? v : jobOf(v));
-module.exports = { JOBS, jobOf, hatOf, wear, dyed };
+// what `icon:` may say on an agent: a job, or any icon, which then stands on a cap
+const isHat = v => Object.hasOwn(JOBS, v || '') || (Object.hasOwn(IC, v || '') && !['spark', 'star4'].includes(v)); // those two only say "AI"
+module.exports = { JOBS, WORN, jobOf, isHat, wear, dyed };

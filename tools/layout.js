@@ -3,13 +3,14 @@
 // `portrait` turns the picture on its side for a phone: the run goes down and its branches go across.
 // A map with a conductor (`orchestrator: true`, or any `runs` link) is a round table: conductor in the middle, steps
 // clockwise in run order, stores on the outside.
-const { FLOW, DATA, linkKey } = require('./parse.js'), { run } = require('./time.js');
+const { FLOW, DATA, linkKey, facts } = require('./parse.js'), { run } = require('./time.js');
 const isFlow = l => FLOW.includes(l.type);
 const PASSIVE = ['store', 'knowledge', 'resource', 'pool'];
 const U = 12, up = v => Math.ceil(v / U - 1e-6) * U;
 
-// participants that only perform steps are drawn on their steps, not on their own
-const drawn = g => { const linked = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via])), does = new Set(g.nodes.map(n => n.a.by)); return g.nodes.filter(n => (linked.has(n.id) || !does.has(n.id)) && !(g.hidden || []).includes(n.id)); };
+// participants that only perform steps are drawn on their steps, not on their own, and what runs agents or is their model is told
+// on the agents
+const drawn = g => { const f = facts(g), linked = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via])), told = new Set(g.nodes.flatMap(n => [n.a.by, ...['runtime', 'model'].map(k => (f[n.id][k] || {}).id)])); return g.nodes.filter(n => (linked.has(n.id) || !told.has(n.id)) && !(g.hidden || []).includes(n.id)); };
 const hubOf = g => (g.nodes.find(n => n.a.orchestrator === 'true') || {}).id || (g.links.find(l => l.type === 'runs') || {}).from;
 
 // what is only read, written or called leads nowhere, so it stands beside its user
@@ -41,7 +42,7 @@ function spine(g, nodes, side) {
 const memo = new Map();
 const gone = (id, opt) => (opt.status || {})['n:' + id] === 'removed';
 function cells(g, opt = {}) {
-  const key = JSON.stringify([opt.perRow, opt.prev, g.nodes.filter(n => gone(n.id, opt)).map(n => n.id), g.nodes.map(n => [n.id, n.kind, n.a.at, n.a.by, n.a.on]), g.links.map(l => [l.from, l.type, l.to, l.a.via, l.a.p])]);
+  const key = JSON.stringify([opt.perRow, opt.prev, g.nodes.filter(n => gone(n.id, opt)).map(n => n.id), g.nodes.map(n => [n.id, n.kind, n.a.at, n.a.by, n.a.on, n.a.runtime, n.a.model]), g.links.map(l => [l.from, l.type, l.to, l.a.via, l.a.p])]);
   if (!memo.has(key)) { if (memo.size > 60) memo.clear(); memo.set(key, place(g, opt)); }
   return Object.fromEntries(Object.entries(memo.get(key)).map(([i, c]) => [i, c.slice()]));
 }
@@ -61,7 +62,7 @@ function place(g, opt) {
   const met = {}; for (const p of run(g).paths) for (const x of p.items) for (const i of [x.from, x.to]) if (i && !(i in met)) met[i] = Object.keys(met).length;
   // home: a way back to somebody the run has already met, which has to go against the reading direction
   const links = g.links.flatMap(l => (l.a.via ? [{ ...l, to: l.a.via }, { ...l, from: l.a.via }] : [l])).filter(l => l.from in by && l.to in by && l.from !== l.to).map(l => ({ a: by[l.from], b: by[l.to], flow: isFlow(l), home: met[l.to] < met[l.from], w: gone(l.from, opt) || gone(l.to, opt) || (opt.status || {})['l:' + linkKey(l)] === 'removed' ? .2 : l.type === 'rework' ? .4 : 1 })), faint = nodes.map(n => gone(n.id, opt));
-  const zone = nodes.map(n => { const z = n.a.on || (n.a.by && (g.nodes.find(m => m.id === n.a.by) || { a: {} }).a.on); return z ? 1 + g.zones.findIndex(q => q.id === z) : 0; });
+  const known = facts(g), zone = nodes.map(n => 1 + g.zones.findIndex(q => q.id === known[n.id].on));
   const turn = (a, b, c) => Math.sign((cx[b] - cx[a]) * (lv[c] - lv[a]) - (lv[b] - lv[a]) * (cx[c] - cx[a]));
   const used = new Float64Array(400); let rows = [], edge = 99; // edge: the last column of what is still there; nothing removed makes a picture wider
   function total() {
@@ -121,7 +122,7 @@ function place(g, opt) {
     cx.set(save[0]); cy.set(save[1]);
     for (let round = 0, v = total(); round < 6; round++) { move.forEach(settle); const w = total(); if (w > v - .01) break; v = w; }
   }
-  const c0 = byHand ? 0 : Math.min(...cx);
+  total(); const c0 = byHand ? 0 : Math.min(...cx); // counts the rows in use once more
   return Object.fromEntries(nodes.map((n, i) => [n.id, [cx[i] - c0, byHand ? cy[i] : lv[i]]]));
 }
 

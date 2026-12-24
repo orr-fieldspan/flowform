@@ -150,4 +150,5 @@ function rest(name) {
   const t = clean(name), b = find(name); if (!b) return t;
   const r = RULES.find(({ id, n }) => id === b.id && ` ${t} `.includes(` ${clean(n)} `)); return (r ? ` ${t} `.replace(` ${clean(r.n)} `, ' ') : '').replace(/\b(ai|agent|assistant|bot|cli|app)\b/g, '').trim();
 }
-module.exports = { BRANDS, find, rest };
+const names = [...new Set([...Object.keys(BRANDS), ...RULES.map(r => r.n)])];
+module.exports = { BRANDS, names, find, rest };

@@ -88,8 +88,10 @@ function agent(k, m) {
     ball(k, r, 0, cy, R, '#f1f3ff') + `<path d="${v}" fill="${k.linear([[0, '#343757'], [1, '#13162f']], 0, 0, 0, 1)}" stroke="${r[0]}" stroke-opacity=".8" stroke-width="1.3"/>` +
     [-10.4, 4.6].map(x => `<rect class="ff-eye" x="${x}" y="${cy + (hat ? -1.8 : -4.6)}" width="5.8" height="${hat ? 10.6 : 11.4}" rx="2.9" fill="#d5e4ff"/>`).join('') +
     (hat ? wear(k, hat) : `<path d="M-19,${cy - 2.4}C-18,${cy - 8.4} -12,${cy - 10.8} -4,${cy - 11.4}" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width="1.6" stroke-linecap="round"/>`) +
-    (m && (m.d || m.image || m.text || m.icon) ? coin(k, m, 23, -22) : '') + '</g>';
+    (m && (m.d || m.image || m.text || m.icon) ? `<g class="ff-coin">${coin(k, m, 23, -22)}</g>` : '') + '</g>';
 }
+// copies of one agent that work side by side wear the same hat
+const agents = (k, m, n) => (n > 1 ? [[-25, -7], [25, -7]].slice(0, n - 1).map(([x, y]) => k.stamp(`copy${m && m.hat ? m.hat.job + m.hat.n : ''}`, () => agent(k, { hat: m && m.hat }), x, y, .8)).join('') : '') + agent(k, m);
 // a mark on a white coin
 const coin = (k, m, x, y, r = 11) => `<g transform="translate(${n1(x)},${n1(y)})"><circle cx=".8" cy="1.8" r="${r}" fill="#1b1f36" fill-opacity=".22"/><circle r="${r}" fill="#fff" stroke="#d9deea" stroke-width="${n1(r / 11)}"/>${emblem(k, { ...m, c: m.d ? m.c : m.c || C.agent[1] }, 0, 0, r * (m.d ? 1.24 : m.image ? 1.2 : 1.12), '#ffffff')}</g>`;
 
@@ -217,7 +219,7 @@ function piece(k, kind, m, a = {}) {
     case 'person': return person(k, m);
     case 'role': return role(k, m, +(a.holders || 1));
     case 'external': return a.form === 'system' ? system(k, m, a.api === 'none', 1) : person(k, m, C.outside);
-    case 'agent': case 'supervisor': return agent(k, m);
+    case 'agent': case 'supervisor': return agents(k, m, +(a.copies || 1));
     case 'model': return model(k, m);
     case 'system': return system(k, m, a.api === 'none');
     case 'store': return store(k, m);

@@ -71,7 +71,7 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
   },
   'an editor can keep going past lines that cannot be read'() {
     const errors = [], g = parse('person a "A"\nrobot x "X"\na -> nobody "work"\nperson b "B" at: 2\nperson c "C"\na -> c "go"\nperson a "Again"', errors);
-    assert.deepEqual(g.nodes.map(n => [n.id, n.line]), [['a', 1], ['c', 5]]);
+    assert.deepEqual(g.nodes.map(n => [n.id, n.line]), [['a', 1], ['b', 4], ['c', 5]], 'a value that cannot be read is left out, and the line stays');
     assert.deepEqual(g.links.map(l => [l.to, l.line]), [['c', 6]]);
     assert.deepEqual(errors.map(e => e.line).sort(), [2, 3, 4, 7]);
     assert.throws(() => parse('person a "A"\nrobot x "X"'), /cannot read line/);
@@ -90,6 +90,31 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
   'portrait turns the run downwards'() {
     const { layout } = require('./layout.js'), g = parse('step a "A" at: 0,0\nstep b "B" at: 1,0\nstep c "C" at: 1,1\na -> b\nb -> c'), P = layout(g, { portrait: true }).P;
     assert(P.b[1] > P.a[1] && P.b[0] === P.a[0] && P.c[1] === P.b[1] && P.c[0] > P.b[0]);
+  },
+  'one program can run several agents, and one model can stand behind several'() {
+    const { facts, shared } = require('./parse.js'), g = parse(`zone mac "Laptop" kind: local
+system cc "Claude Code" on: mac as: owner model: Claude Opus
+model gemini "Gemini 3 Pro" cost: 0.10 USD
+agent lead "Lead" runtime: cc goal: "an approved episode"
+agent translator "Translator" runtime: Claude Code model: gemini instructions: ./translator.md
+agent ears "Speaker checker" model: Gemini 3 Pro on: mac
+step a "Translate" by: translator ct: 4m times: 6 parallel: 3
+step b "Listen" by: ears ct: 2m
+end e "Done"
+lead runs a
+a -> b
+b -> e`), f = facts(g);
+    assert.deepEqual(shared(g).runtime, [{ id: 'cc', name: 'Claude Code', agents: ['lead', 'translator'] }], 'the short name and the name mean the same system');
+    assert.deepEqual(shared(g).model.map(m => [m.name, m.agents]), [['Claude Opus', ['lead']], ['Gemini 3 Pro', ['translator', 'ears']]]);
+    assert.deepEqual([f.translator.on, f.translator.as, f.lead.model.name, f.a.who, f.a.model.id], ['mac', 'owner', 'Claude Opus', 'translator', 'gemini'], 'an agent takes place, login and model from its runtime, a step from its agent');
+    const r = run(g); near(r.main.total, 2 * 4 + 2, 'three at a time'); near(r.main.work, 6 * 4 + 2); assert(Math.abs(r.main.cost.USD - .7) < 1e-9, 'each use of the model costs');
+  },
+  'an agent named after a product is asked for its job'() {
+    const { check } = require('./check.js'), say = t => { const g = parse(t); return check({ g, R: run(g), text: t }).map(x => x.text).join('\n'); };
+    assert.match(say('title: T\nagent claude "Claude Code" limits: "x"\nend e "E"\nclaude -> e'), /named after a product.*write runtime: Claude Code/);
+    assert.match(say('title: T\nagent g "Gemini 3 Pro" limits: "x"\nend e "E"\ng -> e'), /named after a product.*write model: Gemini 3 Pro/);
+    assert.doesNotMatch(say('title: T\nagent t "Translator" runtime: Claude Code model: Gemini limits: "x"\nend e "E"\nt -> e'), /product/);
+    assert.match(say('title: T\nagent claude "Claude Code" limits: "x"\nagent t "Translator" runtime: claude limits: "x"\nend e "E"\nclaude runs t\nt -> e'), /write system claude "Claude Code".*claude runs t/);
   },
   'times read the same everywhere'() { assert.deepEqual([1440, 1457, 90, 0.5, 10080, 24 * 60 * 24].map(fmt), ['1d', '1d', '1h 30m', '30s', '7d', '24d']); },
 };

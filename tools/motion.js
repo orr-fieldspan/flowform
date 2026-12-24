@@ -1,12 +1,13 @@
 // Motion: the process, played. Work items come out of the start and follow the lines in the order of the run. Where work waits
 // they stand in a row, whoever works on one has it beside them, and in the end it lies on the pile of its outcome. As many of
 // them take each way as its share says. All of it repeats after `loop` seconds, so an SVG plays by itself, without a script.
-const { token, record, flat } = require('./pieces.js'), { DATA } = require('./parse.js'), { trail } = require('./route.js'), { ROW } = require('./nodes.js'), { n1 } = require('./solid.js');
+const { token, record, flat } = require('./pieces.js'), { DATA, linkKey } = require('./parse.js'), { WITHIN, QUIET, share } = require('./walk.js'), { trail } = require('./route.js'), { ROW } = require('./nodes.js'), { n1 } = require('./solid.js');
 
 // minutes -> seconds on screen: a week takes longer than an hour, but not 168 times as long
 const WORK = m => (m ? .6 + .35 * Math.log(1 + m / 5) : .5), PATIENCE = m => 1.5 * m ** .42; // working on one; until somebody looks at a row again
 const HOP = d => .5 + d / 215, SPACE = 2.2, CROWD = 5.5, GAP = Math.hypot(ROW.dx, ROW.dy); // pixels -> seconds along a line; seconds between two starts; how many may be under way; pixels between two in a row
 const IDLE = ['system', 'store', 'knowledge', 'queue', 'pool', 'resource', 'item']; // work can stand here without anybody working on it
+const senders = (by, l) => l.type !== 'runs' && ![...QUIET, 'store', 'knowledge', 'item', 'queue'].includes(by[l.from].kind); // time on an arrow is work of its sender, if there is somebody to do it
 const t4 = v => +v.toFixed(4), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), mod = (v, m) => ((v % m) + m) % m;
 
 // writes one path, and remembers where it is after how many pixels
@@ -27,66 +28,110 @@ function play({ g, R, links, routes, art, k, words = [] }) {
   const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), legs = {}; links.forEach((q, i) => { (legs[q.key] ??= []).push(i); });
   const abs = (id, p) => [art[id].x + p[0] * (art[id].side || 1), art[id].y + p[1]], mid = id => abs(id, art[id].mid), desk = id => (art[id].spots ? abs(id, art[id].spots.work) : mid(id));
 
+  // ---- the rows of a way as stretches of a journey: what the sender does, the wait, what the receiver does ----
+  const some = x => x.often < .999; // only part of the runs that go this way do it
+  const stretches = p => {
+    const out = [];
+    for (const x of p.items) {
+      const l = x.link, last = out[out.length - 1], ct = x.ct / x.times, wait = x.wait / x.turns, gives = l && l.a.ct && senders(by, l);
+      if (last && l && last.key === x.key) Object.assign(last, { ct, wait }); // the second row of an arrow is the work at its other end
+      else out.push({ l, key: x.key, to: x.to, gives: gives ? ct : 0, wait, ct: gives ? 0 : ct, often: x.times });
+    }
+    return out;
+  };
+
   // ---- who goes where: as many as the shares say, taking turns ----
-  const ways = R.paths.slice().sort((a, b) => b.mass - a.mass).slice(0, 10).filter(p => p.items.some(x => legs[x.key])); if (!ways.length) return null;
+  const ways = R.paths.slice().sort((a, b) => b.mass - a.mass).slice(0, 10).filter(p => p.items.some(x => legs[x.key])).map(p => ({ mass: p.mass, items: stretches(p) })); if (!ways.length) return null;
   const whole = ways.reduce((s, p) => s + p.mass, 0) || 1, deal = J => ways.map(p => Math.max(1, Math.round(J * p.mass / whole))), sum = n => n.reduce((a, b) => a + b, 0);
   let J = 6; while (J < 24 && Math.max(...deal(J).map((n, i, all) => Math.abs(n / sum(all) - ways[i].mass / whole))) > .02) J++;
   const n = deal(J), turn = n.map(() => 0), list = []; J = sum(n);
-  for (let i = 0; i < J; i++) { n.forEach((v, q) => { turn[q] += v; }); const q = turn.indexOf(Math.max(...turn)); turn[q] -= J; list.push({ p: ways[q], again: [] }); }
-  // some of those that can be sent back are sent back
+  for (let i = 0; i < J; i++) { n.forEach((v, q) => { turn[q] += v; }); const q = turn.indexOf(Math.max(...turn)); turn[q] -= J; list.push({ items: ways[q].items, again: [] }); }
+  // Some of those that can be sent back are sent back, after stretch `at`. They go to the start of the line over `via`, where nobody
+  // else goes, and do everything after stretch `start` once more.
+  const detour = new Set();
   for (const l of g.links) if (l.type === 'rework') {
-    const key = `${l.from}|${l.type}|${l.to}`, r = parseFloat(l.a.rework) / 100 || .1, can = list.filter(q => legs[key] && q.p.items.some(x => x.to === l.from && x.key) && q.p.items.some(x => x.to === l.to || x.from === l.to)), m = can.length ? Math.max(1, Math.round(can.length * r)) : 0;
-    for (let i = 0; i < m; i++) { const q = can[Math.floor((i + .5) * can.length / m)], it = q.p.items; let at = -1; it.forEach((x, j) => { if (x.to === l.from) at = j; }); let start = it.findIndex(x => x.to === l.to); if (start < 0) start = it.findIndex(x => x.from === l.to) - 1; if (at > start && !q.again.some(b => b.at === at)) q.again.push({ l, key, at, start }); }
+    const key = linkKey(l), can = !legs[key] ? [] : list.map(q => {
+      const via = []; let from = l.from; for (let x; (x = q.items.find(y => y.l && some(y) && y.to === from && !via.includes(y))); from = x.l.from) via.unshift(x);
+      let at = -1; q.items.forEach((x, j) => { if (!some(x) && x.to === from) at = j; });
+      let start = q.items.findIndex(x => x.to === l.to); if (start < 0) start = q.items.findIndex(x => x.l && x.l.from === l.to) - 1;
+      via.forEach(x => detour.add(x)); return { q, l, key, at, start, via };
+    }).filter(b => b.at > b.start && b.start >= -1), n = can.length && can[0].via.length ? can[0].via[can[0].via.length - 1].often : 0, r = n ? n / (1 + n) : share(l.a.p ?? l.a.rework) ?? .1, m = r && can.length ? Math.max(1, Math.round(can.length * r)) : 0;
+    for (let i = 0; i < m; i++) { const b = can[Math.floor((i + .5) * can.length / m)]; if (!b.q.again.some(o => o.at === b.at)) b.q.again.push(b); }
   }
 
-  // ---- one way through the map: its path, and what happens along it ----
-  function journey(q) {
-    const todo = [], P = pen(), S = []; let here = null, stop = null, from = 0;
-    q.p.items.forEach((x, i) => { todo.push(x); for (const b of q.again) if (b.at === i) todo.push({ from: b.l.from, to: b.l.to, key: b.key, link: b.l, wait: 0, ct: 0, times: 1 }, ...q.p.items.slice(b.start + 1, i + 1)); });
+  // ---- one sheet on its way: its path, and what happens along it ----
+  function sheet() {
+    const P = pen(), S = [], T = { here: null }; let stop = null, from = 0;
     const go = (d, s = HOP(d - from)) => { if (d > from + .5) S.push({ go: d, s }); from = d; };
     const leave = () => { if (stop && art[stop.id].spots) S.push({ hold: Math.max(WORK(stop.ct), .45 + 1.1 * stop.data.length), id: stop.id, data: stop.data }); stop = null; };
+    const at = (id, ct = 0) => { T.here = id; stop = { id, ct, data: [] }; };
+    const jump = id => { S.push({ show: 0 }); P.to(desk(id)); go(P.len, .02); S.push({ show: 1 }); };
     // over the front edge of a tile it goes round the words, not across them
     const round = (id, p) => { const a = art[id]; if (a.spots && p[1] > a.y + a.b - 4) P.to(abs(id, [70, a.b + 2])); };
     const arrive = (id, wait, ct, p) => {
-      here = id; const s = art[id].spots, kind = by[id].kind; stop = { id, ct, data: [] };
+      at(id, ct); const s = art[id].spots, kind = by[id].kind;
       if (s && wait) { P.to(abs(id, s.last)); P.to(abs(id, s.row)); go(P.len); S.push({ row: id, wait }); P.to(abs(id, s.work)); go(P.len, .6); }
       else if (s) { round(id, p); P.to(abs(id, s.work)); go(P.len); }
       else if (kind === 'gate') { go(Math.max(from, P.len - 16)); S.push({ hold: .4 }); P.to(mid(id)); }
       else { P.to(mid(id)); if (kind === 'end') { go(P.len); S.push({ end: id }); } }
     };
-    todo.forEach((x, i) => {
-      const l = x.link, ct = x.ct / x.times; if (!l) { if (art[x.to]) { P.to(desk(x.to)); here = x.to; stop = { id: here, ct, data: [] }; S.push({ show: 1 }); } return; }
-      if (!legs[x.key] || !art[l.from] || !art[l.to]) return;
-      if (here !== l.from) {
-        const back = here ? links.findIndex(o => o.from === l.from && o.to === here && !DATA.includes(o.l.type)) : -1; leave();
-        if (here === null) { P.to(desk(l.from)); if (art[l.from].spots) S.push({ show: 1 }); }
-        else if (back >= 0) { P.follow(turned(routes[back])); P.to(desk(l.from)); go(P.len); } // home the way it came
-        else { S.push({ show: 0 }); P.to(desk(l.from)); go(P.len, .02); S.push({ show: 1 }); } // what happens side by side is shown one after the other
-        here = l.from; stop = { id: here, ct: 0, data: [] };
-      }
-      const next = todo[i + 1]; stop ??= { id: here, ct: 0, data: [] };
-      if (DATA.includes(l.type) || (l.type === 'calls' && !(next && next.from === l.to))) { stop.ct += ct; stop.data.push(x.key); return; }
-      const sends = l.a.ct && by[l.from].kind !== 'gate' && l.type !== 'runs' && by[l.to].kind !== 'step'; if (sends) stop.ct += ct;
-      leave(); round(l.from, routes[legs[x.key][0]].s); for (const j of legs[x.key]) P.follow(routes[j]); arrive(l.to, x.wait / x.times, sends ? 0 : ct, routes[legs[x.key].at(-1)].e);
+    return Object.assign(T, {
+      // work at a place without an arrow of its own: where the run begins, or where several arrows have met
+      stay({ to, wait, ct }) {
+        if (T.here === to) { if (wait) arrive(to, wait, ct, desk(to)); else if (stop) stop.ct += ct; else at(to, ct); return; }
+        if (T.here === null) { P.to(desk(to)); S.push({ show: 1 }); } else { leave(); jump(to); }
+        at(to, ct);
+      },
+      // over one arrow. kids: the sheets that leave at the same time
+      follow({ l, key, gives, wait, ct }, next, kids) {
+        if (T.here !== l.from) {
+          const back = T.here ? links.findIndex(o => o.from === l.from && o.to === T.here && !DATA.includes(o.l.type)) : -1; leave();
+          if (T.here === null) { P.to(desk(l.from)); if (art[l.from].spots) S.push({ show: 1 }); }
+          else if (back >= 0) { P.follow(turned(routes[back])); P.to(desk(l.from)); go(P.len); } // home the way it came
+          else jump(l.from);
+          at(l.from);
+        }
+        stop ??= { id: T.here, ct: 0, data: [] };
+        if (DATA.includes(l.type) || (l.type === 'calls' && !(next && next.l && next.l.from === l.to))) { stop.ct += gives + ct; stop.data.push(key); return; }
+        stop.ct += gives; leave(); if (kids) S.push({ fork: kids });
+        round(l.from, routes[legs[key][0]].s); for (const j of legs[key]) P.follow(routes[j]); arrive(l.to, wait, ct, routes[legs[key].at(-1)].e);
+      },
+      done() { leave(); if (T.here && by[T.here].kind !== 'end') S.push({ show: 0 }); T.over = true; return Object.assign(T, { d: P.d, len: P.len || 1, way: P.way, stages: S }); },
     });
-    leave(); if (by[here].kind !== 'end') S.push({ show: 0 });
-    return Object.assign(q, { d: P.d, len: P.len, way: P.way, stages: S });
+  }
+  // One run. Arrows out of a step or a trigger go at the same time, so there it becomes several sheets; where they meet, one goes on.
+  function journey(q, no) {
+    const todo = [], main = sheet(), all = [main], left = new Map(), there = id => all.find(t => !t.over && t.here === id);
+    q.items.forEach((x, i) => {
+      if (!some(x) || (!detour.has(x) && (no * .618 + .3) % 1 < x.often)) todo.push(x);
+      for (const b of q.again) if (b.at === i) todo.push(...b.via, { l: b.l, key: b.key, to: b.l.to, gives: 0, wait: 0, ct: 0 }, ...q.items.slice(b.start + 1, i + 1).filter(y => !some(y)));
+    });
+    todo.forEach((x, i) => {
+      const { l } = x; if (!l) { if (art[x.to]) (there(x.to) || main).stay(x); return; }
+      if (!legs[x.key] || !art[l.from] || !art[l.to]) return;
+      const off = ['step', 'trigger'].includes(by[l.from].kind) && !WITHIN.includes(l.type), kids = off ? left.get(l.from) : null, t = kids ? sheet() : there(l.from) || (main.over ? all.find(o => !o.over) : main); if (!t) return;
+      if (kids) { kids.push(t); all.push(t); t.follow(x, todo[i + 1]); } else { const own = off ? [] : null; if (off) left.set(l.from, own); t.follow(x, todo[i + 1], own); }
+      left.delete(l.to); if (t !== main && all.some(o => o !== t && !o.over && o.here === t.here)) t.done();
+    });
+    all.forEach(t => t.over || t.done()); const { d, len, way, stages } = main; return Object.assign(q, { d, len, way, stages });
   }
   list.forEach(journey);
+  const sheets = q => [q, ...q.stages.flatMap(s => (s.fork || []).flatMap(sheets))], every = list.flatMap(sheets);
 
   // ---- when. Whoever has a row takes one after the other, and looks at it only now and then ----
-  const longest = Math.max(...list.flatMap(q => q.stages.map(s => (s.id ? s.hold : 0)))), ride = list.reduce((t, q) => t + q.stages.reduce((s, x) => s + (x.s || x.hold || 0), 0), 0) / J, space = Math.max(SPACE, longest + 1, ride / CROWD), loop = J * space, rows = {};
+  const longest = Math.max(...every.flatMap(q => q.stages.map(s => (s.id ? s.hold : 0)))), ride = list.reduce((t, q) => t + q.stages.reduce((s, x) => s + (x.s || x.hold || 0), 0), 0) / J, space = Math.max(SPACE, longest + 1, ride / CROWD), loop = J * space, rows = {};
   list.forEach((q, i) => { q.off = (i + ((i * .618) % 1 - .5) * .45) * space; });
-  for (const q of list) for (const s of q.stages) if (s.row) { const r = (rows[s.row] ??= { free: 0, taken: [], n: 0, wait: 0 }); r.n++; r.wait = Math.max(r.wait, s.wait); }
+  for (const q of every) for (const s of q.stages) if (s.row) { const r = (rows[s.row] ??= { free: 0, taken: [], n: 0, wait: 0 }); r.n++; r.wait = Math.max(r.wait, s.wait); }
   Object.values(rows).forEach((r, i) => { r.every = loop / Math.max(1, Math.min(6, Math.round(loop / PATIENCE(r.wait))), Math.ceil(r.n / ROW.max)); r.phase = i * .382 * loop; });
   // played a few times over, so that the last round starts from rows as they really are
-  const runs = Array.from({ length: 8 }, (_, n) => list.map(q => ({ q, last: n === 7, i: 0, t: q.off + n * loop, t0: q.off + n * loop, d: 0, keys: [[0, 0, 0]], work: [], data: [], show: [] }))).flat(), open = runs.slice();
+  const begin = (q, t, last) => ({ q, last, i: 0, t, t0: t, d: 0, keys: [[0, 0, 0]], work: [], data: [], show: [] }), runs = Array.from({ length: 8 }, (_, n) => list.map(q => begin(q, q.off + n * loop, n === 7))).flat(), open = runs.slice();
   while (open.length) {
     let e = open[0]; for (const o of open) if (o.t < e.t) e = o;
     const s = e.q.stages[e.i++], note = (ease, t = e.t, d = e.d) => e.keys.push([t - e.t0, d, ease]); if (!s) { open.splice(open.indexOf(e), 1); continue; }
     if (s.go != null) { e.t += s.s; e.d = s.go; note(1); }
     else if (s.show != null) { e.show.push([e.t - e.t0, 1 - s.show], [e.t - e.t0 + .25, s.show]); e.t += .25; note(0); }
     else if (s.end) e.end = [s.end, e.t];
+    else if (s.fork) for (const q of s.fork) { const o = begin(q, e.t, e.last); runs.push(o); open.push(o); }
     else if (s.hold) { if (s.id) e.work.push([s.id, e.t - .1, e.t + s.hold]); (s.data || []).forEach((key, i) => e.data.push([key, e.t + .1 + i * 1.1])); e.t += s.hold; note(0); }
     else {
       const r = rows[s.row], a = e.t, at = r.phase + Math.ceil((a + 1 - r.phase) / r.every) * r.every, start = Math.max(at, r.free), ahead = r.taken.filter(v => v > a);

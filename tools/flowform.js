@@ -1,10 +1,10 @@
 // Flowform renderer: a parsed map -> SVG. Everything stands on one floor: zones are sunk into it, lines run across it, whoever
 // works stands on a raised tile. What surrounds the picture is in page.js, what is on it in nodes.js and lines.js.
-const { parse, linkKey, DATA } = require('./parse.js'), { run, fmt, mins, pct, many } = require('./time.js');
+const { parse, linkKey, facts, DATA } = require('./parse.js'), { run, fmt, mins, pct, many } = require('./time.js');
 const { layout: place, drawn, hubOf, U } = require('./layout.js'), { routeAll, placeTags } = require('./route.js');
 const { studio, Q, n1 } = require('./solid.js'), { look, dress, track, trunks, gaps, linkText, put } = require('./lines.js');
 const { header, legend, timeBlock, describe, ST } = require('./page.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
-const { text, width, wrap, esc } = require('./type.js'), { actor, crew, slab, tray, badge, plus, pick } = require('./nodes.js'), { glyph } = require('./icons.js'), theme = require('./theme.js');
+const { text, width, wrap, esc } = require('./type.js'), { actor, crew, slab, tray, badge, plus, pick } = require('./nodes.js'), { glyph, IC } = require('./icons.js'), { JOBS } = require('./hats.js'), brands = require('./brands.js'), theme = require('./theme.js');
 
 const ZONE = { cloud: ['cloud', 'cloud'], local: ['local', 'laptop'], vendor: ['theirs', 'building'], customer: ['theirs', 'user'] };
 // The typeface, and what moves by itself: on paper and for readers who asked their system for less motion it stands still.
@@ -20,24 +20,23 @@ const context = (g, opt) => {
   const ends = {}, flow = {}, mass = R.paths.reduce((t, p) => t + p.mass, 0) || 1;
   for (const p of R.paths) { if (p.end) { const e = (ends[p.end.id] ??= { s: 0, known: true }); e.s += p.share || 0; if (p.share == null) e.known = false; } for (const k of new Set(p.items.map(x => x.key))) if (k) flow[k] = (flow[k] || 0) + p.mass / mass; }
   // where work waits, and for how long; a picture of what changes leaves this and the piles out
-  const rest = {}; for (const p of R.paths) for (const x of p.items) if (x.wait && !(x.link && DATA.includes(x.link.type))) rest[x.to] = Math.max(rest[x.to] || 0, x.wait / x.times);
-  const hub = opt.layout ? opt.layout.hub : opt.hub === undefined ? hubOf(g) : opt.hub;
-  return { by, opt, R, flow, hub, crew: crew(g, hub), unit: g.unit, first: id => (g.links.some(l => l.from === id || l.to === id) ? '' : (g.nodes.find(n => n.a.by === id) || {}).id), rest: n => (opt.status ? 0 : rest[n.id] || 0), sheets: n => (!opt.status && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? Math.max(1, Math.round(24 * ends[n.id].s)) : 0), z: opt.portrait ? 1.3 : 1, status: opt.status || {}, share: n => (n.kind === 'end' && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? `${pct(ends[n.id].s, R.digits)} of ${all}` : '') };
+  const rest = {}; for (const p of R.paths) for (const x of p.items) if (x.wait && !(x.link && DATA.includes(x.link.type))) rest[x.to] = Math.max(rest[x.to] || 0, x.wait / x.turns);
+  const known = facts(g), hub = opt.layout ? opt.layout.hub : opt.hub === undefined ? hubOf(g) : opt.hub;
+  return { by, opt, R, flow, hub, round: opt.layout ? opt.layout.round : !!hub && !g.nodes.some(n => n.a.at), known, crew: crew(g, hub), unit: g.unit, rest: n => (opt.status ? 0 : rest[n.id] || 0), sheets: n => (!opt.status && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? Math.max(1, Math.round(24 * ends[n.id].s)) : 0), z: opt.portrait ? 1.3 : 1, status: opt.status || {}, share: n => (n.kind === 'end' && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? `${pct(ends[n.id].s, R.digits)} of ${all}` : '') };
 };
-const zoneOf = (n, by) => (n.a.by && by[n.a.by] && by[n.a.by].a.on) || n.a.on;
 const layout = (g, opt = {}) => {
   const ctx = context(g, opt), zones = new Set(g.zones.map(z => z.id));
   return place(g, { ...opt, hub: ctx.hub,
-    size: n => { const a = actor(n, ctx), z = zones.has(zoneOf(n, ctx.by)) ? 14 : 0; return { l: a.l + z, r: a.r + z, t: a.t + (z && 34 * (ctx.z + 1) / 2), b: a.b + z }; },
+    size: n => { const a = actor(n, ctx), z = zones.has(ctx.known[n.id].on) ? 14 : 0; return { l: a.l + z, r: a.r + z, t: a.t + (z && 34 * (ctx.z + 1) / 2), b: a.b + z }; },
     room: l => { const k = linkKey(l), t = linkText(l, ctx.z, { st: ctx.status['l:' + k], what: ctx.status['w:' + k] }), w = Math.max(t.head.w, t.meta.w); return { w: opt.portrait ? Math.min(124, w + 16) : w ? Math.min(136, w + 30) : 60, h: t.head.h + t.meta.h + 40 }; } });
 };
 
 const bounds = list => list.reduce((r, b) => [Math.min(r[0], b[0]), Math.min(r[1], b[1]), Math.max(r[2], b[2]), Math.max(r[3], b[3])], [1e9, 1e9, -1e9, -1e9]);
 // neighbours that run in the same place share a tray, unless somebody else stands between them
-function trays(g, nodes, box, by, z) {
+function trays(g, nodes, box, known, z) {
   const out = [], pad = r => [r[0] - 14, r[1] - 32 * (z + 1) / 2, r[2] + 14, r[3] + 13], area = q => (q[2] - q[0]) * (q[3] - q[1]);
   for (const zone of g.zones) {
-    const rect = ids => pad(bounds(ids.map(i => box[i].all))); let groups = nodes.filter(n => zoneOf(n, by) === zone.id).map(n => [n.id]);
+    const rect = ids => pad(bounds(ids.map(i => box[i].all))); let groups = nodes.filter(n => known[n.id].on === zone.id).map(n => [n.id]);
     for (let go = true; go; ) {
       go = false;
       outer: for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
@@ -53,7 +52,7 @@ function trays(g, nodes, box, by, z) {
 }
 
 function render(g, opt = {}) {
-  const ctx = context(g, opt), { by, R, status: S, z } = ctx, L = opt.layout || layout(g, opt), P = L.P, nodes = drawn(g).filter(n => P[n.id]), order = opt.order || {}, rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
+  const ctx = context(g, opt), { by, R, status: S, z, known } = ctx, L = opt.layout || layout(g, opt), P = L.P, nodes = drawn(g).filter(n => P[n.id]), order = opt.order || {}, rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
   const k = studio(`f${opt.uid ?? hash(JSON.stringify([g, S, P, order, opt.theme, opt.portrait, opt.bare, opt.motion, opt.security, rows.length]))}-`);
   const snap = v => Math.round(v / U) * U, W = Math.max(L.W, opt.minW ?? (opt.portrait ? 760 : 1120)), dx = snap((W - L.W) / 2), big = opt.portrait ? 1.35 : 1, page = W / big, head = opt.bare ? { svg: '', h: 0 } : header(g, R, page, was, !!opt.status), top = Math.ceil(head.h * big / U) * U, H = L.H;
   // ---- who stands where ----
@@ -65,7 +64,7 @@ function render(g, opt = {}) {
   }
   // ---- zones and opened maps. A line may cross their rims, but not run along them ----
   const tags = [], soft = [], rims = [], edges = r => [[r[0] - 5, r[1], r[0] + 5, r[3], 5], [r[2] - 5, r[1], r[2] + 5, r[3], 5], [r[0], r[1] - 5, r[2], r[1] + 5, 5], [r[0], r[3] - 5, r[2], r[3] + 9, 5]];
-  const size = n1(12.2 * (z + 1) / 2), wells = trays(g, nodes, box, by, z); let ground = '', names = '';
+  const size = n1(12.2 * (z + 1) / 2), wells = trays(g, nodes, box, known, z); let ground = '', names = '';
   for (const { r, c, name, ids } of wells) { const t = tray(k, r[0], r[1], r[2] - r[0], r[3] - r[1], `var(--${c})`); ground += ids.every(i => art[i].st === 'removed') ? `<g opacity=".45">${t}</g>` : t; soft.push([r[0] + 8, r[1] + 6, r[0] + 36 + Math.min(width(name, size), r[2] - r[0] - 50), r[1] + 14 + size, 6]); rims.push(...edges(r)); soft.push(...edges(r)); }
   let frames = ''; const buttons = []; // a map opened in place lies on a sheet of its own, with a button that closes it again
   for (const f of opt.frames || []) {
@@ -118,8 +117,10 @@ function render(g, opt = {}) {
   let tiles = '', body = '';
   for (const n of sortedNodes) {
     const a = art[n.id], b = box[n.id].all, card = a.card, place = `transform="translate(${a.x},${a.y})"`, tile = a.tile(k, M && M.busy[n.id] && a.st !== 'removed' ? signal(M.busy[n.id], M.loop) : '', a.side);
-    if (tile) tiles += `<g class="ff-tile" data-id="${n.id}" ${place}>${tile}</g>`;
-    body += `<g class="ff-node" data-id="${n.id}" data-name="${esc(n.name)}"${n.a.drill ? ` data-drill="${esc(n.a.drill)}"` : ''}><g ${place}>${a.draw(k)}${M && a.top && M.land[n.id] ? drop(k, a.top, M.land[n.id], M.loop, g.unit, n.a.status) : ''}${n.a.drill ? plus(card ? card[2] - 15 : a.half - 4, card ? card[1] + 14 : 24) : ''}</g>` +
+    // who runs an agent, which model it uses and what its job is, for pages and programs that read the picture
+    const { drill } = known[n.id], c = ctx.crew[n.id], says = c ? Object.entries({ job: c.hat && c.hat.job, runtime: c.runs && (c.runs.id || c.runs.name), model: c.model && (c.model.id || c.model.name) }).map(([q, v]) => (v ? ` data-${q}="${esc(v)}"` : '')).join('') : '';
+    if (tile) tiles += `<g class="ff-tile" data-id="${n.id}"${says} ${place}>${tile}</g>`;
+    body += `<g class="ff-node" data-id="${n.id}" data-name="${esc(n.name)}" data-kind="${n.kind}"${says}${drill ? ` data-drill="${esc(drill)}"` : ''}><g ${place}>${a.draw(k)}${M && a.top && M.land[n.id] ? drop(k, a.top, M.land[n.id], M.loop, g.unit, n.a.status) : ''}${drill ? plus(card ? card[2] - 15 : a.half - 4, card ? card[1] + 14 : 24) : ''}</g>` +
       `<rect class="ff-hit" x="${b[0] - 2}" y="${b[1] - 2}" width="${b[2] - b[0] + 4}" height="${b[3] - b[1] + 4}" rx="16" fill="none" pointer-events="all"/></g>`;
   }
   const w = Math.ceil(W), id = `ff${k.id}`, report = { w, crossings: routes.reduce((s, q) => s + (q.hits ? 1 : 0), 0), covered: words.filter(t => spots[t.i].hit > 0).map(t => links[t.i].key), over: words.filter(t => spots[t.i].over).map(t => links[t.i].key), box, loop: M ? M.loop : 0 };
@@ -128,13 +129,13 @@ function render(g, opt = {}) {
   // only the picture: a page that shows the title, legend and times itself
   if (opt.bare) {
     const h = Math.ceil(top + H);
-    if (opt.report) Object.assign(opt.report, report, { h, legend: legend(g, nodes, links, S, opt.legendW || W, by, k) });
+    if (opt.report) Object.assign(opt.report, report, { h, legend: legend(g, nodes, links, ctx, opt.legendW || W, k) });
     return `${open(h)}${scene}${k.defs()}</svg>`;
   }
   let y = top + H, foot = ''; const zoom = big === 1 ? '' : ` scale(${big})`, add = t => { foot += `<g transform="translate(0,${n1(y)})${zoom}">${t.svg}</g>`; y += t.h * big; };
-  add(legend(g, nodes, links, S, page, by, k));
+  add(legend(g, nodes, links, ctx, page, k));
   // two runs are the same map before and after: one block that sets them side by side
-  if (was) add(timeBlock(k, rows[rows.length - 1], page, g.unit, by, was)); else for (const r of rows) add(timeBlock(k, r, page, g.unit, by));
+  if (was) add(timeBlock(k, rows[rows.length - 1], page, g.unit, by, was, ctx.crew)); else for (const r of rows) add(timeBlock(k, r, page, g.unit, by, null, ctx.crew));
   if (g.source) { const t = wrap('Source: ' + g.source, 12, page - 64, 500, 3); add({ svg: t.map((s, i) => text(32, 8 + i * 16, s, 12, { c: 'var(--mute)' })).join(''), h: 6 + t.length * 16 }); }
   const h = Math.ceil(y + 8), floor = `<rect width="${w}" height="${h}" fill="${k.linear([[0, 'var(--floor)'], [.55, 'var(--floor2)'], [1, 'var(--floor3)']], 0, 0, .8, 1)}"/><rect width="${w}" height="${h}" fill="${k.radial([[0, 'var(--glow)', .95], [1, 'var(--glow)', 0]], .4, .22, .6)}"/>`;
   if (opt.report) Object.assign(opt.report, report, { h });
@@ -146,4 +147,4 @@ function dial(k, a) {
   for (let i = 0; i < 60; i++) t += `M${at(i * Math.PI / 30, r)}L${at(i * Math.PI / 30, r - (i % 5 ? 7 : 13))}`;
   return ring(r + 24, y + 13, `fill="${k.radial([[0, 'var(--shade)', .2], [.8, 'var(--shade)', .16], [1, 'var(--shade)', 0]])}"`) + ring(r + 8, y + 8, `fill="${k.linear([[0, 'var(--side)'], [1, 'var(--side2)']])}"`) + ring(r + 8, y, `fill="${k.linear([[0, 'var(--card)'], [1, 'var(--card2)']], 0, 0, .7, 1)}" stroke="var(--edge)" stroke-width=".8"`) + `<path d="${t}" stroke="var(--agent)" stroke-opacity=".5" stroke-width="1.3"/>`;
 }
-module.exports = { parse, layout, render, diff, run, fmt, pct, many, mins, ST, esc, css: theme.css, flat: theme.flat };
+module.exports = { parse, layout, render, diff, run, fmt, pct, many, mins, ST, esc, css: theme.css, flat: theme.flat, icons: [...new Set([...Object.keys(JOBS), ...Object.keys(IC), 'none', ...brands.names])] };
