@@ -9,13 +9,16 @@
   flowform read in.flow [--for translator] [--json]          the map in words or as data, for agents: who does what, what they share, times, ends; --for gives one of them its brief
   flowform model in.flow                                     the map as a document in the model of the spec (JSON, which is also YAML), to add bindings, policies and evals to
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
-  flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow) */
+  flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow)
+                  --repo https://github.com/you/repo/blob/main   diff and book: where the folder you are in stands on the web, so that skill files become links */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, baseline } = require('./files.js'), { check, mend } = require('./check.js'), { marks } = require('./diff.js'), { numbers, shift } = require('./page.js'), { linkKey } = require('./parse.js');
+const { load, baseline } = require('./files.js'), { check, mend } = require('./check.js'), { marks } = require('./diff.js'), { numbers, shift } = require('./page.js'), { linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
-const valued = ['notes', 'with', 'theme', 'for'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
+const valued = ['notes', 'with', 'theme', 'for', 'repo'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
 
+// where a map stands on the web, for links to the files that it names
+const home = m => { const root = value('repo'), dir = path.relative('.', path.dirname(path.resolve(m.file))); return root && !dir.startsWith('..') ? { root, dir } : undefined; };
 const stop = t => { throw new Error('flowform: ' + t); }, icons = ff.icons;
 const theme = value('theme') || 'light', LOOK = { theme, portrait: flag('portrait'), motion: !flag('still') };
 const one = (m, opt = {}) => ff.render(m.g, { children: m.children, ribbons: [{ R: m.R }], security: flag('security'), ...LOOK, ...opt });
@@ -79,7 +82,7 @@ const DO = {
   language: [0, () => console.log(require('./language.js').sheet())],
   book: [2, (from, to) => {
     const { book } = require('./book.js'), m = open(from), w = value('with'), n = value('notes'), p = w && open(w);
-    fs.writeFileSync(to, book({ main: m, proposed: p, changes: p && (o => compare(m, p, { security: false, ...o }).svg), notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, draw: one, face: face(), theme }));
+    fs.writeFileSync(to, book({ main: m, proposed: p, changes: p && (o => compare(m, p, { security: false, ...o }).svg), notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, home, draw: one, face: face(), theme }));
   }],
   diff: [3, (base, head, out) => {
     // A map that is new has nothing on the other side, and one with a mistake in it is still worth a picture. Where there was no
@@ -99,7 +102,14 @@ const DO = {
     fs.writeFileSync(path.join(out, 'diff.html'), page(`body{margin:0;background:var(--floor2);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink)}main{max-width:${d.L.W + 200}px;margin:auto;padding:24px}h1{font-size:23px;margin:0 0 2px}p{margin:0 0 14px;color:var(--mute)}svg{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line)}ul{list-style:none;padding:0;margin:0 0 18px;columns:2 420px;column-gap:32px}li{margin:0 0 7px;break-inside:avoid}li b{display:inline-block;font-size:12.5px;color:var(--card);background:var(--changed);border-radius:99px;padding:1px 9px;margin-right:4px}li .removed{color:var(--removed);background:none;box-shadow:inset 0 0 0 1.2px var(--removed)}`,
       `<main><h1>${ff.esc(title)}</h1><p>${ff.esc([!first && count, why].filter(Boolean).join('. ') || same)}</p><ul>${list}</ul>${d.svg}</main>`));
     const found = B.text ? check({ ...B, base: null }, { icons }) : [], wrong = found.filter(x => x.level === 'error').length, lines = d.changes.map(([k, t]) => `**${WORD[k][0]}** ${t}`), more = (head, rows, open) => `<details${open ? ' open' : ''}><summary>${head}</summary>\n\n${rows.map(t => `- ${t}`).join('\n')}\n</details>`;
+    // a still picture cannot be tapped, so what stands behind each agent is told here
+    const plain = t => t.replace(/[\\`*_[\]<>|~]/g, '\\$&'), F = facts(B.g), at = home(B), ways = B.g.nodes.filter(n => AGENTS.includes(n.kind)).map(n => {
+      const f = F[n.id], own = [n, ...B.g.nodes.filter(s => s.kind === 'step' && s.a.by === n.id)], way = own.map(x => F[x.id].way).find(Boolean), links = own.flatMap(x => F[x.id].links || []).filter((l, i, all) => all.findIndex(o => o.name === l.name && o.file === l.file && o.href === l.href) === i);
+      const say = [f.uses && `can use ${plain(using(f.uses).join(', '))}`, way && way.map((p, i) => `${way.length > 1 ? `${i + 1}. ` : ''}${plain(p.text)}`).join(' '), links.length && links.map(l => online(l, at)).map(l => `${l.skill ? 'skill' : 'instructions'} ${l.href ? `[${plain(l.name)}](${l.href.replace(/[()]/g, c => (c === '(' ? '%28' : '%29'))})` : plain(l.file || l.name)}`).join(', ')].filter(Boolean);
+      return say.length && `**${plain(n.name)}**: ${say.join('<br>')}`;
+    }).filter(Boolean);
     fs.writeFileSync(path.join(out, 'summary.md'), [said.map(([v, l]) => `**${v}** ${l}`).join(' · '), why, count && !first && `**${count}**`, !lines.length ? `_${same}_` : lines.length > 10 ? more('All changes', lines) : lines.map(t => `- ${t}`).join('\n'),
+      ways.length ? more('How the agents do their jobs', ways) : '',
       found.length ? more(`Map check: ${wrong ? `${wrong} mistake${wrong > 1 ? 's' : ''}, ` : ''}${found.length} to look at`, found.map(x => `${x.line ? `line ${x.line}: ` : ''}${x.text}`), wrong) : ''].filter(Boolean).join('\n\n') + '\n');
     console.log(d.changes.length + ' changes');
   }],

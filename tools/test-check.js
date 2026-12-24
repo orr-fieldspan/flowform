@@ -6,7 +6,7 @@ state: as-is
 zone office "Office" kind: local
 role clerk "Clerk" on: office
 system app "Claude Code" on: office model: Claude Opus
-agent reader "Mail reader" runtime: app goal: "every mail has a label" limits: "never answers"
+agent reader "Mail reader" runtime: app goal: "every mail has a label" limits: "never answers" tools: none how: "Who wrote it? What do they want?"
 trigger mail "Mail comes in"
 step read "Read it" by: reader ct: 1m
 step answer "Answer it" by: clerk ct: 10m wait: 2h
@@ -49,13 +49,24 @@ const WRONG = [
   ['the same short name twice', 'step answer', 'step read "Again" by: clerk\nstep answer', 'error', /"read" is declared twice/],
   // ---- keys and values ----
   ['a key that does not exist', 'by: clerk ct: 10m', 'by: clerk duration: 10m', 'error', /no key duration:\. Did you mean ct:\?/, 'step answer "Answer it" by: clerk ct: 10m wait: 2h'],
-  ['guardrails', 'limits: "never answers"', 'guardrails: "never answers"', 'error', /Did you mean limits:\?/, 'agent reader "Mail reader" runtime: app goal: "every mail has a label" limits: "never answers"'],
-  ['tools in a list', 'runtime: app', 'runtime: app tools: "mail, search"', 'error', /Show each tool as an arrow/],
+  ['guardrails', 'limits: "never answers"', 'guardrails: "never answers"', 'error', /Did you mean limits:\?/, 'agent reader "Mail reader" runtime: app goal: "every mail has a label" limits: "never answers" tools: none how: "Who wrote it? What do they want?"'],
+  // ---- how a job is done ----
+  ['another word for what it goes through', 'how: "Who', 'checklist: "Who', 'error', /Did you mean how:\?/],
+  ['a skill under its own name', 'tools: none', 'tools: none skill: ./s.md', 'error', /Did you mean instructions:\?/],
+  ['an agent nobody can look into', ' tools: none how: "Who wrote it? What do they want?"', '', 'note', /does not say how "Mail reader" does its job or what it can open or use; write how: .* and tools:/],
+  ['an agent whose tools are not told', ' tools: none', '', 'note', /does not say what "Mail reader" can open or use; write tools:/],
+  ['a script as a link', 'tools: none', 'tools: none instructions: "javascript:alert(1)"', 'error', /cannot be a link/],
+  ['an address with a login in it', 'tools: none', 'tools: none instructions: https://github.com@evil.example/skill', 'error', /not a file or an address|cannot be a link/],
+  ['an address that is not safe', 'tools: none', 'tools: none instructions: http://acme.example/s.md', 'error', /write it with https/, 'agent reader "Mail reader" runtime: app goal: "every mail has a label" limits: "never answers" tools: none instructions: https://acme.example/s.md how: "Who wrote it? What do they want?"'],
+  ['instructions that are the text itself', 'tools: none', 'tools: none instructions: "sort every mail"', 'warn', /Put what it goes through in how:/],
+  ['no tools, and an arrow that uses one', 'mail starts read', 'store box "Mailbox"\nread reads box\nmail starts read', 'error', /has tools: none, but an arrow says that it reads "Mailbox"/],
+  ['a tool with people\'s data and no arrow', 'tools: none', 'tools: box\nstore box "Mailbox" data: personal', 'warn', /can use "Mailbox", which holds personal data, .* write: read reads box/],
+  ['a check from memory', 'step read "Read it"', 'step read "Check it"', 'note', /so it checks from memory/],
   ['a key in the wrong place', 'by: reader ct: 1m', 'by: reader ct: 1m model: Gemini', 'error', /belongs on an agent or a system: write it on line 6, agent reader/],
   ['a colon inside a value', 'by: clerk ct: 10m', 'by: clerk role: each day, early: mail first ct: 10m', 'error', /put them all in quotes/],
   ['a value that does not exist', 'status: dropped', 'status: failed', 'error', /did you mean status: dropped\?/, 'end lost "No reply" status: dropped'],
   ['a state that does not exist', 'state: as-is', 'state: today', 'error', /did you mean state: as-is\?/, 'state: as-is'],
-  ['an icon that does not exist', 'agent reader "Mail reader"', 'agent reader "Mail reader" icon: robots', 'error', /did you mean robot\?/, 'agent reader "Mail reader" icon: robot runtime: app goal: "every mail has a label" limits: "never answers"'],
+  ['an icon that does not exist', 'agent reader "Mail reader"', 'agent reader "Mail reader" icon: robots', 'error', /did you mean robot\?/, 'agent reader "Mail reader" icon: robot runtime: app goal: "every mail has a label" limits: "never answers" tools: none how: "Who wrote it? What do they want?"'],
   ['a comma between keys', 'by: clerk ct: 10m', 'by: clerk, ct: 10m', 'error', /keys are separated by spaces/, 'step answer "Answer it" by: clerk ct: 10m wait: 2h'],
   ['no space after a colon', 'by: clerk ct: 10m wait: 2h', 'by: clerk role: first ct:10m wait: 2h', 'error', /"ct:" needs a space/, 'step answer "Answer it" by: clerk role: first ct: 10m wait: 2h'],
   ['a key with nothing behind it', 'by: clerk ct: 10m', 'by: ct: 10m', 'error', /"by:" has no value/],

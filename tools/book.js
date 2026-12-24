@@ -1,10 +1,11 @@
 // One self-contained page: a map at full width, the maps inside it, and optionally a proposal with its changes. A tap on
 // anything opens what the map knows about it; a phone gets the upright drawing.
 // notes: { "<map>": { "<node id>": { k, loop, knows, lives, learns } } }, every field optional
-const ff = require('./flowform.js'), { linkKey, byId, endsAs, facts: resolve, shared } = require('./parse.js'), { KIND, ENDNAME, REVIEW, show, pick, effort, price } = require('./nodes.js'), { facts: told } = require('./lines.js'), { path } = require('./path.js'), { list } = require('./words.js'), { esc } = ff;
+const ff = require('./flowform.js'), { linkKey, byId, endsAs, facts: resolve, shared, online } = require('./parse.js'), { KIND, ENDNAME, REVIEW, show, pick, effort, price } = require('./nodes.js'), { facts: told } = require('./lines.js'), { path } = require('./path.js'), { list, using } = require('./words.js'), { esc } = ff;
 
 // What a map says about one of its nodes, as [heading, lines]. The numbers of the steps are those on the picture.
-function facts(n, { g, R }, { at, on } = path(g, R)) {
+// A line is a string, or { text, href } where it leads somewhere. home: where the map stands on the web, as online() takes it.
+function facts(n, { g, R }, { at, on } = path(g, R), home) {
   const by = byId(g.nodes), a = n.a, all = resolve(g), f = all[n.id], team = shared(g, all), own = n.kind === 'step' && by[a.by] ? by[a.by] : n, free = ['trigger', 'gate', 'end'].includes(n.kind), zone = g.zones.find(z => z.id === f.on);
   const kind = n.kind === 'end' ? ENDNAME[endsAs(n)] : n.kind === 'external' && a.form === 'system' ? 'Outside software' : own !== n ? `Done by ${own.name}` : KIND[n.kind];
   // what is read comes in, although the link starts at the reader
@@ -14,17 +15,19 @@ function facts(n, { g, R }, { at, on } = path(g, R)) {
   const with_ = (k, does) => { const q = f[k], others = q ? (team[k].find(t => (q.id ? t.id === q.id : t.name === q.name)) || { agents: [] }).agents.filter(id => id !== own.id) : []; return q ? [q.name + (others.length ? `, which also ${does} ${list(others.map(id => by[id].name), 'and')}` : '')] : []; };
   const rest = [effort(a), price(a), a.wait && `waits ${show(a.wait)}`, +own.a.holders > 1 && `${own.a.holders} people`, pick(REVIEW, a.review) && REVIEW[a.review][0], own.a.api === 'none' && 'by hand, there is no API', f.as && `logs in as ${(by[f.as] || { name: f.as }).name}`].filter(Boolean);
   return { kind: [kind, zone && !free && `${zone.kind === 'local' ? 'on' : 'in'} ${zone.name}`].filter(Boolean).join(', '), role: a.role || (own !== n && own.a.role) || '', rows: [
-    ['Goal', own.a.goal ? [own.a.goal] : []], ['Runs on', with_('runtime', 'runs')], ['Model', with_('model', 'serves')], ['Instructions', own.a.instructions ? [own.a.instructions] : []],
-    ['How often', share == null ? [] : [`${ff.pct(share, R.digits)} of ${ff.many(g.unit || 'run')}`]], ['After', n.kind === 'end' ? times : []],
+    // first how the job is done, then what comes and goes, then what it stands on
+    ['Goal', own.a.goal ? [own.a.goal] : []], ['How it is done', (f.way || []).map((p, i) => (f.way.length > 1 ? `${i + 1}  ` : '') + p.text)], ['Can use', using(f.uses)],
+    ...[['Skill', true], ['Instructions', false]].map(([h, skill]) => [h, (f.links || []).filter(l => !!l.skill === skill).map(l => { const o = online(l, home); return o.href ? { text: l.name, href: o.href } : l.file || l.name; })]),
+    ['Limits', f.limits ? [f.limits] : []], ['How often', share == null ? [] : [`${ff.pct(share, R.digits)} of ${ff.many(g.unit || 'run')}`]], ['After', n.kind === 'end' ? times : []],
     ['Comes in', mine.filter(into).map(tell)], [n.kind === 'gate' ? 'Ways out' : 'Goes out', mine.filter(l => !into(l)).map(tell)],
-    ['Good to know', rest], ['Limits', f.limits ? [f.limits] : []]].filter(r => r[1].length) };
+    ['Runs on', with_('runtime', 'runs')], ['Model', with_('model', 'serves')], ['Good to know', rest]].filter(r => r[1].length) };
 }
 
 // draw(map, options) and changes(options) return pictures; both are drawn twice, across and upright
-function book({ main, proposed, changes, notes = {}, draw, face = '', theme = 'light' }) {
+function book({ main, proposed, changes, notes = {}, home, draw, face = '', theme = 'light' }) {
   const pages = {}; let uid = 0;
   const twice = f => [f({ uid: `p${uid}`, theme: 'page', portrait: false }), f({ uid: `p${uid++}t`, theme: 'page', portrait: true })];
-  const tell = m => { const way = path(m.g, m.R); return Object.fromEntries(m.g.nodes.map(n => [n.id, facts(n, m, way)])); };
+  const tell = m => { const way = path(m.g, m.R); return Object.fromEntries(m.g.nodes.map(n => [n.id, facts(n, m, way, home && home(m))])); };
   const add = (key, m) => {
     pages[key] = { title: m.g.title, svg: twice(o => draw(m, o)), about: tell(m), drill: {} };
     for (const [f, c] of Object.entries(m.maps)) { const k = f.replace(/^.*\//, '').replace(/\.flow$/, ''); pages[key].drill[f] = k; if (!pages[k]) add(k, c); }
@@ -52,7 +55,7 @@ header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 
 aside{position:fixed;right:16px;top:16px;width:min(340px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px 20px;box-shadow:0 18px 50px rgb(15 18 35/.22),0 2px 6px rgb(15 18 35/.1);transition:transform .26s cubic-bezier(.2,.7,.2,1),opacity .2s,visibility 0s .26s;transform:translateX(24px);opacity:0;visibility:hidden}
 aside.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}aside h2{margin:0 40px 2px 0;font-size:19px;line-height:1.25}aside p{margin:2px 0 0;color:var(--mute)}
 .x{position:absolute;right:12px;top:12px;width:36px;height:36px;border:0;border-radius:18px;background:var(--floor2);font-size:20px;line-height:1}
-h3{font-size:13px;font-weight:700;color:var(--mute);margin:14px 0 2px}aside ul{list-style:none;margin:0;padding:0}aside li{padding:2px 0;white-space:pre-wrap}
+h3{font-size:13px;font-weight:700;color:var(--mute);margin:14px 0 2px}aside ul{list-style:none;margin:0;padding:0}aside li{padding:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}aside a{color:var(--drill);font-weight:700}
 .pill{display:inline-block;font-size:12.5px;font-weight:700;color:var(--card);border-radius:999px;padding:3px 11px;margin:10px 6px 0 0}
 .go{margin-top:16px;width:100%;border:0;background:var(--drill);color:var(--card);font-weight:700;padding:12px;border-radius:14px}
 .know{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:baseline;padding:14px 32px 22px}.know h3{margin:0}.know b{font-size:18px;margin-right:6px}
@@ -74,7 +77,7 @@ function open(m,n){
   const id=n.dataset.id,f=pages[m].about[id]||{kind:'',role:'',rows:[]},k=noteOf(m,id)||{},x=el('button','x','×');if(sel)sel.classList.remove('sel');sel=n;n.classList.add('sel');x.setAttribute('aria-label','Close');x.onclick=()=>{const s=sel;close();if(s)s.focus({preventScroll:true})};
   side.replaceChildren(x,el('h2','',[n.dataset.no,n.dataset.name].filter(Boolean).join('  ')),el('p','',[f.kind,f.role].filter(Boolean).join(' · ')));
   for(const t of [has(WHERE,k.k),has(LOOP,k.loop)])if(t){const p=el('span','pill',t[0]);p.style.background='var(--'+t[1]+')';side.append(p)}
-  for(const [h,t] of [['What it takes to know',k.knows],['Where that knowledge lives',k.lives],['How it learns',k.learns],...f.rows]){if(!t)continue;side.append(el('h3','',h));const u=el('ul');for(const s of [t].flat())u.append(el('li','',s));side.append(u)}
+  for(const [h,t] of [['What it takes to know',k.knows],['Where that knowledge lives',k.lives],['How it learns',k.learns],...f.rows]){if(!t)continue;side.append(el('h3','',h));const u=el('ul');for(const s of [t].flat()){const i=el('li','',s.href?null:s);if(s.href){const a=el('a','',s.text+' ↗');a.href=s.href;a.target='_blank';a.rel='noopener noreferrer';i.append(a)}u.append(i)}side.append(u)}
   const d=has(pages[m].drill,n.dataset.drill);if(d){const b=el('button','go','Open the map inside');b.onclick=()=>dive(d,n);side.append(b)}
   side.classList.add('on');side.scrollTop=0}
 function know(m){const s=$('know'),v=Object.values(notes[m==='changes'?'proposed':m]||{});s.hidden=!v.length;if(!v.length)return;s.replaceChildren(el('h3','','Where the know-how lives'));
