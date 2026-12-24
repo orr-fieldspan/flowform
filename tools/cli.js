@@ -3,12 +3,13 @@
   flowform render in.flow out.svg [--security] [--changes]   draw a map; --security shows whose login each actor uses, --changes marks what differs from its baseline:
   flowform check in.flow ... [--fix] [--json]                find mistakes and gaps, each with its line and what to write instead; - reads a map from standard input
                   --fix makes the repairs that leave no doubt; --json prints [{ file, line, level, text, fix }]
+  flowform read in.flow [--for translator] [--json]          the map in words or as data, for agents: who does what, what they share, times, ends; --for gives one of them its brief
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow) */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
 const { load, baseline } = require('./files.js'), { check, mend } = require('./check.js'), { IC } = require('./lib.js'), { alike, labour } = require('./time.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
-const valued = ['notes', 'with'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
+const valued = ['notes', 'with', 'for'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
 const FONT = '<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">';
 
@@ -62,6 +63,9 @@ if (cmd === 'render' && a.length === 2) {
   }
   if (flag('json')) console.log(JSON.stringify(all, null, 1));
   process.exitCode = all.some(x => x.level === 'error') ? 1 : 0;
+} else if (cmd === 'read' && a.length === 1) {
+  const { read, tell, brief } = require('./read.js'), o = read(open(a[0])), me = value('for') && brief(o, value('for'));
+  if (flag('json')) { if (me) delete me.text; console.log(JSON.stringify(me || o, null, 1)); } else console.log(me ? me.text : tell(o));
 } else if (cmd === 'book' && a.length === 2) {
   const { book } = require('./book.js'), m = open(a[0]), w = value('with'), n = value('notes');
   const p = w && open(w);

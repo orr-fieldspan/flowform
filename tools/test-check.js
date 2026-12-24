@@ -81,6 +81,12 @@ const WRONG = [
   ['a script called an agent', 'agent reader', 'agent reader "Mail reader" mode: deterministic limits: x\nagent other', 'error', /is scripted, so it is a system/],
   ['a checker with the same blind spots', 'mail starts read', 'agent second "Second reader" runtime: app limits: "reads only"\nsecond checks reader\nmail starts read', 'note', /both use Claude Opus, so they can make the same mistake/],
   ['two spellings of one model', 'mail starts read', 'agent second "Second reader" model: Claude Opuss limits: "reads only"\nagent third "Third" model: Claude Opus limits: "x"\nsecond checks reader\nthird checks reader\nmail starts read', 'warn', /look like the same thing/],
+  ['a name that fits any agent', 'agent reader "Mail reader"', 'agent reader "Our helper bot"', 'warn', /a name that fits any agent/],
+  ['a model that does a step itself', 'mail starts read', 'model g "Gemini 3 Pro"\nstep sort "Sort it" by: g ct: 1m\nsort -> read\nmail starts sort', 'warn', /"Gemini 3 Pro" is a model, and it does "Sort it" here.*agent translator "Translator" model: g/],
+  ['a program that does a step itself', 'by: clerk ct: 10m', 'by: app ct: 10m', 'warn', /"Claude Code" is a program that runs agents, and it does "Answer it" here.*runtime: app/],
+  ['one agent with many jobs', 'mail starts read', 'step a "Sort it" by: reader\nstep b "Label it" by: reader\nmail starts a\na -> b\nb -> read', 'note', /"Mail reader" does 3 steps here: read, a and b/],
+  ['an agent that checks its own work', 'read -> answer', 'step look "Check the label" by: reader ct: 1m\nread -> look\nlook -> answer', 'warn', /"Mail reader" checks its own work/],
+  ['a check with the same model', 'read -> answer', 'agent second "Label checker" model: claude opus limits: "x"\nstep look "Check the label" by: second ct: 1m\nread -> look\nlook -> answer', 'note', /both use Claude Opus|both use claude opus/],
   // ---- choices and ways ----
   ['shares that miss 100%', 'p: 70%', 'p: 60%', 'error', /shares add to 90%, not 100%/],
   ['a way without a share', ' p: 10%', '', 'warn', /the others leave 10%, so write p: 10%/, 'ok -> lost "silence"  p: 10%'],
@@ -98,6 +104,10 @@ const WRONG = [
   ['somebody who takes no part', 'mail starts read', 'person boss "Owner"\nmail starts read', 'warn', /"Owner" takes no part/],
   ['a person who is a group', 'role clerk "Clerk"', 'person clerk "Office team"', 'warn', /use role/, 'role clerk "Office team" on: office'],
   ['an agent that runs a person', 'mail starts read', 'reader runs clerk "please"\nmail starts read', 'warn', /use assigns or asks/, 'reader assigns clerk "please"'],
+  ['a store that reads', 'mail starts read', 'store box "Mailbox"\nbox reads read\nmail starts read', 'warn', /does nothing itself; write: read writes box/, 'read writes box'],
+  ['work that ends in a store', 'mail starts read', 'store box "Mailbox"\nread -> box "a copy"\nmail starts read', 'warn', /write: read writes box/, 'read writes box "a copy"'],
+  ['no trigger', 'trigger mail "Mail comes in"', 'item mail "Mail"', 'warn', /nothing says what sets a run off/],
+  ['two things on one place', 'on: office\nsystem', 'on: office at: 2, 0\nperson boss "Owner" at: 2,0\nboss checks clerk\nsystem', 'warn', /"Clerk" and "Owner" stand on the same place, at: 2,0/],
   ['three ways in without shares', 'mail starts read', 'trigger call "Phone rings"\ncall starts answer\nmail starts read', 'warn', /does not say how often each/],
 ];
 const tests = {
@@ -108,12 +118,30 @@ const tests = {
       if (GOOD.split(from).length !== 2) { bad.push(`${what}: the test itself is wrong, "${from}" stands there ${GOOD.split(from).length - 1} times`); continue; }
       const text = GOOD.replace(from, () => to), found = look(text), hit = found.find(x => x.level === level && say.test(x.text));
       if (!hit) { bad.push(`${what}: not found among\n${found.map(x => `          ${x.level} ${x.line || ''}: ${x.text}`).join('\n') || '          nothing'}`); continue; }
-      if (level !== 'note' && !hit.line) bad.push(`${what}: no line`);
+      if (level !== 'note' && !hit.line && what !== 'no trigger') bad.push(`${what}: no line`);
       if (after === undefined) continue;
       const row = hit.fix && mend(text, [hit]).split('\n')[hit.fix.after ?? hit.fix.line - 1];
       if (row !== after) bad.push(`${what}: the repair gives ${JSON.stringify(row)}`);
     }
     assert(!bad.length, bad.length + ' cases\n       ' + bad.join('\n       '));
+  },
+  'names, shares and costs that are fine stay fine'() {
+    const { product } = require('./words.js');
+    for (const n of ['AI assistant', 'Our helper bot', 'Sub-agent 2', 'Gemini sub-agent', 'Claude (Sonnet)', 'AI agent', 'Claude Code', 'GPT-5.2 mini', 'n8n', 'Codex CLI', 'Agent 3']) assert(product(n), n);
+    for (const n of ['Returns helper', 'Mail reader', 'Translator', 'Kitchen assistant', 'Code reviewer', 'Make the tea', 'Refund guard', 'Website agent', 'Second reader', 'Model trainer', 'סוכן תרגום']) assert(!product(n), n);
+    assert.deepEqual([product('Claude (Sonnet)'), product('Claude Code'), product('Gemini 3 Pro agent')], [{ model: 'Claude Sonnet' }, { program: 'Claude Code' }, { model: 'Gemini 3 Pro' }]);
+    const two = GOOD.replace('mail starts read', 'trigger call "Phone rings"\ncall starts answer p: 30%\nmail starts read p: 70%'), copies = GOOD.replace('model: Claude Opus', 'model: opus\nmodel opus "Claude Opus" cost: 0.10 USD').replace('by: reader ct: 1m', 'by: reader times: 10');
+    assert.deepEqual(look(two), [], 'shares on several ways in'); assert.deepEqual(look(copies), [], 'copies whose cost stands on the model');
+  },
+  'an agent can read the map without the picture, and its own part of it'() {
+    const { load } = require('./files.js'), { read, tell, brief } = require('./read.js'), fs = require('fs'), os = require('os'), path = require('path');
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), 'map.flow'); fs.writeFileSync(file, GOOD);
+    const o = read(load(file)), words = tell(o), mine = brief(o, 'reader');
+    assert.deepEqual([o.agents.map(a => [a.id, a.runtime, a.model, a.on, a.does]), o.shared.runtime[0].agents], [[['reader', 'Claude Code', 'Claude Opus', 'Office', ['read']]], ['reader']], 'what the runtime says holds for the agent');
+    assert.deepEqual(o.steps.map(s => s.id), ['mail', 'read', 'answer', 'ok'], 'in the order of a run'); assert.deepEqual(o.ends.map(e => [e.id, e.share]), [['done', .875], ['lost', .125]]);
+    assert.equal(Math.round(o.run.total), 164); assert.match(words, /One run takes 2h 44m, of which 14m is work and 2h 30m is waiting/); assert.match(words, /sends back to answer "Answer it": one more thing \(20% of the time\)/);
+    assert.match(mine.text, /^You are "Mail reader".*\nYour goal: every mail has a label\.\nYour limits: never answers\.\nYour setup: runs on Claude Code, uses Claude Opus, in Office\./s); assert.match(mine.text, /then hands on to answer "Answer it", done by Clerk/);
+    assert.match(brief(o, 'clerk').text, /if silence: hands on to lost "No reply"/); assert.throws(() => brief(o, 'boss'), /use reader or clerk/);
   },
 };
 let failed = 0;

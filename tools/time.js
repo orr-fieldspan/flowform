@@ -115,7 +115,7 @@ function run(g, drills = {}) {
     paths: top ? paths.filter(x => top.has(x)) : paths, ways: paths.length, cut, main,
     // shares of all runs; null when the map does not say
     finishes: dropped == null ? null : 1 - dropped, aside: part('aside'), dropped: paths.some(x => x.end && x.end.status === 'dropped'), endless: paths.some(x => !x.end),
-    average: done.length > 1 && known(done) ? { total: mean(done, x => x.total), work: mean(done, x => x.work) } : null,
+    average: done.length > 1 && known(done) ? { total: mean(done, x => x.total), work: mean(done, x => x.work), wait: mean(done, x => x.wait) } : null,
     // what a parent map takes from this one: per run over every outcome, or the main way when shares are unknown
     expected,
     // what all runs of a day, a week or a month add up to, when `volume:` says how many there are

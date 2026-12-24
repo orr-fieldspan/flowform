@@ -41,6 +41,21 @@ function near(word, list, other = {}) {
 }
 const list = (l, and = 'or') => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ${and} ${l[l.length - 1]}`);
 
+// ---- names ----
+// "Claude Code", "Gemini sub-agent" and "Our helper bot" do not say what somebody does. PROGRAM runs agents, AUTOMATION runs rules.
+const PROGRAM = 'claude code|claude cowork|claude desktop|claude agent(?: sdk)?|cowork|codex(?: cli)?|gemini cli|antigravity|agy|cursor|(?:github |microsoft )?copilot|windsurf|devin|chat ?gpt|perplexity|lang ?graph|lang ?chain|crew ?ai|auto ?gen', AUTOMATION = 'n8n|zapier|make(?:\\.com)?|power automate';
+const MODEL = '(?:claude|gemini|gemma|gpt|o\\d|open ?ai|anthropic|google|llama|mistral|grok|deep ?seek|qwen|kimi|glm|opus|sonnet|haiku|fable)(?:[\\s-]*(?:v?\\d[\\w.]*|opus|sonnet|haiku|fable|pro|flash|lite|mini|nano|max|ultra|turbo|preview|thinking|codex)\\b)*';
+const EMPTY = new Set('the a an our my your this that ai llm genai agent agents agentic bot bots chatbot assistant assistants helper helpers sub subagent subagents main first second third other another new smart digital virtual worker model cli tool instance copy no number and of for'.split(' '));
+// null when a name says what somebody does; otherwise what it names instead: { program: 'Claude Code', model: 'Sonnet' }
+function product(name) {
+  let rest = ` ${String(name).replace(/[()[\]{},:|/]+/g, ' ').replace(/\s+/g, ' ').trim()} `; const out = {};
+  const take = (key, words) => { const m = rest.match(new RegExp(`(?<=\\s)(?:${words})(?=\\s)`, 'i')); if (m) { out[key] ??= m[0].trim(); rest = rest.replace(m[0], ' '); } };
+  take('program', PROGRAM); if (!out.program) take('automation', AUTOMATION); take('model', MODEL); take('model', MODEL);
+  return rest.toLowerCase().split(/[\s_-]+/).some(w => w && !EMPTY.has(w) && !/^v?\d[\d.]*$/.test(w)) ? null : out;
+}
+// the first word of a step that looks over somebody's work
+const CHECKING = /^(check|re-?check|double-?check|review|verify|validate|proof-?read|inspect|judge|score|grade|audit|approve|test)\b/i;
+
 // Lines that other drawing languages need and this one does not.
 const NEEDLESS = /^(graph|flowchart|digraph|sequencediagram|statediagram\S*|bpmn|@startuml|@enduml|rankdir|direction|classdef|class|style|linkstyle|click)\b|^(end|\{|\}|---+|===+)\s*;?$|^(node|edge)\s*\[/i;
 // A line written in the way of Mermaid, Graphviz or plain English, as this language would say it; null when nobody can tell.
@@ -84,4 +99,4 @@ function repair(line, { kinds, verbs, keys, reads, find = () => null }) {
   if ((m = s.match(/^(?:process\s+|flow\s+|map\s+)?([A-Za-z_ ]+?)\s*[:=]\s*(.+)$/))) { const h = near(m[1], Object.keys(HEAD), HEAD); if (h) tries.push(`${h}: ${m[2]}`); }
   return tries.find(t => t !== line && reads(t)) || null;
 }
-module.exports = { KEY, VALUE, KIND, VERB, HEAD, NEEDLESS, far, near, list, repair };
+module.exports = { KEY, VALUE, KIND, VERB, HEAD, NEEDLESS, CHECKING, far, near, list, product, repair };

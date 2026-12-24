@@ -8,9 +8,7 @@ const { WITHIN, QUIET, sum, timed } = require('./walk.js'), W = require('./words
 const isFlow = l => FLOW.includes(l.type), HANDS = ['person', 'role', 'agent', 'model', 'supervisor', 'system', 'external', 'pool', 'resource'], TEAM = ['person', 'role', 'external'];
 
 const GROUP = { actor: 'an actor', agent: 'an agent', node: 'a step or an actor', arrow: 'an arrow', back: 'a back line', step: 'a step', end: 'an end', gate: 'a gate', zone: 'a zone', external: 'an external', role: 'a role', system: 'a system', resource: 'a resource', person: 'a person', model: 'a model' };
-// A product is not a job. Names that mean only a product say nothing about what the agent does.
-const PRODUCT = /^(the\s+)?(claude|claude (code|cowork|desktop|agent)|anthropic|open ?ai|chat ?gpt|codex|gpt|gemini|google|antigravity|agy|cursor|copilot|(github|microsoft) copilot|windsurf|devin|llama|mistral|grok|deep ?seek|qwen|kimi|perplexity|lang ?(chain|graph)|crew ?ai|auto ?gen|n8n|zapier|make|ai|llm|agent|bot|assistant)([\s-]*(cli|code|agent|bot|ai|api|pro|flash|opus|sonnet|haiku|fable|mini|nano|max|ultra|turbo|v?\d[\d.]*[a-z]?))*$/i;
-const RUNS = /^(claude (code|cowork|desktop|agent)|codex|antigravity|agy|cursor|windsurf|devin|lang ?(chain|graph)|crew ?ai|auto ?gen|n8n|zapier|make|.*copilot)|cli$/i;
+const HOLDS = ['store', 'knowledge', 'item']; // things that keep something and do nothing themselves
 
 // m: what files.js loads. icons: names the drawing knows. text: the file itself, for ready-made fixes.
 function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost = [], base, text }, { icons } = {}) {
@@ -50,8 +48,9 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   // ---- agents: one job each ----
   const agents = g.nodes.filter(n => AGENTS.includes(n.kind)), does = id => g.nodes.filter(n => n.kind === 'step' && n.a.by === id);
   for (const n of agents) {
-    const jobs = does(n.id), run = RUNS.test(n.name);
-    if (PRODUCT.test(n.name)) warn(`agent ${nm(n.id)} is named after a product, which does not say what it does. An agent is one job: ${jobs.length > 1 ? `it does ${jobs.length} steps here, so give each job its own agent line` : 'name it after the job, such as "Translator"'}, and write ${run ? 'runtime' : 'model'}: ${n.name} on it`, n);
+    const jobs = does(n.id), P = W.product(n.name), facts = P && [(P.program || P.automation) && `runtime: ${P.program || P.automation}`, P.model && `model: ${P.model}`].filter(Boolean);
+    if (P) warn(`agent ${nm(n.id)} ${facts.length ? 'is named after a product' : 'has a name that fits any agent'}, which does not say what it does. An agent is one job: ${jobs.length > 1 ? `it does ${jobs.length} steps here, so give each job its own agent line` : 'name it after the job, such as "Translator"'}${facts.length ? `, and write ${facts.join(' ')} on it` : ''}`, n);
+    else if (jobs.length > 2) note(`${nm(n.id)} does ${jobs.length} steps here: ${list(jobs.map(s => s.id), 'and')}. Where they need other instructions, limits or another model, they are jobs of their own, each with its own agent line`, n);
     for (const [k, kind] of [['runtime', 'system'], ['model', 'model']]) {
       const v = n.a[k], t = v && (by[v] || g.nodes.find(q => q !== n && same(q.name) === same(v) && ![kind].includes(q.kind) && !g.nodes.some(o => o.kind === kind && same(o.name) === same(v)))); if (!t || t.kind === kind) continue;
       err(`${k}: ${v} names ${nm(t.id)}, which is ${thing(t)} here; ${AGENTS.includes(t.kind) ? `an agent is a job, so write ${kind} ${t.id} "${t.name}" for the product${k === 'runtime' ? `. To say that one agent starts another, write: ${t.id} runs ${n.id}` : ''}` : `name a ${kind}`}`, n, !does(t.id).length && !g.links.some(l => [l.from, l.to, l.a.via].includes(t.id)) ? kindOf(t, kind) : undefined);
@@ -63,9 +62,21 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     if (n.a.mode === 'deterministic') err(`${nm(n.id)} is scripted, so it is a system; an agent is AI that decides`, n, kindOf(n, 'system'));
     else if (n.kind === 'agent' && !n.a.limits) warn(`agent ${nm(n.id)} has no limits:; say what it may not do alone, such as limits: "never sends anything itself"`, n);
   }
+  // a product does not do a step: the agent does that it runs, or that thinks with it
+  for (const n of g.nodes) {
+    const P = ['model', 'system'].includes(n.kind) && W.product(n.name), k = P && (n.kind === 'model' ? 'model' : P.program ? 'runtime' : null); if (!k) continue; // a "Voice separator" is a model with a job
+    const jobs = does(n.id), out = g.links.filter(l => l.from === n.id && isFlow(l)), at = jobs[0] || out[0]; if (!at) continue;
+    warn(`${nm(n.id)} is a ${k === 'model' ? 'model' : 'program that runs agents'}, and it ${jobs.length ? `does ${list(jobs.map(s => nm(s.id)), 'and')}` : `hands on work to ${nm(at.to)}`} here. Say which job it does there: agent ${jobs.length ? 'translator' : 'lead'} "${jobs.length ? 'Translator' : 'Lead'}" ${k}: ${n.id}, and ${jobs.length ? `by: translator on the step${jobs.length > 1 ? '. Each job gets an agent line of its own, and they can all share it' : ''}` : 'lead the arrow from there'}`, at);
+  }
   const S = shared(g, F), loose = ['runtime', 'model'].flatMap(k => S[k].map(t => ({ k, t })));
   loose.forEach(({ k, t }, i) => { const twin = loose.slice(0, i).find(q => q.k === k && far(same(q.t.name), same(t.name)) === 1 && same(q.t.name).replace(/\D/g, '') === same(t.name).replace(/\D/g, '')); if (twin) warn(`${k}: ${t.name} and ${k}: ${twin.t.name} look like the same thing; write it one way`, by[t.agents[0]]); });
   for (const l of g.links) if (l.type === 'checks' && F[l.from].model && F[l.to].model && same(F[l.from].model.name) === same(F[l.to].model.name)) note(`${nm(l.from)} checks ${nm(l.to)}, and both use ${F[l.to].model.name}, so they can make the same mistake`, l);
+  // somebody who checks what they have just made, or thinks with the same model as whoever made it
+  for (const l of g.links) {
+    const a = by[l.from], b = by[l.to]; if (a.kind !== 'step' || b.kind !== 'step' || !isFlow(l) || !W.CHECKING.test(b.name) || !a.a.by || !b.a.by || !by[b.a.by] || !AGENTS.includes(by[b.a.by].kind)) continue;
+    if (a.a.by === b.a.by) warn(`${nm(a.a.by)} checks its own work: it does ${nm(a.id)} and then ${nm(b.id)}. Give the checking to somebody else, best with another model`, b);
+    else if (F[a.id].model && F[b.id].model && same(F[a.id].model.name) === same(F[b.id].model.name)) note(`${nm(a.id)} and ${nm(b.id)} both use ${F[b.id].model.name}, so the check can make the same mistake`, b);
+  }
   const bare = agents.filter(n => !F[n.id].runtime && !F[n.id].model); if (bare.length) note(`the map does not say what runs ${list(bare.map(n => nm(n.id)), 'and')} or which model ${bare.length > 1 ? 'they use' : 'it uses'}; write runtime: and model:`, bare[0]);
   for (const f of lost) (f.why ? err : warn)(`${f.key}: ${f.name} ${f.why || 'is not there'}`, f);
   if (base === undefined && g.baseline) warn(`baseline: ${g.baseline} is not there`);
@@ -88,7 +99,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
       if (p.length > 1 && p.length === away.length) err(`every arrow out of ${nm(n.id)} has a share, but ${['step', 'trigger'].includes(n.kind) ? 'they all go at the same time' : 'they are taken one after the other'}. For a choice put a gate behind it: gate which "Which one?"`, p[0]);
       const over = away.length > 1 && away.find(l => by[l.to].kind === 'end' && by[l.to].a.status !== 'aside');
       if (over && !(p.length > 1 && p.length === away.length)) warn(`after ${nm(n.id)} the run ends at ${nm(over.to)} and goes on at ${nm(away.find(l => l !== over).to)} as well; for a choice put a gate behind it: gate which "Which one?"`, over);
-      else if (outs.length === 1 && !backs.length && share(outs[0].a.p) != null && share(outs[0].a.p) < .995) err(`p: ${outs[0].a.p} on the only way out of ${nm(n.id)}, so the rest of the runs go nowhere; put a gate there`, outs[0]);
+      else if (n.kind !== 'trigger' && outs.length === 1 && !backs.length && share(outs[0].a.p) != null && share(outs[0].a.p) < .995) err(`p: ${outs[0].a.p} on the only way out of ${nm(n.id)}, so the rest of the runs go nowhere; put a gate there`, outs[0]);
     }
     if (n.kind === 'end' && (outs.length || backs.length)) err(`end ${nm(n.id)} has work after it`, n);
     if (n.kind === 'step' && !n.a.by) err(`step ${nm(n.id)} has no performer; add by: with the short name of who does it, or by: nobody`, n);
@@ -103,7 +114,8 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   const odd = R.odd, unseen = R.unseen.map(n => n.id), rolled = n => n.a.drill || F[n.id].drill;
   for (const { x, a } of all) {
     const idle = ['times', 'parallel', 'people', 'batch'].filter(k => a[k] && KEYS[k]); if (!idle.length || !x.a) continue;
-    if (!(a.ct || a.wait || a.cost || (x.kind && rolled(x)))) warn(`${idle.map(k => `${k}: ${a[k]}`).join(' ')} has no time or cost to count on ${thing(x)}; put it on the line that has the ct:`, x);
+    const does = by[x.type ? x.from : a.by || x.id], paid = does && [does, ...['runtime', 'model'].map(k => by[((F[does.id] || {})[k] || {}).id])].some(q => q && q.a.cost);
+    if (!(a.ct || a.wait || a.cost || paid || (x.kind && rolled(x)))) warn(`${idle.map(k => `${k}: ${a[k]}`).join(' ')} has no time or cost to count on ${thing(x)}; put it on the line that has the ct:`, x);
     else if (a.parallel && !a.times) warn(`parallel: ${a.parallel} needs times: as well, such as times: 6 parallel: 3`, x);
     else if (a.people && AGENTS.includes((by[a.by] || x).kind)) { const to = `${a.times ? '' : `times: ${a.people} `}parallel: ${a.people}`; warn(`people: counts people. For copies of an agent that work side by side write ${to}`, x, value(x, 'people', a.people, to)); }
   }
@@ -113,6 +125,8 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     if (l.type === 'rework' && l.a.p && l.a.rework && share(l.a.p) !== share(l.a.rework)) err(`p: ${l.a.p} and rework: ${l.a.rework} say different things about the same arrow; keep p:`, l);
     if (l.a.ct && from.a.ct && l.type !== 'runs' && isFlow(l) && mins(l.a.ct) && mins(l.a.ct) === mins(from.a.ct)) warn(`${nm(l.from)} and its arrow to ${nm(l.to)} both say ct: ${l.a.ct}, and both count; keep it on ${nm(l.from)}`, l, value(l, 'ct', l.a.ct, ''));
     if (l.a.wait && to.a.wait && isFlow(l) && mins(l.a.wait) && mins(l.a.wait) === mins(to.a.wait)) warn(`${nm(l.to)} and the arrow to it both say wait: ${l.a.wait}, and both count; keep it on ${nm(l.to)}`, l, value(l, 'wait', l.a.wait, ''));
+    if (HOLDS.includes(from.kind) && ['reads', 'writes', 'calls', 'checks', 'runs', 'asks'].includes(l.type)) { const verb = l.type === 'reads' ? 'writes' : 'reads'; warn(`${nm(l.from)} is ${thing(from)} and does nothing itself; write: ${l.to} ${verb} ${l.from}`, l, ['reads', 'writes'].includes(l.type) ? swap(l, `${l.from} ${l.type} ${l.to}`, `${l.to} ${verb} ${l.from}`) : undefined); }
+    if (HOLDS.includes(to.kind) && l.type === 'hand' && !ways(to.id).length) warn(`work ends up in ${nm(l.to)} and nobody takes it on; to file something there write: ${l.from} writes ${l.to}, and lead the run on to who comes next`, l, swap(l, `${l.from} -> ${l.to}`, `${l.from} writes ${l.to}`));
     if (l.type === 'runs' && TEAM.includes(to.kind)) warn(`${nm(l.from)} runs a person; use assigns or asks`, l, swap(l, ' runs ', ' assigns '));
     if (l.type === 'money' && l.a.cost && from.kind === 'external') note(`money that ${nm(l.from)} pays is not a cost of yours, so it is not counted`, l);
   }
@@ -131,9 +145,12 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   odd.again.forEach(l => err(`the arrow from ${arrow(l)} leads to something that has had its turn. To send work back write: ${l.from} back ${l.to} p: ${l.a.p || '20%'}. If ${nm(l.to)} does something new, make that a step: step next "What it does" by: ${by[l.to].a.by || l.to}`, l, ['step', 'gate'].includes(by[l.to].kind) && l.type === 'hand' ? swap(l, `${l.from} -> ${l.to}`, `${l.from} back ${l.to}`) : undefined));
   odd.unsure.filter(l => !said(l) && by[l.from].kind !== 'gate').forEach(l => warn(`the map does not say how often work goes back from ${arrow(l)}; write p: 20%, or p: unknown`, l));
   if (R.main.total) odd.idle.forEach(l => warn(`going back from ${arrow(l)} repeats nothing that has a time; put the ct: on the steps that are done again`, l));
-  const stops = [...new Set(R.paths.filter(p => !p.end && p.items.length).map(p => p.items[p.items.length - 1].to))];
+  const stops = [...new Set(R.paths.filter(p => !p.end && p.items.length).map(p => p.items[p.items.length - 1].to))].filter(id => !HOLDS.includes(by[id].kind));
+  if (!g.nodes.some(n => n.kind === 'trigger') && g.links.some(isFlow)) { const id = (g.links.find(l => isFlow(l) && !g.links.some(x => isFlow(x) && x.to === l.from)) || g.links.find(isFlow)).from; warn(`nothing says what sets a run off; add: trigger start "What sets it off" and: start starts ${id}`); }
   if (stops.length) warn(`a run can stop after ${list(stops.map(nm))} without an end; lead it to an end line, such as: end finished "Finished" status: done`, by[stops[0]]);
   if (R.cut) warn('there are more than 1,024 ways through this map, and the times count the 1,024 most common ones; move some gates into a map of their own with drill:');
+
+  const spot = {}; for (const n of g.nodes) if (n.a.at) { const k = n.a.at.replace(/\s+/g, ''); if (spot[k]) warn(`${nm(spot[k].id)} and ${nm(n.id)} stand on the same place, at: ${k}`, n); else spot[k] = n; }
 
   // ---- maps inside this one ----
   missing.forEach(f => err(`drill map not found: ${f}`, g.nodes.find(n => n.a.drill === f)));
