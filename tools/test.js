@@ -44,7 +44,7 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
   },
   'the example in SPEC.md is the one in examples/, and it parses'() {
     const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), spec = read('SPEC.md');
-    assert.equal(spec.match(/```flow\n([\s\S]*?)```/)[1], read('examples/returns.flow'));
+    assert(spec.includes('```flow\n' + read('examples/returns.flow') + '```'));
     assert.equal(spec.match(/```yaml\n([\s\S]*?)```/)[1].trim(), read('examples/returns.yaml').trim());
     parse(read('examples/returns.flow'));
   },
