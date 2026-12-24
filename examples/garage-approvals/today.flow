@@ -2,7 +2,7 @@ title: Repair a customer's car
 state: as-is
 volume: Garage, 4 on the tools. ~85 cars a month
 unit: car
-source: call with the service advisor and the owner, 14 Oct 2026 (made up)
+source: call with the service advisor and the owner, 14 Oct 2026 (invented example)
 
 # who does the work. No at: here, they are drawn on their steps
 role      advisor  "Service advisor"        initials: A
@@ -29,7 +29,7 @@ end       declined "Leaves unrepaired"  status: done
 store     book     "The book"  role: cars for whoever is free  icon: doc
 knowledge ear      "Owner's ear"  role: knows a fault by its noise
 system    booking  "Booking system"  icon: table
-store     sheet    "Job sheet"  role: time of the yes, mostly   icon: doc
+store     sheet    "Job sheet"  role: "when they said yes, mostly"   icon: doc
 
 # the way through
 arrive starts checkin

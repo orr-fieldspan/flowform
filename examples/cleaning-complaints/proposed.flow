@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Office cleaning firm, 45 cleaners, 70 clients. ~25 complaints a month
 unit: complaint
-source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 14 Oct 2026 (invented example). Numbers marked est. are targets
 
 # who does the work
 role      ops     "Operations manager"        initials: OM

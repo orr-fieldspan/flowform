@@ -2,7 +2,7 @@ title: Get a signed job switched on
 state: as-is
 volume: Solar installer, 2 install teams. ~12 jobs a month          # "About twelve a month"
 unit: job
-source: call with the owner and the project coordinator, 6 Oct 2026 (made up)
+source: call with the owner and the project coordinator, 6 Oct 2026 (invented example)
 
 # who does the work. No at: here, they are drawn on their steps
 role      surveyor "Surveyor"               initials: S
@@ -41,7 +41,7 @@ survey -> papers       "photos"
 papers reads rules     "what to put in"
 papers -> order        "papers go off"
 order writes sheet     "where each job is"            # kept up along the way; drawn once, here
-order -> permit        "meanwhile"
+order -> permit        "papers at the operator"
 permit -> ok           "operator's answer"
 ok -> book             "no, permit's in"   p: 75%     # the other 3 of 4
 ok -> fix              "yes"               p: 25%     # "One in four comes back because something's missing"

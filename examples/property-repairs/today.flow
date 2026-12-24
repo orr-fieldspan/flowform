@@ -2,7 +2,7 @@ title: Get a repair done
 state: as-is
 volume: Property manager, 300 flats. ~90 repairs a month   # "About ninety a month" / "three hundred flats"
 unit: repair
-source: call with the property manager and the maintenance coordinator, 3 Nov 2026 (made up)
+source: call with the property manager and the maintenance coordinator, 3 Nov 2026 (invented example)
 
 # who does the work
 role      coord      "Maintenance coordinator"  initials: MC
@@ -25,11 +25,11 @@ step      visit   "Visit and repair"  by: contractor  wait: ~6d  role: "tenants 
 # second row: how it ends
 gate      again   "Tenant writes again?"
 end       fixed   "Taken as fixed"  status: done     role: nobody checks
-end       repeat  "Back as a new repair"  status: dropped  role: the old one was not fixed
+end       repeat  "Was not fixed"  status: dropped  role: starts again as a new repair
 
 # what they use
 store     chat    "Work WhatsApp"  role: the real history    icon: chat
-knowledge memory  "Coordinator's memory"  role: "mostly in my head"
+knowledge memory  "Coordinator's memory"  role: where most repairs stand
 store     sheet   "Excel sheet"  role: a line when remembered  icon: table
 
 # the way through

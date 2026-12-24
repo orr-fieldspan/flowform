@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Home care, 60 carers. ~40 sick calls a month, more in winter   # "We've sixty carers", "About forty times a month. More in winter"
 unit: sick call
-source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 19 Nov 2026 (invented example). Numbers marked est. are targets
 
 # who does the work. "There's an on-call phone and the on-call phone is me"
 role      coord    "Care coordinator"          initials: C

@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Precision turning shop, 14 people. ~60 requests a month
 unit: request
-source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 3 Nov 2026 (invented example). Numbers marked est. are targets
 
 # Three changes: the office assistant looks first, with a list of jobs to turn down;
 # special steel is asked for that same day; two reminders go to those who do not answer.

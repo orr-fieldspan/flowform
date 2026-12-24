@@ -2,7 +2,7 @@ title: Get a chef's order onto the van
 state: as-is
 volume: Fresh produce wholesaler, 6 nights. ~420 orders a week
 unit: order
-source: call with the night manager and the office manager, 19 Nov 2026 (made up)
+source: call with the night manager and the office manager, 19 Nov 2026 (invented example)
 # volume: "Seventy, about. Six nights." 70 x 6 = 420
 
 # who does the work
@@ -20,12 +20,12 @@ step      fix     "Sort out the mistake"  by: office  ct: 25m  role: van goes ba
 end       fixed   "Mistake put right"  status: done
 
 # what they use
-knowledge usual   "Night manager's memory" role: each usual, what is in stock, what to swap
+knowledge usual   "Night manager's memory" role: what each chef usually orders, stock, swaps
 system    orders  "Order system"  icon: table  role: its delivery notes feed the invoices
 
 # the way through
 ask starts type
-type reads usual      "the usual"
+type reads usual      "what they usually order"
 type writes orders    "order"
 type -> pick          "delivery note"
 pick -> right         "delivered"

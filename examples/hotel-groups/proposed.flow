@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Hotel, 34 rooms. ~28 group requests a month
 unit: request
-source: our proposal after the call of 22 Sep 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 22 Sep 2026 (invented example). Numbers marked est. are targets
 
 # who does the work. The offer drafter reads and writes; the hold timer follows a fixed rule, so it is a system and not AI
 role      office   "Front office manager"    initials: F

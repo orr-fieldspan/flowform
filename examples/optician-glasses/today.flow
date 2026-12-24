@@ -3,7 +3,7 @@ state: as-is
 # "About a hundred and thirty. That's both shops together"
 volume: Optician, 2 shops. ~130 orders a month
 unit: order
-source: call with the shop manager and an assistant, 3 Nov 2026 (made up)
+source: call with the shop manager and an assistant, 3 Nov 2026 (invented example)
 
 # who does the work
 role      assistant "Shop assistant"    initials: A

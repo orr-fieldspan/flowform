@@ -2,13 +2,13 @@ title: Answer a customer email
 state: as-is
 volume: Online house plant shop, 2 at the service desk. 912 emails a month (November 2026)   # logs: "came in 912"
 unit: email
-source: the folder with the AI's instructions, desk notes and the count for November 2026; there was no call (made up)
+source: the folder with the AI's instructions, desk notes and the count for November 2026; there was no call (invented example)
 
 # who does the work. One program on the shop's own server runs three AI jobs, each with its own page and its own model
 role      desk      "Service desk"     initials: SD  holders: 2
 system    runner    "deskrunner"       # "a small program on our own server"
 agent     sorter    "Email sorter"     runtime: runner  model: gemini-flash  instructions: setup/agents/sorter.md         goal: "each email is order, care, replace or person"  limits: "never writes to the customer"
-agent     writer    "Reply writer"     runtime: runner  model: claude-opus   instructions: setup/agents/reply-writer.md   goal: "an answer like someone at the counter"         limits: "no money back, no dates, plants up to 30 euros"
+agent     writer    "Reply writer"     runtime: runner  model: claude-opus   instructions: setup/agents/reply-writer.md   goal: "an answer like someone at the counter"         limits: "no money back, no dates; a new plant up to 30 euros"
 agent     checker   "Reply checker"    runtime: runner  model: gemini-pro    instructions: setup/agents/reply-checker.md  goal: "no wrong fact and no wrong promise goes out"   limits: "says ok or back, never rewrites"
 
 # what happens, in order: what the program answers
@@ -25,7 +25,7 @@ end       unread    "Sent without a check"  status: done  wait: 10m?  role: the 
 gate      seen      "Does anyone pick it up?"  role: "folder for-a-person; nobody has it at weekends"   # "Nobody has that folder at the weekend"
 step      answer    "Answer it by hand"  by: desk  wait: ~5h  ct: ~6m   # "about five hours before one of us gets to them" / "takes me about six minutes: read, check the order, write"
 end       byhand    "Answered by the desk"  status: done
-end       never     "Never answered"  status: dropped  role: each thought the other had the folder
+end       never     "Never answered"  status: dropped  role: both at the desk thought the other had it
 
 # what they use
 system    parcel    "Parcel lookup"  icon: truck  role: only with an order number   # "No model in here."
@@ -43,7 +43,7 @@ check reads care        "plant facts"
 check back draft        "what is wrong"  p: 118/621  max: 1   # "drafts the checker sent back once 118" / "You get one go."
 check -> verdict        "draft, verdict"
 verdict -> sent         "yes"            p: 484/621   # "answered by the program, nobody touched them 548", less the 64
-verdict -> unread       "nobody looked"  p: 64/621    # "went out without the checker (draft under two lines, deskrunner skips it) 64"
+verdict -> unread       "too short, skipped"  p: 64/621    # "went out without the checker (draft under two lines, deskrunner skips it) 64"
 verdict -> seen         "no, twice"      p: 73/621    # "failed again, moved to for-a-person 73"
 seen -> answer          "yes"            p: 324/364   # the other 324
 seen -> never           "no"             p: 40/364    # "found 40 in for-a-person that never got an answer. From both piles", and both piles are 291 + 73

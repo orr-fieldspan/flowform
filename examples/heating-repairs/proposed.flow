@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Heating and plumbing firm, 6 engineers. ~130 breakdowns a month
 unit: breakdown
-source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 19 Nov 2026 (invented example). Numbers marked est. are targets
 
 # who does the work
 role      office    "Dispatcher"     initials: D

@@ -2,7 +2,7 @@ title: Fix a bug that a school reports
 state: as-is
 volume: Booking software for swim schools, 6 people. ~30 bugs a month, more at term start   # "About thirty. September was worse because of term start"
 unit: bug
-source: call with the lead developer and customer support, 12 Nov 2026 (made up)
+source: call with the lead developer and customer support, 12 Nov 2026 (invented example)
 
 # who does the work. "Claude Code does all of it" turned out to be four jobs in one long chat
 role      support  "Customer support"  initials: CS
@@ -28,7 +28,7 @@ step      test     "Write a test, run it"  by: tester   # "The test always passe
 step      verdict  "Say if it is good"  by: judge    role: judges its own work   # "now review your own work, be harsh" / "Always fine."
 step      merge    "Read and merge"  by: lead     ct: 10m  review: human   # "Ten minutes."
 step      release  "Put it live"  by: timer    wait: until thu   # "it goes out Thursdays" / "nobody presses anything"
-step      tell     "Tell the school"  by: support  role: if it clicks who reported it   # "I tell them. If I remember."
+step      tell     "Tell the school"  by: support  role: if support remembers who reported it   # "I tell them. If I remember."
 gate      gets     "What does the school get?"
 end       known    "Fixed, and they know"  status: done
 end       unheard  "School never hears"  status: dropped  role: some go back to paper
@@ -51,7 +51,7 @@ test -> verdict        "change, green test"
 verdict -> merge       "change it calls good"
 merge -> release       "merged change"
 release -> tell        "live fix"
-tell -> gets           "message, or none"
+tell -> gets           "message, if any"
 gets back steer        "the same bug"    p: ~6/26  ct: 30m?  wait: ~4d?   # "Six of the thirty, something like that", and 26 get this far. The extra round: a day on the pile, 20 + 10 minutes, half the week until Thursday
 gets -> known          "word that it works"  p: unknown
 gets -> unheard        "no word"         p: unknown  # "Nobody's counted. Some of them, definitely."

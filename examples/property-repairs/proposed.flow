@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Property manager, 300 flats. ~90 repairs a month
 unit: repair
-source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 3 Nov 2026 (invented example). Numbers marked est. are targets
 
 # who does the work
 role      coord      "Maintenance coordinator"  initials: MC
@@ -32,7 +32,7 @@ end       repeat  "Reopened with history"  status: aside  role: same repair, not
 
 # what they use
 store     chat    "Work WhatsApp"  role: the real history    icon: chat
-knowledge memory  "Coordinator's memory"  role: "mostly in my head"
+knowledge memory  "Coordinator's memory"  role: where most repairs stand
 store     sheet   "Shared repair list"  role: every repair; tenants can look  icon: table
 
 # the way through

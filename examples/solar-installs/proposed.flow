@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Solar installer, 2 install teams. ~12 jobs a month          # "About twelve a month"
 unit: job
-source: our proposal after the call of 6 Oct 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 6 Oct 2026 (invented example). Numbers marked est. are targets
 
 # three changes: (1) what each grid operator wants goes from one head onto a list, used from the survey on;
 # (2) an agent holds the papers against that list before they go; (3) the tracker says the stage in words, and
@@ -52,7 +52,7 @@ papers -> proof        "papers"
 proof reads rules      "what they want"
 proof -> order         "papers go off"
 order writes sheet     "stage in words, date"         # and at every later move, or the page goes stale
-order -> permit        "meanwhile"
+order -> permit        "papers at the operator"
 permit -> ok           "operator's answer"
 ok -> book             "no, permit's in"   p: 85%?
 ok -> fix              "yes"               p: 15%?    # target: fewer than today's one in four

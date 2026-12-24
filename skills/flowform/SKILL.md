@@ -181,7 +181,7 @@ So when a picture is hard to read, change the words or the map: fewer things, sh
 - Do words sit on words, or does a road run through them? Shorten them, or put their second half in `role:` or a `note:`.
 - Is anything floating with no line?
 - More than 18 things drawn (steps, gates, ends and tools together), or more than 6 ways through? Drop a gate, or take a step's detail into its own map with `drill:`.
-- Would the owner recognise the words?
+- Would the owner recognise the words, and would somebody who was not on the call understand them? "Mostly in my head", "a note on the pass" and "if it clicks who it was" all lost readers. Say whose head, which place, what happens.
 
 ## The proposal
 

@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Shoe web shop, 4 people. ~210 returns a month
 unit: return
-source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 19 Nov 2026 (invented example). Numbers marked est. are targets
 
 # who does the work
 role      service  "Customer service"    initials: CS

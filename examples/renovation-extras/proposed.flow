@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Kitchen and bathroom fitter, 11 people. ~30 extras a month
 unit: extra
-source: our proposal after the call of 22 Sep 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 22 Sep 2026 (invented example). Numbers marked est. are targets
 
 # who does the work
 role      owner    "Owner"                   initials: O

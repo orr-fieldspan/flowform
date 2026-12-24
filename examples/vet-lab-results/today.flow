@@ -2,7 +2,7 @@ title: Get a lab result to the owner
 state: as-is
 volume: Vet practice, 3 vets. ~110 results a month   # "About a hundred and ten"
 unit: result
-source: call with the head nurse and a vet, 19 Nov 2026 (made up)
+source: call with the head nurse and a vet, 19 Nov 2026 (invented example)
 
 # who does the work. No at: here, they are drawn on their steps
 role      nurse   "Head nurse"               initials: N

@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Freight forwarder, 8 people. ~160 rate requests a month
 unit: request
-source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 3 Nov 2026 (invented example). Numbers marked est. are targets
 
 # Three changes, everything else stays as it is today:
 # 1. Every quote sent goes on a list, and a fixed reminder asks twice if no answer comes. No AI needed.

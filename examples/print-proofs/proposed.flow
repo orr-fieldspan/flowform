@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Print shop, 7 people. ~220 jobs a month   # "two hundred and twenty, about"; "seven of us share one decent monitor"
 unit: job
-source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 14 Oct 2026 (invented example). Numbers marked est. are targets
 
 # who does the work
 role      prepress "Prepress operator"       initials: P

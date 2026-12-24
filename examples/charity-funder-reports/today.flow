@@ -2,7 +2,7 @@ title: Report to a funder
 state: as-is
 volume: Youth charity, 16 staff, 14 funders. 14 reports a quarter, March the busiest
 unit: report
-source: call with the grants officer and the director, 3 Nov 2026 (made up)
+source: call with the grants officer and the director, 3 Nov 2026 (invented example)
 
 # who does the work
 role      grants   "Grants officer"           initials: G
@@ -36,7 +36,7 @@ due starts ask
 ask reads cal
 ask reads mind
 ask -> gather         "what's needed"
-gather -> chase       "meanwhile"
+gather -> chase       "what came in"
 chase -> write        "all in"
 write -> sign         "report"
 sign -> send          "signed"

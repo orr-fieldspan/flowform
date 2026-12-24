@@ -2,7 +2,7 @@ title: Report to a funder
 state: proposed
 volume: Youth charity, 16 staff, 14 funders. 14 reports a quarter, March the busiest
 unit: report
-source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 3 Nov 2026 (invented example). Numbers marked est. are targets
 baseline: ./today.flow
 
 # who does the work
@@ -36,7 +36,7 @@ due starts ask
 ask reads cal
 ask reads mind
 ask -> gather         "what's needed"
-gather -> chase       "meanwhile"
+gather -> chase       "what came in"
 chase -> draft        "stories"
 draft reads mind
 draft reads register  "totals"

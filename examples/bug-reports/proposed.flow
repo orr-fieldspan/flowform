@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Booking software for swim schools, 6 people. ~30 bugs a month, more at term start
 unit: bug
-source: our proposal after the call of 12 Nov 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 12 Nov 2026 (invented example). Numbers marked est. are targets
 
 # who does the work. The judge moves out of the chat that wrote the fix; one job is new
 role      support  "Customer support"  initials: CS

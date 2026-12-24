@@ -3,14 +3,14 @@ state: proposed
 baseline: ./today.flow
 volume: Dental practice, 2 dentists. ~35 cancellations a month   # "About thirty-five."
 unit: cancellation
-source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 3 Nov 2026 (invented example). Numbers marked est. are targets
 
 # who does the work
 role      desk     "Receptionist"          initials: R
 
 # what happens, in order
 trigger   cancel   "Patient cancels"  role: mostly phone or answering machine
-step      ring     "Text those who fit"  by: desk  wait: 15m?  ct: 5m?  channel: text  role: first yes gets it; still rings non-texters  # targets: one message in place of about six calls
+step      ring     "Text those who fit"  by: desk  wait: 15m?  ct: 5m?  channel: text  role: first yes gets it; rings those who don't text  # targets: one message in place of about six calls
 gate      taken    "Does someone take it?"
 end       empty    "Chair stays empty"  status: dropped  role: nobody who fits can come in time
 step      rebook   "Rebook and cross off"  by: desk  ct: ~2m  # "A couple of minutes."

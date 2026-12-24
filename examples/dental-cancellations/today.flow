@@ -2,7 +2,7 @@ title: Fill a cancelled slot
 state: as-is
 volume: Dental practice, 2 dentists. ~35 cancellations a month   # "About thirty-five."
 unit: cancellation
-source: call with the practice manager and the receptionist, 3 Nov 2026 (made up)
+source: call with the practice manager and the receptionist, 3 Nov 2026 (invented example)
 
 # who does the work
 role      desk     "Receptionist"          initials: R

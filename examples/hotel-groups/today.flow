@@ -3,7 +3,7 @@ state: as-is
 volume: Hotel, 34 rooms. ~28 group requests a month
 # "We've thirty-four" / "In a month, about twenty-eight"
 unit: request
-source: call with the owner and the front office manager, 22 Sep 2026 (made up)
+source: call with the owner and the front office manager, 22 Sep 2026 (invented example)
 
 # who does the work. No at: here, they are drawn on their steps
 role      office   "Front office manager"    initials: F
@@ -28,7 +28,7 @@ system    booking  "Booking system"   # ask: Which booking system is it, and can
 # the way through
 ask starts check
 check reads booking    "free rooms"
-check -> price         "note on the pass"
+check -> price         "note in the kitchen"
 price reads head       "good price or not"
 price -> offer         "price"
 offer writes booking   "rooms blocked"

@@ -2,7 +2,7 @@ title: Take on a new client
 state: as-is
 volume: Family law firm, 3 lawyers. ~50 enquiries a month   # "All together it's about fifty a month" / "we're three"
 unit: enquiry
-source: call with a partner and the intake assistant, 14 Oct 2026 (made up)
+source: call with a partner and the intake assistant, 14 Oct 2026 (invented example)
 
 # who does the work
 role      intake   "Intake assistant"      initials: I
@@ -20,7 +20,7 @@ end       passed   "Sent elsewhere"  status: aside
 step      book     "Book the first talk"  by: intake  channel: email            # "I'm emailing back and forth"
 step      talk     "Hold the first talk"  by: lawyer  wait: ~4d  ct: 30m        # "About four days, usually" / "Half an hour"
 step      dictate  "Dictate the letter"  by: lawyer  role: "after pretty much every talk"
-step      type     "Type and send it"  by: intake  wait: ~2.5d?  ct: ~20m  channel: "email or post"  role: "post if not wanted in the house inbox"   # "sits two or three days" (partner: "It doesn't sit") / "about twenty minutes"
+step      type     "Type and send it"  by: intake  wait: ~2.5d?  ct: ~20m  channel: "email or post"  role: by post if others read the inbox at home   # "sits two or three days" (partner: "It doesn't sit") / "about twenty minutes"
 step      think    "Sign and return"  by: client
 gate      signed   "Signed?"
 end       won      "Signed up"  status: done

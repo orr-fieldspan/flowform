@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Fresh produce wholesaler, 6 nights. ~420 orders a week
 unit: order
-source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 19 Nov 2026 (invented example). Numbers marked est. are targets
 
 # who does the work
 role      night   "Night manager"        initials: N
@@ -28,7 +28,7 @@ system    notify  "Swap message"  icon: chat  mode: deterministic  role: tells t
 
 # the way through
 ask starts draft
-draft reads usual     "the usual"
+draft reads usual     "what they usually order"
 draft -> type         "draft"
 type writes orders    "order"
 type calls notify     "swaps"

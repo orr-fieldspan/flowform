@@ -3,7 +3,7 @@ state: proposed
 baseline: ./today.flow
 volume: Country saleroom, 5 people, one sale a month. ~250 lots a month
 unit: lot
-source: our proposal after the call of 17 Nov 2026 (made up). Numbers marked est. are targets
+source: our proposal after the call of 17 Nov 2026 (invented example). Numbers marked est. are targets
 
 # who does the work
 role      porter      "Porter"          initials: P

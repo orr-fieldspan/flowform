@@ -2,7 +2,7 @@ title: Quote a shipment
 state: as-is
 volume: Freight forwarder, 8 people. ~160 rate requests a month   # "We're eight people", "Around a hundred and sixty a month"
 unit: request
-source: call with the sales lead and the pricing clerk, 3 Nov 2026 (made up)
+source: call with the sales lead and the pricing clerk, 3 Nov 2026 (invented example)
 
 # Left off this map, on purpose:
 # - the customs papers after a booking: a process of its own ("That's where the real pain is"), for another call

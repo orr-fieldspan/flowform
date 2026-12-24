@@ -2,7 +2,7 @@ title: Handle a shoe return
 state: as-is
 volume: Shoe web shop, 4 people. ~210 returns a month   # "Two hundred and ten, give or take"
 unit: return
-source: call with the founder and customer service, 19 Nov 2026 (made up)
+source: call with the founder and customer service, 19 Nov 2026 (invented example)
 
 # who does the work
 role      service  "Customer service"    initials: CS
