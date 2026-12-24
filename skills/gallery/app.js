@@ -59,6 +59,7 @@ const sheet = (name, t, flow) => {
 const files = (o, flow) => Object.entries(o).flatMap(([f, t]) => sheet(f, t, flow));
 const TABS = [
   ['The page', () => true, b => frame(`pages/${b.name}.html`, `${b.title}: the page that the client gets`)],
+  ['Change it yourself', () => true, b => frame(`live.html#${b.name}`, `${b.title}: the live page, to follow the work and to change the map`)],
   ['The call', t => t.call, (b, t) => read(talk(t.call))],
   ['Their files', t => Object.keys(t.setup).length, (b, t) => read(files(t.setup))],
   ['The message', t => t.message, (b, t) => read([el('h3', '', 'What the client gets with the picture, the same day'), copy(t.message, 'Copy'), ...t.message.trim().split(/\n\s*\n/).map(p => el('p', '', p))])],

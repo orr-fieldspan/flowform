@@ -1,11 +1,10 @@
 title: From a client call to a decision
-state: as-is
 unit: client
 source: how this kit is meant to be used, for one process. Times marked est. are our guess
 
 role      you      "You"          initials: Y
 external  client   "Client"       initials: C
-agent     mapper   "Map writer"   goal: "a map the client recognises"  limits: "makes up no number, sends nothing"
+agent     mapper   "Map writer"   goal: "a map the client recognises"  limits: "makes up no number, sends nothing"  tools: "transcript, map checker"  how: "Did they say it, or do I guess it? Can one follow the work to its end? What gets lost on the way?"
 
 trigger   agreed   "Call agreed"            role: one process, with the person who does it
 step      talk     "Walk through the last one"  by: you     ct: 25m?  role: "recorded, if they agree"
