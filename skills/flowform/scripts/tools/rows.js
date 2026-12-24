@@ -3,7 +3,7 @@
 // again is one pale piece behind the steps that it repeats. With a run from before the change every row has two roads.
 const { byId, linkKey } = require('./parse.js'), { fmt, labour, pct, many } = require('./time.js'), { n1, contrast, mix } = require('./solid.js');
 const { piece } = require('./pieces.js'), { text, width, wrap } = require('./type.js'), { rows: named, spot } = require('./diff.js');
-const { face, hue, pill, pillW, hatch, glyph, show, MARKED } = require('./nodes.js');
+const { face, hue, pill, pillW, hatch, glyph, show, MARKED } = require('./nodes.js'), { atMost } = require('./lines.js');
 const EDGE = 32, mute = 'var(--mute)', narrow = W => W < 700; // a narrow page puts below each other what a wide one puts side by side
 const beside = p => p.work > p.total - p.wait + .5; // more work than fits on the clock, because some of it is done side by side
 const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '');
@@ -50,7 +50,7 @@ function rounds(way, by, run) {
   let out = [];
   for (const b of way ? way.backs : []) {
     const near = (id, a, z) => { const seen = new Set([id]); for (const x of seen) for (const s of way.segments) if (s[a] === x) seen.add(s[z]); return seen; }, behind = near(b.from, 'to', 'from');
-    const r = { on: new Set([...near(b.to, 'from', 'to')].filter(x => behind.has(x))), backs: [{ to: b.to, odds: odds(b) }] }, same = out.filter(o => [...o.on].some(x => r.on.has(x)));
+    const r = { on: new Set([...near(b.to, 'from', 'to')].filter(x => behind.has(x))), backs: [{ to: b.to, odds: odds(b), most: own(b.l).max }] }, same = out.filter(o => [...o.on].some(x => r.on.has(x)));
     out = [...out.filter(o => !same.includes(o)), { on: new Set([...same.flatMap(o => [...o.on]), ...r.on]), backs: [...same.flatMap(o => o.backs), ...r.backs] }];
   }
   return out;
@@ -177,8 +177,9 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
   // ---- what the rows leave out, and how to read them ----
   const clocks = [...times.values()], roads = shown.reduce((t, r) => t + (!was || same(r) ? 1 : [r.now, r.was].filter(Boolean).length), 0), notes = [all.some(p => p.wait) && 'hatched is waiting'], share = rest.reduce((t, r) => t + (r.now ? r.now.mass : 0), 0);
   if (rest.length) notes.unshift(`${rest.length} more ${fold ? 'endings' : 'ways'}, ${pct(share, R.digits)} together: ${rest.map(r => r.name).join(', ')}`);
-  const again = [...times].filter(([p]) => !was || R.paths.includes(p)).flatMap(([, c]) => c.main).filter(a => a.again), backs = [...new Set(again.flatMap(a => a.loop.backs).map(b => `${b.odds ? show(b.odds) : 'some'} ${at[b.to] ? `to step ${at[b.to]}` : `to “${by[b.to].name}”`}`))];
-  if (clocks.some(c => c.main.some(a => a.again))) notes.push(`pale is what is done again, on average${backs.length ? `: ${list(backs).replace(/ to /, ' go back to ')}, as often as it takes` : ''}`);
+  const again = [...times].filter(([p]) => !was || R.paths.includes(p)).flatMap(([, c]) => c.main).filter(a => a.again), backs = again.flatMap(a => a.loop.backs), till = b => (b.most ? atMost(b.most) : 'as often as it takes'), level = backs.every(b => till(b) === till(backs[0]));
+  const back = [...new Set(backs.map(b => `${b.odds ? show(b.odds) : 'some'} to ${at[b.to] ? `step ${at[b.to]}` : `“${by[b.to].name}”`}${level ? '' : `, ${till(b)}`}`))];
+  if (clocks.some(c => c.main.some(a => a.again))) notes.push(`pale is what is done again, on average${back.length ? `: ${list(back).replace(/ to /, ' go back to ')}${level ? `, ${till(backs[0])}` : ''}` : ''}`);
   if (clocks.some(c => c.lanes.length)) notes.push('what stands below the road is done at the same time');
   if (roads > 1) notes.push(`all rows have one scale${wider ? ', only very short pieces are drawn wider' : ''}`); else if (wider) notes.push('very short pieces are drawn wider than they are');
   const gaps = [...new Set(R.paths.flatMap(p => p.untimed))]; if (gaps.length) notes.push(`no time yet for ${list(gaps)}`);

@@ -87,6 +87,12 @@ const tests = {
     const { svg, report } = draw('newsletter/newsletter'), key = 'right|rework|write', link = groups(svg, `class="ff-link" data-key="${key}"`)[0]; assert(link, 'a road like the others'); has(all(stretch(svg, key)), ['no · 30%']); assert.equal(report.crossings, 0);
     has(all(stretch(draw(MAIL()).svg, 'send|rework|draft')), ['wrong answer', '15% est. redone']);
   },
+  'the time of a way back stands beside it and not on the step it leaves, and it says how many times at most'() {
+    const { svg } = draw(MAIL().replace('p: 15%?', 'p: 15% max: 2 ct: 20m').replace('by: clerk ct: 2m', 'by: clerk')), back = stretch(svg, 'send|rework|draft');
+    has(all(back), ['wrong answer', '15% redone', 'at most twice', '20m work']); assert(!all(node(svg, 'send')).includes('20m'), 'the clerk does not do it');
+    const under = words(svg).join(' '); has(under, ['15% go back to step 2, at most twice']); assert(!under.includes('as often as it takes'));
+    has(words(draw(MAIL()).svg).join(' '), ['go back to step 2, as often as it takes']);
+  },
   'the road is as wide as the share of the work that takes it, and piles say how it ended'() {
     const t = all(draw('supplier-bills/today').svg); has(t, ['80% of bills', '17% of bills', '3% of bills', 'the wider the road, the more bills']); assert(draw('hotel-groups/today').svg.includes('class="ff-shared"'), 'where two ways run together they are one road');
   },
@@ -134,6 +140,10 @@ const tests = {
   'the road begins at the left, however long it is, and tiles of one row are equally tall'() {
     for (let n = 2; n < 16; n++) { const { report } = draw(chain(n)); assert(report.box.t.cx < report.w * .4, `${n} steps: it begins at ${report.box.t.cx} of ${report.w}`); assert.equal(report.crossings, 0); }
     const { report } = draw('newsletter/newsletter'), foot = id => Math.round(report.box[id].all[3]); assert.deepEqual([foot('find'), foot('write')], [foot('check'), foot('check')]);
+  },
+  'where two ways want the same side of a tile, the one that most of the work takes has it'() {
+    const { layout, turns } = require('./layout.js'), { g, R } = example('print-proofs/today'), way = road(g, R), P = layout(g, { run: R, way }).P, t = turns(g, way, P, [60, 60]), key = (from, to) => way.segments.find(s => s.from === from && s.to === to).key;
+    assert.equal(P.proof[0], P.look[0]); assert(t[key('proof', 'look')], 'the main road turns round beside its tiles'); assert(!t[key('fix', 'proof')], 'the detour does not');
   },
   'no road runs over anybody, on paper and on a phone, and nothing is hidden'() {
     for (const n of ['newsletter/newsletter', 'supplier-bills/today', 'supplier-bills/proposed', 'dubbing/head', 'hotel-groups/today', 'solar-installs/proposed', 'returns']) for (const portrait of [false, true]) { const { report } = draw(n, { portrait }); assert.equal(report.crossings, 0, n); assert.deepEqual(report.covered, [], n); if (portrait) assert(report.w <= 960, `${n} is ${report.w} wide`); }

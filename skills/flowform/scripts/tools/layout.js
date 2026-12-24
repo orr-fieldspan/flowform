@@ -17,7 +17,7 @@ const drawn = g => { const f = facts(g), linked = new Set(g.links.flatMap(l => [
 // are in one column, and in one row
 function turns(g, way, pos, near = [.5, .5]) {
   const out = table(), sign = new Set(g.nodes.filter(n => SIGNS.includes(n.kind)).map(n => n.id)), all = Object.values(pos), used = new Set();
-  for (const s of way.segments) {
+  for (const s of way.segments.slice().sort((p, q) => q.flow - p.flow)) { // where two want the same side of a tile, the one that most of the work takes has it
     const a = pos[s.from], b = pos[s.to]; if (!a || !b || (sign.has(s.from) && sign.has(s.to)) || Math.abs(a[0] - b[0]) > near[0] || Math.abs(a[1] - b[1]) < near[1]) continue;
     const beyond = d => all.some(p => p !== a && p !== b && p[1] > Math.min(a[1], b[1]) - near[1] && p[1] < Math.max(a[1], b[1]) + near[1] && (p[0] - a[0]) * d > near[0]), free = [1, -1].filter(d => !beyond(d) && !used.has(s.from + d) && !used.has(s.to + d));
     if (free.length === 1) { out[s.key] = free[0]; used.add(s.from + free[0]).add(s.to + free[0]); }
