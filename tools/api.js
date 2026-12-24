@@ -1,7 +1,7 @@
 // What an agent can ask of a map, as data: what it says, what is wrong with it, what changed. The page hands these out as
 // functions and as WebMCP tools, and the command line prints them with --json, so an agent meets the same words everywhere.
 // A version is { files: { name: text }, main }.
-const N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), { check, mend } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), Read = require('./read.js');
+const N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), { check, mend } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), Read = require('./read.js'), Jobs = require('./jobs.js');
 
 const load = m => { const errors = []; return { lv: N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors }), errors }; };
 const round = n => Math.round(n * 10) / 10, time = w => ({ minutes: round(w.total), work: round(w.work), waiting: round(w.wait) });
@@ -71,4 +71,12 @@ function revise(m, { files, edits, main } = {}) {
   return { next: { files: out, main: to }, wrong, loose: given.filter(f => !all || !Object.hasOwn(all, f)) };
 }
 
-module.exports = { load, times, journey, workers, brief, unreadable, gaps, findings, mend, changes, revise };
+// A new version in which a product that does several steps under its own name is as many agents as it has jobs, in this map and in
+// every map inside it: { next, made, say }, or null when every agent is one job already
+function split(m) {
+  const files = { ...m.files }, made = [];
+  for (const f of Object.keys(N.reach(m.files, m.main))) { const r = Jobs.split(files[f]); if (r) { files[f] = r.text; made.push(...r.made); } }
+  return made.length ? { next: { files, main: m.main }, made, say: Jobs.told(made) } : null;
+}
+
+module.exports = { load, times, journey, workers, brief, unreadable, gaps, findings, mend, changes, revise, split };

@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), { createHash } = require('cryp
 const root = path.join(__dirname, '..'), text = f => fs.readFileSync(path.join(root, f), 'utf8');
 const inScript = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'), inJson = o => JSON.stringify(o).replace(/</g, '\\u003c');
 
-function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'read', 'language']) {
+function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'jobs', 'read', 'language']) {
   const src = {}, visit = n => {
     if (n in src) return;
     src[n] = text(`tools/${n}.js`).replace(/^#!.*\n/, '');
