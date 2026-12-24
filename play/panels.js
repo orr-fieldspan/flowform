@@ -58,7 +58,7 @@ function createPanels(app) {
     change(t) { app.edit(files => { files[S.file] = t; }, { key: 'type:' + S.file, follow: true }); },
     line(n) { const at = lineOf(n); stage.mark(at || {}); if (at && at.nodes) stage.reveal(at.ids); },
     fix(e) { repair([e]); app.toast('Fixed', 'Undo', app.undo); if (wide()) ed.go(e.line, { focus: true }); },
-    paste(t) { const chart = T.unpack(t).chart; if (chart) app.maps.openText(t); return chart; },
+    paste(t) { const chart = !!T.unpack(t).charts; if (chart) app.maps.openText(t); return chart; },
     undo: again => app.undo(again), focus(on) { if (on && !wide() && ['low', 'half'].includes(S.sheet)) app.sheet('tall'); if (!on) app.marks(); },
   });
   const typedAt = () => { const t = $('#text'), at = lineOf(t.value.slice(0, t.selectionStart).split('\n').length); return at && at.ids; };

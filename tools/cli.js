@@ -21,7 +21,7 @@
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow)
                 [--repo https://github.com/you/repo/blob/main]  diff, book and play with out.html: where the folder you are in stands on the web, so that skill files become links */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, baseline, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), { asMaps, unpack } = require('./text.js'), { isFlowchart } = require('./mermaid.js'), N = require('./nest.js');
+const { load, baseline, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { parse, linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), { asMaps, unpack } = require('./text.js'), { isFlowchart } = require('./mermaid.js'), N = require('./nest.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
 const valued = ['notes', 'with', 'theme', 'for', 'repo', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
@@ -101,10 +101,15 @@ const DO = {
     if (flag('json')) { if (me) delete me.text; console.log(JSON.stringify(me || o, null, 1)); } else console.log(me ? me.text : tell(o));
   }],
   mermaid: [[1, 2], (f, to) => {
-    const m = load(f, { tolerant: true }), u = unpack(m.text), e = !u.chart && m.errors[0]; if (e) stop(`${path.basename(f)} line ${e.line}: ${e.text}`);
-    const out = u.chart ? u.files[u.main] : require('./mermaid.js').toMermaid(m.g);
+    const m = load(f, { tolerant: true }), u = unpack(m.text), e = !u.charts && m.errors[0]; if (e) stop(`${path.basename(f)} line ${e.line}: ${e.text}`);
+    const old = u.charts && to && fs.existsSync(to) ? fs.readFileSync(to, 'utf8') : '';
+    if (old.trim()) { // the map is there already: only what the flowchart says differently goes into it
+      const next = require('./redraw.js').redraw(old, m.text), list = next == null ? stop(`${to} is another map; choose a new name for this one`) : ff.diff(parse(old, []), parse(next, [])).changes;
+      if (next !== old) fs.writeFileSync(to, next); console.log([`${list.length || 'No'} change${list.length === 1 ? '' : 's'} in ${to}`, ...list.map(c => `  ${c[0]} ${c[1]}`)].join('\n')); return;
+    }
+    const out = u.charts ? u.files[u.main] : require('./mermaid.js').toMermaid(m.g);
     if (to) { fs.writeFileSync(to, out); console.log(`Wrote ${to}`); } else console.log(out.trimEnd());
-    if (u.chart) console.error(`A flowchart seldom says who does a step and how long it takes. This lists what is missing: flowform check ${to || 'map.flow'}`);
+    if (u.charts) console.error(`A flowchart seldom says who does a step and how long it takes. This lists what is missing: flowform check ${to || 'map.flow'}`);
   }],
   model: [1, f => console.log(JSON.stringify(require('./model.js').model(open(f).g), null, 2))],
   language: [0, () => console.log(require('./language.js').sheet())],
