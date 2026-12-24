@@ -25,9 +25,9 @@ const lib = list.map(e => {
   const dir = path.join(root, 'examples', e.name), text = {}, add = f => {
     f = path.posix.normalize(f); if (text[f]) return;
     text[f] = fs.readFileSync(path.join(dir, f), 'utf8');
-    for (const m of text[f].matchAll(/\bdrill:\s*"?(\.\/[\w./-]+\.flow)/g)) add(path.posix.join(path.posix.dirname(f), m[1]));
+    for (const m of text[f].matchAll(/\bdrill:\s*"?(\.\/[\w./-]+\.flow)|\binstructions:\s*"?(drafts\/[\w./-]+)/g)) add(path.posix.join(path.posix.dirname(f), m[1] || m[2]));
   };
-  Object.entries(e.files).forEach(([k, f]) => { if (!['call', 'setup'].includes(k)) add(f); });
+  Object.entries(e.files).forEach(([k, f]) => { if (!['call', 'setup', 'drafts'].includes(k)) add(f); });
   const { files, ...about } = e;
   return { ...about, text };
 });
@@ -38,7 +38,7 @@ want['scripts/library.json'] = JSON.stringify(lib, null, 1) + '\n';
 const doc = f => fs.readFileSync(path.join(root, f), 'utf8');
 const between = (f, text, from, to, body) => { const i = text.indexOf(from), j = text.indexOf(to, i + from.length); if (i < 0 || j < 0) throw new Error(`${f} has lost its line "${(i < 0 ? from : to).trim()}"`); return text.slice(0, i + from.length) + body.trim() + '\n' + text.slice(j); };
 const example = doc('skills/flowform/SKILL.md').match(/^```\n(title:[\s\S]*?)^```$/m)[1], chat = 'docs/any-chat.md', shelf = 'examples/README.md';
-const row = e => `| **${e.industry[0].toUpperCase()}${e.industry.slice(1).replace(', AI agents', '')}** | ${e.title} | ${e.summary} | ${['today', 'proposed', 'message', 'call', 'setup'].filter(k => e.files[k]).map(k => `[${{ today: 'today', proposed: 'proposal', message: 'message', call: 'call', setup: 'their files' }[k]}](${path.posix.normalize(`${e.name}/${e.files[k]}`)})`).join(' · ')} |`;
+const row = e => `| **${e.industry[0].toUpperCase()}${e.industry.slice(1).replace(', AI agents', '')}** | ${e.title} | ${e.summary} | ${['today', 'proposed', 'message', 'call', 'setup', 'drafts'].filter(k => e.files[k]).map(k => `[${{ today: 'today', proposed: 'proposal', message: 'message', call: 'call', setup: 'their files', drafts: 'our drafts' }[k]}](${path.posix.normalize(`${e.name}/${e.files[k]}`)})`).join(' · ')} |`;
 const rows = ai => ['| Business | What goes through | What the map shows | Read |', '|---|---|---|---|', ...list.filter(e => /AI agents/.test(e.industry) === ai).sort((a, b) => a.industry.localeCompare(b.industry)).map(row)].join('\n');
 const pages = {
   [chat]: between(chat, between(chat, doc(chat), '\n## A whole map\n', '\n## Rules\n', example), '\n## The language\n', '````', require('../tools/language.js').sheet()),

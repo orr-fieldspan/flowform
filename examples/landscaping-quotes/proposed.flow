@@ -7,7 +7,7 @@ source: our proposal after the call of 14 Oct 2026 (invented example). Numbers m
 
 role      owner   "Owner"               initials: O
 role      office  "Office manager"      initials: M
-agent     drafter "Quote drafter"       goal: "a price the owner can stand behind"  limits: "sends nothing by itself"
+agent     drafter "Quote drafter"       goal: "a price the owner can stand behind"  limits: "sends nothing by itself"  tools: "Past jobs, Quote spreadsheet (read only)"  how: "Which past jobs are most like this one? What did they really cost? What is different about this garden?"
 system    chaser  "Reminder"            icon: clock
 
 trigger   ask     "Request comes in"  role: phone, web form, WhatsApp

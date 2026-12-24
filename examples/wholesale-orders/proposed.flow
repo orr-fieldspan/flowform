@@ -9,7 +9,7 @@ source: our proposal after the call of 19 Nov 2026 (invented example). Numbers m
 role      night   "Night manager"        initials: N
 role      lads    "Pickers and drivers"  initials: P
 role      office  "Office manager"       initials: O
-agent     drafter "Order drafter"        goal: "every message is an order the night manager can check"  limits: "flags doubts, never guesses a quantity"
+agent     drafter "Order drafter"        goal: "every message is an order the night manager can check"  limits: "flags doubts, never guesses a quantity"  tools: "Written usuals, voice notes and messages (read only)"  how: "Who is it? What is the usual for them, and today of all days? Is every quantity clear, or could it be two boxes or ten?"
 
 # what happens, in order: the night on the top row, the morning below
 trigger   ask     "Order comes in"  role: "all evening and night: message, voice note, call"

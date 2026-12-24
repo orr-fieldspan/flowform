@@ -7,9 +7,9 @@ source: the folder with the AI's instructions, desk notes and the count for Nove
 # who does the work. One program on the shop's own server runs three AI jobs, each with its own page and its own model
 role      desk      "Service desk"     initials: SD  holders: 2
 system    runner    "deskrunner"       # "a small program on our own server"
-agent     sorter    "Email sorter"     runtime: runner  model: gemini-flash  instructions: setup/agents/sorter.md         goal: "each email is order, care, replace or person"  limits: "never writes to the customer"
-agent     writer    "Reply writer"     runtime: runner  model: claude-opus   instructions: setup/agents/reply-writer.md   goal: "an answer like someone at the counter"         limits: "no money back, no dates; a new plant up to 30 euros"
-agent     checker   "Reply checker"    runtime: runner  model: gemini-pro    instructions: setup/agents/reply-checker.md  goal: "no wrong fact and no wrong promise goes out"   limits: "says ok or back, never rewrites"
+agent     sorter    "Email sorter"     runtime: runner  model: gemini-flash  instructions: setup/agents/sorter.md         goal: "each email is order, care, replace or person"  limits: "never writes to the customer"  tools: none  how: "Is somebody ill, or did a pet eat a plant? Is it a threat, a lawyer or money back? Can I tell what they want?"
+agent     writer    "Reply writer"     runtime: runner  model: claude-opus   instructions: setup/agents/reply-writer.md   goal: "an answer like someone at the counter"         limits: "no money back, no dates; a new plant up to 30 euros"  tools: "Parcel lookup, Plant care pages"  how: "Is it on the care pages? If not, say that we will find out; what does the lookup say, word for word? Does the new plant cost 30 euros or less? Does it sound like someone at the counter?"
+agent     checker   "Reply checker"    runtime: runner  model: gemini-pro    instructions: setup/agents/reply-checker.md  goal: "no wrong fact and no wrong promise goes out"   limits: "says ok or back, never rewrites"  tools: "Plant care pages"  how: "Is every plant fact on the care pages? Does it answer what they asked? Is it kind and plain? Does it promise money back, a dearer plant or a date?"
 
 # what happens, in order: what the program answers
 trigger   mail      "Customer email arrives"

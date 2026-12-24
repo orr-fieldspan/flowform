@@ -4,14 +4,15 @@ volume: Booking software for swim schools, 6 people. ~30 bugs a month, more at t
 unit: bug
 source: call with the lead developer and customer support, 12 Nov 2026 (invented example)
 
-# who does the work. "Claude Code does all of it" turned out to be four jobs in one long chat
+# who does the work. "Claude Code does all of it" turned out to be four jobs in one long chat,
+# so each of them can open what the others can: the one that only judges could change the code as well
 role      support  "Customer support"  initials: CS
 role      lead     "Lead developer"    initials: LD
 system    chat     "Claude Code, one long chat"
-agent     finder   "Cause finder"      runtime: chat  goal: "what is wrong is found"      limits: "never touches the payments folder"
-agent     writer   "Fix writer"        runtime: chat  goal: "the cause is gone"           limits: "works on a branch, never on main"
-agent     tester   "Test writer"       runtime: chat  goal: "a test shows that it works"  limits: "works on a branch, never on main"
-agent     judge    "Fix judge"         runtime: chat  goal: "only good fixes go on"       limits: "says so, merges nothing"
+agent     finder   "Cause finder"      runtime: chat  goal: "what is wrong is found"      limits: "never touches the payments folder"  tools: "the code, the tests"  how: "Can it make the bug happen? What causes it?"
+agent     writer   "Fix writer"        runtime: chat  goal: "the cause is gone"           limits: "works on a branch, never on main"  tools: "the code, the tests"
+agent     tester   "Test writer"       runtime: chat  goal: "a test shows that it works"  limits: "works on a branch, never on main"  tools: "the code, the tests"  how: "Does the test pass?"   # "Then it writes a test for the fix, runs it, and tells me it's good"
+agent     judge    "Fix judge"         runtime: chat  goal: "only good fixes go on"       limits: "says so, merges nothing"  tools: "the code, the tests"  how: "review your own work, be harsh"   # that is all it is told
 system    timer    "Scheduled release" icon: clock
 
 # what happens, in order: from the school to the cause
@@ -57,5 +58,6 @@ gets -> known          "word that it works"  p: unknown
 gets -> unheard        "no word"         p: unknown  # "Nobody's counted. Some of them, definitely."
 
 # ask: does a bug that comes back take the same twenty minutes again?
-# ask: who fixes a bug in the payments folder, which Claude Code never touches?
+# ask: what else can Claude Code open, such as the web or the schools' data? And may I see its page of instructions?
+# note: nobody said who fixes a bug in the payments folder, which Claude Code never touches
 # ask: of ten fixes that go live, how many schools get a message?

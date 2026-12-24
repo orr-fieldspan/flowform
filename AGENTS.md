@@ -23,7 +23,7 @@ No shell where you are? [`docs/any-chat.md`](docs/any-chat.md) holds the method 
 ## Three rules that carry the rest
 
 1. **Follow one piece of work** from the moment it comes in until it is over. Everything on its way is a `step`, `by:` says who does it, and an arrow says what the work is by then. A picture of who is connected to what explains nothing.
-2. **An agent is one job,** with a goal and limits. "Claude Code" can do six jobs in one process, and "Gemini" can sit behind six agents: write six `agent` lines, with the program as `runtime:` and the model as `model:`.
+2. **An agent is one job,** with a goal and limits. "Claude Code" can do six jobs in one process, and "Gemini" can sit behind six agents: write six `agent` lines, with the program as `runtime:` and the model as `model:`. Say how each does its job: `tools:` is what it can open, `how:` what it goes through, `instructions:` where its skill stands.
 3. **Never fill a gap with a number.** `15m` is what somebody said, `15m?` is your guess, `p: unknown` is a question for them.
 
 ```
