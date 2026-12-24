@@ -91,10 +91,10 @@ function createStage(root, on = {}) {
     const R = (els.before || els.after ? ['before', 'after'] : ['both']).filter(n => els[n]).map(n => scene.rects[n] || [0, 0, scene.w, scene.h]);
     return R.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
   }
-  // the whole map when its names stay readable, else its full width from the top
+  // the whole map when its names stay readable or when little is missing, else its full width from the top
   function fitted(whole) {
-    const v = view(), r = bounds(), small = v.w < 640, m = small ? 12 : 36, w = r[2] - r[0], h = r[3] - r[1], across = (v.w - 2 * m) / w, all = Math.min(across, (v.h - 2 * m) / h, 1.1);
-    const k = whole || all >= (small ? .56 : .62) ? all : Math.max(all, Math.min(across, small ? .95 : 1)), y = h * k > v.h - 2 * m ? v.y + m : v.y + (v.h - h * k) / 2;
+    const v = view(), r = bounds(), small = v.w < 640, m = small ? 12 : 36, w = r[2] - r[0], h = r[3] - r[1], across = (v.w - 2 * m) / w, all = Math.min(across, (v.h - 2 * m) / h, 1.1), near = Math.min(across, small ? .95 : 1);
+    const k = whole || all >= (small ? .56 : .62) || all > near * .8 ? all : Math.max(all, near), y = h * k > v.h - 2 * m ? v.y + m : v.y + (v.h - h * k) / 2;
     return { k, x: v.x + (v.w - w * k) / 2 - r[0] * k, y: y - r[1] * k };
   }
   const isFit = f => Math.abs(cam.k / f.k - 1) < .02 && Math.abs(cam.x - f.x) < 6 && Math.abs(cam.y - f.y) < 6;
