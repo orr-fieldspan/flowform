@@ -153,20 +153,24 @@ function longest(x, last, begun, over) {
 
 // ---- loops ----
 // A run that is sent back starts again at `from` with the same odds, so whoever gets through has been round r / (1 - r) times on
-// average, or r + r² + ... up to `max` rounds. The loop that begins last is settled first, so a loop inside another one is
-// already counted when the outer one repeats it.
+// average, or r + r² + ... up to `max` rounds. The loop that begins last is settled first, and of several that begin at the same
+// place the one that is decided first, so a loop inside another one is already counted when the outer one repeats it.
 function loops(ways, odd) {
   odd.endless = []; odd.idle = []; // sent back every time; sent back to do nothing that has a time
   let live = ways.map(x => ({ ...x, has: new Set(x.items), n: new Map(x.items.map(i => [i, i.n])), delay: new Map(), busy: new Map(), extra: [] }));
-  for (const from of [...new Set(live.filter(x => x.back).map(x => x.back.from))].sort((a, b) => b.id - a.id)) {
-    const sent = live.filter(x => x.back && x.back.from === from), on = live.filter(x => x.has.has(from) && !sent.includes(x)), lost = sum(sent.map(x => x.mass)), all = lost + sum(on.map(x => x.mass));
+  // one loop for each `back` line and each time a run gets to its first step, whatever was chosen on the way from there
+  const todo = []; for (const { back: q } of live) if (q) { const t = todo.find(t => t.l === q.l && t.from === q.from); if (t) { t.at.add(q.at); t.no = Math.min(t.no, q.at.id); } else todo.push({ ...q, at: new Set([q.at]), no: q.at.id }); }
+  for (const { from, at, l, max } of todo.sort((a, b) => b.from.id - a.from.id || a.no - b.no)) {
+    const sent = live.filter(x => x.back && x.back.from === from && x.back.l === l), passed = x => x.route.some(d => at.has(d)), on = live.filter(x => x.has.has(from) && !sent.includes(x)), lost = sum(sent.map(x => x.mass)), all = lost + sum(on.map(x => x.mass));
     live = live.filter(x => !sent.includes(x));
-    if (all - lost < 1e-9) { sent.forEach(q => { if (!odd.endless.includes(q.back.l)) odd.endless.push(q.back.l); }); if (!on.length) live.push({ ...sent[0], back: null }); continue; }
-    const r = lost / all;
+    if (all - lost < 1e-9) { if (!odd.endless.includes(l)) odd.endless.push(l); if (!on.length) live.push({ ...sent[0], back: null }); continue; }
+    const r = lost / all, past = sum(on.filter(passed).map(x => x.mass)) / all; let runs = 1, rounds = 0;
+    if (max) for (let k = 1, q = r; k <= max && q > 1e-12; k++, q *= r) { runs += q; rounds += k * q; }
     for (const x of on) {
-      const once = new Map(x.n);
-      for (const q of sent) if (!repeat(x, q, q.mass / lost * r * (1 - (q.back.max ? r ** q.back.max : 0)) / (1 - r), once) && !odd.idle.includes(q.back.l)) odd.idle.push(q.back.l);
-      x.mass /= 1 - r; x.p /= 1 - r;
+      // how much more often a run takes this way, and how many rounds it has done by then; after the last round nobody is sent back
+      const forced = max && past && passed(x) ? r ** (max + 1) / past : 0, f = max ? runs + forced : 1 / (1 - r), c = max ? (rounds + max * forced) / f : r / (1 - r), once = new Map(x.n);
+      for (const q of sent) if (!repeat(x, q, q.mass / lost * c, once) && !odd.idle.includes(l)) odd.idle.push(l);
+      x.mass *= f; x.p *= f;
     }
   }
   return live;

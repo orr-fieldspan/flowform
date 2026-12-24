@@ -57,17 +57,17 @@ const performer = (by, n) => (n.a.by === 'nobody' ? NOBODY : n.a.by ? by[n.a.by]
 // `after` lists the stretches that have to be over first.
 function stretches(by, drills, known) {
   let id = 0;
-  const cost = (x, m, o) => { const r = readMoney(m); if (!r.v) return; x.cost[r.currency] = (x.cost[r.currency] || 0) + (r.hourly ? r.v * x.work / 60 : r.v * o.times / o.batch); };
+  const cost = (x, m, o, work = x.work) => { const r = readMoney(m); if (!r.v) return; x.cost[r.currency] = (x.cost[r.currency] || 0) + (r.hourly ? r.v * work / 60 : r.v * o.times / o.batch); };
   const many = a => { const o = Object.fromEntries(['times', 'people', 'batch'].map(k => [k, readCount(a[k]).v || 1])); return { ...o, turns: a.parallel ? Math.ceil(o.times / readCount(a.parallel).v) : o.times }; };
   const empty = more => ({ id: ++id, wait: 0, ct: 0, work: 0, inside: 0, estWait: false, estWork: false, cost: {}, ...more });
   // adds the times written in `a` to a stretch; a day of a person's work is 8 hours, a machine works around the clock
   const put = (x, a, who) => {
-    const c = readTime(a.ct), w = readTime(a.wait), o = many(a), ct = (c.v || 0) * o.turns;
+    const c = readTime(a.ct), w = readTime(a.wait), o = many(a), ct = (c.v || 0) * o.turns, had = x.work;
     if (who === NOBODY) x.wait += ct;
     else { x.ct += ct; x.work += (PEOPLE.includes(who.kind) ? c.work || 0 : c.v || 0) * o.times * o.people / o.batch; }
     x.wait += (w.v || 0) * o.turns;
     x.estWait ||= w.guess || !!w.range; x.estWork ||= c.guess || !!c.range;
-    cost(x, a.cost, o);
+    cost(x, a.cost, o, x.work - had); // a rate counts for the hours it is written with
     return x;
   };
   // An hour of somebody's work costs what their own line says. An agent also costs what its model and its runtime cost.
@@ -84,13 +84,14 @@ function stretches(by, drills, known) {
     const x = empty({ at: n, ...more }), who = performer(by, n), child = drills[(known[n.id] || {}).drill];
     if (n.kind === 'step' && n.a.status === 'absent') return x;
     put(x, n.a, who);
-    if (l && !isData(l) && !senders(l)) put(x, { ...l.a, wait: undefined }, who);
+    if (l && !isData(l) && !senders(l)) { const had = x.work; put(x, { ...l.a, wait: undefined }, who); if (readMoney(n.a.cost).hourly) cost(x, n.a.cost, null, x.work - had); }
     if (child) { // the map inside: its waiting always counts, its work unless this map states its own
       const o = many(n.a), e = child.expected, own = !!x.ct;
       x.inside = e.wait * o.turns; x.wait += x.inside; x.estWait ||= child.guesses.wait; x.estWork ||= !own && child.guesses.work; x.rolled = !own;
       if (!own) { x.ct = e.clock * o.turns; x.work = e.work * o.times * o.people / o.batch; }
       for (const k in e.cost) x.cost[k] = (x.cost[k] || 0) + e.cost[k] * o.times / o.batch;
     }
+    if (x.rolled && Object.keys(child.expected.cost).length) return x; // the map inside says what its work costs
     // its own line is already in when the actor itself stands on the way
     for (const c of payers(who).slice(who === n && n.a.cost ? 1 : 0)) cost(x, c, many(n.a));
     return x;
@@ -115,7 +116,9 @@ function walk(g, drills = {}) {
   const rest = (s, hold, after) => { (hold < 0 ? s.rest : s.holds[hold].rest).push(...after); return false; };
   const open = s => s.holds.filter(h => !h.done);
 
-  const waits = (s, t) => (into[t.at] || 0) > 1 && [...s.tokens.map(o => o.at), ...open(s).map(h => h.id), ...s.later.flat()].some(id => id !== t.at && leads(id, t.at, s.used) && !leads(t.at, id, s.used));
+  // Two branches that use the same system do not wait for each other there: a call, a question or a look at data is no meeting point.
+  const aside = t => !!t.x && WITHIN.includes(t.x.l.type), together = (s, t) => (aside(t) ? [t] : s.tokens.filter(o => o.at === t.at && !aside(o)));
+  const waits = (s, t) => !aside(t) && (into[t.at] || 0) > 1 && [...s.tokens.map(o => o.at), ...open(s).map(h => h.id), ...s.later.flat()].some(id => id !== t.at && leads(id, t.at, s.used) && !leads(t.at, id, s.used));
   // `often` is less than 1 on a side arrow that only some runs take, such as "every second customer rings"
   const send = (s, e, { after, n, hold, prev, often = 1 }) => {
     s.used.add(e.i); reached.add(e.i);
@@ -159,7 +162,7 @@ function walk(g, drills = {}) {
       if (!been(b)) { const q = split(s, out.length + 1 + k, r[k], r[k], gate ? b.l : null); anew(q, b, D, c); todo.push(q); return; }
       const q = split(s, out.length + 1 + k, r[k], r[k], gate ? b.l : null), own = timed(b.l) && add(q, onBack(b.l, { after: [D], n: c.n }));
       if (own) q.visits.push({ node: by[b.l.to], xs: [own], again: true });
-      ways.push({ ...q, back: { l: b.l, from: own ? D : s.first.get(b.l.to), end: own || D, max: readCount(b.l.a.max).v } });
+      ways.push({ ...q, back: { l: b.l, at: D, from: own ? D : s.first.get(b.l.to), end: own || D, max: readCount(b.l.a.max).v } });
     });
     return true;
   }
@@ -170,10 +173,10 @@ function walk(g, drills = {}) {
     const hold = up(c.hold); s.tokens = s.tokens.filter(t => !ahead.has(t.at)).map(t => ({ ...t, hold: up(t.hold) })); s.holds.forEach(h => { if (ahead.has(h.id)) h.done = true; });
     s.tokens.push({ at: b.l.to, x: null, after: [D], hold, n: c.n });
   }
-  function arrive(s, at) {
-    const node = by[at], here = s.tokens.filter(t => t.at === at), xs = here.map(t => t.x).filter(Boolean), l = xs.length ? xs[0].l : null, max = k => Math.max(...here.map(t => t[k]));
+  function arrive(s, t) {
+    const at = t.at, node = by[at], here = together(s, t), xs = here.map(t => t.x).filter(Boolean), l = xs.length ? xs[0].l : null, max = k => Math.max(...here.map(o => o[k]));
     const c = { after: xs.length ? xs : here[0].after, n: max('n'), hold: max('hold') };
-    s.tokens = s.tokens.filter(t => t.at !== at); seen.add(at);
+    s.tokens = s.tokens.filter(o => !here.includes(o)); seen.add(at);
     if (xs.length && xs.every(x => isData(x.l))) { s.visits.push({ node, xs, data: true }); return l.type === 'reads' ? rest(s, c.hold, xs) : leave(s, node, c); }
     if (s.first.has(at) && ['step', 'gate', 'end'].includes(node.kind)) {
       // an answer that comes back to a step that is still busy is fine; anything else leads back to what is already over
@@ -196,7 +199,7 @@ function walk(g, drills = {}) {
   function follow(s) {
     for (;;) {
       const t = s.tokens.find(x => !waits(s, x)), h = open(s).pop();
-      if (t || (!h && s.tokens.length)) { if (arrive(s, (t || s.tokens[0]).at)) return; } else if (h) { if (resume(s, h)) return; } else if (s.later.length) begin(s, s.later.shift(), s.rest.splice(0));
+      if (t || (!h && s.tokens.length)) { if (arrive(s, t || s.tokens[0])) return; } else if (h) { if (resume(s, h)) return; } else if (s.later.length) begin(s, s.later.shift(), s.rest.splice(0));
       else { ways.push(s); return; }
     }
   }
