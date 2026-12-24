@@ -43,27 +43,29 @@ function createStage(root, on = {}) {
   let ran = 0, since = 0; const clock = () => ran + (since ? performance.now() - since : 0);
   const motion = go => {
     go = go && !hush && !calm(); if (go && !since) since = performance.now(); else if (!go && since) { ran = clock(); since = 0; } if (!els) return;
-    for (const n in els) { const s = els[n], live = go && s.style.display !== 'none'; if (s.live === live) continue; s.live = live; if (live) s.moves.go(); else s.moves.hold(); if (s.moves.left) try { s.setCurrentTime(clock() / 1000); if (live) s.unpauseAnimations(); else s.pauseAnimations(); } catch { /* no SMIL here */ } }
+    for (const n in els) { const s = els[n], live = go && s.style.display !== 'none'; if (s.live === live) continue; s.live = live; if (live) s.moves.go(); else s.moves.hold(); }
   };
 
   // ---- only what is near the window is there ----
   // A phone shows three steps of sixty, and the other fifty-seven would cost as much whenever something changes
   const ALIVE = '.ff-float,.ff-eye';
-  // What hovers and blinks goes on out of sight, and then in the page's own time, so it is put to sleep
-  const rouse = p => { for (const a of p.asleep || []) if (a.playState === 'paused') a.play(); p.asleep = null; }, sleep = p => { if (p.alive) for (const a of (p.asleep = p.e.getAnimations({ subtree: true }).filter(a => a.animationName))) a.pause(); };
-  const there = (svg, p, yes) => { p.away = p.e.away = !yes; p.e.style.display = yes ? '' : 'none'; if (yes) rouse(p); svg.moves.piece(p.e, yes); };
+  const there = (svg, p, yes) => { p.away = p.e.away = !yes; p.e.style.display = yes ? '' : 'none'; svg.moves.piece(p.e, yes); };
   const room = { w: 0, h: 0 }, touches = (p, w, dx = 0, dy = 0) => p.x1 + dx > w[0] && p.x0 + dx < w[2] && p.y1 + dy > w[1] && p.y0 + dy < w[3];
-  // the picture says itself where each of its pieces is
+  // The picture says itself where each of its pieces is. What stands in a hidden <g> is still worked out, robots hover in it and all; in a hidden <a> it is not
   function stock(svg) {
     svg.stock = []; svg.seen = null;
-    for (const e of svg.querySelectorAll('[data-at]')) { const [x0, y0, x1, y1] = e.dataset.at.split(' ').map(Number); if (x0 <= x1 && y0 <= y1) svg.stock.push(e.stock = { e, away: false, alive: !!e.querySelector(ALIVE), x0, y0, x1, y1 }); }
+    for (const g of svg.querySelectorAll('[data-at]')) {
+      const [x0, y0, x1, y1] = g.dataset.at.split(' ').map(Number); if (!(x0 <= x1 && y0 <= y1)) continue; let e = g;
+      if (g.localName === 'g') { e = document.createElementNS(g.namespaceURI, 'a'); for (const a of g.attributes) e.setAttribute(a.name, a.value); e.append(...g.childNodes); g.replaceWith(e); }
+      svg.stock.push(e.stock = { e, away: false, x0, y0, x1, y1 });
+    }
   }
   function near(again) {
     if (!els || !room.w) return; const { k } = cam, w = room.w / k, h = room.h / k, x = -cam.x / k, y = -cam.y / k;
     for (const n in els) {
       const s = els[n], o = s.seen; if (!s.stock || s.style.display === 'none' || (o && !again && x >= o[0] && y >= o[1] && x + w <= o[2] && y + h <= o[3])) continue;
       const mx = w * .3 + 20, my = h * .4 + 20, win = s.seen = [x - mx, y - my, x + w + mx, y + h + my], turn = s.stock.filter(p => p.away === touches(p, win));
-      for (const p of turn) if (!p.away) sleep(p); for (const p of turn) there(s, p, p.away); if (again) for (const p of s.stock) if (p.away && p.alive && !(p.asleep || []).some(a => a.playState === 'paused')) sleep(p);
+      for (const p of turn) there(s, p, p.away);
     }
   }
   const halt = () => { cancelAnimationFrame(flight); cancelAnimationFrame(fling); flight = fling = 0; if (landed) { landed(false); landed = null; } };
@@ -132,6 +134,7 @@ function createStage(root, on = {}) {
     // a map can come from anyone: what the renderer lets through is still checked here
     for (const e of svg.querySelectorAll('script,foreignObject,iframe,a')) e.remove();
     if (/[\s"'/]on[a-z]+\s*=/i.test(text)) for (const e of svg.querySelectorAll('*')) for (const a of [...e.attributes]) if (/^on/i.test(a.name)) e.removeAttribute(a.name);
+    stock(svg);
     for (const e of svg.children) if (!e.matches('defs,title,desc,style,.anim,.ff-node,.ff-tile,.ff-link,.ff-shared,.ff-frame,.ff-minus') && !e.querySelector('.ff-words')) e.classList.add('ff-loose'); // stages, zones and shadows
     // Copies of something that hovers would have to be worked out again for every frame: each gets a body of its own
     // What is only there to be copied is not laid out.
@@ -144,7 +147,7 @@ function createStage(root, on = {}) {
     for (const e of svg.querySelectorAll('.ff-link')) { const p = e.querySelector('path'), k = e.dataset.key; if (!p) continue; const d = p.getAttribute('d'), w = ways[k] ??= { parts: [], half: 0 }; if (!w.parts.some(q => q.getAttribute('d') === d)) w.parts.push(p); for (const x of e.querySelectorAll('[stroke-width]')) w.half = Math.max(w.half, Math.min(24, x.getAttribute('stroke-width')) / 2); (same[d] ??= new Set()).add(k); }
     for (const l of Object.values(same)) for (const k of l) svg.kin[k] = [...new Set([...(svg.kin[k] || []), ...l])];
     for (const a of ['width', 'height', 'role']) svg.removeAttribute(a);
-    svg.setAttribute('aria-hidden', 'true'); svg.classList.add('pic', 'pic-' + name); wrap.append(svg); out[name] = svg; svg.moves = createMoves(svg, clock); stock(svg);
+    svg.setAttribute('aria-hidden', 'true'); svg.classList.add('pic', 'pic-' + name); wrap.append(svg); out[name] = svg; svg.moves = createMoves(svg, clock);
   }
   // A line from end to end, as something to move along. One that takes a detour past a tool is drawn as two.
   function path(key) {
