@@ -6,8 +6,8 @@ source: call with the owner and the front desk lead, 3 Nov 2026 (made up)
 # "Sixty-ish" a month. January is different and nobody gave a number for it
 
 # who does the work
-role      desk    "Front desk staff"       initials: D  tint: #b45309  role: whoever is on
-role      lead    "Front desk lead"        initials: L  tint: #7c2d12
+role      desk    "Front desk staff"       initials: D  role: whoever is on
+role      lead    "Front desk lead"        initials: L
 
 # what happens, in order
 trigger   ask     "Member asks to cancel"  at: 0,0  role: by email, or at the desk
@@ -15,7 +15,7 @@ step      take    "Take the request"       at: 1,0  by: desk  role: "why is not 
 gate      mind    "Changes their mind?"    at: 2,0
 end       stays   "Member stays"           at: 3,0  status: aside
 
-step      proc    "Process the cancellation" at: 0,2  by: lead  wait: ~3.5d?  ct: 7m  role: "leaving date counts from hand-in; some argue"   # "Mondays I go through the lot", so half a week; "seven minutes a head"
+step      proc    "Process the cancellation" at: 0,2  by: lead  wait: until mon  ct: 7m  role: "leaving date counts from hand-in; some argue"   # "Mondays I go through the lot"; "seven minutes a head"
 step      stop    "Stop the payment"       at: 1,2  by: lead  wait: ~26.5d?  role: by hand, when the 30 days' notice ends   # "thirty days' notice" from hand-in, less the days before Monday
 gate      charged "Charged once more?"     at: 2,2
 end       gone    "Membership ends"        at: 3,2  status: done

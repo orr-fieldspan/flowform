@@ -6,10 +6,10 @@ unit: return
 source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
 
 # who does the work
-role      service  "Customer service"    initials: CS  tint: #b45309
-role      wh       "Warehouse"           initials: W   tint: #7c2d12
-role      founder  "Founder"             initials: F   tint: #1d4ed8
-external  client   "Customer"            initials: C   tint: #64748b
+role      service  "Customer service"    initials: CS
+role      wh       "Warehouse"           initials: W
+role      founder  "Founder"             initials: F
+external  client   "Customer"            initials: C
 
 # what happens, in order
 trigger   mail     "Return email arrives"    at: 0,0  role: won't fit, or not the colour they saw
@@ -25,8 +25,8 @@ step      decide   "Decide the case"         at: 4,1  by: founder  role: only wh
 end       settled  "Case decided"            at: 5,2  status: done
 
 # what they use
-store     clip     "Shared returns list"     at: 3,-1 icon: table  tint: #15803d  role: each box logged as it arrives
-system    notify   "Status messages"         at: 2,-1 icon: bolt   tint: #4f46e5  mode: deterministic  role: tells the customer the box is in
+store     clip     "Shared returns list"     at: 3,-1 icon: table  role: each box logged as it arrives
+system    notify   "Status messages"         at: 2,-1 icon: bolt  mode: deterministic  role: tells the customer the box is in
 knowledge feel     "Written wear guide"      at: 4,2  role: photos of fine and of worn
 
 # the way through

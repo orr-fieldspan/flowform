@@ -6,9 +6,9 @@ unit: extra
 source: our proposal after the call of 22 Sep 2026 (made up). Numbers marked est. are targets
 
 # who does the work
-role      owner    "Owner"                   initials: O  tint: #7c2d12
-role      site     "Site manager"            initials: S  tint: #b45309
-external  client   "Customer"                initials: C  tint: #64748b
+role      owner    "Owner"                   initials: O
+role      site     "Site manager"            initials: S
+external  client   "Customer"                initials: C
 
 # what happens, in order
 trigger   ask      "Customer wants more"     at: 0,0  role: "“while you're here...”"
@@ -34,7 +34,7 @@ system    accounts "Accounts package"        at: 2,3  role: "on the office compu
 
 # the way through
 ask starts agree
-agree -> price
+agree -> price     "logged extra"
 agree reads list
 price reads memory
 price -> approve   "price"
@@ -44,7 +44,7 @@ noted -> do        "yes"          p: 80%?
 noted -> declined  "they say no"  p: 10%?   # "A few would think about it and say no"
 noted -> nod       "only spoken"  p: 10%?   # it still depends on somebody remembering
 nod -> unbilled
-do -> invoice
+do -> invoice      "finished extra"
 invoice writes accounts
 invoice -> argue
 argue -> paid      "no"   p: 90%?   # target: the price was agreed first

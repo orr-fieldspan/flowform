@@ -6,8 +6,8 @@ unit: order
 source: call with the shop manager and an assistant, 3 Nov 2026 (made up)
 
 # who does the work
-role      assistant "Shop assistant"    initials: A  tint: #b45309
-external  lab       "Lens lab"          initials: L  tint: #475569
+role      assistant "Shop assistant"    initials: A
+external  lab       "Lens lab"          initials: L
 
 # what happens, in order
 trigger   picked    "Frame is picked"        at: 0,0  role: after the eye test
@@ -23,21 +23,21 @@ end       done      "Glasses collected"      at: 4,2  status: done
 end       drawer    "Left in the drawer"     at: 2,3  status: dropped  role: about 15 pairs at any time, chased if remembered
 
 # what they use
-system    labsite   "Lab's website"          at: 1,1   icon: cloud  tint: #475569
-store     ours      "Shop system"            at: 2,1   icon: table  tint: #15803d
+system    labsite   "Lab's website"          at: 1,1   icon: cloud
+store     ours      "Shop system"            at: 2,1   icon: table
 # "If I'm in and I see the prescription, I can tell when something's funny"
 knowledge eye       "Manager's eye"          at: 2,-1  role: spots odd prescriptions, only if in
 
 # the way through
 picked starts measure
-measure -> order
+measure -> order     "both eyes' numbers"
 order writes labsite "1st"
 order writes ours    "2nd"
 order reads eye
-order -> make
+order -> make        "lens order"
 make -> check        "lenses"
-check back make      "wrong"   rework: 7%    # "Seven in a hundred aren't... it's another eight days"
-check -> call
+check back make      "wrong"   p: 7%    # "Seven in a hundred aren't... it's another eight days"
+check -> call        "right lenses"
 call -> reach
 reach -> fit     "yes"  p: unknown
 reach -> drawer  "no"   p: unknown   # a pile, not a share

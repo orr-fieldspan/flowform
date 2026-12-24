@@ -3,7 +3,7 @@
 A map needs six things: what starts it, who does what in which order, what they use, how long each thing takes and lies waiting, what happens to the ones that go wrong, and how many there are. Twenty-five minutes is enough for one process.
 
 ## Before the call
-Agree on one process ("how a request becomes a booked job"). Ask for the person who does the work, not only the owner. Ask if you may record, and say what happens with the recording.
+Agree on one process ("how a request becomes a booked job"). Ask for the person who does the work, not only the owner. Ask if you may record, and say what happens with the recording. If AI already does part of the work, ask for its instructions too: the prompts, the settings, the last bill.
 
 ## The questions, in order
 1. **Tell me about the last one.** Not how it usually goes: the last real one. What came in, and who saw it first?
@@ -18,6 +18,7 @@ Agree on one process ("how a request becomes a booked job"). Ask for the person 
 10. **What do you type twice?**
 11. **If one part of this disappeared tomorrow, which part should it be?**
 12. **What must never go wrong?** What should a machine never decide here?
+13. **Where do you use AI today, and what for?** "For everything" is where you start: what did it do yesterday, what did you check, what did you send on as it was?
 
 Ask 3 and 4 separately, every time. People answer "about three days" and mean twenty minutes of work and three days of waiting.
 
@@ -34,7 +35,7 @@ Ask 3 and 4 separately, every time. People answer "about three days" and mean tw
 ## After the call
 `node "$KIT" confirm today.flow` prints a draft: first the questions you wrote as `# ask: …` in the map, then what is missing, then the guesses. Below the line it lists, for you only, what it left out and the words behind every number. Send the picture with the message: people correct a picture faster than they answer a list. Send it the same day, while they still remember.
 
-Keep the message short, and address it to the person who does the work. Put the two or three questions that change the picture first, and drop the ones that do not matter:
+Keep the message short, and address it to the person who does the work. Put the two or three questions that change the picture first, and drop the ones that do not matter. What they asked you not to write down stays out of every file, also out of your notes; so does what one of them said while the other was out of the room.
 
 > Thanks for today. Here is how I understood the way a request becomes a job (picture attached). Three things I was not sure about:
 > 1. After you send the quote, about 4 days pass before they answer. Is that right?

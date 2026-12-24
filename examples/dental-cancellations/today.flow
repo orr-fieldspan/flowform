@@ -5,7 +5,7 @@ unit: cancellation
 source: call with the practice manager and the receptionist, 3 Nov 2026 (made up)
 
 # who does the work
-role      desk     "Receptionist"          initials: R  tint: #7c2d12
+role      desk     "Receptionist"          initials: R
 
 # what happens, in order
 trigger   cancel   "Patient cancels"       at: 0,0  role: mostly phone or answering machine
@@ -18,7 +18,7 @@ end       filled   "Chair filled"          at: 2,2  status: done
 # what they use
 store     pad      "Paper waiting list"    at: 1,1  role: a pad by the phone
 knowledge memory   "Receptionist's memory" at: 1,-1 role: who can come at short notice, and when
-system    booking  "Booking system"        at: 0,2  icon: table  tint: #15803d
+system    booking  "Booking system"        at: 0,2  icon: table
 
 # the way through
 cancel starts ring

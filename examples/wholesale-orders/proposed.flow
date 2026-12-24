@@ -6,14 +6,14 @@ unit: order
 source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
 
 # who does the work
-role      night   "Night manager"        initials: N  tint: #7c2d12
-role      lads    "Pickers and drivers"  initials: P  tint: #0f766e
-role      office  "Office manager"       initials: O  tint: #b45309
-agent     drafter "Order assistant"      icon: spark  tint: #4f46e5  limits: "never prints, swaps or guesses a quantity alone"
+role      night   "Night manager"        initials: N
+role      lads    "Pickers and drivers"  initials: P
+role      office  "Office manager"       initials: O
+agent     drafter "Order drafter"        goal: "every message is an order the night manager can check"  limits: "flags doubts, never guesses a quantity"
 
 # what happens, in order: the night on the top row, the morning below
 trigger   ask     "Order comes in"       at: 0,0  role: "all evening and night: message, voice note, call"
-step      draft   "Draft the order"      at: 1,0  by: drafter  limits: "flags doubts, never guesses a quantity"
+step      draft   "Draft the order"      at: 1,0  by: drafter
 step      type    "Check the draft"      at: 2,0  by: night   wait: 4h?  ct: 1m?  review: human  role: swaps as today; still types live calls   # target: about half of today's ~2m
 step      pick    "Pick and load"        at: 3,0  by: lads
 gate      right   "Order right?"         at: 0,1
@@ -23,7 +23,7 @@ end       fixed   "Mistake put right"    at: 2,2  status: done
 
 # what they use
 knowledge usual   "Written usuals"       at: 0.5,-1  role: a short list per customer
-system    orders  "Order system"         at: 2,-1  icon: table  tint: #15803d  role: its delivery notes feed the invoices
+system    orders  "Order system"         at: 2,-1  icon: table  role: its delivery notes feed the invoices
 system    notify  "Swap message"         at: 3,-1  icon: chat  mode: deterministic  role: tells the chef; no reply needed
 
 # the way through

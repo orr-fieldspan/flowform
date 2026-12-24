@@ -5,9 +5,9 @@ unit: enquiry
 source: call with the founder and the events coordinator, 14 Oct 2026 (made up)
 
 # who does the work
-role      owner    "Founder"               initials: F  tint: #7c2d12
-role      office   "Events coordinator"    initials: E  tint: #b45309
-external  client   "Customer"              initials: C  tint: #64748b
+role      owner    "Founder"               initials: F
+role      office   "Events coordinator"    initials: E
+external  client   "Customer"              initials: C
 
 # what happens, in order: the first reply on the top row, from the price on below
 trigger   enq      "Enquiry arrives"       at: 0,0  role: web form to Gmail, or WhatsApp                      # "Mostly the form on the website"; "Some on WhatsApp"
@@ -27,7 +27,7 @@ end       after    "No booking"            at: 4,3  status: done
 
 # what they use, under the step that uses it
 knowledge costs    "Founder's memory"      at: 0,3   role: dish costs, season by season
-store     word     "Old Word quotes"       at: 1,3   icon: doc  tint: #1d4ed8
+store     word     "Old Word quotes"       at: 1,3   icon: doc
 
 # the way through
 enq starts ask

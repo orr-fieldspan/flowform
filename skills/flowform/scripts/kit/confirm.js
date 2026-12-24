@@ -1,12 +1,11 @@
 // A draft of the message to the client after the first map: what nobody said and what we guessed, short enough to answer on a phone.
 // Below it, for the consultant: what was left out, and the words behind every number.
-const { tool } = require('./where.js'), { quotes } = require('./read.js'), { an, many } = require('./words.js');
+const { tool } = require('./where.js'), { quotes } = require('./read.js'), { an, many, spell } = require('./words.js');
 const { guess, share, mins, volume } = tool('time.js'), { FLOW } = tool('parse.js');
 
 // a message holds six questions at most, and those that would hardly change the picture only fill it up to four
 const MOST = 6, ENOUGH = 4;
-const say = v => String(v).replace(/[?~\s]+$|^~\s*/g, '').replace(/^0?\.5\s*d$/, 'half a day').replace(/^0?\.5\s*h$/, 'half an hour').replace(/(\d+(?:\.\d+)?)\s*([dhms])\b/g, (m, n, u) => `${n} ${{ d: 'day', h: 'hour', m: 'minute', s: 'second' }[u]}${n === '1' ? '' : 's'}`);
-const about = v => `about ${say(v)}`, cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const say = v => spell(String(v).replace(/\?$/, ''), '').trim(), about = v => `about ${say(v)}`, cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 // "nobody knows", "I've never counted": asking again gives nothing, a tally does
 const UNCOUNTED = /\b(nobody|no one|never|don'?t|doesn'?t|couldn'?t|not)\b.{0,24}\b(know|knows|count|counts|counted|tell|track|written)\b/i;
 // "in the same call", "straight away": it does not lie there first

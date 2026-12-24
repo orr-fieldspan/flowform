@@ -6,9 +6,9 @@ source: call with the night manager and the office manager, 19 Nov 2026 (made up
 # volume: "Seventy, about. Six nights." 70 x 6 = 420
 
 # who does the work
-role      night   "Night manager"        initials: N  tint: #7c2d12
-role      lads    "Pickers and drivers"  initials: P  tint: #0f766e
-role      office  "Office manager"       initials: O  tint: #b45309
+role      night   "Night manager"        initials: N
+role      lads    "Pickers and drivers"  initials: P
+role      office  "Office manager"       initials: O
 
 # what happens, in order: the night on the top row, the morning below
 trigger   ask     "Order comes in"       at: 0,0  role: "all evening and night: message, voice note, call"
@@ -21,7 +21,7 @@ end       fixed   "Mistake put right"    at: 2,2  status: done
 
 # what they use
 knowledge usual   "Night manager's memory" at: 0.5,-1 role: each usual, what is in stock, what to swap
-system    orders  "Order system"           at: 1.5,-1  icon: table  tint: #15803d  role: its delivery notes feed the invoices
+system    orders  "Order system"           at: 1.5,-1  icon: table  role: its delivery notes feed the invoices
 
 # the way through
 ask starts type

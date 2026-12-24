@@ -6,9 +6,9 @@ unit: sick call
 source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
 
 # who does the work. "There's an on-call phone and the on-call phone is me"
-role      coord    "Care coordinator"          initials: C  tint: #7c2d12
+role      coord    "Care coordinator"          initials: C
 # fixed rules, no AI: it sends one message and passes on the first yes
-system    cover    "Cover messages"            icon: chat  tint: #0f766e
+system    cover    "Cover messages"            icon: chat
 
 # what happens, in order
 trigger   sick     "Carer rings in sick"       at: 0,0  role: the on-call phone, mostly before 7am          # "Mostly before seven, aye"
@@ -30,7 +30,7 @@ end       missed   "Visit missed, family told" at: 3,3  status: aside  role: the
 
 
 # what they use
-store     book     "Rota"                      at: 1,-1  icon: table  tint: #15803d  role: on the laptop    # "Then I get the laptop open and look at the rota"
+store     book     "Rota"                      at: 1,-1  icon: table  role: on the laptop    # "Then I get the laptop open and look at the rota"
 knowledge memory   "Who-suits-whom list"       at: 2.5,-1  role: who says yes, who pairs well, who needs a known face   # written down from what is now "in here": who, never why
 
 # the way through
@@ -38,7 +38,7 @@ sick starts call
 call reads book        "which visits"
 call -> askall         "visits to fill"
 askall reads memory    "who suits"
-askall -> ring
+askall -> ring         "visits still open"
 ring reads memory      "who to ask"
 ring -> found
 found -> swap          "yes"                 p: ~90%      # the other thirty-six of the forty

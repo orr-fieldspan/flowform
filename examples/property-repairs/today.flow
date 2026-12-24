@@ -5,10 +5,10 @@ unit: repair
 source: call with the property manager and the maintenance coordinator, 3 Nov 2026 (made up)
 
 # who does the work
-role      coord      "Maintenance coordinator"  initials: MC  tint: #7c2d12
-external  tenant     "Tenant"                   initials: T   tint: #64748b
-external  landlord   "Landlord"                 initials: L   tint: #64748b
-external  contractor "Contractor"               initials: C   tint: #64748b
+role      coord      "Maintenance coordinator"  initials: MC
+external  tenant     "Tenant"                   initials: T
+external  landlord   "Landlord"                 initials: L
+external  contractor "Contractor"               initials: C
 
 # what happens, in order: across the top, the landlord below
 trigger   report  "Tenant reports a repair"  at: 0,0  role: "WhatsApp, email, phone; emergencies handled apart"
@@ -34,17 +34,17 @@ store     sheet   "Excel sheet"              at: 2,1  role: a line when remember
 
 # the way through
 report starts ask
-ask -> photo
+ask -> photo     "questions"
 ask writes chat
 photo -> cost
 cost -> write    "yes"  p: 33%   # "One in three, about"
 cost -> book     "no"   p: 67%   # the rest
-write -> approve
+write -> approve "photo, likely cost"
 approve -> book  "yes"
 book reads memory
 book writes sheet
-book -> visit
-visit back book  "nobody home"  rework: 20%   # "One time in five nobody's home. Then I'm booking it again."
+book -> visit    "booking"
+visit back book  "nobody home"  p: 20%   # "One time in five nobody's home. Then I'm booking it again."
 visit -> again
 again -> fixed   "no"   p: unknown
 again -> repeat  "yes"  p: unknown   # "No idea." / "We've never counted it."

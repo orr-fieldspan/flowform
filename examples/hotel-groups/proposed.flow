@@ -5,17 +5,17 @@ volume: Hotel, 34 rooms. ~28 group requests a month
 unit: request
 source: our proposal after the call of 22 Sep 2026 (made up). Numbers marked est. are targets
 
-# who does the work. The assistant reads and writes; the hold timer follows a fixed rule, so it is a system and not AI
-role      office   "Front office manager"    initials: F  tint: #b45309
-role      owner    "Owner"                   initials: O  tint: #7c2d12
-external  group    "Group organiser"         initials: G  tint: #64748b
-agent     drafter  "Offer assistant"         icon: spark  tint: #4f46e5  limits: "suggests a price; only the owner sets it"
-system    timer    "Hold timer"              icon: clock  tint: #0f766e  mode: deterministic
+# who does the work. The offer drafter reads and writes; the hold timer follows a fixed rule, so it is a system and not AI
+role      office   "Front office manager"    initials: F
+role      owner    "Owner"                   initials: O
+external  group    "Group organiser"         initials: G
+agent     drafter  "Offer drafter"           goal: "an offer that needs one yes from the owner"  limits: "suggests a price, sends nothing"
+system    timer    "Hold timer"              icon: clock  mode: deterministic
 
 # what happens, in order: first row up to the offer, second row is what comes after
 trigger   ask      "Group request comes in"  at: 0,0  role: cycling clubs, weddings, choirs
 step      check    "Check the rooms"         at: 1,0  by: office  ct: 10m
-step      draft    "Draft offer and price"   at: 2,0  by: drafter  limits: "sends nothing by itself"
+step      draft    "Draft offer and price"   at: 2,0  by: drafter
 step      price    "Approve the price"       at: 3,0  by: owner   wait: 1d?  review: human  role: says yes, or names another   # only a yes is needed; today "One or two days"
 step      offer    "Check and send it"       at: 4,0  by: office  ct: 10m?   # today 25m to write it from scratch
 step      think    "Think it over"           at: 0,2  by: group   wait: ~10d
@@ -39,7 +39,7 @@ draft -> price         "suggested price"
 price -> offer         "price"
 offer writes booking   "rooms blocked"
 offer -> think         "offer, with a date"
-think -> remind
+think -> remind        "answer, or silence"
 remind -> reply
 reply -> won           "yes"       p: 31%?   # today 29%; a few of the silent ones answer
 reply -> lost          "no"        p: 21%

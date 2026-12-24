@@ -5,8 +5,8 @@ unit: job
 source: call with the owner and the prepress operator, 14 Oct 2026 (made up)
 
 # who does the work
-role      prepress "Prepress operator"       initials: P  tint: #b45309
-external  client   "Customer"                initials: C  tint: #64748b
+role      prepress "Prepress operator"       initials: P
+external  client   "Customer"                initials: C
 
 # what happens, in order
 trigger   file    "File arrives"             at: 0,0  role: from a customer
@@ -31,11 +31,11 @@ wrong -> proof "no"           p: 60%       # the other six in ten
 wrong -> kind  "yes"          p: 40%       # "four in ten have something"
 kind -> askpic "bad picture"  p: unknown
 kind -> fix    "small fault"  p: unknown
-askpic -> newpic
-newpic -> proof                            # assumed: the call does not say what happens when the picture arrives
-fix -> proof
-proof -> look
-look back proof "changes"     rework: 35%  # "thirty-five in a hundred want something changed"; usually once, sometimes three times
+askpic -> newpic "what is wrong"
+newpic -> proof "better picture"  # assumed: the call does not say what happens when the picture arrives
+fix -> proof   "mended file"
+proof -> look  "proof"
+look back proof "changes"     p: 35%  # "thirty-five in a hundred want something changed"; usually once, sometimes three times
 look -> done   "yes"
 
 # ask: of ten files with a fault, how many can you fix without going back to the customer, and how long does a fix take?

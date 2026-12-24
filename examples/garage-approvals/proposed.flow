@@ -6,8 +6,8 @@ unit: car
 source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est. are targets
 
 # who does the work. No at: here, they are drawn on their steps
-role      advisor  "Service advisor"        initials: A  tint: #b45309
-role      mech     "Mechanic"               initials: M  tint: #1d4ed8  holders: 4   # "Four lads on the tools"
+role      advisor  "Service advisor"        initials: A
+role      mech     "Mechanic"               initials: M  holders: 4   # "Four lads on the tools"
 
 # what happens, in order: up to the answer, then on the second row what follows a yes
 trigger   arrive   "Car is dropped off"     at: 0,0  role: mostly first thing
@@ -27,31 +27,31 @@ step      collect  "Hand the car back"      at: 3,2  by: advisor  ct: 10m       
 end       done     "Repaired and collected" at: 4,2  status: done
 
 # what they use, under the step that uses it
-store     book     "The book"               at: 1,1  role: cars for whoever is free  icon: doc  tint: #15803d
+store     book     "The book"               at: 1,1  role: cars for whoever is free  icon: doc
 knowledge ear      "Noise list"             at: 2,1  role: the owner's ear, written down
-system    booking  "Booking system"         at: 3,1  icon: table  tint: #0f766e
-store     sheet    "Job sheet"              at: 4,1  role: every yes, with its time   icon: doc  tint: #15803d
+system    booking  "Booking system"         at: 3,1  icon: table
+store     sheet    "Job sheet"              at: 4,1  role: every yes, with its time   icon: doc
 
 # new: fixed rules, not AI
-system    link     "Approve button"         at: 4,-1  role: photo and price on their phone  icon: check  tint: #0f766e
+system    link     "Approve button"         at: 4,-1  role: photo and price on their phone  icon: check
 
 # the way through
 arrive starts checkin
 checkin writes book
-checkin -> inspect
+checkin -> inspect    "car, in the book"
 inspect reads ear
 inspect -> estimate   "note or shout"
 estimate writes booking
-estimate -> call
+estimate -> call      "price"
 call calls link       "photo, price"
 call writes sheet
 call -> reply
 reply -> order        "yes"        p: ~87.5%   # the other 7 in 8
 reply -> refit        "no"         p: ~12.5%   # "One in eight, I'd say"
 refit -> declined     "as it was"
-order -> repair
+order -> repair       "parts"
 repair -> more
 more -> again         "yes"        p: ~17%     # "maybe one time in six"
 more -> collect       "no"         p: ~83%     # the other 5 in 6
-again -> collect
+again -> collect      "finished car"
 collect -> done

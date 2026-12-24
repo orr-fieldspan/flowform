@@ -5,9 +5,9 @@ unit: report
 source: call with the grants officer and the director, 3 Nov 2026 (made up)
 
 # who does the work
-role      grants   "Grants officer"           initials: G  tint: #0f766e
-role      leads    "Project leads"            initials: L  tint: #a16207  holders: 5
-role      director "Director"                 initials: D  tint: #9f1239
+role      grants   "Grants officer"           initials: G
+role      leads    "Project leads"            initials: L  holders: 5
+role      director "Director"                 initials: D
 
 # what happens, in order
 trigger   due      "Report date comes up"     at: 0,0  role: each funder, once a quarter   # "they each want one a quarter"; "March is grim"
@@ -28,7 +28,7 @@ end       done     "Report accepted"          at: 3,2  status: done
 step      answer   "Answer the questions"     at: 2,3  by: grants    ct: ~2h   role: mismatched numbers, budget lines   # "a couple of hours to answer, going back through everything"
 
 # what they use
-system    cal      "Team calendar"            at: 1,1  icon: clock   tint: #475569   role: report dates in red
+system    cal      "Team calendar"            at: 1,1  icon: clock   role: report dates in red
 knowledge mind     "Grants officer's memory"  at: 2,1  role: what each funder wants to read   # "It's in my head"
 
 # the way through

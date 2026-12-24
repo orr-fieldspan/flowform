@@ -6,10 +6,10 @@ unit: cancellation
 source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est. are targets
 
 # who does the work
-role      desk    "Front desk staff"       initials: D  tint: #b45309  role: whoever is on
-role      lead    "Front desk lead"        initials: L  tint: #7c2d12
+role      desk    "Front desk staff"       initials: D  role: whoever is on
+role      lead    "Front desk lead"        initials: L
 # change 2: a date set once, in place of the list. A fixed rule, not an agent
-system    timer   "Automatic stop"         icon: clock  tint: #0f766e  mode: deterministic
+system    timer   "Automatic stop"         icon: clock  mode: deterministic
 
 # what happens, in order
 trigger   ask     "Member asks to cancel"  at: 0,0  role: by email, or at the desk
@@ -19,7 +19,7 @@ gate      mind    "Changes their mind?"    at: 2,0
 end       stays   "Member stays"           at: 3,0  status: aside
 end       frozen  "Membership frozen"      at: 3,1  status: done   role: the desk sets it up
 
-step      proc    "Process the cancellation" at: 0,2  by: lead  wait: ~3.5d?  ct: 8m?  role: "also sets the date the payment stops"   # 7m today; about a minute more for the date
+step      proc    "Process the cancellation" at: 0,2  by: lead  wait: until mon  ct: 8m?  role: "also sets the date the payment stops"   # 7m today; about a minute more for the date
 step      stop    "Stop the payment"       at: 1,2  by: timer  wait: ~26.5d?  role: on the date set, after 30 days' notice
 gate      charged "Charged once more?"     at: 2,2
 end       gone    "Membership ends"        at: 3,2  status: done

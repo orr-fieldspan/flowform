@@ -6,10 +6,10 @@ unit: enquiry
 source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est. are targets
 
 # who does the work
-system    nudge    "Reminder"              icon: clock  tint: #0f766e  mode: deterministic
-role      intake   "Intake assistant"      initials: I  tint: #b45309
-role      lawyer   "Lawyer"                initials: L  tint: #7c2d12  holders: 3   # "we're three"
-external  client   "Enquirer"              initials: E  tint: #64748b
+system    nudge    "Reminder"              icon: clock  mode: deterministic
+role      intake   "Intake assistant"      initials: I
+role      lawyer   "Lawyer"                initials: L  holders: 3   # "we're three"
+external  client   "Enquirer"              initials: E
 
 # what happens, in order
 trigger   ask      "Enquiry comes in"      at: 0,0  role: "phone or email; January is the rush"
@@ -32,21 +32,21 @@ end       silent   "Closed, no reply"      at: 6,3  status: aside
 
 # what they use, under the step that uses it
 knowledge ear      "Partner's ear"         at: 0,1  role: "which cases are ours; not written down"
-store     list     "Old case list"         at: 2,1  icon: table  tint: #15803d  role: "Excel; added when a file opens"
+store     list     "Old case list"         at: 2,1  icon: table  role: "Excel; added when a file opens"
 
 # the way through
 ask starts take
 take reads ear
-take -> check
+take -> check    "both sides' names"
 check reads list
 check -> ours
 ours -> refer    "no"   p: 40%   # "Twenty out of the fifty, roughly": wrong kind of case, or a conflict
 refer -> passed
 ours -> book     "yes"  p: 60%   # "the other thirty"
-book -> talk
-talk -> dictate
-dictate -> type
-type -> think
+book -> talk     "date"
+talk -> dictate  "what they need"
+dictate -> type  "typed draft"
+type -> think    "engagement letter"
 think -> signed
 signed -> won    "yes"  p: 40%   # "Twelve. Out of the thirty who had the talk"
 signed -> chase  "no"   p: 60%   # the other 18 of 30, as today

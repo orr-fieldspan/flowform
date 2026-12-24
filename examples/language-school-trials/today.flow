@@ -6,8 +6,8 @@ unit: trial
 source: call with the front desk and the director, 14 Oct 2026 (made up)
 
 # who does the work
-role      desk     "Front desk"                   initials: FD  tint: #7c2d12
-role      teacher  "Teacher"                      initials: T   tint: #0f766e  holders: 9   # "Nine."
+role      desk     "Front desk"                   initials: FD
+role      teacher  "Teacher"                      initials: T  holders: 9   # "Nine."
 
 # what happens, in order
 trigger   ask      "Someone asks about a course"  at: 0,0  role: message, email, form, walk-in

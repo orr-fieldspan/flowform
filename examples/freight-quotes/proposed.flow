@@ -7,28 +7,30 @@ source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est.
 
 # Three changes, everything else stays as it is today:
 # 1. Every quote sent goes on a list, and a fixed reminder asks twice if no answer comes. No AI needed.
-# 2. An assistant writes the three carrier emails and lists the answers side by side. The pricing clerk picks and checks.
+# 2. One agent writes the three carrier emails, another lists the answers side by side: two jobs, two limits. The pricing
+#    clerk picks and checks.
 #    It asks the carriers for every request, as today: "Prices move too much" to work from old rates.
 # 3. The sales lead is asked for the margin on day one, while the carriers work on their rate. The margin stays their decision.
 # Left alone for now: the missing details (four in every ten). Next in line once these three run.
 # Not on the map: setting it up, what it costs to run, and who looks after it.
 
 # who does the work
-role      clerk    "Pricing clerk"          initials: PC  tint: #b45309
-role      sales    "Sales lead"             initials: SL  tint: #7c2d12
-external  customer "Customer"               initials: C   tint: #64748b
-external  carriers "Three carriers"         initials: 3   tint: #64748b
-agent     rater    "Rate assistant"         icon: spark   tint: #4f46e5  limits: "writes to carriers only, never picks a rate"
-system    reminder "Quote reminder"         icon: clock   tint: #0f766e
+role      clerk    "Pricing clerk"          initials: PC
+role      sales    "Sales lead"             initials: SL
+external  customer "Customer"               initials: C
+external  carriers "Three carriers"         initials: 3
+agent     asker    "Rate asker"             goal: "a rate from every carrier that answers"  limits: "writes to carriers only"
+agent     lister   "Rate comparer"          goal: "no surcharge overlooked"  limits: "never picks a rate, marks what is unclear"
+system    reminder "Quote reminder"         icon: clock
 
 # what happens, in order. First row: getting the rates
 trigger   ask      "Rate request comes in"  at: 0,0  role: all by email
 step      read     "Read the request"       at: 1,0  by: clerk     ct: 6m       role: says 'got it' the same day
 gate      full     "All there?"             at: 2,0
 step      details  "Send what's missing"    at: 2,1  by: customer  wait: 0.5d   role: asked for weight, ready date, pallets
-step      rates    "Ask three carriers"     at: 3,0  by: rater     role: each wants it their own way   limits: "writes to carriers only"
+step      rates    "Ask three carriers"     at: 3,0  by: asker     role: each wants it their own way
 step      answer   "Send their rate"        at: 4,0  by: carriers  wait: ~1d    role: one of the three never does
-step      lineup   "Put rates side by side" at: 5,0  by: rater     role: every surcharge on its own line   limits: "never picks a rate, marks what is unclear"
+step      lineup   "Put rates side by side" at: 5,0  by: lister    role: every surcharge on its own line
 
 # second row: making the quote, and what comes of it
 step      margin   "Set the margin"         at: 0,2  by: sales     wait: 2h?    role: asked on day one, with the carriers
@@ -48,7 +50,7 @@ ask starts read
 read -> full
 full -> rates         "yes"           p: 60%
 full -> details       "no"            p: 40%
-details -> rates
+details -> rates      "complete request"
 rates -> answer       "three emails"
 answer -> lineup      "two rates"
 lineup -> margin      "one table"

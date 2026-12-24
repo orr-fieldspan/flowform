@@ -6,11 +6,11 @@ unit: breakdown
 source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
 
 # who does the work
-role      office    "Dispatcher"     initials: D  tint: #b45309
-role      eng       "Engineer"       initials: E  tint: #1d4ed8  holders: 6   # "Six."
-role      owner     "Owner"          initials: O  tint: #7c2d12
-external  client    "Customer"       initials: C  tint: #64748b
-external  merchant  "Parts merchant" initials: M  tint: #475569
+role      office    "Dispatcher"     initials: D
+role      eng       "Engineer"       initials: E  holders: 6   # "Six."
+role      owner     "Owner"          initials: O
+external  client    "Customer"       initials: C
+external  merchant  "Parts merchant" initials: M
 
 # what happens, in order
 trigger   ring     "Breakdown call"       at: 0,0  role: boiler dead, leak
@@ -30,10 +30,10 @@ step      chase    "Chase the payment"    at: 3,3  by: owner
 
 # what they use, under the step that uses it
 knowledge head     "Dispatcher's memory"  at: 0,1  role: who suits which job
-store     board    "Pad and wall board"   at: 1,1  role: names and days  icon: table  tint: #15803d
-store     cabinet  "Job records"          at: 0,3  role: from phone job sheets  icon: table  tint: #15803d
+store     board    "Pad and wall board"   at: 1,1  role: names and days  icon: table
+store     cabinet  "Job records"          at: 0,3  role: from phone job sheets  icon: table
 knowledge parts    "Fault and parts list" at: 2,1  role: make, noise, bring this
-system    texts    "Text to customer"     at: 4,2  icon: chat  tint: #0369a1  mode: deterministic  role: part ordered, visit to follow
+system    texts    "Text to customer"     at: 4,2  icon: chat  mode: deterministic  role: part ordered, visit to follow
 
 # the way through
 ring starts book
@@ -45,12 +45,12 @@ visit -> fixed
 fixed -> sheet         "yes"   p: 80%?
 fixed -> order         "no"    p: 20%?
 order calls texts
-order -> deliver
+order -> deliver       "order"
 deliver -> again       "part"
-again -> sheet
+again -> sheet         "heating works"
 sheet -> invoice       "on screen"
 invoice writes cabinet
-invoice -> pay
+invoice -> pay         "invoice"
 pay -> late
 late -> paid           "no"    p: 90%   # the other nine in ten
 late -> chase          "yes"   p: 10%   # "One in ten needs chasing."

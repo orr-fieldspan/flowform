@@ -6,7 +6,7 @@ unit: cancellation
 source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est. are targets
 
 # who does the work
-role      desk     "Receptionist"          initials: R  tint: #7c2d12
+role      desk     "Receptionist"          initials: R
 
 # what happens, in order
 trigger   cancel   "Patient cancels"       at: 0,0  role: mostly phone or answering machine
@@ -20,7 +20,7 @@ end       filled   "Chair filled"          at: 2,2  status: done
 store     pad      "Shared waiting list"   at: 1,1  role: who agreed to texts, mobile numbers
 knowledge memory   "When each can come"    at: 1,-1 role: written down, so a stand-in can send too
 system    sms      "Group text"            at: 2,-1 icon: chat  role: only the free time, no patient names  mode: deterministic
-system    booking  "Booking system"        at: 0,2  icon: table  tint: #15803d
+system    booking  "Booking system"        at: 0,2  icon: table
 
 # the way through
 cancel starts ring

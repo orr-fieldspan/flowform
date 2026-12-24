@@ -5,13 +5,13 @@ unit: job
 source: call with the owner and the project coordinator, 6 Oct 2026 (made up)
 
 # who does the work. No at: here, they are drawn on their steps
-role      surveyor "Surveyor"               initials: S  tint: #0f766e
-role      team     "Install team"           initials: T  tint: #1d4ed8  holders: 6     # "One of the two teams, three people"
-external  grid     "Grid operator"          initials: G  tint: #64748b                 # "three grid operators round here"
+role      surveyor "Surveyor"               initials: S
+role      team     "Install team"           initials: T  holders: 6     # "One of the two teams, three people"
+external  grid     "Grid operator"          initials: G                 # "three grid operators round here"
 
 # these two also stand on the map by themselves: customers ring while their job waits
-role      office   "Project coordinator"    at: 4,-1  initials: P  tint: #b45309  role: "or whoever is in; often has no news to give"   # "Me. Or whoever's in" / "half the time my answer is, I don't know"
-external  client   "Customer"               at: 5,-1  initials: C  tint: #64748b  role: "where are we? is it this week?"               # "Where are we, have you heard, is it this week"
+role      office   "Project coordinator"    at: 4,-1  initials: P  role: "or whoever is in; often has no news to give"   # "Me. Or whoever's in" / "half the time my answer is, I don't know"
+external  client   "Customer"               at: 5,-1  initials: C  role: "where are we? is it this week?"               # "Where are we, have you heard, is it this week"
 
 # what happens, in order. Top row: up to the grid operator's answer
 trigger   sign     "Customer signs"         at: 0,0  role: the owner hands the job over                                  # "I sign them up and then I throw them over the wall"
@@ -27,13 +27,13 @@ step      again    "Check them again"       at: 3,1  by: grid      wait: 14d   #
 
 # second row: after the permit
 step      book     "Book the install"       at: 0,2  by: office                                                        # "Then we book the install". ask: who books the install, and how long does a job wait for a free team?
-step      install  "Install the panels"     at: 1,2  by: team      ct: 48h     role: "one team of 3, two days on site"  # "three people, two days on site": 3 x 2 x 8h
+step      install  "Install the panels"     at: 1,2  by: team      ct: 2d  people: 3     role: "one team of 3, two days on site"  # "three people, two days on site"
 step      inspect  "Inspect and switch on"  at: 2,2  by: grid      wait: ~14d  role: "until then the panels are dead"   # "about two weeks after we've finished. And then it gets switched on the same day"
 end       live     "Switched on"            at: 3,2  status: done
 
 # what they use, beside the step that uses it
 knowledge rules    "Coordinator's memory"   at: 2,-1  role: "what each of the three grid operators wants"                              # "they all want it different ... I just know it"
-store     sheet    "Job tracker in Excel"   at: 3,-1  icon: table  tint: #15803d  role: "one row a job; only the coordinator reads the colours"   # "One row a job, lots of colours. Only I understand the colours"
+store     sheet    "Job tracker in Excel"   at: 3,-1  icon: table  role: "one row a job; only the coordinator reads the colours"   # "One row a job, lots of colours. Only I understand the colours"
 
 # the way through
 sign starts survey
@@ -47,7 +47,7 @@ ok -> book             "no, permit's in"   p: 75%     # the other 3 of 4
 ok -> fix              "yes"               p: 25%     # "One in four comes back because something's missing"
 fix -> again           "what was missing"
 again -> book          "permit's in"                  # ask: does the second try always go through?
-book -> install
-install -> inspect                                    # ask: who asks for the inspection, and could that happen before the install ends?
+book -> install        "date, team"
+install -> inspect     "panels on the roof"  # ask: who asks for the inspection, and could that happen before the install ends?
 inspect -> live
 client asks office     "ten calls a day, some days"   # "Ten calls a day some days": a peak, not an average. ask: how many calls on a normal day, and how long is one?

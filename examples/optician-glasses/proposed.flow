@@ -6,10 +6,10 @@ unit: order
 source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est. are targets
 
 # who does the work
-role      assistant "Shop assistant"    initials: A  tint: #b45309
-role      manager   "Shop manager"      initials: M  tint: #7c2d12
-external  lab       "Lens lab"          initials: L  tint: #475569
-system    texter    "Auto message"      icon: chat   tint: #4f46e5  mode: deterministic
+role      assistant "Shop assistant"    initials: A
+role      manager   "Shop manager"      initials: M
+external  lab       "Lens lab"          initials: L
+system    texter    "Auto message"      icon: chat  mode: deterministic
 
 # what happens, in order
 trigger   picked    "Frame is picked"        at: 0,0  role: after the eye test
@@ -27,24 +27,24 @@ end       done      "Glasses collected"      at: 4,2  status: done
 end       drawer    "Left in the drawer"     at: 2,3  status: aside  role: told twice, kept on a list
 
 # what they use
-system    labsite   "Lab's website"          at: 1,1   icon: cloud  tint: #475569
-store     ours      "Shop system"            at: 2,1   icon: table  tint: #15803d
+system    labsite   "Lab's website"          at: 1,1   icon: cloud
+store     ours      "Shop system"            at: 2,1   icon: table
 knowledge eye       "Warning signs"          at: 2,-1  role: the manager's, written down
 
 # the way through
 picked starts measure
-measure -> order
+measure -> order "both eyes' numbers"
 order writes ours    "once"
 order calls labsite  "sent over"
 order reads eye
 order -> warn
 warn -> look   "yes"  p: 10%?
 warn -> make   "no"   p: 90%?
-look -> make
+look -> make     "checked order"
 make -> check        "lenses"
-check back make      "wrong"   rework: 5%?
-check -> call
-call -> chase
+check back make      "wrong"   p: 5%?
+check -> call    "right lenses"
+call -> chase    "not in yet"
 chase -> reach
 reach -> fit     "yes"  p: unknown
 reach -> drawer  "no"   p: unknown

@@ -28,7 +28,7 @@ node "$KIT"                                          # lists the commands
 If they only asked for the map, stop after today's map, the message and the page, and offer the proposal.
 
 Other ways in:
-- **You are to work in a process that has a map:** `node "$KIT" job map.flow <id>` prints your job as a card. Stay inside its limits.
+- **You are about to work in a process that has a map:** `node "$KIT" read map.flow --for <id>` prints your own brief: goal, limits, what reaches you, who gets the result. Stay inside the limits, and give a case that fits none of it to a person. Without `--for` you get the whole map in words.
 - **The work is done by AI agents,** or somebody says "Claude does all that": read `references/agents.md` first.
 - **You need the answers as data:** add `--json` to any command. `look` leaves with code 1 while something is to fix.
 
@@ -38,7 +38,7 @@ Other ways in:
 2. **Pick one process.** One thing going through (one request, one order, one patient), one start, one rhythm. A call often holds two or three; map the one they asked about, or the one that hurts most, and name the others when you hand over. Never mix something done for each case with something done once a month.
 3. **Look at a finished map like yours:** `node "$KIT" examples <industry or kind of work>`. Borrow its shape. Never borrow its facts.
 4. **Write `today.flow`** using the example and the rules below.
-5. **Run `node "$KIT" look today.flow`.** Repair every `FIX`, judge every `look`. Then **open the picture it saves and look at it** with the list under "Before you show it".
+5. **Run `node "$KIT" look today.flow`.** It names every problem at once, with its line and what to write instead; `--fix` makes the repairs that leave no doubt. Repair every `FIX`, judge every `look`. Then **open the picture it saves and look at it** with the list under "Before you show it".
 6. **Read the call again against the map,** line by line. This catches the step you skipped and the number you changed.
 7. **Ask the client:** `node "$KIT" confirm today.flow` drafts the message, and below a line it lists what it left out and what stands behind each number, for you only. Keep the questions that would change the picture, six at most. Greet the person by name and make every sentence sound like you.
 8. **Write `proposed.flow`** if they want one (rules below, more in `references/proposal.md`), and `look` at that too.
@@ -54,9 +54,9 @@ unit: request
 source: call with the owner and the office manager, 3 Dec 2026
 
 # who does the work. No at: here, they are drawn on their steps
-role      owner   "Owner"               initials: O  tint: #7c2d12
-role      office  "Office manager"      initials: M  tint: #b45309
-external  client  "Homeowner"           initials: H  tint: #64748b
+role      owner   "Owner"               initials: O
+role      office  "Office manager"      initials: M
+external  client  "Homeowner"           initials: H
 
 # what happens, in order
 trigger   ask     "Request comes in"    at: 0,0  role: phone, web form, WhatsApp
@@ -71,7 +71,7 @@ end       silent  "Nobody follows up"   at: 5,1  status: dropped
 
 # what they use, under the step that uses it
 knowledge memory  "Owner's memory"      at: 2,1  role: what jobs like this really cost
-store     sheet   "Quote spreadsheet"   at: 3,1  icon: table  tint: #15803d
+store     sheet   "Quote spreadsheet"   at: 3,1  icon: table
 
 # the way through
 ask starts visit
@@ -96,15 +96,15 @@ Lines are `kind id "Name" key: value` and `from verb to "words" key: value`. An 
 | `end` | how a run finishes. `status: done`: there is an answer, and a clear no is one. `dropped`: it should have gone on, and it just stops. `aside`: set aside on purpose, because it goes elsewhere, they call it off, or it is closed after a fair try |
 | `role`, `person` | a seat in the business; one named human. Only those who do a step; a name in the call is not a reason to be on the map |
 | `external` | anyone outside whom the work waits for: their customer, a supplier, an insurer. They do steps too, which is how you show the waiting |
-| `agent` | one job that AI does, named after the job: "Quote assistant", never "Claude" or "Gemini". Needs `limits:`, on the agent and on its step, because the step is what gets drawn |
+| `agent` | one job that AI does, named after the job: "Quote drafter", never "Claude" or "Gemini". Needs `limits:`; more under "AI on the map" |
 | `system` | software. `api: none` when only a person can work it. Also anything that follows fixed rules, which is not an agent |
 | `store`, `knowledge` | where data is kept; what someone needs to know, on paper or in a head |
 | `->` | work moves on |
 | `starts` | the trigger sets off the first step |
 | `reads`, `writes`, `calls` | a step looks something up, saves it, or uses a tool. Always the step first: `price reads memory` |
-| `back` | sent back to be done again: `check back price "too low" rework: 25%` |
+| `back` | sent back to be done again: `check back price "too low" p: 25%` |
 
-Keys on a step: `by`, `wait` (time it lies there before this step), `ct` (time somebody works on it), `channel`, `review: human` for a sign-off, `drill: ./detail.flow` for a map inside it. Badges: `initials: AB`, or `icon:` one of spark, star4, bolt, chat, doc, table, wave, flow, form, clock, unplug, check, cloud, laptop, user, key, gpu, dots4; and `tint: #hex`. The rest is in `references/language.md`.
+Keys on a step: `by`, `wait` (time it lies there before this step), `ct` (time somebody works on it), `channel`, `review: human` for a sign-off, `drill: ./detail.flow` for a map inside it. Colours, hats and the signs of known tools draw themselves; `initials:` on a seat is all they need. The rest is in `references/language.md`.
 
 ## Numbers: said, hinted, or silent
 
@@ -118,13 +118,13 @@ To put a question into your own words, or to ask about anything else that stayed
 
 How to write them:
 
-- Units are `d`, `h`, `m`, `s` and nothing else. A week is `7d`, a month is `30d`. A range is its middle with `~`: `~15m  # "10 to 20 minutes"`.
-- **`ct` is hours of work, `wait` is time on the calendar.** A day of work is `ct: 8h`; `ct: 1d` would count 24 hours. Two people for two hours is `ct: 4h`. "It takes three days to get the quote out" is nearly all `wait`.
-- **Per unit.** "Two hours every Friday for the whole pile of thirty" is `ct: 4m` each, and each lies there half a week on average: `wait: ~3d?`.
-- Times go on steps, never on arrows. A time on an arrow silently replaces the step's.
+- Units are `m`, `h`, `d`, `w` and `mo`. "Ten to twenty minutes" is `10m..20m`, "about a week" is `~1w`.
+- **`ct` is work, `wait` is time on the calendar.** `ct: 2d` counts 16 hours of work, `wait: 2d` counts 48 hours. "It takes three days to get the quote out" is nearly all `wait`.
+- **Write a pile as they said it.** "Two hours every Friday for the whole pile of thirty" is `ct: 2h  batch: 30  wait: until fri`: four minutes each, and half a week in the pile on average. Three calls of five minutes are `ct: 5m  times: 3`; two people together are `people: 2`.
+- Times go on steps. A time on the arrow counts as well, so never write the same one twice.
 - Shares out of a gate add up to 100%, and count from those who reach that gate, not from all that came in. The last one is the rest: `p: 45%  # the other 18 of 40`.
 - A pile is not a share. "There are fifteen lying in that drawer" says how long things lie, not how many go wrong.
-- Two people disagree: a count or a list beats a feeling, and the one who does the work beats the one who does not. Mark it `?` and put both in the comment.
+- Two people disagree: a count or a list beats a feeling, and the one who does the work beats the one who does not. What was counted stands as it is, a feeling gets a `?`. Put both in the comment.
 
 ## What goes on the map
 
@@ -132,13 +132,25 @@ How to write them:
 - **A new step** when a different person takes over or when it lies waiting. The same person carrying on is the same step. Most small-business processes come to 5 to 9 steps.
 - **Steps are a verb and a thing** in their own words, 2 to 4 words: "Chase the deposit". Arrows carry what is handed over, or nothing. Gates are questions. Ends say what happened: "Job booked".
 - **A gate only where the answer changes what happens next.** Two are plenty, because every gate doubles the ways to read. A third is fine only if one of its ways ends at once. If one in three takes five minutes longer, that is two minutes more in the step.
-- **An agent is a job, not a product.** Claude Code can do six jobs in one process, and one Gemini can sit behind six sub-agents. Where the limits differ, or somebody else checks the result, it is a job of its own: its own `agent`, its own step. Which program runs it and which model it uses are facts about it. More in `references/agents.md`.
+- **Only tools and channels they named.** The examples use WhatsApp a lot; your client may not.
 - **Roles, not names.** "Dana" becomes "Office manager". Maps get forwarded, so leave out customers' names and whatever would hurt when the whole team reads it: margins, pay, who made which mistake, anything said "between us".
 - **Ask what happens to the ones that don't.** Whatever is forgotten, lost or never answered gets its own `dropped` end. It is often the most valuable thing on the page.
 - **What only one person knows** is a `knowledge` thing with their name of seat on it: "Owner's memory".
 - An exception stays if it hurts or happens more than about one time in twenty. Otherwise put it in the `role:` of the step where it happens, or mention it when you hand over. If nobody said how often, `ask:`.
 
-For batches, work done at the same time, loops, a second round, seasons, cancellations, several start points and other awkward cases, look for the heading in `references/hard-cases.md`.
+For work done at the same time, loops, a second round, seasons, cancellations, several start points and other awkward cases, look for the heading in `references/hard-cases.md`.
+
+## AI on the map: one agent for each job
+
+Claude Code can do six jobs in one process, and one Gemini can sit behind six sub-agents. "Claude" as one worker on the map hides what the reader needs to know. So ask of every place where AI does something: **which job is this?** Where the limits differ, or somebody else checks the result, it is another job, with an `agent` line and a step of its own.
+
+```
+system  claude_code "Claude Code"  as: owner
+agent   drafter  "Quote drafter"  runtime: claude_code  goal: "a price the owner can stand behind"  limits: "never sends anything"
+agent   checker  "Quote checker"  runtime: claude_code  model: Gemini 3 Pro  goal: "no quote below cost"  limits: "remarks only"
+```
+
+`goal:` is what is true when the job is done, `limits:` what it never does alone. What runs it and which model it uses are facts about it: `runtime:`, `model:`. Leave them out while nobody has decided. Whoever makes something does not check it. More in `references/agents.md`.
 
 ## Where things stand
 
@@ -159,7 +171,7 @@ That and other patterns are in `references/layout.md`.
 - Does any line run through a thing, or words sit on words? Move things until not.
 - Is anything floating with no line? Is there a big empty area?
 - Can you read the grey words without zooming in? If not, use a second row.
-- More than about 16 things, or more than 6 ways through? Drop a gate, or take a step's detail into its own map with `drill:`.
+- More than 18 things, or more than 6 ways through? Drop a gate, or take a step's detail into its own map with `drill:`.
 - Would the owner recognise the words?
 
 ## The proposal
@@ -167,9 +179,9 @@ That and other patterns are in `references/layout.md`.
 Copy `today.flow` to `proposed.flow`, set `state: proposed` and add `baseline: ./today.flow`. **Keep the id of everything that stays,** even when its name changes, or the comparison shows it as removed and added.
 
 - **Change two or three things and leave the rest alone.** Same order, same names, same places, and at most one gate more than today, three in all. If the owner has to learn a new process to read it, they say no. Start from what hurts and what gets dropped, not from what AI can do.
-- Every `agent` has `limits:` in plain words, what it never does alone. Write them on its step too, because the step is what gets drawn.
+- Every `agent` is one job with a `goal:` and `limits:` in plain words, short enough to read on the picture.
 - Where a mistake costs money, trust or safety, a person signs off: `review: human` on that person's step.
-- If an agent does something, show where the cases go that it cannot do. They still happen.
+- If an agent does something, show where the cases go that it cannot do. They still happen. Everybody who works there today keeps something that is theirs, usually the sign-off or the exceptions.
 - A fixed rule or a reminder is a `system`, not an `agent`. Say so; it is cheaper.
 - Every new number is a target, so it carries a `?`. What does not change keeps today's number. A system or an agent needs no `ct`, unless somebody stands there waiting for it.
 - Stay modest. Of those who never answered, count on a few coming back (`p: 5%?`), and nothing falls to zero while it still depends on somebody remembering.

@@ -5,14 +5,14 @@ volume: Landscaper, 2 crews. ~40 requests a month
 unit: request
 source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est. are targets
 
-role      owner   "Owner"               initials: O  tint: #7c2d12
-role      office  "Office manager"      initials: M  tint: #b45309
-agent     drafter "Quote assistant"     icon: spark  tint: #4f46e5  limits: "never sends a price the owner has not approved"
-system    chaser  "Reminder"            icon: clock  tint: #0f766e
+role      owner   "Owner"               initials: O
+role      office  "Office manager"      initials: M
+agent     drafter "Quote drafter"       goal: "a price the owner can stand behind"  limits: "sends nothing by itself"
+system    chaser  "Reminder"            icon: clock
 
 trigger   ask     "Request comes in"    at: 0,0  role: phone, web form, WhatsApp
 step      visit   "Visit the garden"    at: 1,0  by: owner   wait: ~5d   ct: 90m
-step      draft   "Draft the quote"     at: 2,0  by: drafter limits: "sends nothing by itself"
+step      draft   "Draft the quote"     at: 2,0  by: drafter
 step      price   "Check and send"      at: 3,0  by: owner   wait: 4h?   ct: 10m?  review: human  channel: email
 gate      reply   "What comes back?"    at: 4,0
 step      book    "Book a week"         at: 5,0  by: office
@@ -23,7 +23,7 @@ gate      now     "And now?"            at: 5,1
 end       closed  "Closed, no answer"   at: 6,1  status: aside
 
 knowledge memory  "Past jobs"           at: 2,1  role: each job, its price and what it really cost
-store     sheet   "Quote spreadsheet"   at: 3,1  icon: table  tint: #15803d
+store     sheet   "Quote spreadsheet"   at: 3,1  icon: table
 
 ask starts visit
 visit -> draft        "sizes, photos"

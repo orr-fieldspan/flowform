@@ -6,9 +6,9 @@ unit: request
 source: call with the owner and the front office manager, 22 Sep 2026 (made up)
 
 # who does the work. No at: here, they are drawn on their steps
-role      office   "Front office manager"    initials: F  tint: #b45309
-role      owner    "Owner"                   initials: O  tint: #7c2d12
-external  group    "Group organiser"         initials: G  tint: #64748b
+role      office   "Front office manager"    initials: F
+role      owner    "Owner"                   initials: O
+external  group    "Group organiser"         initials: G
 
 # what happens, in order: first row up to the offer, second row is what comes after
 trigger   ask      "Group request comes in"  at: 0,0  role: cycling clubs, weddings, choirs

@@ -3,14 +3,15 @@
 
   look map.flow [proposed.flow]        check the map, add up its times, and save a picture (map.png) to open and look at; --fix repairs what leaves no doubt
   look page.html                       save a picture of the page as the client will open it
+  story map.flow                       the way of one piece of work through the map, in words: hold it against the call, or read it to the client
   confirm today.flow                   a draft of the message to the client: what to ask, our guesses, and what stands behind the rest
   numbers today.flow [proposed.flow]   time and work for one run, hours a month by person, today against the proposal
   book today.flow page.html [--with proposed.flow] [--notes notes.json]     the page to send: today, proposed, what changes
   read map.flow [--for id]             the map in words: who takes part, the steps, the ends; --for gives one of them, such as an agent, its own brief
   examples [words]                     finished maps of small businesses, by industry or kind of work; examples <name> prints one
 
-  Add --json to look, read, confirm, numbers or examples for the same answer as data.
-  check, render and diff               the plain tools: check map.flow [--fix] | render map.flow map.svg | diff old.flow new.flow folder */
+  Add --json to look, story, read, confirm, numbers or examples for the same answer as data.
+  check, render and diff               the plain tools: check map.flow [--fix] (or - for a map from standard input) | render map.flow map.svg | diff old.flow new.flow folder */
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const { TOOLS, library, tool } = require('./kit/where.js');
 const argv = process.argv.slice(2), cmd = argv.shift(), json = argv.includes('--json'), files = argv.filter(x => !x.startsWith('--'));
@@ -40,7 +41,8 @@ function look(file) {
   say(`\n${file}  ${g.title ? `"${g.title}"  ` : ''}${fix ? `${fix} to fix` : 'nothing to fix'}${eye ? `, ${eye} to look at` : ''}`);
   f.all.forEach(x => say(`  ${MARK[x.level]} ${x.line ? `line ${x.line}: ` : ''}${x.text}`));
   if (f.broken) { say(`\n  No picture yet: repair these lines first.${f.all.some(x => x.fix) ? ` "look ${file} --fix" makes the repairs that leave no doubt.` : ''}`); if (json) data({ map: file, title: g.title, ok: false, findings: f.all }); return fix; }
-  const a = average(f.m.R);
+  const told = require('./kit/story.js'), tale = f.m.g.nodes.some(n => n.kind === 'step') ? told.story(f.m) : null, a = average(f.m.R);
+  if (tale) say(`\n${told.text({ ...tale, most_common: null, gaps: [] }).replace(/^(?=.)/gm, '  ')}`);
   if (a.ways.length) {
     const top = a.ways.slice().sort((x, y) => (y.share ?? 0) - (x.share ?? 0)).slice(0, 8), list = a.ways.length > 9 ? a.ways.filter(x => top.includes(x)) : a.ways, w = Math.max(...list.map(x => x.name.length), 18) + 3;
     say(`\n  ${pad(`Ways one ${g.unit || 'run'} can go`, w + 2)}${pad('share', 9)}${pad('start to end', 17)}people's work`);
@@ -51,7 +53,7 @@ function look(file) {
   const pic = drawTo(file, stem), changes = pic && g.baseline && f.base ? drawTo(file, stem + '-changes', '--changes') : null;
   if (pic) say(/png$/.test(pic) ? `\n  Picture: ${pic}\n  Open it and look before anyone else does.` : `\n  Drawing: ${pic}\n  Nothing here can turn it into a .png, so go by the list above, and open the drawing in a browser if you can.`);
   if (changes) say(`  What changes: ${changes}`);
-  if (json) data({ map: file, title: g.title, ok: !fix, findings: f.all, ...require('./kit/numbers.js').data(f.m).today, picture: pic, changes });
+  if (json) data({ map: file, title: g.title, ok: !fix, findings: f.all, story: tale ? tale.story : [], ...require('./kit/numbers.js').data(f.m).today, picture: pic, changes });
   return fix;
 }
 
@@ -74,6 +76,7 @@ function notes(file, today, next) {
 try {
   if (cmd === 'look' && files.length) process.exitCode = files.map(look).some(Boolean) ? 1 : 0;
   else if (cmd === 'confirm' && files.length === 1) { const { confirm, parts } = require('./kit/confirm.js'), m = require('./kit/read.js').read(files[0]); json ? data(parts(m)) : console.log(confirm(m)); }
+  else if (cmd === 'story' && files.length === 1) { const t = require('./kit/story.js'), s = t.story(require('./kit/read.js').read(files[0])); json ? data(s) : console.log(t.text(s)); }
   else if (cmd === 'numbers' && files.length && files.length < 3) { const n = require('./kit/numbers.js'), m = files.map(f => require('./kit/read.js').read(f)); json ? data(n.data(...m)) : console.log(n.table(...m)); }
   else if (cmd === 'examples') {
     const list = library(), words = files.join(' ').toLowerCase().split(/[\s,]+/).filter(Boolean), one = list.find(e => e.name === files[0]);
@@ -95,6 +98,6 @@ try {
     if (r.status) { console.error(r.stderr.trim()); process.exit(r.status); }
     const page = files.find(f => /\.html?$/.test(f)) || files[1];
     console.log(`Page: ${path.resolve(page)}`); lookPage(page);
-  } else if (['read', 'check', 'render', 'diff'].includes(cmd)) { const r = plain(cmd, ...argv); process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exitCode = r.status; }
+  } else if (['read', 'check', 'render', 'diff'].includes(cmd)) process.exitCode = spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), cmd, ...argv], { stdio: 'inherit' }).status;
   else usage(cmd && !['help', '--help', '-h'].includes(cmd) ? 2 : 0);
 } catch (e) { console.error(e.message.replace(/^flowform: /, '')); process.exit(1); }

@@ -9,9 +9,9 @@ source: call with the owner and the office assistant, 3 Nov 2026 (made up)
 # Also left off: the office printer that cuts dimensions off some printouts.
 
 # who does the work. No at: here, they are drawn on their steps
-role      owner    "Owner"                initials: O  tint: #7c2d12
-role      office   "Office assistant"     initials: A  tint: #b45309
-external  supplier "Steel supplier"       initials: S  tint: #64748b
+role      owner    "Owner"                initials: O
+role      office   "Office assistant"     initials: A
+external  supplier "Steel supplier"       initials: S
 
 # what happens, in order
 trigger   ask      "Drawing comes in"      at: 0,0  role: by email, asking for a price                  # "They send a drawing. By email."
@@ -36,7 +36,7 @@ save -> look          "drawing"
 look -> special
 special -> price      "normal steel"          p: ~75%   # the other 3 in 4
 special -> steel      "special steel"         p: ~25%   # "One in four, maybe."
-steel -> price
+steel -> price        "steel price"
 price reads memory    "run time"
 price reads emails    "last price"
 price -> offer        "number on the printout"          # "I scribble it on the drawing printout and leave it on her keyboard."

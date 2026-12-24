@@ -9,11 +9,11 @@ zone office "Our cloud"      kind: cloud
 zone bank   "The bank"       kind: vendor
 
 trigger bill    "Supplier bill"        at: 0,0  role: arrives by email
-agent   reader  "Bill reader"          at: 1,0  icon: spark tint: #4f46e5  on: office  role: reads and compares  limits: "never pays; never changes a supplier's bank details"
-system  ledger  "Accounting system"    at: 1,1.3  icon: table tint: #0f766e  on: office
+agent   reader  "Bill reader"          at: 1,0  on: office  goal: "every bill matched or explained"  limits: "never pays, never changes bank details"
+system  ledger  "Accounting system"    at: 1,1.3  icon: table  on: office
 gate    match   "Matches the order?"   at: 2,0
-role    books   "Bookkeeper"           at: 3,0  initials: B tint: #9a3412  holders: 1  review: human
-role    manager "Shop manager"         at: 3,0.9  initials: M tint: #7c2d12  holders: 6  drill: ./query.flow
+role    books   "Bookkeeper"           at: 3,0  initials: B  holders: 1  review: human
+role    manager "Shop manager"         at: 3,0.9  initials: M  holders: 6  drill: ./query.flow
 end     paid    "Bill paid"            at: 4,0  status: done
 end     asked   "Paid after a check"   at: 4,0.9  status: done
 

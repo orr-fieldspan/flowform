@@ -5,9 +5,9 @@ unit: complaint
 source: call with the operations manager and the owner, 14 Oct 2026 (made up)
 
 # who does the work
-role      ops     "Operations manager"        initials: OM  tint: #b45309
-role      owner   "Owner"                     initials: O   tint: #7c2d12
-role      clean   "Cleaner"                   initials: C   tint: #15803d  holders: 45
+role      ops     "Operations manager"        initials: OM
+role      owner   "Owner"                     initials: O
+role      clean   "Cleaner"                   initials: C  holders: 45
 
 # what happens, in order
 trigger   ask     "Complaint comes in"        at: 0,0  role: "email, phone, or told to the cleaner and heard later"
@@ -22,15 +22,15 @@ end       closed  "Client told it's sorted"   at: 3,2  status: done
 end       unsaid  "Client never hears back"   at: 3,3  status: dropped
 
 # what they use, under the step that uses it
-store     rota    "Rota spreadsheet"          at: 1,1  icon: table  tint: #15803d
+store     rota    "Rota spreadsheet"          at: 1,1  icon: table
 knowledge memory  "Owner's memory"            at: 0,3  role: "how long with us, how often they complain"
 knowledge opmem   "Ops manager's memory"      at: 2,3  role: "what actually happened"
 
 # the way through
 ask starts find
 find reads rota       "who was on"
-find -> visit
-visit -> talk
+find -> visit         "cleaner's name"
+visit -> talk         "what was seen"
 talk -> redo          "do it again"
 redo -> money
 money -> told         "no"    p: ~90%

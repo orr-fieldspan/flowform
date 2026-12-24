@@ -6,10 +6,10 @@ unit: complaint
 source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est. are targets
 
 # who does the work
-role      ops     "Operations manager"        initials: OM  tint: #b45309
-role      owner   "Owner"                     initials: O   tint: #7c2d12
-role      clean   "Cleaner"                   initials: C   tint: #15803d  holders: 45
-system    mailer  "Auto message"              icon: bolt    tint: #0f766e  mode: deterministic
+role      ops     "Operations manager"        initials: OM
+role      owner   "Owner"                     initials: O
+role      clean   "Cleaner"                   initials: C  holders: 45
+system    mailer  "Auto message"              icon: bolt  mode: deterministic
 
 # what happens, in order
 trigger   ask     "Complaint comes in"        at: 0,0  role: "email, phone, or told to the cleaner and heard later"
@@ -26,23 +26,23 @@ end       closed  "Client told it's sorted"   at: 4,2  status: done
 end       unsaid  "Client never hears back"   at: 4,3  status: dropped
 
 # what they use, under the step that uses it
-store     rota    "Rota spreadsheet"          at: 1,1  icon: table  tint: #15803d
+store     rota    "Rota spreadsheet"          at: 1,1  icon: table
 knowledge memory  "Owner's memory"            at: 0,3  role: "how long with us, how often they complain"
 knowledge opmem   "Ops manager's memory"      at: 2,3  role: "what actually happened"
 
 # the way through
 ask starts find
 find reads rota       "who was on"
-find -> photo
+find -> photo         "photo request"
 photo -> visit        "photo"
-visit -> talk
+visit -> talk         "what was seen"
 talk -> redo          "do it again"
 redo -> money         "done photo"
 money -> sorted       "no"    p: ~90%
 money -> credit       "yes"   p: ~10%
 credit reads memory
 credit reads opmem
-credit -> sorted
+credit -> sorted      "amount off"
 sorted -> told
 told -> closed        "yes"   p: 80%?     # target: it still needs the cleaner to send the photo
 told -> unsaid        "no"    p: 20%?     # target

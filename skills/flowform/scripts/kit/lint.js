@@ -2,7 +2,7 @@
 // The tools' own check (flowform check) finds what is wrong with the map itself; `findings` puts the two together.
 // Returns [{ level: 'fix' | 'look' | 'note', line, text, fix }]: fix = the picture says something false; look = judge it; note = good to know.
 const fs = require('fs'), path = require('path');
-const { tool } = require('./where.js'), { read, isLink } = require('./read.js');
+const { tool } = require('./where.js'), { read, isLink } = require('./read.js'), { story } = require('./story.js');
 const { guess, share } = tool('time.js');
 
 const PEOPLE = ['person', 'role', 'external'];
@@ -33,11 +33,13 @@ function lint(file) {
         : base && base.byId[n.id] ? 'Does this person still sign something off, or take the cases that a machine cannot do? Then give them that step. If not, delete the line, and say when you hand over what they now have time for'
           : "If they only send the request or get the result, delete the line and name them in the trigger's or the end's role:. If the work waits for them, give them a step"}`);
     else if (performs.has(n.id) && touched.has(n.id) && isPlace(n) && g.links.some(l => (l.from === n.id || l.to === n.id) && !['reads', 'writes', 'calls', 'runs'].includes(l.type) && !(isPlace(byId[l.from]) && isPlace(byId[l.to])))) say('note', n.id, `"${n.name}" performs steps and also stands on the map by itself. If that is not on purpose, link the step instead`);
-    // the step is what gets drawn, so limits that only the agent has are seen by nobody
-    const mine = steps.filter(s => s.a.by === n.id);
-    if (n.kind === 'agent' && n.a.limits && !touched.has(n.id) && mine.length && !mine.some(x => x.a.limits)) say('look', n.id, `nobody sees the limits: of "${n.name}", because it is only drawn on its steps. Put them on "${mine[0].name}" too: limits: "${n.a.limits}"`);
   }
   for (const l of g.links) if (byId[l.from].kind === 'gate' && isPlace(byId[l.to]) && byId[l.to].kind !== 'external') say('look', keyOf(l), `this way leads to "${nm(l.to)}" and not to something they do. Add a step with by: ${l.to}`);
+
+  // ---- does it show how the work moves, or only who is connected with whom? ----
+  if (!steps.length && g.links.length) say('fix', 'title:', `there is no step on this map, so it shows who is connected with whom, and not how one ${g.unit || 'run'} moves. Follow one ${g.unit || 'of them'} from start to end, and write what happens to it: step check "Check the order" by: office`);
+  const { gaps } = steps.length ? story(m) : { gaps: [] };
+  if (gaps.length) say('look', gaps[0].link, `nobody can see here what the work has become when it moves on: ${gaps.map(x => `"${x.from}" to "${x.to}"`).join('; ')}. Say on the arrow what the next one gets in hand, such as "signed form"`);
 
   // ---- names and size ----
   const drawn = g.nodes.filter(n => !((performs.has(n.id) || told.has(n.id)) && !touched.has(n.id)));

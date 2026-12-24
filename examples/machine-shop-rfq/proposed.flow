@@ -9,10 +9,10 @@ source: our proposal after the call of 3 Nov 2026 (made up). Numbers marked est.
 # special steel is asked for that same day; two reminders go to those who do not answer.
 
 # who does the work. No at: here, they are drawn on their steps
-role      owner    "Owner"                initials: O  tint: #7c2d12
-role      office   "Office assistant"     initials: A  tint: #b45309
-external  supplier "Steel supplier"       initials: S  tint: #64748b
-system    mailer   "Reminder"             icon: clock  tint: #0f766e
+role      owner    "Owner"                initials: O
+role      office   "Office assistant"     initials: A
+external  supplier "Steel supplier"       initials: S
+system    mailer   "Reminder"             icon: clock
 
 # what happens, in order
 trigger   ask      "Drawing comes in"      at: 0,0  role: by email, asking for a price
@@ -43,11 +43,11 @@ look -> special
 special -> price      "normal steel"          p: 70%?   # the rest
 special -> steel      "special steel"         p: ~25%
 special -> declined   "not for us"            p: 5%?    # a guess, 3 of 60: "You can smell some of them."
-steel -> price
+steel -> price        "steel price"
 price reads memory    "run time"
 price reads emails    "last price"
 price -> offer        "number on the printout"
-offer -> chase
+offer -> chase        "offer"
 chase -> reply
 reply -> won          "order"                 p: 22%?   # about today's 12 orders, out of 57 that get a price
 reply -> lost         "no"                    p: 28%?   # a few more answer once asked

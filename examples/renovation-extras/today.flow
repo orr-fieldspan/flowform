@@ -5,8 +5,8 @@ unit: extra
 source: call with the owner and the site manager, 22 Sep 2026 (made up)
 
 # who does the work
-role      owner    "Owner"                   initials: O  tint: #7c2d12
-role      site     "Site manager"            initials: S  tint: #b45309
+role      owner    "Owner"                   initials: O
+role      site     "Site manager"            initials: S
 
 # what happens, in order
 trigger   ask      "Customer wants more"     at: 0,0  role: "“while you're here...”"
@@ -14,7 +14,7 @@ step      agree    "Say yes on site"         at: 1,0  by: site   ct: 5m       ro
 step      do       "Do the extra"            at: 2,0  by: site   ct: 1h 30m   role: "or one of the crew"              # "About an hour and a half on average"
 gate      noted    "Put on a slip?"          at: 3,0
 end       unbilled "Never billed"            at: 4,0  status: dropped
-step      bring    "Take slips to office"    at: 0,2  by: site   wait: ~3.5d?  role: "Fridays; big ones told that day"  # "I bring the slips to the office on Fridays", so half a week on average
+step      bring    "Take slips to office"    at: 0,2  by: site   wait: until fri  role: "Fridays; big ones told that day"  # "I bring the slips to the office on Fridays"
 step      price    "Price the extra"         at: 1,2  by: owner  ct: 10m                                              # "Ten minutes each"
 step      invoice  "Add to final bill"       at: 2,2  by: owner  wait: ~25d                                           # "About twenty-five days, from me pricing it to it landing with them"
 gate      argue    "Customer argues?"        at: 3,2
@@ -29,14 +29,14 @@ system    accounts "Accounts package"        at: 2,3  role: "on the office compu
 
 # the way through
 ask starts agree
-agree -> do
+agree -> do        "spoken yes"
 do -> noted
 do writes pad
 noted -> bring     "yes"    p: 67%   # the other 20 of 30
 noted -> unbilled  "no"     p: 33%   # "About ten in every thirty never get written down"
 bring -> price     "slips"
 price reads memory
-price -> invoice
+price -> invoice   "price"
 invoice writes accounts
 invoice -> argue
 argue -> paid      "no"     p: 75%   # "The other three in four, yes, no bother"

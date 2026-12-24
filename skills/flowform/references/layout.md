@@ -23,8 +23,8 @@ end   lost   "Client says no"       at: 5,0  status: done
 end   silent "Nobody follows up"    at: 5,1  status: dropped
 
 step  order  "Order the units"      at: 0,2  by: office  ct: 30m
-step  make   "Make the units"       at: 1,2  by: maker   wait: 28d
-step  fit    "Fit the kitchen"      at: 2,2  by: fitters ct: 48h
+step  make   "Make the units"       at: 1,2  by: maker   wait: 4w
+step  fit    "Fit the kitchen"      at: 2,2  by: fitters ct: 3d  people: 2
 end   done   "Kitchen fitted"       at: 3,2  status: done
 
 yes -> lost   "no"         p: 30%
@@ -32,6 +32,8 @@ yes -> silent "no answer"  p: 30%
 yes -> order  "yes"        p: 40%
 ```
 No gate in a good place? Break where the work changes hands. If a side way rejoins the main way there, break one step later, so that it rejoins in its own row. Stores of the second row go under it, in row 3.
+
+**Is the second row long too, with ways of its own that come back?** Three rows are the point where a map stops being read. Before you add a third, give one stretch its own map: a step with `drill: ./detail.flow`, best the stretch that one person does alone, or the one that only a few runs reach. The reader sees the whole on one screen and opens the detail when they want it.
 
 A new step in the first row, such as in a proposal? Shift what stands to its right by one column. If that makes eight, let the last thing of the first row start the second one. Only one or two steps too many? Let the last ones turn down the right-hand side: `at: 6,0`, then `at: 6,1`, then `at: 6,2`.
 
@@ -42,7 +44,7 @@ gate  reply   "What comes back?"   at: 4,0
 step  book    "Book a week"        at: 5,0   by: office
 end   won     "Job booked"         at: 6,0   status: done
 end   lost    "Client says no"     at: 5,-1  status: done
-step  chase   "Ask again, twice"   at: 4,1   by: reminder  wait: 7d?
+step  chase   "Ask again, twice"   at: 4,1   by: reminder  wait: 1w?
 gate  now     "And now?"           at: 5,1
 end   closed  "Closed, no answer"  at: 6,1   status: aside
 
@@ -53,7 +55,7 @@ chase -> now
 now -> book     "yes"            p: 5%?
 now -> closed   "still nothing"  p: 95%?
 ```
-Is there another gate on the map already? Then keep this one out: put the reminder on the main way in front of "What comes back?", with `role: only if no answer, day 3 and day 7` and no `wait:`. The gate stays as it was, and "no answer" now leads to "Closed after two tries".
+Is there another gate on the map already? Then keep this one out: put the reminder on the main way in front of "What comes back?", with `role: only if no answer, day 3 and day 7`. Leave its `wait:` out, because everybody passes there, also those who answered at once. The gate stays as it was, and "no answer" now leads to "Closed after two tries".
 
 ## Sent back to be done again
 No gate. The step that finds the fault points back, and the arrow curves over the main way.
@@ -62,15 +64,17 @@ step  cost   "Work out the cost"  at: 2,0  by: sales
 step  check  "Check the price"    at: 3,0  by: boss  review: human
 
 cost -> check        "price"
-check back cost      "too low"   rework: 25%
+check back cost      "too low"   p: 25%
 ```
+When the second round has steps of its own, put them in the row below, in reading order, and let the last one rejoin the main way one column further on. If the main way turns down into the next row there, turn one step later.
 
 ## Tools and stores
-Row 1, same column as the step that uses them, so the line is short and straight. When two steps share one store, put it between them: `at: 2.5,1`. When a side way or the second row already stands below the step, put the store above: `at: 3,-1`. Draw only the tools that matter to the story, usually two or three.
+Row 1, same column as the step that uses them, so the line is short and straight. When two steps share one store, put it between them: `at: 2.5,1`. When a side way, a long arrow or the second row already runs below the step, put the store above: `at: 3,-1`. Draw only the tools that matter to the story, usually two or three.
 
 ## When it does not fit
 - More than 7 columns: use two rows, join steps done by the same person in one sitting, or move a stretch into its own map with `drill:`.
 - More than 6 ways through: two gates in a row multiply. Ask the second question only where it matters, or put a small difference into the step's average.
 - Words on words: shorten the words on the arrow first. Then put the lower thing one whole row further down, or one column to the side.
 - A line through a thing: move that thing half a column, or let the side way start one column later.
+- Lines that cross each other: swap the two ends they lead to, or move the store above the row. `look` does not report these, so see for yourself.
 - A large empty area: something stands far away on its own. Bring it back, or give everything an `at:`.

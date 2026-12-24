@@ -3,9 +3,9 @@ unit: bill
 source: made-up example
 
 trigger diff    "Bill does not match"   at: 0,0
-role    manager "Shop manager"          at: 1,0  initials: M tint: #7c2d12  holders: 6
-store   slips   "Delivery slips"        at: 1,1.2  icon: doc tint: #78716c  role: paper, kept in the shop
-external supplier "Supplier"            at: 2,0  initials: S tint: #57534e
+role    manager "Shop manager"          at: 1,0  initials: M  holders: 6
+store   slips   "Delivery slips"        at: 1,1.2  icon: doc  role: paper, kept in the shop
+external supplier "Supplier"            at: 2,0  initials: S
 end     agreed  "Right amount agreed"   at: 3,0  status: done
 
 diff starts manager

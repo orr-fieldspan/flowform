@@ -5,9 +5,9 @@ unit: report
 source: call with the account manager and the managing director, 14 Oct 2026 (made up)
 
 # who does the work
-role      junior  "Junior"             initials: J  tint: #0f766e
-role      am      "Account manager"    initials: A  tint: #7c2d12
-role      md      "Managing director"  initials: M  tint: #b45309
+role      junior  "Junior"             initials: J
+role      am      "Account manager"    initials: A
+role      md      "Managing director"  initials: M
 
 # what happens, in order: first row, the report is made
 trigger   first   "First of the month"     at: 0,0  role: all 22 due together
@@ -38,7 +38,7 @@ write -> check       "report"
 check -> changes
 changes -> fix       "yes"  p: ~20%    # "One in five, I'd say"
 changes -> send      "no"   p: ~80%    # the other four in five
-fix -> send
+fix -> send          "final report"
 send -> reply        "PDF"
 reply -> asked       "questions"  p: ~16%?   # "three or four" of 22 clients
 reply -> silent      "silence"    p: ~84%?   # the rest; "And the others" ... "Silence."

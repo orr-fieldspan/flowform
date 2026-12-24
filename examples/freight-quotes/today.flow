@@ -19,10 +19,10 @@ source: call with the sales lead and the pricing clerk, 3 Nov 2026 (made up)
 # ask: Can you look up a price online with any of the three carriers, or is it all by email?
 
 # who does the work. No at: here, they are drawn on their steps
-role      clerk    "Pricing clerk"          initials: PC  tint: #b45309
-role      sales    "Sales lead"             initials: SL  tint: #7c2d12
-external  customer "Customer"               initials: C   tint: #64748b
-external  carriers "Three carriers"         initials: 3   tint: #64748b
+role      clerk    "Pricing clerk"          initials: PC
+role      sales    "Sales lead"             initials: SL
+external  customer "Customer"               initials: C
+external  carriers "Three carriers"         initials: 3
 
 # what happens, in order. First row: getting the rates
 trigger   ask      "Rate request comes in"  at: 0,0  role: all by email
@@ -49,7 +49,7 @@ ask starts read
 read -> full
 full -> rates         "yes"           p: 60%     # the other six in every ten
 full -> details       "no"            p: 40%     # "four in every ten"
-details -> rates
+details -> rates      "complete request"
 rates -> answer       "three emails"
 answer -> margin      "two rates"
 margin reads memory

@@ -6,11 +6,11 @@ unit: result
 source: our proposal after the call of 19 Nov 2026 (made up). Numbers marked est. are targets
 
 # who does the work
-role      nurse   "Head nurse"               initials: N  tint: #0f766e
-role      vet     "Vet"                      initials: V  tint: #7c2d12  holders: 3
+role      nurse   "Head nurse"               initials: N
+role      vet     "Vet"                      initials: V  holders: 3
 # fixed rules, so a system and not an agent. It takes the place of the trays (same id) and of the pile by the phone
 # find out first: can the program that holds the animals' records keep such a list and send texts?
-system    results "Results list"             at: 1,-1  icon: table  tint: #4f46e5  role: "every result: read or not, owner told or not"
+system    results "Results list"             at: 1,-1  icon: table  role: "every result: read or not, owner told or not"
 
 # what happens, in order
 trigger   lab     "Lab result comes in"      at: 0,0  role: by email, on the lab's portal, or both
@@ -32,7 +32,7 @@ knowledge rule    "What counts as fine"      at: 3,-1  role: in each vet's head,
 lab starts print
 print writes results
 print -> there      "on the list"
-there -> read
+there -> read       "unread result"
 read reads rule
 read -> fine
 fine -> send        "fine"  p: ~70%

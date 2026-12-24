@@ -6,10 +6,10 @@ unit: job
 source: our proposal after the call of 14 Oct 2026 (made up). Numbers marked est. are targets
 
 # who does the work
-role      prepress "Prepress operator"       initials: P  tint: #b45309
-external  client   "Customer"                initials: C  tint: #64748b
-system    checker  "Upload check"            icon: check  tint: #15803d  mode: deterministic
-system    remind   "One reminder"            icon: clock  tint: #0f766e  mode: deterministic  role: if a proof gets no answer  at: 1,3
+role      prepress "Prepress operator"       initials: P
+external  client   "Customer"                initials: C
+system    checker  "Upload check"            icon: check  mode: deterministic
+system    remind   "One reminder"            icon: clock  mode: deterministic  role: if a proof gets no answer  at: 1,3
 
 # what happens, in order
 trigger   file    "File arrives"             at: 0,0  role: from a customer
@@ -29,7 +29,7 @@ knowledge eye     "Print rules, written down" at: 1,1  role: from the prepress o
 
 # the way through
 file starts upload
-upload -> check
+upload -> check "file"
 upload reads eye
 check reads eye
 check -> wrong
@@ -37,11 +37,11 @@ wrong -> proof "no"           p: 65%?      # target: the rest
 wrong -> kind  "yes"          p: 35%?      # target: a few are put right at upload; today "four in ten"
 kind -> askpic "bad picture"  p: unknown
 kind -> fix    "small fault"  p: unknown
-askpic -> newpic
-newpic -> proof                            # assumed: the call does not say what happens when the picture arrives
-fix -> proof
-proof -> look
+askpic -> newpic "what is wrong"
+newpic -> proof "better picture"  # assumed: the call does not say what happens when the picture arrives
+fix -> proof   "mended file"
+proof -> look  "proof"
 look calls remind
-look back proof "changes"     rework: 35%  # "thirty-five in a hundred want something changed"; usually once, sometimes three times
+look back proof "changes"     p: 35%  # "thirty-five in a hundred want something changed"; usually once, sometimes three times
 look -> done   "yes"
 

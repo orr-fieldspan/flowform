@@ -5,8 +5,8 @@ unit: result
 source: call with the head nurse and a vet, 19 Nov 2026 (made up)
 
 # who does the work. No at: here, they are drawn on their steps
-role      nurse   "Head nurse"               initials: N  tint: #0f766e
-role      vet     "Vet"                      initials: V  tint: #7c2d12  holders: 3   # "There are three of us"
+role      nurse   "Head nurse"               initials: N
+role      vet     "Vet"                      initials: V  holders: 3   # "There are three of us"
 
 # what happens, in order. The lab's own time comes before the start: "That's them, not us."
 trigger   lab     "Lab result comes in"      at: 0,0  role: by email, on the lab's portal, or both
