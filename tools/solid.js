@@ -25,7 +25,8 @@ function hex([L, a, b]) {
 }
 // how different two colours look: 0 the same, .2 clearly two colours
 const apart = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
-const mix = (a, b, t) => { const p = lab(a), q = lab(b); return hex(p.map((v, i) => v + (q[i] - v) * t)); };
+const mixed = new Map(); // the same few colours are mixed again and again
+const mix = (a, b, t) => { const k = `${a} ${b} ${t}`; let c = mixed.get(k); if (!c) { const p = lab(a), q = lab(b); c = hex(p.map((v, i) => v + (q[i] - v) * t)); if (mixed.size > 9999) mixed.clear(); mixed.set(k, c); } return c; };
 // the same colour, further round the colour wheel
 const turn = (c, deg) => { const [L, a, b] = lab(c), q = deg * Math.PI / 180; return hex([L, a * Math.cos(q) - b * Math.sin(q), a * Math.sin(q) + b * Math.cos(q)]); };
 const luminance = c => { const [r, g, b] = rgb(c).map(lin); return .2126 * r + .7152 * g + .0722 * b; };
