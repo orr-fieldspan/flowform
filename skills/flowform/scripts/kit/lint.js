@@ -3,7 +3,7 @@
 // Returns [{ level: 'fix' | 'look' | 'note', line, text, fix }]: fix = the picture says something false; look = judge it; note = good to know.
 const fs = require('fs'), path = require('path');
 const { tool } = require('./where.js'), { read, isLink } = require('./read.js'), { story } = require('./story.js');
-const { guess, share } = tool('time.js');
+const { guess, share, volume, many } = tool('time.js');
 
 const PEOPLE = ['person', 'role', 'external'];
 // words that admit a guess, in a comment behind a number that is not marked as one
@@ -23,6 +23,7 @@ function lint(file) {
   if (!g.unit) say('look', 'title:', 'no unit: line. Say what one run of the process is about, such as unit: request, unit: order, unit: patient');
   if (!g.source) say('look', 'title:', 'no source: line. Say where the facts come from, such as source: call with the owner, 3 Dec 2026');
   if (!g.volume) say('note', 'title:', 'no volume: line. "~40 requests a month" lets numbers work out hours a month');
+  else if (g.unit && /\d/.test(g.volume) && !volume(g.volume, g.unit)) say('look', 'volume:', `volume: does not say how many ${many(g.unit)} there are in a day, a week or a month, so nothing can be worked out for a month. Use the word of the unit: line: volume: ~40 ${many(g.unit)} a month`);
 
   // ---- who stands on the picture ----
   const touched = new Set(g.links.flatMap(l => [l.from, l.to])), performs = new Set(g.nodes.map(n => n.a.by).concat(g.links.map(l => l.a.via)).filter(Boolean));
@@ -31,7 +32,7 @@ function lint(file) {
     if (!touched.has(n.id) && !performs.has(n.id) && !told.has(n.id) && !['step', 'gate', 'end', 'trigger'].includes(n.kind)) say('fix', n.id, `"${n.name}" does nothing here, so it would float alone in the picture. ${
       !PEOPLE.includes(n.kind) ? 'Give it a step, link it, or delete the line'
         : base && base.byId[n.id] ? 'Does this person still sign something off, or take the cases that a machine cannot do? Then give them that step. If not, delete the line, and say when you hand over what they now have time for'
-          : "If they only send the request or get the result, delete the line and name them in the trigger's or the end's role:. If the work waits for them, give them a step"}`);
+          : "If they only send the request or get the result, delete the line and name them in the trigger's or the end's role:. If the work waits for them, give them a step, or write by: ${n.id} on the gate they decide"}`);
     else if (performs.has(n.id) && touched.has(n.id) && isPlace(n) && g.links.some(l => (l.from === n.id || l.to === n.id) && !['reads', 'writes', 'calls', 'runs'].includes(l.type) && !(isPlace(byId[l.from]) && isPlace(byId[l.to])))) say('note', n.id, `"${n.name}" performs steps and also stands on the map by itself. If that is not on purpose, link the step instead`);
   }
 
@@ -46,8 +47,9 @@ function lint(file) {
   if (gaps.length) say('look', gaps[0].link, `the map does not say what the work has become when it leaves ${gaps.map(x => `"${x.from}"`).join(', ')}. Write on the arrow what the next one gets in hand: -> "signed form"`);
 
   // ---- names and size ----
+  const made = l => [['step', 'step'], ['gate', 'gate'], ['end', 'end'], ['trigger', 'start']].map(([k, w]) => [l.filter(n => n.kind === k).length, w]).concat([[l.filter(n => !['step', 'gate', 'end', 'trigger'].includes(n.kind)).length, 'tool or person standing on it']]).filter(x => x[0]).map(([n, w]) => `${n} ${n === 1 ? w : w.startsWith('tool') ? 'tools and people standing on it' : w + 's'}`).join(', ');
   const drawn = g.nodes.filter(n => !((performs.has(n.id) || told.has(n.id)) && !touched.has(n.id)));
-  if (drawn.length > MOST.things) say('look', 'title:', `${drawn.length} things on one picture is a lot to take in; up to ${MOST.things} read well. Leave out tools that do not matter to the story, join steps that one person does in one go and ends that mean the same, or move the detail of a step into its own map with drill: ./detail.flow`);
+  if (drawn.length > MOST.things) say('look', 'title:', `${drawn.length} things on one picture is a lot to take in (${made(drawn)}); up to ${MOST.things} read well. Leave out tools that do not matter to the story, join steps that one person does in one go and ends that mean the same, or move the detail of a step into its own map with drill: ./detail.flow`);
   const spot = n => { const v = String(n.a.at || '').split(',').map(Number); return v.length === 2 && v.every(isFinite) ? v : null; };
   const placed = drawn.filter(spot), cols = placed.length ? Math.max(...placed.map(n => spot(n)[0])) - Math.min(...placed.map(n => spot(n)[0])) + 1 : 0;
   if (cols > MOST.columns) say('look', 'title:', `the map is ${+cols.toFixed(1)} columns wide, so on the client's page its words get too small to read. Six read well, seven is the most. Carry on in a second row that starts at column 0 again, best right after a gate (references/layout.md, "Two rows")`);

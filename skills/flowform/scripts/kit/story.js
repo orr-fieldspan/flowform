@@ -1,6 +1,6 @@
 // The way of one piece of work through the map, told in words: what comes in, who has it, where it lies, what it has become,
 // where it goes back and how it can end. If this does not sound like the call, the map shows connections and not a process.
-const { tool } = require('./where.js'), { all, labour, spell } = require('./words.js'), { average } = require('./numbers.js');
+const { tool } = require('./where.js'), { all, labour, spell, part } = require('./words.js'), { average } = require('./numbers.js');
 const { FLOW, ACTORS } = tool('parse.js'), { fmt, mins, share } = tool('time.js');
 
 const INSIDE = ['calls', 'asks', 'reads', 'writes'], STATE = { 'as-is': 'as it works today', proposed: 'as proposed' };
@@ -31,11 +31,11 @@ function story(m) {
       told.set(id, true); const s = stop(n, into), next = out(id); list.push(s);
       if (n.kind === 'end') { s.status = n.a.status || 'done'; break; }
       if (!next.length) break;
-      if (next.length === 1) { [into] = next; id = into.to; continue; }
+      if (next.length === 1) { [into] = next; if (n.kind === 'gate') s.ways = [{ answer: into.label || byId[into.to].name, share: into.a.p, goes_on: true }]; id = into.to; continue; }
       if (n.kind === 'gate') {
         // the story follows the way that the headline of the picture is about. Off that way it goes on where the ways meet again, or
         // else along the one most of them take. The others are told here
-        meets = next.filter(l => next.some(o => o !== l && ahead(o.to).has(l.to))), onward = (meets.length ? meets : next).filter(l => steps(l.to)), much = l => share(l.a.p) ?? 0;
+        const meets = next.filter(l => next.some(o => o !== l && ahead(o.to).has(l.to))), onward = (meets.length ? meets : next).filter(l => steps(l.to)), much = l => share(l.a.p) ?? 0;
         let rest = next.find(l => main.has(l)) || (onward.length ? onward.reduce((a, b) => (much(b) > much(a) || (much(b) === much(a) && steps(b.to) > steps(a.to)) ? b : a)) : null), wall = rest ? new Set([rest.to, ...ahead(rest.to)]) : new Set();
         if (rest && (until.has(rest.to) || told.has(rest.to))) rest = null; // told elsewhere, so all of them only point there
         s.ways = next.filter(l => l !== rest).map(l => ({ answer: l.label || byId[l.to].name, share: l.a.p, then: follow(l.to, l, wall) }));
@@ -53,26 +53,28 @@ function story(m) {
   }
   const starts = g.nodes.filter(n => n.kind === 'trigger' && !g.links.some(l => l.to === n.id && flow(l))), first = starts[0] || g.nodes.find(n => out(n.id).length && !g.links.some(l => l.to === n.id && flow(l)));
   const way = first ? follow(first.id) : [], also = starts.slice(1).map(n => ({ share: (out(n.id)[0] || { a: {} }).a.p, then: follow(n.id) }));
-  const lies = g.nodes.filter(n => n.a.wait && mins(n.a.wait)).sort((a, b) => mins(b.a.wait) - mins(a.a.wait))[0], a = average(R);
+  const lies = g.nodes.filter(n => n.a.wait && mins(n.a.wait)).sort((a, b) => mins(b.a.wait) - mins(a.a.wait))[0], a = average(m);
   const top = a.ways[R.paths.indexOf(R.main)] || a.ways[0];
   return { title: g.title, unit, state: g.state, story: way, also, takes: top && top.total ? { total: fmt(top.total), work: labour(top.work), not_all: top.open || undefined, end: R.main.end && R.main.end.name } : undefined, lies_longest: lies && { before: lies.name, wait: lies.a.wait }, gaps: gaps.map(([a, b, l]) => ({ from: a, to: b, link: `${l.from}|${l.type}|${l.to}` })) };
 }
 
-const name = x => x.replace(/[?.]$/, ''), some = v => (/^unknown$/i.test(v) ? 'nobody knows how often' : `${/\?$/.test(v) ? 'maybe ' : /^~/.test(v) ? 'about ' : ''}${String(v).replace(/^~|\?$/g, '')}`);
+const name = x => x.replace(/[?.]$/, ''), some = v => (/^unknown$/i.test(v) ? 'nobody knows how often' : part(v));
 
-// the main way only, a line for each stop, to read on a phone
+// a line for each stop on the main way, to read on a phone. A side way that has work of its own is told in its line, too
 function short(s) {
-  const when = v => (/^until\b/i.test(v) ? spell(v).replace(/^until /, 'on ') : /^unknown$/i.test(v) ? 'after a wait nobody has timed' : `after ${spell(v)}`), rows = [];
+  const when = v => (/^until\b/i.test(v) ? spell(v).replace(/^until /, 'on ') : /^unknown$/i.test(v) ? 'after a wait nobody has timed' : `after ${spell(v)}`), rows = [], often = w => (w.share && w.share !== 'unknown' ? ` ${some(w.share)}` : '');
+  const inner = x => (x.joins ? `then on at "${x.joins}"` : x.kind === 'gate' ? `${x.what} ${x.ways.map(w => `"${w.answer}"${often(w)}`).join(', ')}` : x.who ? `${x.who}: ${low(name(x.what))}` : `${x.kind === 'end' ? 'it ends as ' : ''}"${name(x.what)}"`);
   for (const x of s.story) {
-    if (x.kind === 'gate') rows.push(`${x.what} ${x.ways.map(w => `"${w.answer}"${w.share && w.share !== 'unknown' ? ` ${some(w.share)}` : ''}`).join(', ')}`);
+    if (x.kind === 'gate') rows.push([`${x.what} ${x.ways.map(w => `"${w.answer}"${often(w)}`).concat(x.sent_back.map(b => `"${b.because || 'no'}"${often(b)}, which goes back`)).join(', ')}`, ...x.ways.filter(w => !w.goes_on && w.then.some(y => y.kind === 'step')).map(w => `If "${w.answer}": ${w.then.map(inner).join('; ')}`)].join('. '));
     else if (x.who) rows.push(`${x.who}: ${low(name(x.what))}${x.waits ? ` (${x.outside ? `takes ${spell(x.waits.split(' and ')[0])}` : when(x.waits.split(' and ')[0])})` : ''}`);
     else if (x.what) rows.push(name(x.what));
+    (x.together || []).forEach((w, i) => { const l = w.then.filter(y => !y.joins).map(inner); if (l.length) rows.push(`${i ? 'Meanwhile' : 'At the same time'}: ${l.join('; ')}`); });
   }
   return rows;
 }
 
 function text(s) {
-  const out = [], part = v => (v ? ` (${some(v)})` : '');
+  const out = [], often = v => (v ? ` (${some(v)})` : '');
   const pieces = l => l.map(x => (x.what ? `${x.what} (${x.thing})` : x.thing) + (x.share ? `, ${some(x.share)} of the time` : '')), lie = x => (x.waits && !x.outside ? `It lies there ${x.waits.split(' and ').map(w => spell(w)).join(' and ')}. ` : '');
   const line = x => {
     if (x.joins) return `goes on at "${x.joins}"`;
@@ -81,16 +83,17 @@ function text(s) {
     if (x.kind === 'gate') return x.what;
     if (x.conducts) return `${name(x.what)} conducts: it starts each of the next steps, and every result comes back to it.`;
     const facts = [x.work && `${spell(x.work)} of work${x.times ? `, ${x.times} times` : ''}`, x.outside && x.waits && `takes ${x.waits.split(' and ').map(w => spell(w)).join(' and ')}`, x.channel && `by ${x.channel}`, x.signs && 'signs it off', x.about].filter(Boolean).join('; ');
-    return `${lie(x)}${x.who ? `${x.who}: ${low(name(x.what))}` : name(x.what)}${facts ? ` (${facts})` : ''}.${x.looks_up.length ? ` Looks up ${all(pieces(x.looks_up))}.` : ''}${x.uses.length ? ` Uses ${all(pieces(x.uses))}.` : ''}${x.saves.length ? ` Saves ${x.saves.some(y => y.what) ? '' : 'it in '}${all(pieces(x.saves))}.` : ''}${x.goes_on_as ? ` It moves on as: ${x.goes_on_as}.` : ''}${x.sent_back.map(b => ` Goes back to "${b.to}"${part(b.share)}${b.because ? `: ${b.because}` : ''}${b.max ? `, ${b.max} time${b.max === '1' ? '' : 's'} at most` : ''}.`).join('')}${x.detail ? ` In detail: ${x.detail}.` : ''}`;
+    return `${lie(x)}${x.who ? `${x.who}: ${low(name(x.what))}` : name(x.what)}${facts ? ` (${facts})` : ''}.${x.looks_up.length ? ` Looks up ${all(pieces(x.looks_up))}.` : ''}${x.uses.length ? ` Uses ${all(pieces(x.uses))}.` : ''}${x.saves.length ? ` Saves ${x.saves.some(y => y.what) ? '' : 'it in '}${all(pieces(x.saves))}.` : ''}${x.goes_on_as ? ` It moves on as: ${x.goes_on_as}.` : ''}${x.sent_back.map(b => ` Goes back to "${b.to}"${often(b.share)}${b.because ? `: ${b.because}` : ''}${b.max ? `, ${b.max} time${b.max === '1' ? '' : 's'} at most` : ''}.`).join('')}${x.detail ? ` In detail: ${x.detail}.` : ''}`;
   };
   let no = 0;
   const tell = (list, pad, count) => list.forEach(x => {
     out.push(`${pad}${count ? `${String(++no).padStart(2)}. ` : '- '}${line(x)}`); const deep = pad + (count ? '    ' : '  ');
-    (x.ways || []).forEach(w => { if (w.goes_on) out.push(`${deep}- ${w.answer}${part(w.share)}: it goes on.`); else if (w.then.length === 1) out.push(`${deep}- ${w.answer}${part(w.share)}: ${line(w.then[0])}`); else { out.push(`${deep}- ${w.answer}${part(w.share)}:`); tell(w.then, deep + '  ', false); } });
+    if (x.kind === 'gate') x.sent_back.forEach(b => out.push(`${deep}- ${b.because || 'no'}${often(b.share)}: it goes back to "${b.to}"${b.max ? `, ${b.max} time${b.max === '1' ? '' : 's'} at most` : ''}.`));
+    (x.ways || []).forEach(w => { if (w.goes_on) out.push(`${deep}- ${w.answer}${often(w.share)}: it goes on.`); else if (w.then.length === 1) out.push(`${deep}- ${w.answer}${often(w.share)}: ${line(w.then[0])}`); else { out.push(`${deep}- ${w.answer}${often(w.share)}:`); tell(w.then, deep + '  ', false); } });
     (x.together || []).forEach((w, i) => { out.push(`${deep}- ${i ? 'meanwhile' : 'at the same time'}${w.what ? `, ${w.what}` : ''}:`); tell(w.then, deep + '  ', false); });
   });
   out.push(`How one ${s.unit} moves${STATE[s.state] ? `, ${STATE[s.state]}` : ''}`, '');
-  tell(s.story, '', true); s.also.forEach(a => { out.push('', `It can also start here${part(a.share)}:`); tell(a.then, '    ', false); });
+  tell(s.story, '', true); s.also.forEach(a => { out.push('', `It can also start here${often(a.share)}:`); tell(a.then, '    ', false); });
   if (s.takes) out.push('', `${s.takes.end ? `Until "${s.takes.end}" it takes` : 'It takes'} ${s.takes.not_all ? 'at least ' : ''}${s.takes.total}, ${s.takes.work} of it people's work.${s.lies_longest ? ` It lies longest before "${s.lies_longest.before}".` : ''}`);
   if (s.gaps.length) out.push('', `The map does not say what the work has become here:`, ...s.gaps.map(x => `- from "${x.from}" to "${x.to}"`));
   return out.join('\n');

@@ -42,7 +42,7 @@ function look(file) {
   say(`\n${file}  ${g.title ? `"${g.title}"  ` : ''}${fix ? `${fix} to fix` : 'nothing to fix'}${eye ? `, ${eye} to look at` : ''}`);
   f.all.forEach(x => say(`  ${MARK[x.level]} ${x.line ? `line ${x.line}: ` : ''}${x.text}`));
   if (f.broken) { say(`\n  No picture yet: repair these lines first.${f.all.some(x => x.fix) ? ` "look ${file} --fix" makes the repairs that leave no doubt.` : ''}`); if (json) data({ map: file, title: g.title, ok: false, findings: f.all }); return fix; }
-  const told = require('./kit/story.js'), tale = f.m.g.nodes.some(n => n.kind === 'step') ? told.story(f.m) : null, a = average(f.m.R);
+  const told = require('./kit/story.js'), tale = f.m.g.nodes.some(n => n.kind === 'step') ? told.story(f.m) : null, a = average(f.m);
   if (tale) say(`\n${told.text({ ...tale, takes: null, gaps: [] }).replace(/^(?=.)/gm, '  ')}`);
   if (a.ways.length) {
     const top = a.ways.slice().sort((x, y) => (y.share ?? 0) - (x.share ?? 0)).slice(0, 8), list = a.ways.length > 9 ? a.ways.filter(x => top.includes(x)) : a.ways, w = Math.max(...list.map(x => x.name.length), 18) + 3;
