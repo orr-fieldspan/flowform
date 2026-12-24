@@ -3,8 +3,8 @@
 // - A `back` line starts again at the step it leads to, with the same odds. With 30% sent back that is 0.3 + 0.09 + ... = 0.43
 //   more rounds, and everything done since that step is done again.
 // - The time on top is the time to the first finished end in the file, the way most runs get there.
-const { linkKey, guess, readTime } = require('./parse.js');
-const { walk, starts, performer, timed, isFlow, isData, share, sum, WITHIN, QUIET } = require('./walk.js');
+const { linkKey, guess, readTime, endsAs, byId } = require('./parse.js');
+const { walk, starts, since, performer, timed, isFlow, isData, share, sum, WITHIN, QUIET } = require('./walk.js');
 
 const mins = t => readTime(t).v || 0;
 const fmt = m => {
@@ -40,21 +40,23 @@ const SHOWN = 64; // ways listed one by one; every way counts in the shares and 
 
 // drills: { "bot.flow": run } for steps with `drill:`
 function run(g, drills = {}) {
-  const { ways, cut, odd, reached, seen, w, senders } = walk(g, drills), by = w.by;
-  const paths = loops(ways, odd).map(x => total(x));
+  const { ways, cut, odd, reached, seen, w, worker } = walk(g, drills), by = w.by;
+  const paths = loops(ways, odd, w.reach).map(x => total(x));
 
   // ---- what one way adds up to ----
   function total(x) {
-    const { begun, over } = schedule(x), n = i => x.n.get(i), rank = e => ['aside', 'done', 'dropped'].indexOf(e.node.a.status || 'done');
+    const t = schedule(x), { over } = t, n = i => x.n.get(i), rank = e => ['aside', 'done', 'dropped'].indexOf(endsAs(e.node));
     // a run is over when it has reached the last of its ends; an end that only some runs reach does not hold up the rest
     const sure = x.ends.filter(e => e.N.n >= 1), ends = sure.length ? sure : x.ends, late = (a, b) => (over.get(b) > over.get(a) ? b : a);
     const last = ends.length ? ends.map(e => e.N).reduce(late) : x.items.length ? x.items.reduce(late) : null, end = ends.reduce((a, b) => (!a || rank(b) > rank(a) || (rank(b) === rank(a) && over.get(b.N) > over.get(a.N)) ? b : a), null);
-    const { chain, busy } = longest(x, last, begun, over), all = last ? over.get(last) : 0;
-    const stretches = [...x.items.map(i => [i, n(i)]), ...x.extra.flatMap(e => e.visits.flatMap(v => [...v.xs, v.N].filter(Boolean).map(i => [i, e.n(i)])))], cost = {};
+    const { chain, busy } = longest(x, last, t), all = last ? over.get(last) : 0, again = new Map();
+    for (const [f, rows] of x.extra) for (const [key, e] of rows) { const on = e.on && chain.has(f), have = again.get(key); if (have) { e.n.forEach((k, i) => { have.n[i] += k; }); have.on ||= on; } else again.set(key, { ...e, n: e.n.slice(), on }); }
+    const stretches = [...x.items.map(i => [i, n(i)]), ...[...again.values()].flatMap(e => parts(e.v).map((i, k) => [i, e.n[k]]))], cost = {};
     for (const [i, k] of stretches) for (const c in i.cost) cost[c] = (cost[c] || 0) + i.cost[c] * k;
-    const items = listed(x, chain), staff = items.filter(i => ['person', 'role'].includes(i.kind));
+    const clock = new Map(x.items.map(i => [i.id, [t.begun.get(i), over.get(i)]]));
+    const items = listed(x, chain, i => clock.get(i.id), again), staff = items.filter(i => ['person', 'role'].includes(i.kind));
     return {
-      end: end && { id: end.node.id, name: end.node.name, status: end.node.a.status || 'done' }, items, steps: items.filter(i => i.wait || i.ct),
+      end: end && { id: end.node.id, name: end.node.name, status: endsAs(end.node) }, items, steps: items.filter(i => i.wait || i.ct),
       marks: x.visits.filter(v => v.N && v.node.a.mark).map(v => ({ name: v.node.a.mark, at: over.get(v.N) })).sort((a, b) => a.at - b.at),
       work: sum(stretches.map(([i, k]) => i.work * k)), staff: sum(staff.map(i => i.work)), wait: Math.max(0, all - busy), total: all, cost,
       share: x.unknown ? null : x.p, atMost: Math.min(1, x.p), mass: x.mass, branches: x.branches, untimed: untimed(x, items),
@@ -62,21 +64,22 @@ function run(g, drills = {}) {
   }
   // The time table in run order. Extra rounds are added to the row they repeat; a step that only happens in extra rounds gets a
   // row of its own, after the choice that sends runs back.
-  function listed(x, chain) {
-    const list = x.visits.flatMap(v => rows(v, i => x.n.get(i), i => chain.has(i)).map(r => ({ r, at: (v.N || v.xs[v.xs.length - 1]).id }))), same = new Map(list.map(q => [`${q.r.key} ${q.r.name}`, q.r]));
-    for (const e of x.extra) for (const v of e.visits) for (const r of rows(v, e.n, () => chain.has(e.at))) {
+  function listed(x, chain, when, again) {
+    const list = x.visits.flatMap(v => rows(v, i => x.n.get(i), i => chain.has(i), when).map(r => ({ r, at: (v.N || v.xs[v.xs.length - 1]).id }))), same = new Map(list.map(q => [`${q.r.key} ${q.r.name}`, q.r]));
+    for (const e of again.values()) for (const r of rows(e.v, i => e.n[parts(e.v).indexOf(i)], () => e.on, () => when(e.at))) {
       const have = same.get(`${r.key} ${r.name}`);
       if (!have) { same.set(`${r.key} ${r.name}`, r); list.push({ r, at: e.at.id + .5 }); } else for (const k of ['wait', 'inside', 'ct', 'work', 'times', 'turns']) have[k] += r[k];
     }
     return list.sort((a, b) => a.at - b.at).map(q => q.r);
   }
   // The rows for one arrival: two when the sender and the receiver both have work there.
-  function rows({ node, xs, N, data }, n, on) {
+  function rows({ node, xs, N, data }, n, on, when) {
     const who = performer(by, node), link = x => x && x.l;
     const row = (parts, l, more) => {
-      const add = k => sum(parts.map(i => i[k] * n(i))), w = parts.find(i => i.ct) || parts[parts.length - 1], from = w.l && w.ct ? by[w.l.from] : null, p = from ? performer(by, from) : who, ct = add('ct'), wait = add('wait');
+      const add = k => sum(parts.map(i => i[k] * n(i))), w = parts.find(i => i.ct) || parts[parts.length - 1], from = w.l && w.ct ? worker(w.l) : null, p = from ? performer(by, from) : who, ct = add('ct'), wait = add('wait');
       return {
-        from: l ? l.from : null, to: node.id, key: l ? linkKey(l) : null, link: l || null, name: from ? (from.kind === 'step' ? from.name : l.label || from.name) : node.name, who: p.name, kind: p.kind, doer: p.id, mark: node.a.mark,
+        from: l ? l.from : null, to: node.id, key: l ? linkKey(l) : null, link: l || null, name: !from ? node.name : l.type === 'rework' ? `${from.name} again` : from.kind === 'step' ? from.name : l.label || from.name, who: p.name, kind: p.kind, doer: p.id, mark: node.a.mark,
+        begin: Math.min(...parts.map(i => when(i)[0])), over: Math.max(...parts.map(i => when(i)[1])), // on the clock, minutes after the start
         wait, inside: add('inside'), ct, work: add('work'), rolled: parts.some(i => i.rolled), times: n(w), turns: n(parts.find(i => i.wait) || w),
         est: parts.some(i => i.ct && i.estWork), estWait: parts.some(i => i.wait && i.estWait), // marked as a guess: the work, the wait
         waitAfter: !!(from && ct && wait), meanwhile: parts.some(i => i.wait || i.ct) && !parts.some(i => (i.wait || i.ct) && on(i)), quiet: QUIET.includes(node.kind) || !!(l && toolCall(g, l)), ...more,
@@ -87,14 +90,14 @@ function run(g, drills = {}) {
     if (!N) return xs.map(x => row([x], x.l));
     if (xs.length === 1 && !(xs[0].ct && N.ct)) return [row([xs[0], N], link(xs[0]))];
     // the sender's work, then the wait and the receiver's work
-    if (xs.length === 1) return [row([{ ...xs[0], wait: 0, estWait: false }], xs[0].l, { times: n(xs[0]), turns: 1, ct: xs[0].ct * n(xs[0]), work: xs[0].work * n(xs[0]), meanwhile: !on(xs[0]) }), row([N], xs[0].l, { wait: N.wait * n(N) + xs[0].wait * n(xs[0]), estWait: (!!N.wait && N.estWait) || (!!xs[0].wait && xs[0].estWait), turns: n(xs[0].wait ? xs[0] : N) })];
+    if (xs.length === 1) return [row([{ ...xs[0], wait: 0, estWait: false }], xs[0].l, { times: n(xs[0]), turns: 1, ct: xs[0].ct * n(xs[0]), work: xs[0].work * n(xs[0]), meanwhile: !on(xs[0]), over: when(xs[0])[0] + xs[0].ct * n(xs[0]) }), row([N], xs[0].l, { begin: when(xs[0])[0] + xs[0].ct * n(xs[0]), wait: N.wait * n(N) + xs[0].wait * n(xs[0]), estWait: (!!N.wait && N.estWait) || (!!xs[0].wait && xs[0].estWait), turns: n(xs[0].wait ? xs[0] : N) })];
     return [...xs.map(x => row([x], x.l)), ...(N.wait || N.ct ? [row([N], null)] : [])];
   }
   // People whose work has no time on the map. Machines are left out, and so are people who are only asked something.
   function untimed(x, items) {
     const names = x.visits.filter(({ node: n, N, data, xs }) => {
       const who = performer(by, n); if (data || !N || QUIET.includes(n.kind) || !['person', 'role'].includes(who.kind) || n.a.status === 'absent') return false;
-      const has = N.ct || n.a.ct || xs.some(i => !senders(i.l) && i.l.a.ct) || x.items.some(i => i.l && i.l.from === n.id && i.l.a.ct && senders(i.l));
+      const has = N.ct || n.a.ct || x.items.some(i => i.l && i.l.a.ct && worker(i.l) === n);
       const asked = xs.length && xs.every(i => i.l.type === 'asks'), elsewhere = n.kind !== 'step' && items.some(i => i.who === who.name && i.ct);
       return readTime(n.a.ct).unknown || !(has || asked || elsewhere);
     });
@@ -122,7 +125,7 @@ function run(g, drills = {}) {
     load: load && { ...load, work: expected.work * load.n, staff: expected.staff * load.n, cost: Object.fromEntries(Object.entries(expected.cost).map(([k, v]) => [k, v * load.n])) },
     rework: g.links.filter(l => l.type === 'rework' && (l.a.rework || l.a.p)),
     missed: g.links.filter((l, i) => (timed(l) || l.a.cost) && !reached.has(i) && l.type !== 'rework'), unseen: g.nodes.filter(n => !seen.has(n.id)), odd, reached: g.links.filter((l, i) => reached.has(i)),
-    order: number(g, w), names: Object.fromEntries(g.nodes.map(n => [n.id, n.name])),
+    order: number(g, w), names: byId(g.nodes, n => n.name),
   };
 }
 
@@ -130,22 +133,23 @@ function run(g, drills = {}) {
 const alike = (A, B) => { const at = B.paths.filter(p => A.main.end && p.end && p.end.id === A.main.end.id); return at.length ? at.reduce((a, b) => (b.mass > a.mass ? b : a)) : B.main; };
 
 // ---- when each stretch begins and is over ----
-const length = (x, i) => (i.wait + i.ct) * x.n.get(i) + (x.delay.get(i) || 0);
-function schedule(x) {
+// `delay` is the time of the extra rounds that come before a stretch, `body` leaves out whatever was over before
+function schedule(x, body) {
   const begun = new Map(), over = new Map();
   for (const i of x.items) {
+    if (body && !body.has(i)) continue;
     // several arrows out of one step leave at the same time, but their sender does the work on them one by one
-    const ready = Math.max(0, ...i.after.map(a => over.get(a) || 0)), queue = i.prev ? begun.get(i.prev) + i.prev.ct * x.n.get(i.prev) : 0;
-    begun.set(i, Math.max(ready, queue)); over.set(i, begun.get(i) + length(x, i));
+    const ready = Math.max(0, ...i.after.map(a => over.get(a) || 0)), queue = i.prev ? begun.get(i.prev) + i.prev.ct * i.prev.n : 0;
+    begun.set(i, Math.max(ready, queue)); over.set(i, begun.get(i) + (x.delay.get(i) || 0) + (i.wait + i.ct) * i.n);
   }
   return { begun, over };
 }
 // The chain of stretches that decides when the run is over, and how much of it is work. Everything else happens meanwhile.
-function longest(x, last, begun, over) {
+function longest(x, last, { begun, over }) {
   const chain = new Set(), is = (a, b) => Math.abs(a - b) < 1e-9; let busy = 0;
   for (let i = last, part = false; i; ) {
-    chain.add(i); busy += i.ct * x.n.get(i); if (!part) busy += x.busy.get(i) || 0;
-    const pre = i.after.find(a => is(over.get(a) || 0, begun.get(i)));
+    chain.add(i); busy += i.ct * i.n; if (!part) busy += x.busy.get(i) || 0;
+    const pre = i.after.find(a => over.has(a) && is(over.get(a), begun.get(i)));
     part = !pre && !!i.prev && begun.get(i) > 0; i = part ? i.prev : pre;
   }
   return { chain, busy };
@@ -153,45 +157,65 @@ function longest(x, last, begun, over) {
 
 // ---- loops ----
 // A run that is sent back starts again at `from` with the same odds, so whoever gets through has been round r / (1 - r) times on
-// average, or r + r² + ... up to `max` rounds. The loop that begins last is settled first, and of several that begin at the same
-// place the one that is decided first, so a loop inside another one is already counted when the outer one repeats it.
-function loops(ways, odd) {
+// average, or r + r² + ... up to `max` rounds. The extra rounds are over before the last one begins. The loop that begins last is
+// settled first, and of several that begin at the same place the one that is decided first, so a loop inside another one is already
+// counted when the outer one repeats it.
+function loops(ways, odd, reach) {
   odd.endless = []; odd.idle = []; // sent back every time; sent back to do nothing that has a time
-  let live = ways.map(x => ({ ...x, has: new Set(x.items), n: new Map(x.items.map(i => [i, i.n])), delay: new Map(), busy: new Map(), extra: [] }));
+  let live = ways.map(x => ({ ...x, has: new Set(x.items), n: new Map(x.items.map(i => [i, i.n])), delay: new Map(), busy: new Map(), extra: new Map() }));
+  const known = byId(), ahead = id => (known[id] ??= reach(id));
   // one loop for each `back` line and each time a run gets to its first step, whatever was chosen on the way from there
   const todo = []; for (const { back: q } of live) if (q) { const t = todo.find(t => t.l === q.l && t.from === q.from); if (t) { t.at.add(q.at); t.no = Math.min(t.no, q.at.id); } else todo.push({ ...q, at: new Set([q.at]), no: q.at.id }); }
   for (const { from, at, l, max } of todo.sort((a, b) => b.from.id - a.from.id || a.no - b.no)) {
-    const sent = live.filter(x => x.back && x.back.from === from && x.back.l === l), passed = x => x.route.some(d => at.has(d)), on = live.filter(x => x.has.has(from) && !sent.includes(x)), lost = sum(sent.map(x => x.mass)), all = lost + sum(on.map(x => x.mass));
+    // a run that broke off before it came to this decision, because another branch was sent back, says nothing about it
+    const sent = live.filter(x => x.back && x.back.from === from && x.back.l === l), passed = x => x.route.some(d => at.has(d)), brokeOff = x => { const s = x.left.length && !passed(x) && since(x.items, from); return s && x.left.some(t => ahead(t.at).has(l.from) && t.xs.some(i => s.has(i))); };
+    const on = live.filter(x => x.has.has(from) && !sent.includes(x) && !brokeOff(x)), lost = sum(sent.map(x => x.mass)), all = lost + sum(on.map(x => x.mass));
     live = live.filter(x => !sent.includes(x));
-    if (all - lost < 1e-9) { if (!odd.endless.includes(l)) odd.endless.push(l); if (!on.length) live.push({ ...sent[0], back: null }); continue; }
-    const r = lost / all, past = sum(on.filter(passed).map(x => x.mass)) / all; let runs = 1, rounds = 0;
+    if (all - lost < 1e-9) { if (!odd.endless.includes(l)) odd.endless.push(l); if (!live.length) live.push({ ...sent[0], back: null }); continue; }
+    const r = lost / all, past = sum(on.filter(passed).map(x => x.mass)) / all, one = round(sent, lost, from); let runs = 1, rounds = 0;
     if (max) for (let k = 1, q = r; k <= max && q > 1e-12; k++, q *= r) { runs += q; rounds += k * q; }
+    if (one.idle && !odd.idle.includes(l)) odd.idle.push(l);
     for (const x of on) {
       // how much more often a run takes this way, and how many rounds it has done by then; after the last round nobody is sent back
-      const forced = max && past && passed(x) ? r ** (max + 1) / past : 0, f = max ? runs + forced : 1 / (1 - r), c = max ? (rounds + max * forced) / f : r / (1 - r), once = new Map(x.n);
-      for (const q of sent) if (!repeat(x, q, q.mass / lost * c, once) && !odd.idle.includes(l)) odd.idle.push(l);
+      const forced = max && past && passed(x) ? r ** (max + 1) / past : 0, f = max ? runs + forced : 1 / (1 - r), c = max ? (rounds + max * forced) / f : r / (1 - r);
+      repeat(x, one, from, c);
       x.mass *= f; x.p *= f;
     }
   }
   return live;
 }
-// adds `c` rounds of the loop that way `q` goes through to way `x`; true when a round takes any time
-function repeat(x, q, c, once) {
-  const { from, end } = q.back, D = x.route.filter(d => q.has.has(d)).pop();
-  const since = (items, start) => { const s = new Set([start]); for (const i of items) if (i.after.some(a => s.has(a))) s.add(i); return s; };
-  // a time on the `back` line is the whole extra round; otherwise everything done since `from` is done again
-  const body = from.split ? new Set([end]) : since(q.items, from), own = [...body].filter(i => !x.has.has(i)), over = new Map(), busy = new Map();
-  for (const i of body) if (x.has.has(i)) { x.n.set(i, x.n.get(i) + c * q.n.get(i)); for (const k of ['delay', 'busy']) if (q[k].get(i)) x[k].set(i, (x[k].get(i) || 0) + c * q[k].get(i)); }
-  if (!from.split) { const later = since(x.items, D); for (const i of since(x.items, from)) if (!q.has.has(i) && !later.has(i)) x.n.set(i, x.n.get(i) + c * once.get(i)); } // what ran beside it
-  for (const i of own) {
-    const pre = i.after.reduce((a, b) => ((over.get(b) || 0) > (over.get(a) || 0) ? b : a), i.after[0]);
-    over.set(i, (over.get(pre) || 0) + length(q, i)); busy.set(i, (busy.get(pre) || 0) + i.ct * q.n.get(i) + (q.busy.get(i) || 0));
+// One round of a loop, on average over the ways that are sent back: how long it takes, how much of that is work, and everything that
+// is done in it. The same thing done on two ways is one row, told apart by where the run was and how it got there.
+const numbers = new WeakMap(); let last = 0;
+const num = o => { if (!numbers.has(o)) numbers.set(o, ++last); return numbers.get(o); };
+const parts = v => (v.N ? [...v.xs, v.N] : v.xs), same = v => `${num(v.node)}:${v.xs.map(x => num(x.l))}${v.N ? '' : ' no'}${v.data ? ' data' : ''}`;
+function round(sent, lost, from) {
+  const one = { time: 0, busy: 0, idle: false, rows: new Map(), own: new Map() };
+  const row = (key, v, q) => { if (!one.rows.has(key)) one.rows.set(key, { v, q, n: parts(v).map(() => 0), on: false }); return one.rows.get(key); };
+  for (const q of sent) {
+    // a time on the `back` line is the whole extra round; otherwise everything done since `from` is done again
+    const w = q.mass / lost, end = q.back.end, body = from.split ? new Set([from, end]) : since(q.items, from), t = schedule(q, body), { chain, busy } = longest(q, end, t);
+    one.time += w * t.over.get(end); one.busy += w * busy; if (![...body].some(i => i.wait || i.ct || i.work)) one.idle = true;
+    for (const v of q.visits) parts(v).forEach((i, k) => {
+      if (!body.has(i)) return; const key = same(v), e = row(key, v, q), n = w * q.n.get(i);
+      e.n[k] += n; if (chain.has(i)) e.on = true;
+      if (!one.own.has(i)) one.own.set(i, []); one.own.get(i).push({ key, k, n });
+    });
+    for (const [f, rows] of q.extra) if (body.has(f)) for (const [key, x] of rows) { const e = row(key, x.v, q); x.n.forEach((n, k) => { e.n[k] += w * n; }); if (x.on && chain.has(f)) e.on = true; }
   }
-  if (over.get(end)) { x.delay.set(D, (x.delay.get(D) || 0) + c * over.get(end)); x.busy.set(D, (x.busy.get(D) || 0) + c * busy.get(end)); }
-  const visits = q.visits.filter(v => [...v.xs, v.N].some(i => i && own.includes(i)));
-  if (visits.length) x.extra.push({ at: D, visits, n: i => (own.includes(i) ? c * q.n.get(i) : 0) });
-  for (const e of q.extra) if (body.has(e.at)) x.extra.push({ at: x.has.has(e.at) ? e.at : D, visits: e.visits, n: i => c * e.n(i) });
-  return [...body].some(i => i.wait || i.ct || i.work);
+  return one;
+}
+// Adds `c` such rounds to a way. What it shares with the ways that were sent back is simply done more often; the rest gets rows of
+// its own, behind the choice where they went another way.
+function repeat(x, one, from, c) {
+  const mine = new Map(), all = x.extra.get(from) || new Map(), fork = q => q.route.filter(d => x.has.has(d)).pop();
+  for (const i of x.items) for (const { key, k, n } of one.own.get(i) || []) { x.n.set(i, x.n.get(i) + c * n); mine.set(`${key} ${k}`, (mine.get(`${key} ${k}`) || 0) + n); }
+  for (const [key, e] of one.rows) {
+    const n = e.n.map((n, k) => { const left = n - (mine.get(`${key} ${k}`) || 0); return left > 1e-9 * n ? c * left : 0; }); if (!n.some(Boolean)) continue;
+    const have = all.get(key); if (have) { n.forEach((v, k) => { have.n[k] += v; }); have.on ||= e.on; } else all.set(key, { v: e.v, at: fork(e.q), n, on: e.on });
+  }
+  x.extra.set(from, all);
+  for (const [k, v] of [['delay', one.time], ['busy', one.busy]]) x[k].set(from, (x[k].get(from) || 0) + c * v);
 }
 
 // ---- step numbers ----

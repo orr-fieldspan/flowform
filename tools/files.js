@@ -8,10 +8,10 @@ const there = f => { try { return !fs.statSync(f).isDirectory(); } catch { retur
 // A map can come from a stranger, and an error message quotes the line it cannot read. So only .flow files are opened.
 const isMap = f => /\.flow$/i.test(f) && /\.flow$/i.test(fs.realpathSync(f));
 
-function load(file, opt = {}, seen = [], known = new Map()) {
+function load(file, opt = {}, seen = [], known = new Map(), outer = []) {
   const full = file === '-' ? file : path.resolve(file), name = path.basename(file); if (known.has(full)) return known.get(full);
   if (file !== '-' && !there(file) && !opt.optional) throw new Error(`flowform: there is no map at ${file}`);
-  const text = file === '-' ? fs.readFileSync(0, 'utf8') : there(file) ? fs.readFileSync(file, 'utf8') : '', errors = [], g = parse(text, errors);
+  const text = file === '-' ? fs.readFileSync(0, 'utf8') : there(file) ? fs.readFileSync(file, 'utf8') : '', errors = [], g = Object.assign(parse(text, errors), { outer });
   if (errors.length && !opt.tolerant) throw new Error(`flowform: ${name} line ${errors[0].line}: ${errors[0].text}`);
   const m = { file, text, g, errors, children: {}, maps: {}, missing: [], lost: [] }, dir = file === '-' ? '.' : path.dirname(file);
   const stop = t => { if (!opt.tolerant) throw new Error('flowform: ' + t); };
@@ -22,10 +22,12 @@ function load(file, opt = {}, seen = [], known = new Map()) {
     if (!there(f)) m.missing.push(d);
     else if (!isMap(f)) { stop(`drill: ${d} is not a .flow file`); m.lost.push({ ...at, why: 'is not a .flow file' }); }
     else if ([...seen, full].includes(path.resolve(f))) { const round = [...seen, full, path.resolve(f)].map(x => path.basename(x)).join(' > '); stop(`drill loop: ${round}`); m.lost.push({ ...at, why: `contains this map itself: ${round}` }); }
-    else { m.maps[d] = load(f, { tolerant: opt.tolerant }, [...seen, full], known); m.children[d] = m.maps[d].R; }
+    else { m.maps[d] = load(f, { tolerant: opt.tolerant }, [...seen, full], known, [...g.nodes.filter(x => ['system', 'model'].includes(x.kind)), ...outer]); m.children[d] = m.maps[d].R; }
   }
   m.R = run(g, m.children); known.set(full, m); return m;
 }
 // The map this one is compared with, `baseline: ./today.flow`: null when there is none, and false when the file is not there.
 const baseline = (m, opt) => { if (!m.g.baseline) return null; const f = path.join(path.dirname(m.file), m.g.baseline); return there(f) && isMap(f) ? load(f, opt) : false; };
-module.exports = { load, baseline };
+// the typeface as a CSS rule with the font inside it, for a file that has to look right anywhere
+const face = () => `@font-face{font-family:"Hanken Grotesk";font-weight:400 800;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'font/hanken-grotesk-latin.woff2'), 'base64')}) format("woff2")}`;
+module.exports = { load, baseline, face };

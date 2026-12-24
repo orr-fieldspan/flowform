@@ -1,0 +1,299 @@
+// The map on screen: drag, pinch and fly, and glide from one picture to the next. It knows pictures and places, not .flow.
+// A scene is { w, h, z, box, boxes, frames, layers, loops }: up to three pictures drawn on the same places, called before, both and
+// after. mix 0 shows before, .5 shows both with the changes marked, 1 shows after. A scene with one layer ignores mix.
+// z: how much larger the cards on the road are drawn, for a phone.
+
+// Runs in the worker, and on the page when there is no worker. `keep` is an object that lives as long as the caller.
+function pictures(FF, q, keep) {
+  if (keep.doc !== q.doc) { keep.doc = q.doc; keep.cells = {}; }
+  const N = FF('nest'), load = m => N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors: [] });
+  const opt = { bare: true, minW: 0, theme: 'page', portrait: q.portrait, legendW: q.legendW, memory: keep.cells }, opened = new Set(q.opened), out = { layers: {}, boxes: {}, loops: {}, box: {}, z: q.portrait ? 1.2 : 1 };
+  const B = load(q.now), A = q.was && load(q.was), D = A && N.compare(A, B), U = D && N.open(D, opened, opt);
+  for (const name of q.want) {
+    const r = N.draw({ before: A, both: D, after: B }[name], { ...opt, opened, like: U, motion: name === 'both' ? false : undefined, uid: { before: 'a', both: 'b', after: 'c' }[name] + q.id + '_' }), p = r.report;
+    out.layers[name] = r.svg; out.boxes[name] = p.box; out.loops[name] = p.loop; out.box = { ...p.box, ...out.box };
+    if (!out.w || name === q.first) Object.assign(out, { w: p.w, h: p.h, legend: p.legend });
+    out.frames = (U || r.opened).frames.map(({ id, x0, y0, x1, y1 }) => ({ id, x0, y0, x1, y1 }));
+  }
+  return out;
+}
+
+function createStage(root, on = {}) {
+  const NAMES = ['after', 'before', 'both'], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2), smooth = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, still = () => calm() || document.hidden;
+  const world = root.querySelector('.world'), cam = { x: 0, y: 0, k: 1 }, pad = { l: 0, r: 0, t: 0, b: 0 }, pts = new Map();
+  let scene = null, els = null, laid = 1, t = 1, settle = 0, flight = 0, fling = 0, roll = 0, rolled = null, landed = null, gone = [], touched = false, born = 0, hush = false;
+
+  // ---- camera ----
+  const paint = () => {
+    world.style.transform = `translate3d(${cam.x}px,${cam.y}px,0) scale(${cam.k / laid})`;
+    const dot = 24 * cam.k * (cam.k < .3 ? 4 : cam.k < .62 ? 2 : 1); root.style.setProperty('--gx', cam.x + 'px'); root.style.setProperty('--gy', cam.y + 'px'); root.style.setProperty('--gs', dot + 'px');
+    if (on.camera) on.camera(cam);
+  };
+  const size = () => { for (const s of world.querySelectorAll('.scene')) { s.style.width = s.w * laid + 'px'; s.style.height = s.h * laid + 'px'; if (s.shift) s.style.transform = `translate(${s.shift[0] * laid}px,${s.shift[1] * laid}px)`; } };
+  // at rest the picture is laid out at its real size, so lines and letters are sharp
+  const relay = () => { settle = 0; if (!els || pts.size || flight) return; motion(true); if (Math.abs(cam.k / laid - 1) > .01) { laid = cam.k; size(); paint(); } };
+  const later = () => { clearTimeout(settle); settle = setTimeout(relay, 140); if (on.moved) on.moved(); };
+  const view = () => { const r = root.getBoundingClientRect(); return { w: Math.max(80, r.width - pad.l - pad.r), h: Math.max(80, r.height - pad.t - pad.b), x: pad.l, y: pad.t, left: r.left, top: r.top }; };
+  const keep = () => {
+    if (!scene) return; const v = view(), m = Math.min(90, v.w / 4);
+    cam.x = clamp(cam.x, v.x + m - scene.w * cam.k, v.x + v.w - m); cam.y = clamp(cam.y, v.y + m - scene.h * cam.k, v.y + v.h - m);
+  };
+  // the moving boxes stand still while the map itself moves
+  const motion = go => { if (els) for (const n in els) { const s = els[n]; if (!s.pauseAnimations) continue; if (go && !hush && !calm() && s.style.visibility !== 'hidden') s.unpauseAnimations(); else s.pauseAnimations(); } };
+  const halt = () => { cancelAnimationFrame(flight); cancelAnimationFrame(fling); flight = fling = 0; if (landed) { landed(false); landed = null; } };
+  function glide(to, ms = 520) {
+    halt(); if (still() || ms < 20) { Object.assign(cam, to); paint(); later(); return Promise.resolve(true); }
+    const v = view(), cx = v.x + v.w / 2, cy = v.y + v.h / 2, a = { k: cam.k, u: (cx - cam.x) / cam.k, v: (cy - cam.y) / cam.k }, b = { k: to.k, u: (cx - to.x) / to.k, v: (cy - to.y) / to.k }, t0 = performance.now();
+    motion(false);
+    return new Promise(ok => {
+      landed = ok; const step = now => {
+        const p = clamp((now - t0) / ms, 0, 1), e = ease(p), k = Math.exp(Math.log(a.k) + (Math.log(b.k) - Math.log(a.k)) * e);
+        // moving the middle in step with the zoom keeps the path straight on screen
+        const s = Math.abs(a.k - b.k) < 1e-4 ? e : (1 / a.k - 1 / k) / (1 / a.k - 1 / b.k);
+        cam.k = k; cam.x = cx - (a.u + (b.u - a.u) * s) * k; cam.y = cy - (a.v + (b.v - a.v) * s) * k; paint();
+        if (p < 1) flight = requestAnimationFrame(step); else { flight = 0; landed = null; later(); ok(true); }
+      };
+      flight = requestAnimationFrame(step);
+    });
+  }
+  const limits = () => { const v = view(); return [Math.min(.25, .7 * Math.min(v.w / (scene?.w || 1), v.h / (scene?.h || 1))), 3]; };
+  function zoom(f, sx, sy) { const [lo, hi] = limits(), k = clamp(cam.k * f, lo, hi); cam.x = sx - (sx - cam.x) * k / cam.k; cam.y = sy - (sy - cam.y) * k / cam.k; cam.k = k; }
+  // what is really drawn, without the empty margins
+  function measure(svg) {
+    const r = [1e9, 1e9, -1e9, -1e9];
+    for (const e of svg.querySelectorAll('.ff-node,.ff-link,.ff-words,.ff-frame,.ff-minus,.ff-loose')) { let b; try { b = e.getBBox(); } catch { continue; } if (!b.width && !b.height) continue; r[0] = Math.min(r[0], b.x); r[1] = Math.min(r[1], b.y); r[2] = Math.max(r[2], b.x + b.width); r[3] = Math.max(r[3], b.y + b.height); }
+    return r[0] < r[2] ? r : [0, 0, scene.w, scene.h];
+  }
+  function bounds() {
+    const R = (els.before || els.after ? ['before', 'after'] : ['both']).filter(n => els[n]).map(n => (els[n].rect ||= measure(els[n])));
+    return R.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+  }
+  // the whole map when its names stay readable, else its full width from the top
+  function fitted(whole) {
+    const v = view(), r = bounds(), small = v.w < 640, m = small ? 12 : 36, w = r[2] - r[0], h = r[3] - r[1], across = (v.w - 2 * m) / w, all = Math.min(across, (v.h - 2 * m) / h, 1.1);
+    const k = whole || all >= (small ? .56 : .62) ? all : Math.max(all, Math.min(across, small ? .95 : 1)), y = h * k > v.h - 2 * m ? v.y + m : v.y + (v.h - h * k) / 2;
+    return { k, x: v.x + (v.w - w * k) / 2 - r[0] * k, y: y - r[1] * k };
+  }
+  const isFit = f => Math.abs(cam.k / f.k - 1) < .02 && Math.abs(cam.x - f.x) < 6 && Math.abs(cam.y - f.y) < 6;
+  // a second press goes from "as much as reads well" to "all of it" and back
+  function fit(ms, plain) { if (!scene) return Promise.resolve(true); const a = fitted(false), b = fitted(true); touched = false; return glide(isFit(a) && !plain ? b : a, ms); }
+  const rectOf = ids => {
+    const r = [1e9, 1e9, -1e9, -1e9], add = b => { r[0] = Math.min(r[0], b[0]); r[1] = Math.min(r[1], b[1]); r[2] = Math.max(r[2], b[2]); r[3] = Math.max(r[3], b[3]); };
+    for (const id of ids) { const f = scene.frames.find(f => f.id === id), b = scene.box[id]; if (f) add([f.x0, f.y0, f.x1, f.y1 + 8]); else if (b) add(b.all); }
+    return r[0] > r[2] ? null : r;
+  };
+  // the first place and as many of the others, nearest first, as fit on the screen at a scale that can be read
+  function gather(ids, k = .56) {
+    if (!scene) return ids; const v = view(), m = v.w < 640 ? 14 : 40, c = id => at(scene, id), a = c(ids[0]); if (!a) return ids; const out = [ids[0]], d = id => Math.hypot(c(id)[0] - a[0], c(id)[1] - a[1]);
+    for (const id of ids.slice(1).filter(c).sort((x, y) => d(x) - d(y))) { const r = rectOf([...out, id]); if ((r[2] - r[0]) * k <= v.w - 2 * m && (r[3] - r[1]) * k <= v.h - 2 * m) out.push(id); } return out;
+  }
+  // Brings places into view, and moves only when it must. near: how close to come at least; force: also when they are in sight already
+  function reveal(ids, { ms = 520, near = .62, far = 1.2, force } = {}) {
+    const r = scene && rectOf(ids); if (!r) return Promise.resolve(true);
+    const v = view(), m = v.w < 640 ? 14 : 40, bw = r[2] - r[0], bh = r[3] - r[1], [lo] = limits(), at = [r[0] * cam.k + cam.x, r[1] * cam.k + cam.y, r[2] * cam.k + cam.x, r[3] * cam.k + cam.y];
+    if (!force && cam.k >= near * .7 && at[0] >= v.x + m && at[1] >= v.y + m && at[2] <= v.x + v.w - m && at[3] <= v.y + v.h - m) return Promise.resolve(true);
+    const k = Math.max(lo, Math.min(force ? far : Math.max(cam.k, near), (v.w - 2 * m) / bw, Math.max((v.h - 2 * m) / bh, Math.min(near, .5)), far)), all = bounds(); touched = true;
+    // no need to push the map off centre when all of it fits across
+    const x = v.x + v.w / 2 - ((all[2] - all[0]) * k <= v.w - 20 ? (all[0] + all[2]) / 2 : (r[0] + r[2]) / 2) * k, y = bh * k > v.h - 2 * m ? v.y + m - r[1] * k : v.y + v.h / 2 - (r[1] + r[3]) / 2 * k;
+    return glide({ k, x, y }, ms);
+  }
+
+  // ---- from one picture to the next ----
+  const pick = (svg, cls) => new Map([...svg.querySelectorAll(cls)].map(e => [e.dataset.id || e.dataset.key, e]));
+  const at = (s, id) => { const b = s.box[id]; if (b) return [b.cx, b.glyph[3]]; const f = s.frames.find(f => f.id === id); return f && [(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2]; };
+  function build(sc) {
+    const wrap = document.createElement('div'), out = {}; Object.assign(wrap, { className: 'scene', w: sc.w, h: sc.h });
+    for (const n of NAMES) if (sc.layers[n]) addLayer(wrap, out, n, sc.layers[n]); return [wrap, out];
+  }
+  function addLayer(wrap, out, name, text) {
+    const box = document.createElement('template'); box.innerHTML = text; const svg = box.content.querySelector('svg');
+    // a map can come from anyone: what the renderer lets through is still checked here
+    for (const e of svg.querySelectorAll('script,foreignObject,iframe,a')) e.remove();
+    for (const e of svg.querySelectorAll('*')) for (const a of [...e.attributes]) if (/^on/i.test(a.name)) e.removeAttribute(a.name);
+    for (const e of svg.children) if (!e.matches('defs,title,desc,style,.anim,.ff-node,.ff-tile,.ff-link,.ff-shared,.ff-frame,.ff-minus') && !e.querySelector('.ff-words')) e.classList.add('ff-loose'); // stages, zones and shadows
+    // the tile somebody stands on lies below the lines, in a group of its own, and moves along; so does the name of an opened map
+    for (const [a, b] of [['.ff-node', '.ff-tile'], ['.ff-frame', '.ff-minus']]) { const more = pick(svg, b); for (const [id, e] of pick(svg, a)) e.tile = more.get(id); }
+    // the middle of every line, once, however many layers it is drawn in. Past a conductor several arrows are one stretch of the road
+    const ways = svg.ways = {}, same = {}; svg.kin = {};
+    for (const e of svg.querySelectorAll('.ff-link')) { const p = e.querySelector('path'), k = e.dataset.key; if (!p) continue; const d = p.getAttribute('d'), w = ways[k] ??= { parts: [], half: 0 }; if (!w.parts.some(q => q.getAttribute('d') === d)) w.parts.push(p); for (const x of e.querySelectorAll('[stroke-width]')) w.half = Math.max(w.half, Math.min(24, x.getAttribute('stroke-width')) / 2); (same[d] ??= new Set()).add(k); }
+    for (const l of Object.values(same)) for (const k of l) svg.kin[k] = [...new Set([...(svg.kin[k] || []), ...l])];
+    for (const a of ['width', 'height', 'role']) svg.removeAttribute(a);
+    svg.setAttribute('aria-hidden', 'true'); svg.classList.add('pic', 'pic-' + name); wrap.append(svg); out[name] = svg;
+  }
+  // A line from end to end, as something to move along. One that takes a detour past a tool is drawn as two.
+  function path(key) {
+    const w = els && lead(els).ways[key]; if (!w) return null; if (w.joined) return w.joined; const P = w.parts.map(p => ({ p, n: p.getTotalLength() })), end = (q, f) => q.p.getPointAtLength(q.n * f), off = (a, b) => { const p = end(a, 1), q = end(b, 0); return Math.hypot(p.x - q.x, p.y - q.y); };
+    if (P.length === 2 && off(P[1], P[0]) < off(P[0], P[1])) P.reverse(); const all = P.reduce((s, q) => s + q.n, 0);
+    return (w.joined = { length: all, at: s => { let i = 0; while (i < P.length - 1 && s > P[i].n) s -= P[i++].n; const q = P[i].p.getPointAtLength(s); return [q.x, q.y]; } });
+  }
+  // layers that were still being drawn when the scene came up
+  function extend(more) {
+    if (!scene) return; const w = world.querySelector('.scene.now');
+    for (const n of NAMES) if (more.layers[n] && !els[n]) { addLayer(w, els, n, more.layers[n]); clock(els[n]); }
+    for (const n of NAMES) if (els[n]) w.append(els[n]);
+    Object.assign(scene.boxes, more.boxes); scene.box = { ...more.box, ...scene.box }; mix(t); mark();
+    if (!touched && !flight) { const f = fitted(false); if (!isFit(f)) glide(f, 420); }
+  }
+  // all pictures share one clock, so a box does not jump when a layer is drawn again
+  const clock = svg => { try { svg.setCurrentTime((performance.now() - born) / 1000); if (calm() || hush || flight) svg.pauseAnimations(); } catch { /* no SMIL here */ } };
+  function clear() { for (const a of gone) try { a.finish(); } catch { a.cancel(); } gone = []; world.querySelectorAll('.scene.old').forEach(e => e.remove()); }
+
+  // opt.anchor: the node that keeps its place on the screen. opt.fit: start over with this map. opt.show: nodes to bring into view.
+  function show(next, opt = {}) {
+    clear();
+    const was = scene, old = world.querySelector('.scene.now'), prev = els, front = prev && lead(prev), [wrap, layers] = build(next);
+    if (!was) born = performance.now(); scene = next; els = layers; if (opt.mix != null) t = opt.mix;
+    wrap.classList.add('now'); world.append(wrap); for (const n in layers) clock(layers[n]);
+    if (!was || opt.fit) {
+      halt(); if (old) old.remove(); touched = false; laid = 1; size(); Object.assign(cam, fitted(false)); laid = cam.k; size(); paint(); mix(t); mark(); if (!still()) enter(lead(layers)); if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: 0, near: opt.near, far: opt.far }); later(); return;
+    }
+    const v = view(), shared = Object.keys(next.box).concat(next.frames.map(f => f.id)).filter(id => at(was, id) && at(next, id));
+    const mid = [(v.x + v.w / 2 - cam.x) / cam.k, (v.y + v.h / 2 - cam.y) / cam.k], far = id => { const p = at(was, id); return Math.hypot(p[0] - mid[0], p[1] - mid[1]); };
+    let hold = opt.anchor && at(was, opt.anchor) && at(next, opt.anchor) ? opt.anchor : null;
+    if (!hold && opt.anchor && at(was, opt.anchor)) hold = shared.find(id => id.startsWith(opt.anchor + '/')) || null;
+    if (!hold && shared.length) hold = shared.reduce((a, b) => (far(b) < far(a) ? b : a));
+    const p0 = hold ? at(was, hold) : [was.w / 2, 0], p1 = hold ? at(next, hold) : [next.w / 2, 0], shift = [p1[0] - p0[0], p1[1] - p0[1]];
+    cam.x -= shift[0] * cam.k; cam.y -= shift[1] * cam.k;
+    if (old) { old.classList.remove('now'); old.classList.add('old'); old.shift = shift; }
+    size(); paint(); mix(t); mark();
+    if (!still() && old) change(was, next, old, front, lead(layers), shift, opt); else if (old) old.remove();
+    // a map that filled the view before still does; otherwise stay with what the person was looking at
+    if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: opt.ms || 560, near: opt.near, far: opt.far, force: opt.force }); else if (!touched) { const f = fitted(false); if (!isFit(f)) glide(f, 560); else later(); } else later();
+  }
+  const leadName = (l = els) => (t < .25 && l.before ? 'before' : t > .75 && l.after ? 'after' : l.both ? 'both' : l.after ? 'after' : 'before'), lead = l => l[leadName(l)];
+  const go = (e, frames, o) => { if (e.tile) go(e.tile, frames, o); const a = e.animate(frames, { fill: 'backwards', easing: 'cubic-bezier(.22,.8,.24,1)', ...o }); gone.push(a); return a; };
+  const about = (e, p) => { for (const x of [e, e.tile]) if (x) x.style.transformOrigin = `${p[0]}px ${p[1]}px`; };
+  const LINES = '.ff-link,.ff-shared,.ff-words,.ff-loose', IN = [{ opacity: 0 }, {}];
+  // the first picture arrives in the order of the run
+  function enter(svg) {
+    const rank = e => { const b = scene.box[e.dataset.id]; return b ? b.glyph[1] + b.cx * .4 : 0; }, nodes = [...svg.querySelectorAll('.ff-node')].sort((a, b) => rank(a) - rank(b)), gap = Math.min(45, 500 / nodes.length);
+    nodes.forEach((e, i) => go(e, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: i * gap }));
+    svg.querySelectorAll(LINES + ',.ff-frame').forEach(e => go(e, IN, { duration: 420, delay: 260 + nodes.length * gap * .6 }));
+  }
+  function change(was, next, old, oldSvg, svg, shift, opt) {
+    const nodes = pick(svg, '.ff-node'), before = pick(oldSvg, '.ff-node'), links = pick(svg, '.ff-link'), oldLinks = pick(oldSvg, '.ff-link'), ms = opt.ms || 520, delta = {}; let moved = 0;
+    for (const [id] of nodes) if (was.box[id]) { const a = at(was, id), b = at(next, id); delta[id] = [a[0] + shift[0] - b[0], a[1] + shift[1] - b[1]]; moved = Math.max(moved, Math.hypot(...delta[id])); }
+    const parent = id => { const p = id.split('/').slice(0, -1).join('/'); return p && (was.box[p] || was.frames.some(f => f.id === p)) ? p : null; };
+    const grow = (e, id) => {
+      const p = parent(id), b = at(next, id), a = p ? at(was, p) : null, d = a ? [a[0] + shift[0] - b[0], a[1] + shift[1] - b[1]] : [0, 12]; about(e, b);
+      go(e, [{ opacity: 0, transform: `translate(${d[0]}px,${d[1]}px) scale(${a ? .3 : .8})` }, { opacity: 1, transform: 'none' }], { duration: ms });
+    };
+    if (moved < 1 && next.frames.length === was.frames.length) {
+      // nothing moved: only what is new fades in, so typing does not make the map blink
+      old.remove(); for (const [id, e] of nodes) if (!before.has(id)) grow(e, id); for (const [k, e] of links) if (!oldLinks.has(k)) go(e, IN, { duration: 300 }); return;
+    }
+    for (const [id, e] of nodes) if (!delta[id]) grow(e, id); else if (Math.hypot(...delta[id]) > .5) go(e, [{ transform: `translate(${delta[id][0]}px,${delta[id][1]}px)` }, { transform: 'none' }], { duration: ms });
+    for (const e of svg.querySelectorAll('.ff-frame')) {
+      const f = next.frames.find(f => f.id === e.dataset.id), g = was.frames.find(x => x.id === f.id), a = g ? [(g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2] : at(was, f.id), c = [(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2], s = g ? [(g.x1 - g.x0) / (f.x1 - f.x0), (g.y1 - g.y0) / (f.y1 - f.y0)] : [.12, .12];
+      if (!a) { go(e, IN, { duration: ms }); continue; } about(e, c);
+      go(e, [{ opacity: g ? 1 : 0, transform: `translate(${a[0] + shift[0] - c[0]}px,${a[1] + shift[1] - c[1]}px) scale(${s[0]},${s[1]})` }, { opacity: 1, transform: 'none' }], { duration: ms });
+    }
+    svg.querySelectorAll(LINES).forEach(e => go(e, IN, { duration: ms * .55, delay: ms * .5 }));
+    for (const [id, e] of before) {
+      if (nodes.has(id)) { for (const x of [e, e.tile]) if (x) x.style.visibility = 'hidden'; continue; }
+      // a closed step takes its inner steps back in
+      const p = id.split('/').slice(0, -1).map((_, i, x) => x.slice(0, i + 1).join('/')).find(p => next.box[p]), a = at(was, id), b = p && at(next, p); about(e, a);
+      go(e, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: b ? `translate(${b[0] - shift[0] - a[0]}px,${b[1] - shift[1] - a[1]}px) scale(.3)` : 'scale(.8)' }], { duration: ms * .6, fill: 'both' });
+    }
+    oldSvg.querySelectorAll(LINES + ',.ff-frame').forEach(e => go(e, [{}, { opacity: 0 }], { duration: ms * .3, fill: 'both' }));
+    const last = go(old, [{ opacity: 1 }, { opacity: 1 }], { duration: ms * .62 }); last.onfinish = () => old.remove();
+  }
+
+  // ---- before, both, after: old lines go, the pieces change over, new lines come, so the picture is never a tangle of two ----
+  function mix(v) {
+    t = v; if (!els) return; const three = els.before && els.both && els.after, only = three ? null : lead(els);
+    const o = three && { before: [1 - smooth(.2, .4, v), 1 - smooth(.02, .18, v)], both: [smooth(.16, .36, v) * (1 - smooth(.62, .82, v)), smooth(.3, .48, v) * (1 - smooth(.54, .68, v))], after: [smooth(.6, .8, v), smooth(.76, .94, v)] };
+    for (const n in els) { const [a, l] = o ? o[n] : els[n] === only ? [1, 1] : [0, 1], s = els[n].style; s.opacity = a === 1 ? '' : a; s.visibility = a ? '' : 'hidden'; if (l === 1) s.removeProperty('--l'); else s.setProperty('--l', l.toFixed(3)); }
+    const rest = !three || v === 0 || v === .5 || v === 1; root.classList.toggle('rolling', !rest); motion(!flight && !pts.size && rest); if (on.mix) on.mix(v);
+  }
+  // resolves true when it got there, false when something else took over
+  function rollTo(v, ms = 900) {
+    cancelAnimationFrame(roll); if (rolled) rolled(false); rolled = null; const a = t, t0 = performance.now(); if (still() || a === v) { mix(v); return Promise.resolve(true); }
+    return new Promise(ok => { rolled = ok; const step = now => { const p = clamp((now - t0) / ms, 0, 1); if (p >= 1) { rolled = null; mix(v); return ok(true); } mix(a + (v - a) * (p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2)); roll = requestAnimationFrame(step); }; roll = requestAnimationFrame(step); });
+  }
+
+  // ---- marks: what is picked, what the talk is about (the rest steps back), and the opened step somebody is in ----
+  let marks = { nodes: [], links: [] };
+  function mark(m) {
+    if (m) marks = { nodes: [], links: [], ...m }; if (!els) return; const inn = marks.within, near = new Set(marks.near || []);
+    for (const n in els) {
+      const s = els[n], here = new Set(marks.links.flatMap(k => s.kin[k] || [k])), lit = k => here.has(k) || (!!inn && k.split('|').some((x, i) => i !== 1 && x.startsWith(inn + '/'))); s.classList.toggle('dim', !!marks.dim || !!inn);
+      for (const e of s.querySelectorAll('.ff-node,.ff-tile,.ff-frame,.ff-minus')) { const id = e.dataset.id; e.classList.toggle('on', marks.nodes.includes(id)); e.classList.toggle('lit', marks.nodes.includes(id) || near.has(id) || (!!inn && (id === inn || id.startsWith(inn + '/')))); }
+      for (const e of s.querySelectorAll('.ff-link,.ff-words')) { const k = e.dataset.key; e.classList.toggle('on', here.has(k)); e.classList.toggle('lit', lit(k)); }
+      for (const e of s.querySelectorAll('.ff-shared')) e.classList.toggle('lit', e.dataset.keys.split(' ').some(lit));
+    }
+  }
+
+  // ---- what is under a finger ----
+  function under(cx, cy, touch) {
+    if (!els) return null; const svg = lead(els), r = svg.getBoundingClientRect(), k = r.width / scene.w, x = (cx - r.left) / k, y = (cy - r.top) / k, slack = touch ? 22 : 12, boxes = scene.boxes[leadName()] || scene.box;
+    let best = null; const try_ = (d, hit) => { if (d < slack && (!best || d < best.d)) best = { d, ...hit }; };
+    for (const e of svg.querySelectorAll('.ff-plus')) { const b = e.getBoundingClientRect(); try_(Math.hypot(cx - (b.left + b.right) / 2, cy - (b.top + b.bottom) / 2) - b.width / 2, { type: 'open', id: e.closest('.ff-node').dataset.id }); }
+    for (const e of svg.querySelectorAll('.ff-minus')) { const b = e.getBoundingClientRect(); try_(Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top - cy, 0, cy - b.bottom)), { type: 'close', id: e.dataset.id }); }
+    if (best) return best;
+    const node = Object.entries(boxes).filter(([, b]) => x > b.all[0] - 4 && x < b.all[2] + 4 && y > b.all[1] - 4 && y < b.all[3] + 4).map(([id, b]) => [Math.hypot(x - b.cx, y - (b.all[1] + b.all[3]) / 2), id]).sort((a, b) => a[0] - b[0])[0];
+    if (node) return { type: 'node', id: node[1] };
+    const reach = (touch ? 18 : 9) / k; let link = null;
+    for (const e of svg.querySelectorAll('.ff-words')) { const b = e.getBBox(); if (b.width && x > b.x - 4 && x < b.x + b.width + 4 && y > b.y - 4 && y < b.y + b.height + 4) return { type: 'link', key: e.dataset.key }; }
+    for (const key in svg.ways) { const { parts, half } = svg.ways[key], far = Math.max(reach, half); for (const p of parts) { const b = p.getBBox(); if (x < b.x - far || x > b.x + b.width + far || y < b.y - far || y > b.y + b.height + far) continue; for (let s = 0, n = p.getTotalLength(); s <= n; s += 9) { const q = p.getPointAtLength(s), d = Math.hypot(q.x - x, q.y - y); if (d < far && (!link || d < link.d - .01)) link = { d, type: 'link', key }; } } }
+    if (link) return link;
+    const f = scene.frames.filter(f => x > f.x0 && x < f.x1 && y > f.y0 && y < f.y1).sort((a, b) => b.id.length - a.id.length)[0]; return f ? { type: 'frame', id: f.id } : { type: 'none' };
+  }
+
+  // ---- fingers, mouse and keys ----
+  let g0 = null, trail = [], tap = null, lastTap = null;
+  const local = e => { const r = root.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, surface = root.querySelector('.surface');
+  const grip = () => { const p = [...pts.values()], c = [0, 1].map(i => p.reduce((s, q) => s + q[i], 0) / p.length); return { c, d: p.length > 1 ? Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) : 0, x: cam.x, y: cam.y, k: cam.k }; };
+  surface.addEventListener('pointerdown', e => {
+    if (e.button || !scene) return; if (on.touch) on.touch(); halt(); clearTimeout(settle);
+    try { surface.setPointerCapture(e.pointerId); } catch { /* already gone */ }
+    pts.set(e.pointerId, local(e)); g0 = grip(); trail = [[performance.now(), ...g0.c]]; tap = pts.size === 1 ? { x: e.clientX, y: e.clientY, at: performance.now() } : null; motion(false);
+  });
+  surface.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) { if (e.pointerType === 'mouse' && on.hover) on.hover(e); return; }
+    pts.set(e.pointerId, local(e)); if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > (e.pointerType === 'mouse' ? 4 : 9)) { tap = null; g0 = grip(); if (on.drag) on.drag(); }
+    if (tap) return; const g = grip(), [lo, hi] = limits(), k = g0.d ? clamp(g0.k * g.d / g0.d, lo * .8, hi * 1.2) : g0.k; touched = true;
+    cam.k = k; cam.x = g.c[0] - (g0.c[0] - g0.x) * k / g0.k; cam.y = g.c[1] - (g0.c[1] - g0.y) * k / g0.k; keep(); paint(); trail.push([performance.now(), ...g.c]); if (trail.length > 8) trail.shift(); root.classList.add('moving');
+  });
+  const up = e => {
+    if (!pts.delete(e.pointerId)) return; root.classList.remove('moving'); if (pts.size) { g0 = grip(); trail = []; return; }
+    if (tap && e.type === 'pointerup') { const now = performance.now(), twice = lastTap && now - lastTap.at < 320 && Math.hypot(lastTap.x - tap.x, lastTap.y - tap.y) < 30, was = tap; tap = null; lastTap = twice ? null : { ...was, at: now }; motion(true); press(was, twice, e.pointerType !== 'mouse'); return; }
+    tap = null; const now = performance.now(), past = trail.filter(p => now - p[0] < 90), a = past[0], b = past[past.length - 1];
+    if (a && b && b[0] - a[0] > 12 && !calm()) {
+      let vx = (b[1] - a[1]) / (b[0] - a[0]), vy = (b[2] - a[2]) / (b[0] - a[0]), last = now;
+      if (Math.hypot(vx, vy) > .15) { const step = n => { const dt = Math.min(40, n - last), f = Math.exp(-dt / 300); last = n; cam.x += vx * dt; cam.y += vy * dt; vx *= f; vy *= f; keep(); paint(); if (Math.hypot(vx, vy) > .02) fling = requestAnimationFrame(step); else { fling = 0; later(); } }; fling = requestAnimationFrame(step); return; }
+    }
+    later();
+  };
+  surface.addEventListener('pointerup', up); surface.addEventListener('pointercancel', up);
+  const steer = (f, sx, sy, ms) => { const a = { ...cam }; touched = true; zoom(f, sx, sy); const to = { ...cam }; Object.assign(cam, a); return glide(to, ms); };
+  function press(p, twice, touch) {
+    const hit = under(p.x, p.y, touch), r = root.getBoundingClientRect();
+    if (twice && (!hit || ['none', 'frame'].includes(hit.type))) return cam.k < .75 ? steer(.95 / cam.k, p.x - r.left, p.y - r.top, 340) : fit();
+    if (on.tap) on.tap(hit, twice);
+  }
+  surface.addEventListener('wheel', e => {
+    if (!scene) return; e.preventDefault(); if (on.touch) on.touch(); if (on.drag) on.drag(); halt(); touched = true; const [sx, sy] = local(e), u = e.deltaMode ? 24 : 1;
+    if (e.ctrlKey || e.metaKey) zoom(Math.exp(-clamp(e.deltaY * u, -60, 60) * .011), sx, sy); else { cam.x -= e.deltaX * u; cam.y -= e.deltaY * u; } keep(); paint(); motion(false); later();
+  }, { passive: false });
+  const by = f => { const v = view(); steer(f, v.x + v.w / 2, v.y + v.h / 2, 260); }, pan = (dx, dy) => { touched = true; glide({ k: cam.k, x: cam.x + dx, y: cam.y + dy }, 200); };
+
+  // ---- the lie of the land ----
+  function insets(p) { const was = view(); Object.assign(pad, p); const now = view(); if (scene && !touched && (Math.abs(was.w - now.w) > 1 || Math.abs(was.h - now.h) > 1)) glide(fitted(false), 320); }
+  new ResizeObserver(() => { if (scene && !touched) { Object.assign(cam, fitted(false)); paint(); later(); } if (on.resize) on.resize(); }).observe(root);
+  const follow = (x, y, soft = .08) => { // keep a moving point in the middle part of the view
+    const v = view(), sx = x * cam.k + cam.x, sy = y * cam.k + cam.y, mx = v.w * .16, my = v.h * .16, dx = sx < v.x + mx ? v.x + mx - sx : sx > v.x + v.w - mx ? v.x + v.w - mx - sx : 0, dy = sy < v.y + my ? v.y + my - sy : sy > v.y + v.h - my ? v.y + v.h - my - sy : 0;
+    if (!pts.size && !flight && (dx || dy)) { touched = true; cam.x += dx * soft; cam.y += dy * soft; paint(); }
+  };
+  return {
+    show, extend, mix, rollTo, fit, gather, reveal, mark, by, pan, insets, follow, glide, view, cam, under, world,
+    path, spot: id => scene && at(scene, id),
+    // where the work lies while it waits for a step (rest) and while somebody has it (work); beside a sign that has no tile
+    hand: (id, how = 'work', left) => { const b = scene && scene.box[id]; return b ? b[how] || [left ? b.glyph[0] - 8 : b.glyph[2] + 8, (b.glyph[1] + b.glyph[3]) / 2 + 4] : scene && at(scene, id); },
+    // is all that is drawn in sight?
+    get allIn() { if (!scene) return true; const v = view(), r = bounds(); return r[0] * cam.k + cam.x > v.x - 4 && r[1] * cam.k + cam.y > v.y - 4 && r[2] * cam.k + cam.x < v.x + v.w + 4 && r[3] * cam.k + cam.y < v.y + v.h + 4; },
+    clear() { clear(); world.querySelectorAll('.scene').forEach(e => e.remove()); scene = els = null; }, quiet(v) { hush = v; motion(!v && !flight); },
+    get mixed() { return t; }, get scene() { return scene; }, get layers() { return els; }, get still() { return !touched; }, set still(v) { touched = !v; },
+  };
+}

@@ -228,6 +228,12 @@ function actor(n, ctx) {
     },
     draw: k => body(k) + w.draw(k, 0, ty) + (at ? placeTag(HALF - 16 - (drill ? 25 : 0), -TOP + 15, at.kind, z) : '') + (no ? bead(-HALF + 9, -TOP + 8, no, tint, z) : '') };
 }
+// Only the figure of a node, without tile and words, for a page that shows who is who: its extent around the foot, and the drawing.
+// who: its entry in crew()
+function figure(n, who) {
+  const m = face(n, who), sign = FREE.includes(n.kind), a = n.kind === 'trigger' ? { ...n.a, sign: n.a.sign || setsOff(n) } : n.a, copies = AI.includes(n.kind) ? together(n.a) : 1, [dy, half, high, low] = sign ? pick(SIGN, n.kind === 'end' ? n.a.status || 'done' : n.kind) || SIGN.done : [0, ...reach(n, copies)];
+  return { box: [-half, -high, half, low], draw: k => `<g transform="translate(0,${dy})">${piece(k, n.kind, m, { ...a, copies })}</g>` };
+}
 // A conductor stands at the head of its stage, with its words beside it
 const HEAD = { x: 46, y: 12, words: 42 }; // where it stands, seen from the left end and the lower edge of the head
 function head(n, ctx, { p, st, stand, tint }) {
@@ -241,4 +247,4 @@ const glow = (beat, shape) => `<g class="anim" opacity="0"><animate attributeNam
 const badge = (x, y, st, r = 11) => `<g transform="translate(${n1(x)},${n1(y)}) scale(${+(r / 11).toFixed(3)})"><circle r="11" fill="var(--${st})" stroke="var(--card)" stroke-width="2"/><path d="${STATUS[st][1]}" fill="none" stroke="var(--card)" stroke-width="2.6" stroke-linecap="round"/></g>`;
 // opens the map inside
 const plus = (x, y) => `<g class="ff-plus" transform="translate(${n1(x)},${n1(y)})"><circle r="11" fill="var(--drill)" stroke="var(--card)" stroke-width="2"/>${glyph('search', .3, .3, 11.5, 'var(--card)', 2.6)}</g>`;
-module.exports = { actor, words, takes, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS };
+module.exports = { actor, figure, words, takes, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS };

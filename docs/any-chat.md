@@ -209,7 +209,7 @@ KEYS: WHO, WHERE, HOW
   form:          system: it is software of somebody else (external)
 
 KEYS: NUMBERS
-  ct:            time somebody or something works on it: 15m, 3h, 2d (any line with a name, arrow)
+  ct:            time somebody or something works on it: 15m, 3h, 2d. On a back line, the work of a whole extra round, instead of the steps it repeats (any line with a name, arrow)
   wait:          time it lies there before that (any line with a name, arrow)
   p:             share of the runs that take this arrow: 40%, 12/40 or unknown. On a back line, the share that is sent back (arrow)
   max:           most rounds before the run goes on (back)

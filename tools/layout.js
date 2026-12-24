@@ -179,7 +179,7 @@ function layout(g, opt = {}) {
   const R = opt.run || run(g, opt.children || {}), way = opt.way || path(g, R);
   const C = cells(g, { ...(opt.portrait ? { perRow: 99 } : {}), ...opt, run: R, way }), ids = Object.keys(C);
   if (opt.portrait) for (const id of ids) C[id] = [C[id][1], C[id][0]];
-  if (!ids.length) return { P: {}, W: 400, H: 200 };
+  if (!ids.length) return { P: {}, S: {}, W: 400, H: 200 };
   const size = opt.size || (() => ({ l: 84, r: 84, t: 86, b: 104 })), S = Object.fromEntries(g.nodes.filter(n => C[n.id]).map(n => [n.id, size(n, C)]));
   const gapX = opt.gapX || (opt.portrait ? 36 : 84), gapY = opt.gapY || (opt.portrait ? 96 : 64);
   // room for the head of a stage above the first row it takes, and for the rim around it
@@ -215,7 +215,7 @@ function layout(g, opt = {}) {
   });
   const row = {}; for (const ln of lines) for (const i of ln.ids) row[i] = Y[ln.r];
   const P = {}; for (const id of ids) P[id] = [X[C[id][0]], row[id]];
-  for (const q of stages) { const row = q.on.filter(i => C[i][1] === q.top); P[q.id] = [Math.min(...row.map(i => P[i][0] - S[i].l)) + 46, Math.min(...row.map(i => P[i][1] - S[i].t)) + q.h - 12]; }
-  return { P, W: Math.max(...ids.map(i => P[i][0] + S[i].r), ...stages.map(q => P[q.id][0] - 46 + q.w)) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin };
+  for (const q of stages) { const row = q.on.filter(i => C[i][1] === q.top); P[q.id] = [Math.min(...row.map(i => P[i][0] - S[i].l)) + 46, Math.min(...row.map(i => P[i][1] - S[i].t)) + q.h - 12]; S[q.id] = { l: 46, r: q.w - 46, t: q.h - 12, b: 12 }; }
+  return { P, S, W: Math.max(...ids.map(i => P[i][0] + S[i].r), ...stages.map(q => P[q.id][0] - 46 + q.w)) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin };
 }
 module.exports = { layout, cells, drawn, U, RIM };

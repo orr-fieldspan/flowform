@@ -18,7 +18,7 @@ const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.le
 const context = (g, opt) => {
   const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), rows = opt.ribbons || [], S = opt.status || {}, R = opt.run || (rows.length && rows[rows.length - 1].R) || run(g, opt.children || {}), all = many(g.unit || 'run'), known = facts(g);
   // A picture of a change shows the new way. Stretches that only the old one had are drawn too, as something that is gone
-  const only = not => ({ ...g, nodes: g.nodes.filter(n => S['n:' + n.id] !== not), links: g.links.filter(l => S['l:' + linkKey(l)] !== not) }), now = path(opt.status ? only('removed') : g, R), old = opt.status ? path(only('added'), rows.length > 1 ? rows[0].R : R) : null, same = (s, w) => w.segments.some(o => o.from === s.from && o.to === s.to);
+  const only = not => { const stays = id => by[id] && S['n:' + id] !== not; return { ...g, nodes: g.nodes.filter(n => stays(n.id)), links: g.links.filter(l => S['l:' + linkKey(l)] !== not && stays(l.from) && stays(l.to)) }; }, now = path(opt.status ? only('removed') : g, R), old = opt.status ? path(only('added'), rows.length > 1 ? rows[0].R : R) : null, same = (s, w) => w.segments.some(o => o.from === s.from && o.to === s.to);
   const way = { ...now, ...opt.numbers, gone: old ? old.segments.filter(s => !same(s, now)) : [], fresh: s => !!old && !same(s, old) }, onway = new Set([...way.segments, ...way.gone].flatMap(s => [s.from, s.to, s.l.a.via])), heads = Object.fromEntries(way.stages.map(q => [q.id, q]));
   // how often each end is reached, and where work waits and for how long; a picture of what changes leaves this and the piles out
   const ends = {}, rest = {};
@@ -94,16 +94,21 @@ function render(g, opt = {}) {
     art[n.id] = { ...a, x, y, hit: a.hit.map(at), ports: a.ports.map(p => ({ ...p, x: p.x + x, y: p.y + y })), centre: [a.centre[0] + x, a.centre[1] + y] };
     const out = bounds(a.hit); box[n.id] = { cx: x, glyph: at(a.card ? out : a.piece), text: at(a.text), all: at(out) };
   }
-  // ---- stages and opened maps. A line may cross their rims, but not run along them ----
+  // ---- stages and opened maps, the outer ones below the inner ones. A line may cross their rims, but not run along them ----
   const soft = [], rims = [], buttons = [], edges = r => [[r[0] - 5, r[1], r[0] + 5, r[3], 5], [r[2] - 5, r[1], r[2] + 5, r[3], 5], [r[0], r[1] - 5, r[2], r[1] + 5, 5], [r[0], r[3] - 5, r[2], r[3] + 9, 5]], rim = r => { rims.push(...edges(r)); soft.push(...edges(r)); };
-  let ground = '';
-  for (const { id, on } of way.stages) { const here = on.filter(i => art[i]).map(i => art[i]); if (!art[id] || !here.length) continue; const b = floorOf(art[id], here, opt.portrait ? 26 : 0); ground += `<g class="ff-stage" data-id="${id}">${stage(k, b)}</g>`; b.forEach(rim); }
-  for (const f of opt.frames || []) { // a map opened in place lies on a sheet of its own, with a button that closes it again
-    const x = f.x0 + dx, y = f.y0 + top, w = f.x1 - f.x0, h = f.y1 - f.y0, c = f.status ? `var(--${f.status})` : 'var(--drill)', nm = wrap(f.name, 13, w - 60, 700, 1)[0], sub = f.title && f.title !== f.name ? wrap(f.title, 13, w - 74 - width(nm, 13), 500, 1)[0] : '', tw = width(nm, 13) + (sub ? width(sub, 13) + 62 : 52);
-    ground = `<g class="ff-frame" data-id="${esc(f.id)}">${slab(k, x, y, w, h, { lip: 7, r: 24, line: c, wide: 1.6, side: c, face: 'var(--sheet)', cls: 'ff-rim', shade: .14 })}` +
-      `<g class="ff-minus" data-id="${esc(f.id)}" data-name="${esc(f.name)}"><rect x="${x}" y="${y}" width="${n1(tw)}" height="38" fill="none" pointer-events="all"/><circle cx="${x + 22}" cy="${y + 20}" r="10.5" fill="${c}"/><path d="M${x + 17.4},${y + 20}h9.2" stroke="var(--card)" stroke-width="2.3" stroke-linecap="round"/>` + text(x + 39, y + 24.6, nm, 13, { w: 800, c }) + (sub ? text(x + 49 + width(nm, 13), y + 24.6, sub, 13, { c: 'var(--mute)' }) : '') + '</g></g>' + ground;
-    buttons.push([x, y, x + tw, y + 34]); rim([x, y, x + w, y + h]);
+  const plates = [], level = id => id.split('/').length; let signs = '';
+  for (const { id, on } of way.stages) { const here = on.filter(i => art[i]).map(i => art[i]); if (!art[id] || !here.length) continue; const b = floorOf(art[id], here, opt.portrait ? 26 : 0); plates.push([level(id), `<g class="ff-stage" data-id="${id}">${stage(k, b)}</g>`]); b.forEach(rim); }
+  // A map opened in place lies on a sheet of its own. Its name stands on the upper rim, over the road, on a sign that closes it again.
+  for (const f of opt.frames || []) {
+    const x = f.x0 + dx, y = f.y0 + top, w = f.x1 - f.x0, h = f.y1 - f.y0, c = f.status ? `var(--${f.status})` : 'var(--drill)', no = f.no ? width(f.no, 13 * z, 800) + 7 * z : 0, nm = wrap(f.name, 13 * z, w - 72 * z - no, 700, 1)[0], tall = 28 * z, long = 46 * z + no + width(nm, 13 * z, 700), l = x + 14, t = y - tall * .55, mid = t + tall / 2;
+    // the sheet of a conductor lies on its stage
+    const on = (f.on || []).flatMap(i => Object.keys(art).filter(a => a === i || a.startsWith(i + '/'))).map(i => art[i]); if (on.length) { const b = floorOf({ x, y, l: RIM, t: RIM, r: w + RIM, b: h + RIM }, on, opt.portrait ? 26 : 0); plates.push([level(f.id), `<g class="ff-stage" data-id="${esc(f.id)}">${stage(k, b)}</g>`]); b.forEach(rim); }
+    plates.push([level(f.id) + .5, `<g class="ff-frame" data-id="${esc(f.id)}">${slab(k, x, y, w, h, { lip: 7, r: 24, line: c, wide: 1.6, side: c, face: 'var(--sheet)', cls: 'ff-rim', shade: .14 })}</g>`]);
+    signs += `<g class="ff-minus" data-id="${esc(f.id)}" data-name="${esc(f.name)}"><rect x="${n1(l - 6)}" y="${n1(t - 7)}" width="${n1(long + 12)}" height="${n1(tall + 14)}" fill="none" pointer-events="all"/><rect x="${n1(l)}" y="${n1(t + 2.5)}" width="${n1(long)}" height="${n1(tall)}" rx="${n1(tall / 2)}" fill="var(--shade)" fill-opacity=".25"/><rect x="${n1(l)}" y="${n1(t)}" width="${n1(long)}" height="${n1(tall)}" rx="${n1(tall / 2)}" fill="${c}"/>` +
+      `<circle cx="${n1(l + tall / 2)}" cy="${n1(mid)}" r="${n1(9 * z)}" fill="var(--card)"/><path d="M${n1(l + tall / 2 - 4.4 * z)},${n1(mid)}h${n1(8.8 * z)}" stroke="${c}" stroke-width="${n1(2.4 * z)}" stroke-linecap="round"/>${no ? text(l + 32 * z, mid + 4.7 * z, f.no, n1(13 * z), { w: 800, c: 'var(--card)' }) : ''}${text(l + 32 * z + no, mid + 4.7 * z, nm, n1(13 * z), { w: 700, c: 'var(--card)' })}</g>`;
+    buttons.push([l, t, l + long, t + tall + 3]); rim([x, y, x + w, y + h]);
   }
+  const ground = plates.sort((p, q) => p[0] - q[0]).map(p => p[1]).join('');
   // ---- the road: ways that leave a gate or a fork together share its beginning ----
   const main = new Set(R.main.items.map(x => x.key)), links = [], fork = id => by[id].kind !== 'gate' && way.segments.filter(s => s.from === id && box[s.to]).length > 1, via = (b, l, from, to) => { if (l.a.via && box[l.a.via]) links.push({ ...b, from, to: l.a.via, join: null }, { ...b, from: l.a.via, to, quiet: 1, trunk: null }); else links.push({ ...b, from, to }); };
   const turns = s => box[s.to] && Math.abs(art[s.from].y - art[s.to].y) > 30;
@@ -129,6 +134,13 @@ function render(g, opt = {}) {
   // work that comes from the right waits on the right, and work from above or below on the side away from where it goes next
   const mostly = (end, id) => links.map((q, i) => ({ q, r: routes[i] })).filter(({ q }) => q.road && q[end] === id).sort((a, b) => b.q.flow - a.q.flow).map(({ r }) => (end === 'to' ? r.e : r.s)[0] - art[id].x)[0] || 0;
   for (const id in art) { const a = mostly('to', id), b = mostly('from', id); art[id].side = a > 40 || (a > -40 && b < -40) ? -1 : 1; }
+  // for a page that moves the work itself: where it lies while somebody has it, where it waits before that, and the colour of the line
+  // that it gets there
+  const before = (r, off) => { for (let i = r.seg.length - 1; ; i--) { const [x1, y1, x2, y2, len] = r.seg[i]; if (off <= len || !i) { const f = Math.min(1, off / (len || 1)); return [x2 + (x1 - x2) * f, y2 + (y1 - y2) * f]; } off -= len; } };
+  for (const id in art) {
+    const a = art[id], r = routes[links.map((q, i) => i).filter(i => links[i].road && links[i].to === id).sort((p, q) => links[q].flow - links[p].flow)[0]], [, y1, , y2] = r ? r.seg.at(-1) : [];
+    box[id].hue = ctx.tint({ id }); if (a.desk) box[id].work = [a.x + a.desk[0] * a.side, a.y + a.desk[1]]; if (r && (a.desk || by[id].kind === 'gate')) box[id].rest = before(r, (r.under || 0) + (!a.desk ? 18 : y1 === y2 ? 19 : y2 > y1 ? 8 : 42) * (z > 1 ? 1.2 : 1));
+  }
   // words that found no room inside the picture get some: the same drawing once more, on a wider sheet
   const boxes = [...spots.values()].flatMap(s => s.boxes), out = [Math.max(0, 4 - Math.min(4, ...boxes.map(b => b[0]))), Math.max(0, Math.max(W - 4, ...boxes.map(b => b[2])) - W + 4)].map(v => Math.ceil(v / U) * U);
   if ((out[0] || out[1]) && !opt.wider) return render(g, { ...opt, wider: 1, layout: { ...L, W: L.W + out[0] + out[1], P: Object.fromEntries(Object.entries(P).map(([i, p]) => [i, [p[0] + out[0], p[1]]])) }, frames: (opt.frames || []).map(f => ({ ...f, x0: f.x0 + out[0], x1: f.x1 + out[0] })) });
@@ -140,7 +152,7 @@ function render(g, opt = {}) {
   const team = links.map((q, i) => i), boss = i => (team[i] === i ? i : (team[i] = boss(team[i]))); routes.forEach((r, i) => [r.kin, r.into].forEach(j => { if (j != null) team[boss(i)] = boss(j); }));
   const shared = commons(routes), sets = {}; order.filter(i => links[i].road).sort((a, b) => (links[a].st ? 0 : 1) - (links[b].st ? 0 : 1) || links[a].w - links[b].w).forEach(i => (sets[boss(i)] ??= []).push(i));
   const roads = Object.values(sets).sort((a, b) => Math.max(...a.map(i => links[i].w)) - Math.max(...b.map(i => links[i].w))).map(set => road(set.map(i => { const { s, st, w } = links[i], r = routes[i]; return { q: r, own: r.own, w, st, from: r.stem ? 56 : r.tuck || 0, to: r.into != null ? 44 : r.under || 0, wrap: t => group(s.key, t) }; }),
-    shared.filter(c => set.includes(c.ways[0])).map(q => ({ q, w: broad(ctx.among(q.ways.map(i => links[i].key))), st: q.ways.every(i => links[i].st) ? links[q.ways[0]].st : undefined })))).join('') +
+    shared.filter(c => set.includes(c.ways[0])).map(q => ({ q, w: broad(ctx.among(q.ways.map(i => links[i].key))), st: q.ways.every(i => links[i].st) ? links[q.ways[0]].st : undefined, wrap: t => `<g class="ff-shared" data-keys="${esc([...new Set(q.ways.flatMap(i => links[i].s.keys))].join(' '))}">${t}</g>` })))).join('') +
     order.filter(i => links[i].road).flatMap(i => links[i].s.keys.filter(x => x !== links[i].key).map(x => group(x, `<path d="${routes[i].d}" fill="none" stroke="none"/>`))).join('') + quiet.map(x => group(x, '')).join('');
   let said = '';
   for (const t of words) {
@@ -161,7 +173,7 @@ function render(g, opt = {}) {
   }
   const w = Math.ceil(W), id = `ff${k.id}`, report = { w, crossings: routes.reduce((s, q) => s + (q.hits ? 1 : 0), 0), covered: words.filter(t => spots.get(t).hit > 0).map(t => links[t.i].key), over: words.filter(t => spots.get(t).over).map(t => links[t.i].key), box, loop: M ? M.loop : 0 };
   const open = h => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="ff ${id}" role="img" aria-labelledby="${id}t" aria-describedby="${id}d"><title id="${id}t">${esc(g.title || 'Process map')}</title><desc id="${id}d">${esc(describe(g, nodes, ctx))}</desc><style>${opt.theme === 'page' ? '' : theme.css(opt.theme || 'light', '.' + id)}${STYLE}${M ? moving('.' + id) : ''}</style>`;
-  const scene = `${ground}${lines}${roads}${tiles}${M ? `<g class="anim" aria-hidden="true">${M.parcels}</g>` : ''}${body}<g pointer-events="none">${said}</g>`;
+  const scene = `${ground}${lines}${roads}${signs}${tiles}${M ? `<g class="anim" aria-hidden="true">${M.parcels}</g>` : ''}${body}<g pointer-events="none">${said}</g>`;
   // only the picture: a page that shows the title, legend and times itself
   if (opt.bare) {
     const h = Math.ceil(top + H);

@@ -14,6 +14,10 @@ follow('cli.js');
 // and what they read from disk, such as a typeface
 const walkDir = (d, base = '') => fs.readdirSync(path.join(d, base), { withFileTypes: true }).flatMap(x => (x.isDirectory() ? walkDir(d, path.posix.join(base, x.name)) : [path.posix.join(base, x.name)]));
 for (const x of fs.readdirSync(path.join(root, 'tools'), { withFileTypes: true })) if (x.isDirectory()) for (const f of walkDir(path.join(root, 'tools'), x.name)) want['scripts/tools/' + f] = fs.readFileSync(path.join(root, 'tools', f));
+// the live page, and a package file: a project that calls every script of its own a module must not do so to these
+for (const f of walkDir(path.join(root, 'play'))) want['scripts/play/' + f] = fs.readFileSync(path.join(root, 'play', f));
+const { version, license } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+want['scripts/package.json'] = JSON.stringify({ name: 'flowform-skill', version, license, private: true, type: 'commonjs' }, null, 2) + '\n';
 
 // the example maps in one file, without the calls and the folders they came from
 const list = JSON.parse(fs.readFileSync(path.join(root, 'examples', 'library.json'), 'utf8'));
@@ -42,7 +46,7 @@ const pages = {
 };
 
 const same = f => { try { return fs.readFileSync(path.join(skill, f)).equals(Buffer.from(want[f])); } catch { return false; } };
-const toolDir = path.join(skill, 'scripts', 'tools'), extra = fs.existsSync(toolDir) ? walkDir(toolDir).map(f => 'scripts/tools/' + f).filter(f => !want[f]) : [];
+const extra = ['tools', 'play'].filter(d => fs.existsSync(path.join(skill, 'scripts', d))).flatMap(d => walkDir(path.join(skill, 'scripts', d)).map(f => `scripts/${d}/${f}`)).filter(f => !want[f]);
 const stale = Object.keys(want).filter(f => !same(f)).concat(extra), old = Object.keys(pages).filter(f => pages[f] !== doc(f));
 if (argv.includes('--check')) {
   if (stale.length || old.length) { console.error(`Out of date: ${stale.map(f => 'skills/flowform/' + f).concat(old).join(', ')}\nRun: npm run pack`); process.exit(1); }

@@ -9,18 +9,25 @@
   flowform read in.flow [--for translator] [--json]          the map in words or as data, for agents: who does what, what they share, times, ends; --for gives one of them its brief
   flowform model in.flow                                     the map as a document in the model of the spec (JSON, which is also YAML), to add bindings, policies and evals to
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
+                [--json]                                     the changes as data instead, each with its file and line, and the times of both; no outdir needed
+  flowform play in.flow [out.html]                           the live page, where people and agents change a map together. With out.html it is one file to open or
+                                                             send (only out.html: the editor with the examples). Without, it is served on this computer and linked
+                                                             to the files: whoever changes one, a person on the page or an agent in the folder, the other sees it
+                [--with before.flow] [--since main]          compare with another file, or with the same file in git
+                [--ask "Build this?"]                        wait until a person keeps or discards the change, then print the answer as JSON
+                [--open] [--port 4173]                       open the browser; use another port
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow) */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, baseline } = require('./files.js'), { check, mend } = require('./check.js'), { marks } = require('./diff.js'), { numbers, shift } = require('./page.js');
+const { load, baseline, face: typeface } = require('./files.js'), { check, mend } = require('./check.js'), { marks } = require('./diff.js'), { numbers, shift } = require('./page.js'), { linkKey } = require('./parse.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
-const valued = ['notes', 'with', 'theme', 'for'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
+const valued = ['notes', 'with', 'theme', 'for', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
 
 const stop = t => { throw new Error('flowform: ' + t); }, icons = ff.icons;
 const theme = value('theme') || 'light', LOOK = { theme, portrait: flag('portrait'), motion: !flag('still') };
 const one = (m, opt = {}) => ff.render(m.g, { children: m.children, ribbons: [{ R: m.R }], security: flag('security'), ...LOOK, ...opt });
 // A file has to look right in programs that know neither CSS variables nor the typeface, so both go inside.
-const face = () => (flag('no-font') ? '' : `@font-face{font-family:"Hanken Grotesk";font-weight:400 800;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'font/hanken-grotesk-latin.woff2'), 'base64')}) format("woff2")}`);
+const face = () => (flag('no-font') ? '' : typeface());
 const file = svg => ff.flat(svg, theme).replace('<style>', '<style>' + face());
 // What a change did, in one picture. It does not move: a reviewer compares, and nothing should catch the eye except the change.
 function compare(A, B, opt = {}) {
@@ -33,12 +40,13 @@ function open(name, opt) {
   const m = load(name, { ...opt, tolerant: true }), bad = Object.values(m.maps).concat(m).filter(x => x.errors.length); if (!bad.length) return m;
   return stop(bad.flatMap(x => x.errors.map(e => `${x.file} line ${e.line}: ${e.text}`)).join('\n'));
 }
+const name = (m, id) => `"${m.g.nodes.find(n => n.id === id).name}"`;
 const look = m => {
   const out = check({ ...m, base: baseline(m, { tolerant: true }) }, { icons }), rep = {};
   if (m.errors.length || !m.g.nodes.length) return out; // the picture of half a map says nothing
   one(m, { report: rep });
   if (rep.crossings) out.push({ level: 'warn', text: 'a line crosses a node; give a node more room with at: column,row' });
-  if (rep.covered.length) out.push({ level: 'warn', text: 'words overlap at: ' + rep.covered.join(', ') });
+  for (const l of m.g.links.filter(l => rep.covered.includes(linkKey(l)))) out.push({ level: 'warn', line: l.line, text: `the words on the arrow from ${name(m, l.from)} to ${name(m, l.to)} lie on top of something else on the picture; write fewer of them, or give both ends more room with at: column,row` });
   return out;
 };
 
@@ -54,7 +62,7 @@ const DO = {
       let m, out, made = [];
       try { m = load(f, { tolerant: true }); out = look(m); } catch (e) { out = [{ level: 'error', text: e.message.replace(/^flowform: /, '') }]; }
       // one repair can bring up the next, such as a name that can be found once its own line can be read
-      for (let i = 0; m && f !== '-' && flag('fix') && i < 9 && out.some(x => x.fix); i++) {
+      for (let i = 0; m && f !== '-' && flag('fix') && i < 99 && out.some(x => x.fix); i++) {
         const text = mend(m.text, out); if (text === m.text) break;
         for (const x of out) if (x.fix && !made.some(y => JSON.stringify(y.fix) === JSON.stringify(x.fix))) made.push(x);
         fs.writeFileSync(f, text); m = load(f, { tolerant: true }); out = look(m);
@@ -78,7 +86,19 @@ const DO = {
     const { book } = require('./book.js'), m = open(from), w = value('with'), n = value('notes'), p = w && open(w);
     fs.writeFileSync(to, book({ main: m, proposed: p, changes: p && (o => compare(m, p, { security: false, ...o }).svg), notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, draw: one, face: face(), theme }));
   }],
-  diff: [3, (base, head, out) => {
+  play: [[1, 2], (...files) => {
+    const { write, serve } = require('./play.js'), opt = { before: value('with'), since: value('since') }, out = /\.html?$/i.test(files[files.length - 1]) && files.pop();
+    if (out) { write(files[0], out, opt); console.log(`Wrote ${out}`); return; } if (files.length > 1) stop('play takes one map, and out.html as the second name; to compare two maps write --with before.flow');
+    const ask = flag('ask') ? value('ask') || 'Keep this change?' : null, say = ask == null ? console.log : console.error; // with --ask only the answer goes to the output
+    const s = serve(files[0], { ...opt, ask, port: +value('port') || undefined, log: (t, more) => say(flag('json') ? JSON.stringify(more) : t) });
+    s.ready.then(url => {
+      say(`Live page: ${url}\n${ask == null ? `Linked to ${s.files.join(', ')}. Change a file and the map follows. Ctrl+C stops it.` : 'Waiting for a person to keep or discard the change.'}`);
+      if (flag('open')) { const [c, ...x] = { darwin: ['open'], win32: ['cmd', '/c', 'start', ''] }[process.platform] || ['xdg-open']; require('child_process').spawn(c, [...x, url], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); }
+    }, e => { console.error(`flowform: ${e.message}`); process.exitCode = 1; });
+    s.answer.then(r => { console.log(JSON.stringify(r)); process.exitCode = r.answer === 'kept' ? 0 : 3; });
+  }],
+  diff: [flag('json') ? [2, 3] : 3, (base, head, out) => {
+    if (flag('json')) { const { versions } = require('./play.js'), [A, B] = [base, head].map(f => versions(f, { optional: true }).after), api = require('./api.js'); console.log(JSON.stringify({ ...api.changes(A, B), check: api.findings(B) }, null, 1)); return; }
     // A map that is new has nothing on the other side, and one with a mistake in it is still worth a picture. Where there was no
     // map yet, everything would be new, so the first one is shown as it is.
     const A = load(base, { tolerant: true, optional: true }), B = load(head, { tolerant: true, optional: true }), first = !A.g.nodes.length, d = compare(A, B); if (first) d.svg = one(B, { security: true, motion: false });
@@ -102,6 +122,6 @@ const DO = {
   }],
 };
 
-const [takes, act] = (Object.hasOwn(DO, cmd || '') && DO[cmd]) || [], fits = takes === Infinity ? a.length : takes === a.length;
+const [takes, act] = (Object.hasOwn(DO, cmd || '') && DO[cmd]) || [], fits = takes === Infinity ? a.length : [].concat(takes).includes(a.length);
 if (!act || !fits) { console.error(fs.readFileSync(__filename, 'utf8').match(/\/\* ([\s\S]*?) \*\//)[1]); process.exitCode = 2; }
 else try { if (!['light', 'dark', 'auto'].includes(theme)) stop('--theme is light, dark or auto'); act(...a); } catch (e) { if (!/^flowform: /.test(e.message)) throw e; console.error(e.message); process.exitCode = 1; }

@@ -40,7 +40,7 @@ const KEYS = {
   api: ['system external', 'none: only a person or a screen robot can use it'],
   form: ['external', 'system: it is software of somebody else'],
   // numbers
-  ct: ['node arrow', 'time somebody or something works on it: 15m, 3h, 2d'],
+  ct: ['node arrow', 'time somebody or something works on it: 15m, 3h, 2d. On a back line, the work of a whole extra round, instead of the steps it repeats'],
   wait: ['node arrow', 'time it lies there before that'],
   p: ['arrow', 'share of the runs that take this arrow: 40%, 12/40 or unknown. On a back line, the share that is sent back'],
   max: ['back', 'most rounds before the run goes on'],
@@ -137,6 +137,8 @@ const READ = { ct: v => { const r = readTime(v); return r.days ? { bad: 'days of
 const oops = (text, more) => Object.assign(new Error('flowform: ' + text), more);
 // an edit of `raw`, as long as the text to replace stands there once
 const edit = (raw, old, to) => (old && raw.indexOf(old) >= 0 && raw.indexOf(old) === raw.lastIndexOf(old) ? { old, new: to } : undefined);
+// an edit of the text at raw[i]: as much of the line as it takes to stand there only once
+const spot = (raw, i, old, to) => { let a = i, b = i + old.length; const twice = () => raw.indexOf(raw.slice(a, b)) !== raw.lastIndexOf(raw.slice(a, b)); while (a > 0 && twice()) a--; while (b < raw.length && twice()) b++; return { old: raw.slice(a, b), new: raw.slice(a, i) + to + raw.slice(i + old.length, b) }; };
 // key: value pairs. A value is "quoted" or runs until the next key.
 function attrs(s, raw, soft = e => { throw e; }) {
   const o = {};
@@ -162,16 +164,17 @@ function attrs(s, raw, soft = e => { throw e; }) {
 const uncomment = line => line.replace(/^\s*#.*$/, '').replace(/^((?:[^"]|"[^"]*")*?)\s#(\s.*)?$/, '$1').trim();
 
 // Strict by default: something it cannot read stops it. An editor or `flowform check` passes an `errors` array instead; a line
-// that cannot be read is then skipped, a value that cannot be read is left out, and both are listed as { line, text, fix }.
-// fix is an edit of that line, when one repair stands out: { line, old, new }. Every zone, node and link carries its `line`.
+// that cannot be read is then skipped, a value that cannot be read is left out, and both are listed as { line, text, fix }, with
+// `lost` for a line that is not on the map now. fix is an edit of that line, when one repair stands out: { line, old, new }.
+// Every zone, node and link carries its `line`.
 const verbs = Object.keys(VERBS), title = id => id.replace(/_+/g, ' ').replace(/^./, c => c.toUpperCase());
 const HEAD = /^(\w+):\s*(.+)$/, ZONE = /^zone\s+(\w+)\s+"([^"]+)"\s*(.*)$/, NODE = /^(\w+)\s+(\w+)\s+"([^"]+)"\s*(.*)$/, LINK = new RegExp(`^(\\w+)\\s+(${verbs.join('|')})\\s+(\\w+)\\s*(?:"([^"]*)")?\\s*(.*)$`);
 const PLACE = /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/;
 // Can this line be read, whatever its values are worth?
-const reads = s => { const n = s.match(NODE), m = s.match(ZONE) || (n && KINDS.includes(n[1]) && n) || s.match(LINK); if (!m) { const h = s.match(HEAD); return !!h && HEADERS.includes(h[1]); } try { attrs(m[m.length - 1], s, () => {}); return true; } catch { return false; } };
+const reads = s => { const n = s.match(NODE), m = s.match(ZONE) || (n && KINDS.includes(n[1]) && n) || s.match(LINK); if (!m) { const h = s.match(HEAD); return !!h && HEADERS.includes(h[1]); } try { const a = attrs(m[m.length - 1], s, () => {}); return !ZONE.test(s) || Object.keys(a).every(k => !Object.hasOwn(KEYS, k) || fits(k, {})); } catch { return false; } };
 function parse(text, errors) {
   const g = { title: '', zones: [], nodes: [], links: [] }, rows = (text || '').split('\n'), found = [], lost = [];
-  const fail = (line, e) => found.push({ line, text: e.message.replace(/^flowform: /, ''), ...(e.fix ? { fix: { line, ...e.fix } } : {}) });
+  const fail = (line, e) => found.push({ line, text: e.message.replace(/^flowform: /, ''), ...(e.lost ? { lost: true } : {}), ...(e.fix ? { fix: { line, ...e.fix } } : {}) });
   const read = (raw, no) => {
     const line = uncomment(raw), soft = e => fail(no, e);
     // numbers are read once here, so that a wrong one is found on the line it stands on and never counts as zero
@@ -201,15 +204,16 @@ function parse(text, errors) {
     }
     throw oops('cannot read line: ' + raw.trim(), { rest: true });
   };
-  rows.forEach((raw, i) => { try { read(raw, i + 1); } catch (e) { if (e.rest) lost.push([i + 1, raw, e]); else fail(i + 1, e); } });
+  rows.forEach((raw, i) => { try { read(raw, i + 1); } catch (e) { if (e.rest) lost.push([i + 1, raw, e]); else fail(i + 1, Object.assign(e, { lost: true })); } });
   // what to write instead of a line that cannot be read, now that all names are known
   const ids = g.nodes.map(n => n.id), find = name => (g.nodes.find(n => same(n.name) === same(name)) || {}).id;
   for (const [no, raw, e] of lost) {
-    const line = uncomment(raw), w = line.split(/\s+/), say = (t, fix) => fail(no, oops(`${e.message.replace(/^flowform: /, '')}${t}`, { fix })), out = { old: raw, new: '' };
+    const line = uncomment(raw), w = line.split(/\s+/), say = (t, fix) => fail(no, oops(`${e.message.replace(/^flowform: /, '')}${t}`, { fix, lost: true })), out = { old: raw, new: '' };
     const better = W.repair(line, { kinds: KINDS, verbs, keys: Object.keys(KEYS), reads, find });
     if (/^(\/\/|--(?!>)|%%|<!--)/.test(line)) say('. A comment starts with #', { old: raw, new: '# ' + line.replace(/^(\/\/|--|%%|<!--)\s*/, '').replace(/\s*-->$/, '') });
     else if (/^(```|~~~)/.test(line) || W.NEEDLESS.test(line)) say('. Leave this line out', out);
-    else if (better) say(`. Write: ${better}`, edit(raw, line, better));
+    // ready to use only when it joins something that is on the map
+    else if (better) { const l = better.match(LINK); say(`. Write: ${better}`, !l || ids.includes(l[1]) || ids.includes(l[3]) ? edit(raw, line, better) : undefined); }
     else if ((line.match(/(-+>|=>|→)/g) || []).length > 1) say('. Write one arrow on each line');
     else if (/-+>|=>|→/.test(line) && /[[({]/.test(line)) say('. Give each thing a line of its own first, such as: step draft "Draft it" by: writer, and join them by their short names: draft -> send');
     else if (/^[\w ]+:\s/.test(line)) say(`. There is no ${line.split(':')[0]}: line; use ${W.list(HEADERS)}, or start it with # to keep it as a comment`, edit(raw, line, '# ' + line));
@@ -220,16 +224,32 @@ function parse(text, errors) {
     else say('');
   }
   // a short name that no line declares: the full name of something, a slip, or a line is missing
-  const known = (id, what, at) => {
+  const known = (id, what, at, among = ids) => {
     if (!id || ids.includes(id)) return true;
-    const n = find(id) || W.near(id, ids), row = rows[at.line - 1], once = (row.match(new RegExp(`(?<![\\w"])"?${id.replace(/[^\w\s]/g, '\\$&')}"?(?![\\w"])`, 'g')) || []);
-    fail(at.line, oops(`${what} names unknown actor "${id}"${n ? `; did you mean ${n}?` : /^\w+$/.test(id) ? `; add a line for it, such as: person ${id} "${title(id)}"` : ''}`, { fix: n && once.length === 1 ? { old: once[0], new: n } : undefined })); return false;
+    const own = lost.find(([, raw]) => { const m = uncomment(raw).match(/^(\w+)\s+"?([\w-]+)"?(?:\s+"([^"]*)"?)?/); return m && KINDS.includes(m[1]) && [m[2], m[3]].some(x => x && same(x) === same(id)); });
+    if (own) { fail(at.line, oops(`${what} names "${id}", and the line that says what that is cannot be read: line ${own[0]}`, { lost: true })); return false; }
+    const n = [find(id)].find(x => among.includes(x)) || W.near(id, among), row = rows[at.line - 1], once = [...row.matchAll(new RegExp(`(?<![\\w"])"?${id.replace(/[^\w\s]/g, '\\$&')}"?(?![\\w"])`, 'g'))];
+    fail(at.line, oops(`${what} names unknown actor "${id}"${n ? `; did you mean ${n}?` : /^\w+$/.test(id) ? `; add a line for it, such as: person ${id} "${title(id)}"` : ''}`, { lost: true, fix: n && once.length === 1 ? spot(row, once[0].index, once[0][0], n) : undefined })); return false;
   };
+  const able = g.nodes.filter(n => ACTORS.includes(n.kind)).map(n => n.id); // whoever can do a step
   g.links = g.links.filter(l => [known(l.from, 'link', l), known(l.to, 'link', l), known(l.a.via, 'via:', l)].every(Boolean));
-  for (const n of g.nodes) if (n.a.by !== 'nobody' && !known(n.a.by, `by: on "${n.id}"`, n)) delete n.a.by;
+  for (const n of g.nodes) if (n.a.by !== 'nobody' && !known(n.a.by, `by: on "${n.id}"`, n, able)) delete n.a.by;
   found.sort((a, b) => a.line - b.line);
   if (errors) errors.push(...found); else if (found.length) throw new Error(`flowform: line ${found[0].line}: ${found[0].text}`);
   return g;
+}
+
+// What each short name stands for. It can be any word, also one that every JavaScript object knows already, such as `constructor`,
+// so nothing is looked up by it in a plain {}.
+const byId = (list = [], of = x => x) => { const o = Object.create(null); for (const x of list) o[x.id] = of(x); return o; };
+
+// how a run ends that comes to this end
+const endsAs = n => (VALUES.status.end.includes(n.a.status) ? n.a.status : 'done');
+
+// The same map without the words that mean nothing to the tools, such as `status: finished`, for whoever draws it.
+function plain(g) {
+  const tidy = (a, kind) => Object.fromEntries(Object.entries(a).filter(([k, v]) => { const may = k === 'status' ? VALUES.status[kind] : Object.hasOwn(VALUES, k) && VALUES[k]; return !Array.isArray(may) || may.includes(v); }));
+  return { ...tidy(g), zones: g.zones.map(z => tidy(z)), nodes: g.nodes.map(n => ({ ...n, a: tidy(n.a, n.kind) })), links: g.links.map(l => ({ ...l, a: tidy(l.a) })) };
 }
 
 // What holds for each node, its own line first: an agent stands where its runtime stands and takes its login and its model from
@@ -238,22 +258,24 @@ function parse(text, errors) {
 // A runtime or a model without a line of its own has a name and no id.
 const same = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 function facts(g) {
-  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), out = {}, work = {};
-  const named = (v, kinds) => { if (!v) return undefined; const n = by[v] || g.nodes.find(x => kinds.includes(x.kind) && same(x.name) === same(v)); return n ? { id: n.id, name: n.name } : { name: v }; };
+  const by = byId(g.nodes), out = byId(), work = byId();
+  // in a map inside another one, a program or a model can be named on a map around it: g.outer
+  const far = (v, kinds) => (v && (g.outer || []).find(x => kinds.includes(x.kind) && (x.id === v || same(x.name) === same(v)))) || { name: v, a: {} };
+  const named = (v, kinds) => { if (!v) return undefined; const n = by[v] || g.nodes.find(x => kinds.includes(x.kind) && same(x.name) === same(v)); return n ? { id: n.id, name: n.name } : { name: far(v, kinds).name }; };
   for (const n of g.nodes) if (n.kind === 'step' && by[n.a.by]) (work[n.a.by] ??= []).push(n.id);
   const pick = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-  const own = n => { const r = AGENTS.includes(n.kind) ? named(n.a.runtime, ['system']) : undefined, up = r && r.id ? by[r.id].a : {}; return pick({ who: n.id, runtime: r, model: named(n.a.model ?? up.model, ['model']), on: n.a.on ?? up.on, as: n.a.as ?? up.as, limits: n.a.limits, drill: n.a.drill, cost: n.a.cost }); };
+  const own = n => { const r = AGENTS.includes(n.kind) ? named(n.a.runtime, ['system']) : undefined, up = r && r.id ? by[r.id].a : { ...far(r && n.a.runtime, ['system']).a, on: undefined }; return pick({ who: n.id, runtime: r, model: named(n.a.model ?? up.model, ['model']), on: n.a.on ?? up.on, as: n.a.as ?? up.as, limits: n.a.limits, drill: n.a.drill, cost: n.a.cost }); };
   for (const n of g.nodes) if (n.kind !== 'step') out[n.id] = own(n);
   // the map of an agent that does one step is the map of that step
-  for (const n of g.nodes) if (n.kind === 'step') { const w = by[n.a.by], o = w ? out[w.id] : {}; out[n.id] = pick({ ...o, on: n.a.on ?? o.on, as: n.a.as ?? o.as, limits: n.a.limits ?? o.limits, drill: n.a.drill ?? (w && work[w.id].length < 2 ? o.drill : undefined) }); }
+  for (const n of g.nodes) if (n.kind === 'step') { const w = by[n.a.by], o = (w && out[w.id]) || {}; out[n.id] = pick({ ...o, on: n.a.on ?? o.on, as: n.a.as ?? o.as, limits: n.a.limits ?? o.limits, drill: n.a.drill ?? (w && work[w.id].length < 2 ? o.drill : undefined) }); }
   return out;
 }
 // Which agents share a runtime or a model: { runtime: [{ id, name, agents: ['lead', 'translator'] }], model: [...] }
 function shared(g, f = facts(g)) {
-  const list = k => { const out = {}; for (const n of g.nodes) if (AGENTS.includes(n.kind) && f[n.id][k]) { const t = f[n.id][k]; (out[t.id || same(t.name)] ??= { ...t, agents: [] }).agents.push(n.id); } return Object.values(out); };
+  const list = k => { const out = byId(); for (const n of g.nodes) if (AGENTS.includes(n.kind) && f[n.id][k]) { const t = f[n.id][k]; (out[t.id || same(t.name)] ??= { ...t, agents: [] }).agents.push(n.id); } return Object.values(out); };
   return { runtime: list('runtime'), model: list('model') };
 }
 
 // Two arrows can join the same two things (two answers of one gate that lead to one step); the second one gets a number.
 const linkKey = l => `${l.from}|${l.type}|${l.to}${l.nth > 1 ? '|' + l.nth : ''}`;
-module.exports = { parse, attrs, uncomment, linkKey, facts, shared, same, fits, guess, readTime, readShare, readCount, readMoney, KINDS, ACTORS, AGENTS, VERBS, HEADERS, FLOW, DATA, KEYS, VALUES };
+module.exports = { parse, plain, endsAs, byId, attrs, uncomment, linkKey, facts, shared, same, fits, guess, readTime, readShare, readCount, readMoney, KINDS, ACTORS, AGENTS, VERBS, HEADERS, FLOW, DATA, KEYS, VALUES, READ };
