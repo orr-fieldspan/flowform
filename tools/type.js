@@ -1,7 +1,7 @@
 // Text without a browser: how wide words are, where they break, and the <text> that draws them.
 // Widths are those of Hanken Grotesk Bold, in hundredths of the font size, for the characters from space to ~.
 const W = '26 25 37 69 56 74 70 19 28 28 40 56 24 33 24 42 56 56 56 56 56 56 56 56 56 56 24 24 56 56 56 52 87 67 61 71 67 58 56 74 69 26 56 66 50 86 69 75 56 79 61 58 58 66 67 98 67 63 61 30 47 30 63 49 31 55 57 52 57 54 35 52 56 25 25 56 28 84 56 57 57 57 43 47 37 56 54 76 54 54 47 28 27 28 56'.split(' ').map(Number);
-const MORE = { '·': 31, '–': 43, '—': 106, '‘': 27, '’': 27, '“': 46, '”': 46, '•': 38, '…': 69, '€': 56, '−': 56, '×': 56, '°': 42 };
+const MORE = { '·': 31, '–': 43, '—': 106, '‘': 27, '’': 27, '“': 46, '”': 46, '•': 38, '…': 69, '€': 56, '−': 56, '×': 56, '°': 42, '→': 115, '←': 115, '≈': 56, '≥': 56, '≤': 56, '≠': 56 };
 const chars = new Map(Object.entries(MORE).map(([c, w]) => [c, w / 100]));
 function em(c) {
   let w = chars.get(c);

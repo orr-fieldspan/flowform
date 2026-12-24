@@ -7,8 +7,10 @@ const { header, legend, timeBlock, describe, ST } = require('./page.js'), { diff
 const { text, width, wrap, esc } = require('./type.js'), { actor, slab, tray, glyph, badge, plus, pick } = require('./nodes.js'), theme = require('./theme.js');
 
 const ZONE = { cloud: ['cloud', 'cloud'], local: ['local', 'laptop'], vendor: ['theirs', 'building'], customer: ['theirs', 'user'] };
-// what moves by itself, and stands still on paper and for readers who asked their system for less motion
-const STYLE = '.ff text{font-family:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI","Liberation Sans",Arial,sans-serif;unicode-bidi:plaintext}@keyframes ff-float{to{transform:translateY(-3px)}}@keyframes ff-blink{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.08)}}.ff .ff-float{animation:ff-float 1.7s ease-in-out infinite alternate}.ff .ff-eye{animation:ff-blink 4.3s infinite;transform-box:fill-box;transform-origin:center}@media print,(prefers-reduced-motion:reduce){.ff .anim{display:none}.ff .ff-float,.ff .ff-eye{animation:none}}';
+// The typeface, and what moves by itself: on paper and for readers who asked their system for less motion it stands still.
+// Work that waits stands in a row in a still picture, and comes and goes in one that moves.
+const STYLE = '.ff text{font-family:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI","Liberation Sans",Arial,sans-serif;unicode-bidi:plaintext}';
+const moving = at => `@keyframes ff-float{to{transform:translateY(-3px)}}@keyframes ff-blink{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.08)}}${at} .ff-float{animation:ff-float 1.7s ease-in-out infinite alternate}${at} .ff-eye{animation:ff-blink 4.3s infinite;transform-box:fill-box;transform-origin:center}${at} .still{display:none}@media print,(prefers-reduced-motion:reduce){${at} .anim{display:none}${at} .still{display:inline}${at} .ff-float,${at} .ff-eye{animation:none}}`;
 // the same map always gets the same ids, and two pictures on one page get different ones
 const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (4294967296 * (2097151 & (b ^ (a >>> 15))) + ((a ^ (b >>> 13)) >>> 0)).toString(36); };
 
@@ -120,7 +122,7 @@ function render(g, opt = {}) {
       `<rect class="ff-hit" x="${b[0] - 2}" y="${b[1] - 2}" width="${b[2] - b[0] + 4}" height="${b[3] - b[1] + 4}" rx="16" fill="none" pointer-events="all"/></g>`;
   }
   const w = Math.ceil(W), id = `ff${k.id}`, report = { w, crossings: routes.reduce((s, q) => s + (q.hits ? 1 : 0), 0), covered: words.filter(t => spots[t.i].hit > 0).map(t => links[t.i].key), over: words.filter(t => spots[t.i].over).map(t => links[t.i].key), box, loop: M ? M.loop : 0 };
-  const open = h => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="ff ${id}" role="img" aria-labelledby="${id}t" aria-describedby="${id}d"><title id="${id}t">${esc(g.title || 'Process map')}</title><desc id="${id}d">${esc(describe(g, nodes, R, S))}</desc><style>${opt.theme === 'page' ? '' : theme.css(opt.theme || 'light', '.' + id)}${STYLE}${M ? `.${id} .still{display:none}@media print,(prefers-reduced-motion:reduce){.${id} .still{display:inline}}` : ''}</style>`;
+  const open = h => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="ff ${id}" role="img" aria-labelledby="${id}t" aria-describedby="${id}d"><title id="${id}t">${esc(g.title || 'Process map')}</title><desc id="${id}d">${esc(describe(g, nodes, R, S))}</desc><style>${opt.theme === 'page' ? '' : theme.css(opt.theme || 'light', '.' + id)}${STYLE}${M ? moving('.' + id) : ''}</style>`;
   const scene = `${frames}${ground}${names}${L.round && art[L.hub] ? dial(k, art[L.hub]) : ''}${lines}${tiles}${M ? `<g class="anim" aria-hidden="true">${M.parcels}</g>` : ''}${body}<g pointer-events="none">${said}</g>`;
   // only the picture: a page that shows the title, legend and times itself
   if (opt.bare) {
@@ -143,4 +145,4 @@ function dial(k, a) {
   for (let i = 0; i < 60; i++) t += `M${at(i * Math.PI / 30, r)}L${at(i * Math.PI / 30, r - (i % 5 ? 7 : 13))}`;
   return ring(r + 24, y + 13, `fill="${k.radial([[0, 'var(--shade)', .2], [.8, 'var(--shade)', .16], [1, 'var(--shade)', 0]])}"`) + ring(r + 8, y + 8, `fill="${k.linear([[0, 'var(--side)'], [1, 'var(--side2)']])}"`) + ring(r + 8, y, `fill="${k.linear([[0, 'var(--card)'], [1, 'var(--card2)']], 0, 0, .7, 1)}" stroke="var(--edge)" stroke-width=".8"`) + `<path d="${t}" stroke="var(--agent)" stroke-opacity=".5" stroke-width="1.3"/>`;
 }
-module.exports = { parse, layout, render, diff, run, fmt, pct, mins, ST, esc, css: theme.css, flat: theme.flat };
+module.exports = { parse, layout, render, diff, run, fmt, pct, many, mins, ST, esc, css: theme.css, flat: theme.flat };

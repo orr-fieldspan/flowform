@@ -49,25 +49,24 @@ function legend(g, nodes, links, S, W, by, k) {
 // One row per way the run can go, the most common first: a bar drawn to one scale for the whole picture, and under it the steps
 // in order. When there are many ways, one row per ending, with the less common ways to it folded in. With a run from before the
 // change, every row has two bars, before and after.
-const FULL = { person: 'person', role: 'person', agent: 'agent', supervisor: 'agent', model: 'model', store: 'store', knowledge: 'book', external: 'outside' };
+// The ways a run can go, each by itself or (fold) one per ending: { key: { p: the most common one, more: the others, share, … } }
+function ways(r, fold) {
+  const out = {}; if (!r) return out; const to = p => (p.end ? p.end.id : ''), twins = p => !fold && p.branches.length && r.paths.filter(q => to(q) === to(p)).length > 1;
+  const answer = l => ((l.label || 'other').length > 4 ? l.label || 'other' : `${r.names[l.from]} ${l.label || 'other'}`); // "yes" says nothing without its question
+  for (const p of r.paths) (out[to(p) + (twins(p) ? '|' + p.branches.map(l => `${l.from}>${l.to}`).join() : '')] ??= []).push(p);
+  for (const k in out) { const all = out[k].sort((a, b) => (b === r.main) - (a === r.main) || b.mass - a.mass), p = all[0], sum = f => all.reduce((t, q) => t + q[f], 0); out[k] = { p, more: all.slice(1), name: twins(p) ? p.branches.map(answer).join(', ') : p.end ? p.end.name : 'Runs to the end', end: p.end, mass: sum('mass'), atMost: sum('atMost'), share: all.some(q => q.share == null) ? null : sum('share'), digits: r.digits }; }
+  return out;
+}
 function timeBlock(k, { R, title, hl = {} }, W, unit, by, was) {
   const one = unit || 'run', name = title || `Time for one ${one}`;
   if (![R, was].some(r => r && r.paths.some(p => p.steps.length))) return { svg: text(EDGE, 32, `${name}: no times recorded yet`, 14, { w: 700, c: mute }), h: 50 };
   // ---- which ways: the same way before and after stands together, few enough to read ----
-  const fold = [R, was].some(r => r && r.paths.length > 5), to = p => (p.end ? p.end.id : ''), twins = (p, all) => !fold && p.branches.length && all.filter(q => to(q) === to(p)).length > 1;
-  // "yes" says nothing without its question
-  const answer = l => ((l.label || 'other').length > 4 ? l.label || 'other' : `${by[l.from].name} ${l.label || 'other'}`);
-  const group = r => {
-    const out = {}; if (!r) return out; for (const p of r.paths) (out[to(p) + (twins(p, r.paths) ? '|' + p.branches.map(l => `${l.from}>${l.to}`).join() : '')] ??= []).push(p);
-    for (const k in out) { const ways = out[k].sort((a, b) => (b === r.main) - (a === r.main) || b.mass - a.mass), p = ways[0], sum = f => ways.reduce((t, q) => t + q[f], 0); out[k] = { p, more: ways.slice(1), name: twins(p, r.paths) ? p.branches.map(answer).join(', ') : p.end ? p.end.name : 'Runs to the end', end: p.end, mass: sum('mass'), atMost: sum('atMost'), share: ways.some(q => q.share == null) ? null : sum('share'), digits: r.digits }; }
-    return out;
-  };
-  const after = group(R), before = group(was), rows = [...new Set([...Object.keys(after), ...Object.keys(before)])].map(k => ({ now: after[k], was: before[k], name: (after[k] || before[k]).name, end: (after[k] || before[k]).end }));
+  const fold = [R, was].some(r => r && r.paths.length > 5), after = ways(R, fold), before = ways(was, fold), rows = [...new Set([...Object.keys(after), ...Object.keys(before)])].map(k => ({ now: after[k], was: before[k], name: (after[k] || before[k]).name, end: (after[k] || before[k]).end }));
   const size = r => Math.max(r.now ? r.now.mass : 0, r.was ? r.was.mass : 0), first = r => !!r.now && r.now.p === R.main; rows.sort((a, b) => first(b) - first(a) || size(b) - size(a));
   const shown = rows.slice(0, rows.length > 6 ? 5 : 6), rest = rows.slice(shown.length), wide = rows.length > 1, two = !!was, slim = narrow(W), x0 = EDGE + (wide && !slim ? 236 : 0) + (two ? 54 : 0), room = W - x0 - EDGE;
   // ---- heading ----
   let s = text(EDGE, 32, name, 16, { w: 800 }) + (R.guessed || (was && was.guessed) ? pill(EDGE + width(name, 16, 800) + 14 + pillW('Includes estimates to confirm') / 2, 18, 'Includes estimates to confirm', { ink: mute }) : ''), y = 58;
-  for (const t of was ? wrap(shift(R, was, before, after, one), 13, W - 2 * EDGE, 500) : []) { s += text(EDGE, y - 2, t, 13, { c: mute }); y += 18; }
+  for (const t of was ? wrap(shift(R, was, one), 13, W - 2 * EDGE, 500) : []) { s += text(EDGE, y - 2, t, 13, { c: mute }); y += 18; }
   // ---- one way, one run: the bar and its steps ----
   const colour = x => { const c = C[{ role: 'person', supervisor: 'agent', external: 'outside', knowledge: 'book' }[x.kind] || x.kind] || C.system; return c[2]; };
   // before and after of one way have the same scale; without a change all ways share one
@@ -134,11 +133,11 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, by, was) {
 }
 // In a picture of a change the average can move the other way than the usual run does, so it comes with its reason: the ending
 // that moved it most, by how often it happens or by how long it takes.
-function shift(R, was, before, after, one) {
+function shift(R, was, one) {
   if (!R.average || !was.average || fmt(R.average.total) === fmt(was.average.total)) return '';
-  const up = Math.sign(R.average.total - was.average.total), ends = [...new Set([...Object.keys(before), ...Object.keys(after)])].map(k => { const a = before[k], b = after[k], s = [a ? a.share : 0, b ? b.share : 0], t = [a ? a.p.total : b.p.total, b ? b.p.total : a.p.total]; return { a, b, often: (s[1] - s[0]) * (t[0] + t[1]) / 2, long: (t[1] - t[0]) * (s[0] + s[1]) / 2 }; });
+  const before = ways(was, true), after = ways(R, true), mean = q => [q.p, ...q.more].reduce((t, p) => t + p.total * p.share, 0) / (q.share || 1), up = Math.sign(R.average.total - was.average.total), ends = [...new Set([...Object.keys(before), ...Object.keys(after)])].map(k => { const a = before[k], b = after[k], s = [a ? a.share : 0, b ? b.share : 0], t = [mean(a || b), mean(b || a)]; return { a, b, t, often: (s[1] - s[0]) * (t[0] + t[1]) / 2, long: (t[1] - t[0]) * (s[0] + s[1]) / 2 }; });
   const [q] = ends.filter(e => !(e.b || e.a).end || (e.b || e.a).end.status === 'done').sort((x, y) => up * (y.often + y.long) - up * (x.often + x.long)), name = q && `“${(q.b || q.a).name}”`;
-  const why = !q || up * (q.often + q.long) <= 0 ? '' : !q.a ? `${name} is new and takes ${fmt(q.b.p.total)}` : !q.b ? `${name} is gone, which took ${fmt(q.a.p.total)}` : up * q.often > up * q.long ? `${pct(q.b.share, q.b.digits)} of ${many(one)} now end in ${name}, was ${pct(q.a.share, q.a.digits)}` : `${name} takes ${fmt(q.b.p.total)}, was ${fmt(q.a.p.total)}`;
+  const why = !q || up * (q.often + q.long) <= 0 ? '' : !q.a ? `${name} is new and takes ${fmt(q.t[1])}` : !q.b ? `${name} is gone, which took ${fmt(q.t[0])}` : up * q.often > up * q.long ? `${pct(q.b.share, q.b.digits)} of ${many(one)} now end in ${name}, was ${pct(q.a.share, q.a.digits)}` : `${name} takes ${fmt(q.t[1])}, was ${fmt(q.t[0])}`;
   return `On average ${fmt(was.average.total)} before, ${fmt(R.average.total)} after.${why ? ` The main reason: ${why}.` : ''}`;
 }
 const MINI = { person: .29, role: .29, external: .29, agent: .27, supervisor: .27, system: .25, store: .3, knowledge: .3, model: .25, item: .27 };
@@ -153,4 +152,4 @@ function describe(g, nodes, R, S = {}) {
   const ways = R.paths.filter(p => p.end).map(p => `${p.end.name}${p.end.status === 'done' ? '' : ` (${ENDNAME[p.end.status].toLowerCase()})`}${p.share == null ? '' : `, ${pct(p.share, R.digits)}`}${p.total ? `, ${fmt(p.total)}${p.wait ? ` of which ${fmt(p.wait)} is waiting` : ''}` : ''}`);
   return [`Process map${{ 'as-is': ', as it works today', proposed: ', proposed' }[g.state] || ''}.`, ways.length ? `How it ends: ${ways.join('; ')}.` : '', steps.length ? `Steps: ${steps.join(' ')}` : '', who.length ? `Who and what takes part: ${who.join('; ')}.` : ''].filter(Boolean).join(' ');
 }
-module.exports = { header, legend, timeBlock, describe, ST };
+module.exports = { header, legend, timeBlock, describe, numbers, shift, ST };
