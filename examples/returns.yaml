@@ -23,6 +23,8 @@ procedures:
       - { id: window, type: gate, kind: decision, mode: deterministic, rule: window_30d, branches: { ok: { to: pay, share: unknown }, late: { to: h_late, share: unknown } } }
       - { id: pay,   type: do,   mode: reasoning, by: helper, verify: rule }
       - { id: closed, type: end, status: done }
+      - { id: take,  type: do,   mode: human, by: tier2 }
+      - { id: handed, type: end, status: aside }
 handoffs:  { h_late: { to: tier2, triggers: [rule:window_30d, customer_asks], warm: true } }
 disclosure: { first_contact: { en: "I'm an AI assistant", he: "אני עוזר דיגיטלי" } }
 outcomes:  { resolved: { predicate: "oms.case.status == 'closed' and no handoff", window: P7D, unit: case } }

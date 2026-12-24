@@ -36,17 +36,17 @@ step approve      "Watch the episode"         by: owner       ct: 30m?  wait: 10
 end done          "Episode approved"          status: done
 
 night starts lead
-lead runs separate       "video"
-separate -> transcribe   "voices"
+lead runs separate       "raw episode"
+separate -> transcribe   "voices alone"
 transcribe -> translate  "Hebrew lines"
 translate reads profile  "names, style"
 translate -> check       "English script"
 check back translate     "meaning lost"     p: 20%?
 check -> speak           "checked script"
 speak reads voices
-speak -> mix             "takes"
+speak -> mix             "6 takes a line"
 mix back speak           "flagged lines"    p: 10%?
-mix -> premium           "weakest 210 s"
-premium -> approve       "episode on phone"
+mix -> premium           "mixed episode"
+premium -> approve       "polished episode"
 approve back translate   "feedback"         p: 30%?
-approve -> done          "approved"
+approve -> done

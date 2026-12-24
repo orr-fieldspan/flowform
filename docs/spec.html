@@ -144,6 +144,8 @@ pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:v
                       late: { to: h_late, share: unknown } } }
       - { id: pay,   type: do,   mode: reasoning, by: helper, verify: rule }
       - { id: closed, type: end, status: done }
+      - { id: take,  type: do,   mode: human, by: tier2 }
+      - { id: handed, type: end, status: aside }
 <span class="k">handoffs:</span>  { h_late: { to: tier2, triggers: [rule:window_30d, customer_asks], warm: true } }
 <span class="k">disclosure:</span> { first_contact: { en: <span class="s">"I'm an AI assistant"</span> } }
 <span class="k">outcomes:</span> { resolved: { predicate: <span class="s">"oms.case.status == 'closed' and no handoff"</span>,
@@ -165,18 +167,19 @@ pre{margin:0;font:13px/1.65 "JetBrains Mono",ui-monospace,monospace;background:v
 <span class="k">step</span> find <span class="s">"Find the order"</span> by: helper ct: 40s
 <span class="k">gate</span> window <span class="s">"Within 30 days?"</span> mode: deterministic
 <span class="k">step</span> pay <span class="s">"Refund"</span> by: helper review: rule
+<span class="k">step</span> take <span class="s">"Take the case over"</span> by: tier2
 <span class="k">end</span> closed <span class="s">"Case closed"</span> status: done
 <span class="k">end</span> handed <span class="s">"With a person"</span> status: aside
 
 ask starts find
 find reads oms <span class="s">"order"</span>
-find -&gt; window
+find -&gt; window <span class="s">"case with its order"</span>
 window -&gt; pay <span class="s">"yes"</span> p: unknown
 pay calls oms <span class="s">"refund"</span>
 guard checks pay
 pay -&gt; closed
-window -&gt; tier2 <span class="s">"late, warm handoff"</span> p: unknown
-tier2 -&gt; handed</pre></div>
+window -&gt; take <span class="s">"late, warm handoff"</span> p: unknown
+take -&gt; handed</pre></div>
 <div class="card" style="margin-top:14px"><h3>What a validator rejects here</h3><ul><li>A customer-facing action with <code>report: none</code></li><li>No AI disclosure at first contact</li><li>An oversight role without stop authority</li><li>An unpinned model or a route without fallback</li><li>A number without a source, under the Improvement profile</li></ul></div>
 </div></div>
 </div></section>
