@@ -1,0 +1,54 @@
+title: Quote a part from a drawing
+state: proposed
+baseline: ./today.flow
+volume: Precision turning shop, 14 people. ~60 requests a month
+unit: request
+source: our proposal after the call of 3 Nov 2026 (invented example). Numbers marked est. are targets
+
+# Three changes: the office assistant looks first, with a list of jobs to turn down;
+# special steel is asked for that same day; two reminders go to those who do not answer.
+
+# who does the work. No at: here, they are drawn on their steps
+role      owner    "Owner"                initials: O
+role      office   "Office assistant"     initials: A
+external  supplier "Steel supplier"       initials: S
+system    mailer   "Reminder"             icon: clock
+
+# what happens, in order
+trigger   ask      "Drawing comes in"  role: by email, asking for a price
+step      save     "Save the drawing"  by: office    ct: 5m    role: folder with customer and date
+step      look     "Look at the drawing"  by: office    wait: 4h? ct: 5m?  role: same day; asks for special steel
+gate      special  "What kind of job?"
+step      steel    "Send the steel price"  by: supplier  wait: 2d  channel: email  role: asked with grade and bar size
+# Modest: fewer drawings in the tray. The map adds the supplier's 2 days on top, though they can now overlap
+step      price    "Work out the price"  by: owner     wait: 3d? ct: ~35m
+step      offer    "Type up the offer"  by: office    ct: 10m   channel: email  mark: Offer sent
+step      chase    "Ask again, twice"  by: mailer    channel: email  role: only if no answer, day 3 and 7
+gate      reply    "What comes back?"
+end       won      "Becomes an order"  status: done
+end       declined "Quick no"  status: done  role: the same day, from the list
+end       lost     "Customer says no"  status: done
+end       silent   "Closed after two tries" status: aside
+
+# what they use, under the step that uses it
+knowledge list     "Jobs to turn down"  role: one page, the owner's rules
+knowledge memory   "Owner's memory"  role: run times, 26 years, not written down
+store     emails   "Old emails"  role: searched by customer for the last price
+
+# the way through
+ask starts save
+save -> look          "drawing"
+look reads list       "yes or no"
+look -> special       "what it needs"
+special -> price      "normal steel"          p: 70%?   # the rest
+special -> steel      "special steel"         p: ~25%
+special -> declined   "not for us"            p: 5%?    # a guess, 3 of 60: "You can smell some of them."
+steel -> price        "steel price"
+price reads memory    "run time"
+price reads emails    "last price"
+price -> offer        "number on the printout"
+offer -> chase        "offer"
+chase -> reply        "their answer"
+reply -> won          "order"                 p: 22%?   # about today's 12 orders, out of 57 that get a price
+reply -> lost         "no"                    p: 28%?   # a few more answer once asked
+reply -> silent       "nothing"               p: 50%?   # the rest

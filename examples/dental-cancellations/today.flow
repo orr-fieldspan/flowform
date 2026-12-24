@@ -1,0 +1,36 @@
+title: Fill a cancelled slot
+state: as-is
+volume: Dental practice, 2 dentists. ~35 cancellations a month   # "About thirty-five."
+unit: cancellation
+source: call with the practice manager and the receptionist, 3 Nov 2026 (invented example)
+
+# who does the work
+role      desk     "Receptionist"          initials: R
+
+# what happens, in order
+trigger   cancel   "Patient cancels"  role: mostly phone or answering machine
+step      ring     "Ring round the list"  by: desk  wait: 1h?  ct: ~25m  channel: phone  role: about six calls, between other desk jobs  # "It might be an hour before I get to it. Mondays it's longer" / "for one gap, the ringing round is about twenty-five minutes" / "About six."
+gate      taken    "Does someone take it?"
+end       empty    "Chair stays empty"  status: dropped  role: most do not pick up, or cannot come
+step      rebook   "Rebook and cross off"  by: desk  ct: ~2m  # "A couple of minutes."
+end       filled   "Chair filled"  status: done
+
+# what they use
+store     pad      "Paper waiting list"  role: a pad by the phone
+knowledge memory   "Receptionist's memory" role: who can come at short notice, and when
+system    booking  "Booking system"  icon: table
+
+# the way through
+cancel starts ring
+ring reads pad
+ring reads memory
+ring -> taken     "their answers"
+taken -> rebook   "yes"  p: 37%  # "Thirty-five cancelled. I filled thirteen." (October tally; it beats the impression that most get filled)
+taken -> empty    "no"   p: 63%  # "Twenty-two stayed empty."
+rebook writes booking
+rebook writes pad
+rebook -> filled
+
+# ask: of the 25 minutes for one gap, how much are you actually dialling and talking?
+# ask: when nobody takes the slot, how long have you spent ringing by then?
+# ask: how often does someone say yes and then ring back to say no?

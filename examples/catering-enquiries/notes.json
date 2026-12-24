@@ -1,0 +1,7 @@
+{ "main": {
+   "ask":   { "k": "head", "loop": "broken", "knows": "What has to be known before pricing: date, guests, budget", "lives": "With the events coordinator", "learns": "Questions that get no answer are not followed up" },
+   "price": { "k": "head", "loop": "broken", "knows": "What each dish costs, season by season", "lives": "In the founder's memory, not written down", "learns": "Where enquiries go quiet has never been counted" } },
+  "proposed": {
+   "draft": { "k": "written", "loop": "partial", "knows": "A from-and-to price for the kind of event and the season", "lives": "A list the founder writes and keeps up to date", "learns": "Gets better when the founder corrects the list" },
+   "ask":   { "k": "written", "loop": "partial", "knows": "Whether the range fits this enquiry, and what still to ask", "lives": "The price range list and the drafted reply", "learns": "Reminders and closed enquiries show where people stop" },
+   "price": { "k": "head", "loop": "broken", "knows": "What each dish costs, season by season", "lives": "Still in the founder's memory", "learns": "The full quote is not changed by this proposal" } } }

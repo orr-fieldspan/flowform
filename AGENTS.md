@@ -1,0 +1,64 @@
+# For agents
+
+Flowform is a small text language for process maps, with tools that draw, check, compare and explain them. People look at the picture. You read and write the same file as text and never need the picture to understand it.
+
+Everything runs with plain Node.js 18 or newer: nothing to install, nothing goes over the network.
+
+## What brings you here?
+
+| You are asked to | Do this |
+|---|---|
+| map how somebody works, from a call, notes, an SOP, or the instructions of other agents | follow [`skills/flowform/SKILL.md`](skills/flowform/SKILL.md). Its one script checks, draws and adds up |
+| do a job in a process that has a map | `node tools/cli.js read map.flow --for <id>` prints your brief: goal, limits, what comes in, what you decide, who gets the result. `read map.flow` lists the ids |
+| understand a map, or answer questions about it | `node tools/cli.js read map.flow`, with `--json` for data |
+| write or repair a `.flow` file | `node tools/cli.js language` prints the whole language on one page, with an example. Then `node tools/cli.js check map.flow --json` until no error is left: each finding has its line and a ready-made edit, and `--fix` makes the safe ones |
+| show what a change does to a process | `node tools/cli.js diff old.flow new.flow folder/` |
+| let people click through a map, or change it together with them | `node tools/cli.js play map.flow live.html` makes one file to open or send. Without `live.html` the page is served on this computer and linked to the file: they change one, you change the other. `--ask "Keep this?"` waits until a person decides, and prints the answer |
+| put that picture on every pull request of a repository | [`templates/pr-diff/`](templates/pr-diff) |
+| find a finished map to learn from | `node skills/flowform/scripts/flowform.js examples <trade or kind of work>`, or the list in [`examples/`](examples/README.md) |
+| change this repository | the end of this page |
+
+No shell where you are? [`docs/any-chat.md`](docs/any-chat.md) holds the method and the language in one text.
+
+## Three rules that carry the rest
+
+1. **Follow one piece of work** from the moment it comes in until it is over. Everything on its way is a `step`, `by:` says who does it, and an arrow says what the work is by then. A picture of who is connected to what explains nothing.
+2. **An agent is one job,** with a goal and limits. "Claude Code" can do six jobs in one process, and "Gemini" can sit behind six agents: write six `agent` lines, with the program as `runtime:` and the model as `model:`.
+3. **Never fill a gap with a number.** `15m` is what somebody said, `15m?` is your guess, `p: unknown` is a question for them.
+
+```
+title: Answer the support mail
+system desk    "Claude Code"   as: clerk
+agent  sorter  "Mail sorter"   runtime: desk  goal: "every mail has a label"        limits: "never answers"
+agent  writer  "Reply writer"  runtime: desk  goal: "a reply the clerk can send"    limits: "never sends"
+role   clerk   "Clerk"
+
+trigger mail   "New mail"
+step   sort    "Sort it"         by: sorter
+step   draft   "Draft a reply"   by: writer
+step   send    "Read and send"   by: clerk   ct: 2m   wait: 1h
+end    sent    "Answered"        status: done
+
+mail starts sort
+sort -> draft  "sorted mail"
+draft -> send  "draft"
+send back draft "wrong answer"  p: 15%?
+send -> sent
+```
+
+## Changing this repository
+
+- **Everything here is public.** Only invented businesses, marked `(invented example)` in `source:`. No client's name, numbers or words, also not in a commit message.
+- `npm install` once, for the validator, and `npm test` before you push. All of it has to pass.
+- Leave copies alone and change what they are made from, then run `npm run pack`:
+
+| To change | Edit | Made from it |
+|---|---|---|
+| the language | `tools/parse.js` and `tools/language.js`, `SPEC.md`, `schema/`; tests keep them in step | the sheet in `docs/any-chat.md` |
+| the tools and the picture | `tools/` | `skills/flowform/scripts/tools/` |
+| the skill | `skills/flowform/SKILL.md`, `references/`, `scripts/flowform.js`, `scripts/kit/` | the example in `docs/any-chat.md` |
+| an example | `examples/<name>/` and its entry in `examples/library.json` | `skills/flowform/scripts/library.json`, the tables in `examples/README.md` |
+
+- After a change to the skill, let an agent try it on a call it has never seen: [`evals/`](evals/README.md) holds four, with questions that pass or fail.
+- Keep the id of a thing when its name changes, so that a comparison shows one change and not two.
+- [CONTRIBUTING.md](CONTRIBUTING.md) says how changes are reviewed.

@@ -1,0 +1,54 @@
+title: Get a lot into the catalogue
+state: proposed
+baseline: ./today.flow
+volume: Country saleroom, 5 people, one sale a month. ~250 lots a month
+unit: lot
+source: our proposal after the call of 17 Nov 2026 (invented example). Numbers marked est. are targets
+
+# who does the work
+role      porter      "Porter"          initials: P
+role      specialist  "Specialist"      initials: S
+role      office      "Office manager"  initials: O
+
+# five jobs on the same model now. The two new ones only read: whoever writes an entry does not check it
+system    script      "Night script"    model: Gemini
+agent     describer   "Photo describer" runtime: script  instructions: setup/agents/describe-photo.md  goal: "what is in the photo, in words"        limits: "no maker, no date, no value"
+agent     writer      "Entry writer"    runtime: script  instructions: setup/agents/write-entry.md     goal: "an entry that fits photo and note"      limits: "no maker unless noted, never a price"
+agent     checker     "Entry checker"   runtime: script  goal: "nothing in the photo or the note is missing"  limits: "remarks only, never a price"
+agent     translator  "Translator"      runtime: script  instructions: setup/agents/translate.md       goal: "the same entry in French and German"    limits: "leaves names and sizes alone"
+agent     proof       "Translation reader"  runtime: script  goal: "all three languages say the same"  limits: "marks doubts, changes nothing"
+
+# what happens, in order
+trigger   lot         "Lot is in for the sale"
+step      photo       "Photograph the lot"  by: porter      ct: ~4m
+step      describe    "Describe the photo"  by: describer   wait: ~16h  role: all of it in one night run
+step      write       "Write the entry"  by: writer      role: never sees the photo
+step      compare     "Hold it against the photo"  by: checker     role: photo, note and entry side by side
+step      read        "Read it, set the estimate"  by: specialist  wait: ~4d  ct: 3m  review: human  role: the odd ones come first
+step      copy        "Copy into the catalogue"  by: office      ct: 1m
+end       listed      "In the catalogue"  status: done    role: now and then a seller takes one home
+
+# side by side with that
+step      note        "Write the note"  by: specialist  ct: 2m
+step      translate   "Translate the entry"  by: translator
+step      proofread   "Read all three together"  by: proof       role: a doubtful one goes out in English only
+
+# what they use
+knowledge eye         "Specialist's eye"  role: wood, age, maker, price
+
+# the way through
+lot starts photo
+lot starts note
+photo -> describe     "photo"
+note reads eye
+note -> write         "short note"
+describe -> write     "description"
+write -> compare      "entry"
+compare back write    "crack left out"        p: 15%?  max: 1   # the same night, so it costs no time
+compare -> read       "entry, remarks"
+write -> translate    "entry"
+read back write       "still wrong"           p: 8%?
+read -> copy          "entry, estimate"
+translate -> proofread  "French, German"
+proofread -> copy     "French, German, doubts"
+copy -> listed

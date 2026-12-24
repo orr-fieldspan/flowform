@@ -1,0 +1,62 @@
+title: Fix a bug that a school reports
+state: proposed
+baseline: ./today.flow
+volume: Booking software for swim schools, 6 people. ~30 bugs a month, more at term start
+unit: bug
+source: our proposal after the call of 12 Nov 2026 (invented example). Numbers marked est. are targets
+
+# who does the work. The judge moves out of the chat that wrote the fix; one job is new
+role      support  "Customer support"  initials: CS
+role      lead     "Lead developer"    initials: LD
+system    chat     "Claude Code, one long chat"
+system    fresh    "Claude Code, a new chat each time"
+agent     asker    "Question drafter"  runtime: fresh goal: "the ticket says what a fix needs"  limits: "drafts only, support sends"
+agent     finder   "Cause finder"      runtime: chat  goal: "what is wrong is found"      limits: "never touches the payments folder"
+agent     writer   "Fix writer"        runtime: chat  goal: "the cause is gone"           limits: "works on a branch, never on main"
+agent     tester   "Test writer"       runtime: chat  goal: "a test shows that it works"  limits: "works on a branch, never on main"
+agent     judge    "Fix judge"         runtime: fresh goal: "only good fixes go on"       limits: "sees ticket and change, not the chat"
+system    timer    "Scheduled release" icon: clock
+system    news     "Message at release" icon: mail
+
+# what happens, in order: from the school to the cause
+trigger   report   "School reports a bug"  role: email, sometimes a voice message
+step      gaps     "Draft what is missing"  by: asker    role: questions for the school
+step      ticket   "Ask, write the ticket"  by: support  ct: 10m  role: asks on the day it comes in
+step      steer    "Paste it in and steer"  by: lead     wait: ~1d  ct: ~20m  role: cannot walk away until it is done
+step      find     "Find the cause"  by: finder
+gate      repro    "Can it make it happen?"
+end       stuck    "Stays on the list"  status: dropped  role: the school could not say more
+
+# second row: from the fix back to the school
+step      fix      "Write the fix"  by: writer
+step      test     "Write a test, run it"  by: tester
+step      verdict  "Say if it is good"  by: judge    role: tries what the school did
+step      merge    "Read and merge"  by: lead     ct: 10m  review: human
+step      release  "Put it live"  by: timer    wait: until thu
+step      tell     "Tell the school"  by: news     role: every school with a fix in it
+gate      gets     "What does the school get?"
+end       known    "Fixed, and they know"  status: done
+
+# what they use
+store     tickets  "GitHub tickets"
+knowledge memory   "What a ticket has to say"  role: one page by the lead developer
+
+# the way through
+report starts gaps
+gaps reads memory
+gaps -> ticket         "report, questions"
+ticket writes tickets
+ticket -> steer        "full ticket"
+steer -> find          "ticket, hints"
+find -> repro          "what it found"
+repro -> fix           "yes"             p: 28/30?
+repro -> stuck         "no"              p: 2/30?
+fix -> test            "change"
+test -> verdict        "change, green test"
+verdict back steer     "not their bug"   p: 15%?
+verdict -> merge       "change it calls good"
+merge -> release       "merged change"
+release -> tell        "live fix"
+tell -> gets           "message"
+gets back steer        "the same bug"    p: 10%?  ct: 30m?  wait: ~4d?
+gets -> known          "word that it works"  p: 90%?

@@ -1,0 +1,52 @@
+title: Cancel a membership
+state: proposed
+baseline: ./today.flow
+volume: Gym, about 1,400 members. ~60 cancellations a month
+unit: cancellation
+source: our proposal after the call of 3 Nov 2026 (invented example). Numbers marked est. are targets
+
+# who does the work
+role      desk    "Front desk staff"       initials: D  role: whoever is on
+role      lead    "Front desk lead"        initials: L
+# change 2: a date set once, in place of the list. A fixed rule, not an agent
+system    timer   "Automatic stop"         icon: clock  mode: deterministic
+
+# what happens, in order
+trigger   ask     "Member asks to cancel"  role: by email, or at the desk
+# change 1: the form and the reply to an email offer a freeze and ask why, so no talk is needed in a queue
+step      take    "Take the request"  by: desk  role: "the form now offers a freeze and asks why"
+gate      mind    "Changes their mind?"
+end       stays   "Member stays"  status: aside
+
+step      proc    "Process the cancellation"  by: lead  wait: until mon  ct: 8m?  role: "also sets the date the payment stops"   # 7m today; about a minute more for the date
+step      stop    "Stop the payment"  by: timer  wait: ~26.5d?  role: on the date set, after 30 days' notice
+gate      charged "Charged once more?"
+end       gone    "Membership ends"  status: done
+end       frozen  "Membership frozen"  status: done   role: the desk sets it up
+step      refund  "Call and refund"  by: lead  ct: 15m  role: "when the member rings, upset"  # "the call and the refund together, fifteen minutes"
+end       refunded "Refunded, member gone"  status: done
+
+# what they use
+store     tray    "Tray and inbox"  icon: doc    role: paper forms, emails
+system    reply   "Set email reply"  icon: bolt   role: freeze offer, and why?   mode: deterministic
+system    booking "Booking system"  icon: laptop
+system    pay     "Payment system"  icon: cloud  role: not linked to booking
+
+# the way through
+ask starts take
+take writes tray    "form, or email"
+take calls reply    "emails"
+take -> mind        "form"
+mind -> proc        "no"          p: ~85%?
+mind -> stays       "yes"         p: ~10%?   # as today
+mind -> frozen      "freezes"     p: ~5%?    # target: 3 of the 60; nobody has counted
+proc reads tray
+proc calls booking  "arrears?"
+proc calls pay      "stop date"
+proc -> stop        "confirmed"
+stop -> charged     "stopped payment"
+charged -> gone     "no"          p: ~98%?
+charged -> refund   "yes"         p: ~2%?    # target, from about 9%: a date can still be typed wrong
+refund -> refunded
+
+# ask: can your payment system be given a date to stop on by itself?

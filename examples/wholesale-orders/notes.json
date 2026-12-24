@@ -1,0 +1,6 @@
+{ "main": {
+    "type": { "k": "head", "loop": "broken", "knows": "Each customer's usual, what is in the cold room and what to swap", "lives": "In the night manager's head", "learns": "No second look before it prints. A wrong order is heard about in the morning, when the night manager is asleep" },
+    "fix":  { "k": "lost", "loop": "partial", "knows": "What the chef actually asked for", "lives": "Voice notes and messages can be replayed; a call picked up live leaves nothing", "learns": "Wrong orders were tallied for three weeks" } },
+  "proposed": {
+    "draft": { "k": "written", "loop": "partial", "knows": "Each customer's usual, including day and season changes", "lives": "A short list per customer, kept by the night manager", "learns": "Only as good as the list: changes have to be added to it" },
+    "type":  { "k": "head", "loop": "partial", "knows": "What is in the cold room and what to swap", "lives": "Still with the night manager", "learns": "The chef is told of each swap, so an unwanted one can be heard about" } } }

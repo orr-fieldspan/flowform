@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: driving-school
+expected_outcome: |
+  The office's count wins over the owner's belief: four of twelve cancelled lessons are filled again, not eight. What stands only on paper (the
+  24-hour rule, the waiting list, the reminder) is not drawn as today's way. Nobody said how long anything takes, so no time stands there as a fact.
+context:
+  scaffold_script: place-files.sh

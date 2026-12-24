@@ -1,0 +1,52 @@
+title: Repair a customer's car
+state: as-is
+volume: Garage, 4 on the tools. ~85 cars a month
+unit: car
+source: call with the service advisor and the owner, 14 Oct 2026 (invented example)
+
+# who does the work. No at: here, they are drawn on their steps
+role      advisor  "Service advisor"        initials: A
+role      mech     "Mechanic"               initials: M  holders: 4   # "Four lads on the tools"
+
+# what happens, in order: up to the answer, then on the second row what follows a yes
+trigger   arrive   "Car is dropped off"  role: mostly first thing
+step      checkin  "Take in the car"  by: advisor  ct: 5m                  role: key, fault, phone number    # "Five minutes"
+step      inspect  "Look at the car"  by: mech     wait: ~3h   ct: ~40m    role: on the lift or a road test  # "about three hours before anyone actually looks"; "Forty minutes, give or take"
+step      estimate "Write the estimate"  by: advisor  ct: ~20m                role: parts and prices online     # "Twenty minutes. More if it's something French"
+step      call     "Phone for the yes"  by: advisor  wait: ~5h   ct: 10m     role: the car can block a lift    channel: phone   # "two goes, three goes"; "ten minutes"; "about five hours before I've got an answer"
+gate      reply    "Says yes?"
+step      refit    "Bolt it back up"  by: mech
+
+step      order    "Order the parts"  by: advisor                          # "I order"
+step      repair   "Do the repair"  by: mech     wait: ~16h  ct: 2h 30m  # "parts come next morning"; "two and a half"
+gate      more     "Finds something else?"
+step      again    "Ring them again"  by: advisor  wait: ~5h?  ct: 10m?    channel: phone   # "Same game of hide and seek"; no times were given
+step      collect  "Hand the car back"  by: advisor  ct: 10m                 role: ring or text, bill, key     # "Ten minutes"
+end       done     "Repaired and collected"  status: done
+end       declined "Leaves unrepaired"  status: done
+
+# what they use, under the step that uses it
+store     book     "The book"  role: cars for whoever is free  icon: doc
+knowledge ear      "Owner's ear"  role: knows a fault by its noise
+system    booking  "Booking system"  icon: table
+store     sheet    "Job sheet"  role: "when they said yes, mostly"   icon: doc
+
+# the way through
+arrive starts checkin
+checkin writes book
+checkin -> inspect    "car, in the book"
+inspect reads ear
+inspect -> estimate   "note or shout"
+estimate writes booking
+estimate -> call      "price"
+call writes sheet
+call -> reply         "their answer"
+reply -> order        "yes"        p: ~87.5%   # the other 7 in 8
+reply -> refit        "no"         p: ~12.5%   # "One in eight, I'd say"
+refit -> declined     "as it was"
+order -> repair       "parts"
+repair -> more        "opened-up car"
+more -> again         "yes"        p: ~17%     # "maybe one time in six"
+more -> collect       "no"         p: ~83%     # the other 5 in 6
+again -> collect      "finished car"
+collect -> done

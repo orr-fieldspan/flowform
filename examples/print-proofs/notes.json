@@ -1,0 +1,8 @@
+{ "main": {
+   "check": { "k": "head", "loop": "partial", "knows": "What will print badly", "lives": "In the prepress operator's head, from years of looking at files", "learns": "A job now and then comes back as wrong after approval" },
+   "fix":   { "k": "head", "loop": "partial", "knows": "Which faults can be put right without going back to the customer", "lives": "With the prepress operator", "learns": "The customer sees the result on the proof" },
+   "look":  { "k": "external", "loop": "partial", "knows": "Whether the dates, names and colours are right", "lives": "With the customer", "learns": "Some ask for changes; a few find a mistake after saying yes" } },
+  "proposed": {
+   "upload": { "k": "written", "loop": "partial", "knows": "Bleed, picture sharpness, fonts and size ordered", "lives": "A short rule list the prepress operator agrees", "learns": "A rule is added when something slips through" },
+   "check":  { "k": "written", "loop": "partial", "knows": "The written rules, plus the operator's own judgement", "lives": "The rule list and the prepress operator", "learns": "New cases are added to the list" },
+   "look":   { "k": "external", "loop": "partial", "knows": "Whether date, phone and names are right", "lives": "With the customer, prompted by a tick list", "learns": "Mistakes found after a yes can change the tick list" } } }

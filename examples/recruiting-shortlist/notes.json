@@ -1,0 +1,48 @@
+{
+  "main": {
+    "read": {
+      "k": "written", "loop": "broken",
+      "knows": "What the order asks for, such as a licence, and where each person lives",
+      "lives": "On about 60 CVs: job site ones in the inbox, a few as WhatsApp photos, filed in a folder per client",
+      "learns": "The order says licence, and still half of the CVs have none"
+    },
+    "ring": {
+      "k": "head", "loop": "partial",
+      "knows": "Who will turn up: how they talk about the last job, whether they ask what time it starts",
+      "lives": "In the recruiter's head. The call list only says yes or ring again",
+      "learns": "The owner says the recruiter is usually right. The reasons are not written down"
+    },
+    "send": {
+      "k": "written", "loop": "broken",
+      "knows": "Who each of the five is, what they have driven, when they can start",
+      "lives": "In five short write-ups, attached to an email",
+      "learns": "Clients say the whole thing takes two weeks. The steps we heard about add up to about 10 days"
+    }
+  },
+  "proposed": {
+    "apply": {
+      "k": "written", "loop": "partial",
+      "knows": "Whether the job needs a licence, and whether the applicant has one",
+      "lives": "In one question on the job site that has to be answered. A fixed rule, no AI",
+      "learns": "Now and then, look at who was stopped, and change the question if it stopped the wrong people. CVs sent by WhatsApp skip it"
+    },
+    "ring": {
+      "k": "head", "loop": "partial",
+      "knows": "Who will turn up, still heard on the phone",
+      "lives": "With the recruiter. A few words after each call go into the call list",
+      "learns": "Some of what the recruiter hears gets written down"
+    },
+    "write": {
+      "k": "written", "loop": "partial",
+      "knows": "Who they are, what they have driven, when they can start",
+      "lives": "The CV and the call notes",
+      "learns": "What the recruiter corrects is used for the next drafts"
+    },
+    "send": {
+      "k": "head", "loop": "partial",
+      "knows": "Whether each write-up is right",
+      "lives": "With the recruiter, who reads every draft before it goes",
+      "learns": "Corrections are kept next to the draft"
+    }
+  }
+}

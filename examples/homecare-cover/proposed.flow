@@ -1,0 +1,52 @@
+title: Cover a sick carer's visits
+state: proposed
+baseline: ./today.flow
+volume: Home care, 60 carers. ~40 sick calls a month, more in winter   # "We've sixty carers", "About forty times a month. More in winter"
+unit: sick call
+source: our proposal after the call of 19 Nov 2026 (invented example). Numbers marked est. are targets
+
+# who does the work. "There's an on-call phone and the on-call phone is me"
+role      coord    "Care coordinator"          initials: C
+# fixed rules, no AI: it sends one message and passes on the first yes
+system    cover    "Cover messages"            icon: chat
+
+# what happens, in order
+trigger   sick     "Carer rings in sick"  role: the on-call phone, mostly before 7am          # "Mostly before seven, aye"
+step      call     "Take the call, check rota"  by: coord  ct: 8m    role: tablet and insulin visits filled first   # "That's three minutes" + "Five minutes, that"; "those get filled first"
+step      askall   "Ask all who suit"  by: cover  role: one message, first yes gets the visit  mode: deterministic  limits: "only carers who suit; medicine visits are rung at once"
+step      ring     "Ring round for cover"  by: coord  wait: 10m?  ct: ~25m?  role: only for visits still open     # target: saves about a third of today's "thirty-five minutes"; a text may not be seen early
+gate      found    "Anyone found in time?"
+
+step      swap     "Change rota, ring client"  by: coord  ct: 10m                                  # "That's ten minutes, the pair of them"
+end       covered  "Visits covered"  status: done
+
+# second row: when nobody says yes in time
+gate      safe     "Safe to miss?"                                                      # "one that can safely go without"
+step      tell     "Tell the manager"  by: cover  role: the same morning, about four a month  mode: deterministic  limits: "only tells; a person decides what can be missed"   # "Maybe four out of the forty"
+step      family   "Ring the family"  by: coord                                           # no time given: "it's missed, and I ring the family"
+step      drive    "Drive to the client"  by: coord  role: if the car is there that day       # no time given: "Then I go", "Depends if I've got the car"
+end       drove    "Coordinator covers it"  status: done
+end       missed   "Visit missed, family told"  status: dropped  role: the manager already knows   # "At the weekly meeting", "Not unless a family rings me direct"
+
+
+# what they use
+store     book     "Rota"  icon: table  role: on the laptop    # "Then I get the laptop open and look at the rota"
+knowledge memory   "Who-suits-whom list"  role: who says yes, who pairs well, who needs a known face   # written down from what is now "in here": who, never why
+
+# the way through
+sick starts call
+call reads book        "which visits"
+call -> askall         "visits to fill"
+askall reads memory    "who suits"
+askall -> ring         "visits still open"
+ring reads memory      "who to ask"
+ring -> found          "carers' answers"
+found -> swap          "yes"                 p: ~90%      # the other thirty-six of the forty
+found -> tell          "no"                  p: ~10%      # "In time? Maybe four out of the forty"; we do not promise fewer
+tell -> safe           "manager knows"
+swap -> covered
+safe -> drive          "no"                  p: unknown   # "Oh, I couldn't tell you. Depends on the day"
+safe -> family         "yes, like shopping"  p: unknown   # "one that can safely go without, a shopping call, say"
+drive -> drove
+family -> missed
+

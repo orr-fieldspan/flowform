@@ -1,0 +1,53 @@
+title: Get a repair done
+state: as-is
+volume: Property manager, 300 flats. ~90 repairs a month   # "About ninety a month" / "three hundred flats"
+unit: repair
+source: call with the property manager and the maintenance coordinator, 3 Nov 2026 (invented example)
+
+# who does the work
+role      coord      "Maintenance coordinator"  initials: MC
+external  tenant     "Tenant"                   initials: T
+external  landlord   "Landlord"                 initials: L
+external  contractor "Contractor"               initials: C
+
+# what happens, in order: across the top, the landlord below
+trigger   report  "Tenant reports a repair"  role: "WhatsApp, email, phone; emergencies handled apart"
+step      ask     "Ask for details"  by: coord   ct: ~8m   # "About eight minutes, my end"; looking up the flat is part of it
+step      photo   "Send photo and details"  by: tenant  wait: 1d  # "I'm waiting a day for them to answer"
+gate      cost    "Over £200?"
+step      write   "Email the landlord"  by: coord   channel: email  role: "what it is, photo, likely cost"
+# ask: roughly how long does one email to a landlord take you, reminders included?
+step      approve "Approve the cost"  by: landlord  wait: ~3d  role: some need two reminders  # "About three days before I've got a yes" / "remind twice"
+
+step      book    "Book a contractor"  by: coord   ct: ~15m  # "Fifteen minutes, say, ringing round"
+step      visit   "Visit and repair"  by: contractor  wait: ~6d  role: "tenants ask for news; invoice follows"  # "Six days, roughly, after I've booked" / "any news?"
+
+# second row: how it ends
+gate      again   "Tenant writes again?"
+end       fixed   "Taken as fixed"  status: done     role: nobody checks
+end       repeat  "Was not fixed"  status: dropped  role: starts again as a new repair
+
+# what they use
+store     chat    "Work WhatsApp"  role: the real history    icon: chat
+knowledge memory  "Coordinator's memory"  role: where most repairs stand
+store     sheet   "Excel sheet"  role: a line when remembered  icon: table
+
+# the way through
+report starts ask
+ask -> photo     "questions"
+ask writes chat
+photo -> cost    "photo, details"
+cost -> write    "yes"  p: 33%   # "One in three, about"
+cost -> book     "no"   p: 67%   # the rest
+write -> approve "photo, likely cost"
+approve -> book  "yes"
+book reads memory
+book writes sheet
+book -> visit    "booking"
+visit back book  "nobody home"  p: 20%   # "One time in five nobody's home. Then I'm booking it again."
+visit -> again   "repair done"
+again -> fixed   "no"   p: unknown
+again -> repeat  "yes"  p: unknown   # "No idea." / "We've never counted it."
+
+# ask: does a landlord ever say no, and what happens to the repair then?
+# ask: how long does a new report wait before you first get back to the tenant?

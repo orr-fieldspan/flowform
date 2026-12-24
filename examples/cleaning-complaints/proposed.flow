@@ -1,0 +1,48 @@
+title: Handle a client complaint
+state: proposed
+baseline: ./today.flow
+volume: Office cleaning firm, 45 cleaners, 70 clients. ~25 complaints a month
+unit: complaint
+source: our proposal after the call of 14 Oct 2026 (invented example). Numbers marked est. are targets
+
+# who does the work
+role      ops     "Operations manager"        initials: OM
+role      owner   "Owner"                     initials: O
+role      clean   "Cleaner"                   initials: C  holders: 45
+system    mailer  "Auto message"              icon: bolt  mode: deterministic
+
+# what happens, in order
+trigger   ask     "Complaint comes in"  role: "email, phone, or told to the cleaner and heard later"
+step      find    "Find who was on site"  by: ops    ct: 10m               role: "and asks that cleaner for a photo"
+step      photo   "Send a photo of it"  by: clean  wait: 8h?   ct: 2m?   channel: WhatsApp
+step      visit   "Go and look"  by: ops    wait: 1d?   ct: ~35m? role: "only if the photo does not settle it"   # target: about 1 visit in 3 not needed
+step      talk    "Talk to the cleaner"  by: ops    ct: 15m               role: "some need a colleague to translate"
+step      redo    "Clean it again"  by: clean  wait: 1d    ct: 1h    role: "then sends a photo of it done"
+gate      money   "Money off asked?"
+step      credit  "Decide on money off"  by: owner  ct: ~20m              role: "looks back at what they have paid"
+step      sorted  "Send 'it's sorted'"  by: mailer                       role: "when the done photo arrives"
+gate      told    "Anyone tell the client?"
+end       closed  "Client told it's sorted"  status: done
+end       unsaid  "Client never hears back"  status: dropped  role: no photo came back, so no message went out
+
+# what they use, under the step that uses it
+store     rota    "Rota spreadsheet"  icon: table
+knowledge memory  "Owner's memory"  role: "how long with us, how often they complain"
+knowledge opmem   "Ops manager's memory"  role: "what actually happened"
+
+# the way through
+ask starts find
+find reads rota       "who was on"
+find -> photo         "photo request"
+photo -> visit        "photo"
+visit -> talk         "what was seen"
+talk -> redo          "do it again"
+redo -> money         "done photo"
+money -> sorted       "no"    p: ~90%
+money -> credit       "yes"   p: ~10%
+credit reads memory
+credit reads opmem
+credit -> sorted      "amount off"
+sorted -> told        "client knows"
+told -> closed        "yes"   p: 80%?     # target: it still needs the cleaner to send the photo
+told -> unsaid        "no"    p: 20%?     # target
