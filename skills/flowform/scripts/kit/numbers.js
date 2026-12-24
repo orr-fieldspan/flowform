@@ -35,6 +35,8 @@ function average(m) {
     guessed: roughly || P.some(p => own(p).some(s => s.est)), people: mean(p => add(own(p), s => s.work)), outside: mean(p => add(p.steps.filter(s => s.kind === 'external'), s => s.work)),
     dropped: part(p => status(p) === 'dropped'),
     ends: ends.map(e => { const at = p => endOf(p) === e.id, here = P.filter(at); return { ...e, share: part(at), roughly: here.some(p => p.branches.some(l => guess(l.a.p))), total: mean(p => p.total, at), guessed: here.some(guessed), open: here.some(p => bare(p).length > 0) }; }),
+    // what a step's mark: says is reached on the way, such as "Patient has them", long before the last check
+    marks: [...new Set(P.flatMap(p => p.marks.map(k => k.name)))].map(name => { const at = p => (p.marks.find(k => k.name === name) || {}).at, here = P.filter(p => at(p) != null); return { name, total: mean(at, p => at(p) != null), guessed: here.some(guessed) }; }),
     each: who.map(w => [w, mean(p => add(own(p).filter(s => s.who === w), s => s.work))]),
     cost: [...new Set(P.flatMap(p => Object.keys(p.cost)))].map(k => [k, mean(p => p.cost[k] || 0)]),
     ways: P.map(p => ({ name: way(p, P), share: p.share, total: p.total, work: add(own(p), s => s.work), status: p.end ? p.end.status : 'no end', guessed: guessed(p), open: bare(p).length > 0 })),
@@ -67,7 +69,10 @@ function table(today, next) {
   const NOTE = { dropped: ', dropped', aside: ', set aside' }, tag = e => e.name + (NOTE[e.status] || ''), label = (e, f) => { const x = at(A, e.id), y = B && at(B, e.id); return `  ${x && y && f(x) !== f(y) ? `${f(x)} / ${f(y)}` : f(e)}`; };
   if (ends.length > 1) { head(`Where ${many(unit)} end`); for (const e of ends) row(label(e, tag), a => (at(a, e.id) ? est(part(at(a, e.id).share), at(a, e.id).roughly) : '-')); }
   const goals = ends.filter(e => two.some(a => (at(a, e.id) || {}).status === 'done'));
-  if (goals.length) { head('Time from the start until'); for (const e of goals.slice(0, 4)) row(label(e, x => x.name), a => (at(a, e.id) ? time(at(a, e.id)) : '-')); }
+  const marks = [...new Set(two.flatMap(a => a.marks.map(k => k.name)))], mark = (a, n) => a.marks.find(k => k.name === n);
+  if (goals.length || marks.length) head('Time from the start until');
+  for (const n of marks) row(`  ${n}, on the way`, a => (mark(a, n) ? time(mark(a, n)) : '-'));
+  if (goals.length) { for (const e of goals.slice(0, 4)) row(label(e, x => x.name), a => (at(a, e.id) ? time(at(a, e.id)) : '-')); }
   head('Work of your own people');
   row(`  one ${unit}, on average`, a => (none(a) ? 'not known' : est(range(a.people, hand), a.guessed)));
   if (v) {

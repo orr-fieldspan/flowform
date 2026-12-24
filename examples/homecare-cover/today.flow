@@ -21,7 +21,7 @@ gate      safe     "Safe to miss?"             at: 0,2                          
 step      family   "Ring the family"           at: 1,3  by: coord                                           # no time given: "it's missed, and I ring the family"
 step      drive    "Drive to the client"       at: 1,2  by: coord  role: if the car is there that day       # no time given: "Then I go", "Depends if I've got the car"
 end       drove    "Coordinator covers it"     at: 2,2  status: done
-end       missed   "Visit missed, family told" at: 2,3  status: aside  role: talked over at the weekly meeting   # "At the weekly meeting", "Not unless a family rings me direct"
+end       missed   "Visit missed, family told" at: 2,3  status: dropped  role: talked over at the weekly meeting   # "At the weekly meeting", "Not unless a family rings me direct"
 
 
 # what they use

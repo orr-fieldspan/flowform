@@ -32,11 +32,11 @@
 
 | Status | It means | Such as |
 |---|---|---|
-| `done` | there is an answer, or the thing was delivered | booked, paid, collected, "no thanks" |
-| `aside` | set aside on purpose | sent to a colleague or another firm, called off, closed after two reminders, an hour kept free on purpose, a gap nobody could fill although they tried |
-| `dropped` | it should have gone on, and just stops; nobody decided that | nobody rang back, lost under other papers, never billed |
+| `done` | it got where it was going, or there is a clear answer | booked, paid, collected, "no thanks" |
+| `aside` | it ends here on purpose, and nobody is left with a loss | sent to a colleague or another firm, called off by the customer, an hour kept free on purpose, closed because they stayed silent after being asked twice |
+| `dropped` | it is lost | nobody rang back, never billed, made and never paid, a visit that did not happen, an hour that stayed empty although three people were asked |
 
-Only `dropped` is drawn as a loss, so it has to be true. Someone who was asked twice and stays silent is not dropped any more: that is `aside`.
+In doubt, ask: would the owner call it a loss? Then it is `dropped`, also when somebody tried hard. Only `dropped` is drawn as a loss, so it has to be true: someone who was asked twice and stays silent costs nothing more, and that is `aside`.
 
 ## How time is added up
 
@@ -45,8 +45,9 @@ Only `dropped` is drawn as a loss, so it has to be true. Someone who was asked t
 - Everything on one way is added one after the other. A time on an arrow comes on top of the time on the step.
 - A day of `ct` is 8 hours of a person's work, a week 5 days, a month 21. A day of `wait` is 24 hours, a week 7 days, a month 30. `wait: until tue, thu` counts the average wait for the next one.
 - `ct: 5m  times: 3` is three times five minutes, and a `wait` counts before each of them. `people: 2` doubles the work and not the clock. `batch: 30` shares the work among thirty, and the clock counts the whole sitting.
-- `back` with `p: 20%` repeats every step in the loop, again and again: 1.25 times on average, or 1.2 times with `max: 1`. A `ct` or `wait` on the `back` line itself is what the extra round takes, instead of the full loop.
+- `back` with `p: 20%` repeats every step in the loop, again and again: 1.25 times on average, or 1.2 times with `max: 1`. A `ct` or `wait` on the `back` line itself is what the extra round takes, instead of the full loop; see "The second round is shorter" in `hard-cases.md`.
 - An arrow to the side, `visit asks client p: 30%`, counts for that share of the runs only.
+- `mark: "Patient has it"` on a step gives the moment it is reached a name, and `numbers` and the picture show the time until then.
 - The number at the top of the picture is the time to the first `end` with `status: done` in the file. So write the ending that people hope for, or that most of them reach, before the others.
 - `numbers` counts people's work. A time on a `system` or an `agent` counts as time the run takes; leave it out unless it is long enough to matter.
 

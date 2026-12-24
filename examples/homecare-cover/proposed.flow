@@ -26,7 +26,7 @@ step      tell     "Tell the manager"          at: 0,2  by: cover  role: the sam
 step      family   "Ring the family"           at: 2,3  by: coord                                           # no time given: "it's missed, and I ring the family"
 step      drive    "Drive to the client"       at: 2,2  by: coord  role: if the car is there that day       # no time given: "Then I go", "Depends if I've got the car"
 end       drove    "Coordinator covers it"     at: 3,2  status: done
-end       missed   "Visit missed, family told" at: 3,3  status: aside  role: the manager already knows   # "At the weekly meeting", "Not unless a family rings me direct"
+end       missed   "Visit missed, family told" at: 3,3  status: dropped  role: the manager already knows   # "At the weekly meeting", "Not unless a family rings me direct"
 
 
 # what they use

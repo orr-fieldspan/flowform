@@ -33,7 +33,7 @@ yes -> order  "yes"        p: 40%
 ```
 No gate in a good place? Break where the work changes hands. If a side way rejoins the main way there, break one step later, so that it rejoins in its own row. Stores of the second row go under it, in row 3.
 
-**Is the second row long too, with ways of its own that come back?** Three rows are the point where a map stops being read. Before you add a third, give one stretch its own map: a step with `drill: ./detail.flow`, best the stretch that one person does alone, or the one that only a few runs reach. The reader sees the whole on one screen and opens the detail when they want it.
+**Is the second row long too, with ways of its own that come back?** Fourteen steps in two rows can be read if nothing hangs under them. Three rows are the point where a map stops being read. Before you add a third, give one stretch its own map: a step with `drill: ./detail.flow`, best the stretch that one person does alone, or the one that only a few runs reach. The reader sees the whole on one screen and opens the detail when they want it.
 
 A new step in the first row, such as in a proposal? Shift what stands to its right by one column. If that makes eight, let the last thing of the first row start the second one. Only one or two steps too many? Let the last ones turn down the right-hand side: `at: 6,0`, then `at: 6,1`, then `at: 6,2`.
 

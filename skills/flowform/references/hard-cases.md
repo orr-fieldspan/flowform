@@ -2,7 +2,7 @@
 
 Look for the heading that matches; there is no need to read it all. When nothing fits, go back to the one piece of work: where is it now, and what has it become?
 
-- [Several processes in one call](#several-processes-in-one-call) · [Batches](#batches) · [A pile](#a-pile) · [Things done side by side](#things-done-side-by-side) · [Done again and again](#done-again-and-again) · [The second round is shorter](#the-second-round-is-shorter) · [Several ways in](#several-ways-in) · [It depends](#it-depends) · [Two people, two stories](#two-people-two-stories) · [The rule and what really happens](#the-rule-and-what-really-happens) · [Busy season](#busy-season) · [Time that is not clear](#time-that-is-not-clear) · [The steps and the total do not match](#the-steps-and-the-total-do-not-match) · [Shares that are not clear](#shares-that-are-not-clear) · [Shares count from the gate](#shares-count-from-the-gate) · [Nobody checks how it ended](#nobody-checks-how-it-ended) · [Called off at any time](#called-off-at-any-time) · [Waiting for the outside world](#waiting-for-the-outside-world) · ["Where is it?"](#where-is-it) · [Phone calls and interruptions](#phone-calls-and-interruptions) · [Rules in someone's head](#rules-in-someones-head) · [Old tools and paper](#old-tools-and-paper) · [Fixed rules or AI](#fixed-rules-or-ai) · [One very big process](#one-very-big-process)
+- [Several processes in one call](#several-processes-in-one-call) · [Batches](#batches) · [A pile](#a-pile) · [Things done side by side](#things-done-side-by-side) · [Done again and again](#done-again-and-again) · [The second round is shorter](#the-second-round-is-shorter) · [Sent back past a gate](#sent-back-past-a-gate) · [Two at one step](#two-at-one-step) · [A check weeks later](#a-check-weeks-later) · [Several ways in](#several-ways-in) · [It depends](#it-depends) · [Two people, two stories](#two-people-two-stories) · [The rule and what really happens](#the-rule-and-what-really-happens) · [Busy season](#busy-season) · [Time that is not clear](#time-that-is-not-clear) · [The steps and the total do not match](#the-steps-and-the-total-do-not-match) · [Shares that are not clear](#shares-that-are-not-clear) · [Shares count from the gate](#shares-count-from-the-gate) · [Nobody checks how it ended](#nobody-checks-how-it-ended) · [Called off at any time](#called-off-at-any-time) · [Waiting for the outside world](#waiting-for-the-outside-world) · ["Where is it?"](#where-is-it) · [Phone calls and interruptions](#phone-calls-and-interruptions) · [Rules in someone's head](#rules-in-someones-head) · [Old tools and paper](#old-tools-and-paper) · [Fixed rules or AI](#fixed-rules-or-ai) · [One very big process](#one-very-big-process)
 
 ## Several processes in one call
 People jump from quoting to invoicing to hiring. Ask of each sentence: what is going through here? A quote, an invoice and a new hire are three units, so three maps. Map the one you were asked for, or the one with the most pain times volume. List the others when you hand over, with the best quote from each.
@@ -13,6 +13,7 @@ Watch for a change of rhythm. "For each booking I send a form, and at the end of
 "Every Friday I do all the timesheets, about two hours for the thirty of them." Write it as they said it: `ct: 2h  batch: 30  wait: until fri`. The tools make four minutes each of it, and half a week in the pile, because they come in all week.
 
 - A fixed slot is the same thing. "We order steel on Thursdays": `wait: until thu`. Twice a week: `wait: until tue, thu`.
+- Write a fixed day on one step only, the first that has to wait for it. The van goes out on Tuesday and Thursday and is packed the evening before: `wait: until mon, wed` on the packing, then `wait: 12h` on the delivery. With `until` on both, the days count twice.
 - The pile may hold something else than your unit. "One round with the van takes two hours, for about seven orders": the unit is an order, so `ct: 2h  batch: 7`.
 - When the whole pile is there from the start ("sixty orders when I sit down at three, done by half past five"), leave the wait out: `ct: 2h 30m  batch: 60`. The clock then counts the two and a half hours, the work two and a half minutes each.
 
@@ -40,7 +41,26 @@ The clock counts the longer way, the hours of work count both. Give each its own
 ```
 check back book  "page missing"  p: 25%  ct: 10m  wait: 2w  # "one in four", "ten minutes", "another two weeks"
 ```
-When other people do the second round, or it takes another way, give it a gate and steps of its own, and let it rejoin the main way.
+The ten minutes are the whole extra round, and they belong to the one who does it again. When it takes another way or several people, give it a gate and steps of its own, and let it rejoin the main way.
+
+## Sent back past a gate
+Six of thirty come back after the end, and on their way they meet the first gate a second time. There some of them leave as well, so the four that got stuck there show up as 17% and not as 13%. If the four were counted over everything that came in, write what the extra round takes on the arrow itself (`ct:`, `wait:`, as above). Then nobody passes that gate twice, and the shares stay as they were counted.
+
+## Two at one step
+- They do it together: `people: 2`. The hours count twice, the clock once.
+- One does it and the other has to be there, holds the ladder or signs: `by:` the one whose hours count, the other one in the `role:`.
+- Each has work of their own in it: two steps, one after the other or side by side.
+- Nobody knows which of the two does it: see "Two people, two stories".
+
+## A check weeks later
+"Four weeks on we ring and ask how they are." That call is part of the story, but it makes the whole thing four weeks longer, and nobody waits for that. Give the moment that counts a name, on the step where the work is really out:
+```
+step  give   "Hand over the pair"   by: tech  ct: 15m  mark: "Patient has them"
+step  ask    "Ring after 4 weeks"   by: desk  wait: 4w  ct: 5m
+
+give -> ask  "patient's number"
+```
+The picture and `numbers` then tell both times. Quote the first one.
 
 ## Several ways in
 Phone, web form and WhatsApp that lead to the same first step are one trigger with `role: phone, web form, WhatsApp`. Draw separate triggers only when they lead to different first steps, and say how the runs split: `form starts read p: 70%`, `call starts note p: 30%`.
@@ -53,7 +73,9 @@ The owner says a reply goes out the same day; the assistant says Thursday. Take 
 
 A list, a tally or a till beats what anyone remembers, also when it is the boss who remembers. "Hardly ever", says the driver; one in fifteen, says the list: map the list, without a `?`, because somebody counted it. Ask whether the weeks it covers were normal ones.
 
-Was one of them out of the room when the other spoke? A message that both will read says nothing about it. Ask the one who spoke, alone.
+Each says the other one does it? Then, as far as you know, nobody does. Write the firm as the one who does it (`role shop "The shop"`), and put it to both as a question.
+
+Was one of them out of the room when the other spoke? What would surprise or embarrass the one who was out stays out of a message that both read; ask the one who spoke, alone. Plain facts, such as how long something takes, can go in.
 
 The same person can also contradict themselves. Later and more exact usually wins ("about a week… well, last month it was nine days").
 

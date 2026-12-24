@@ -45,22 +45,23 @@ sorted -> person  "no, with a summary"  p: 40%?
 - **Limits in plain words.** "Never sends a price the owner has not approved" beats "human in the loop". Write them once, on the agent; the picture repeats them on each of its steps.
 - **One job, one agent.** Something that asks the suppliers and then compares their answers has two jobs with two different limits. Show both, and who checks what; `agents.md` has the shapes.
 - **Use what they have.** A message goes out on the channel they already use with their customers. A tool they would have to buy is a decision of its own: name it as an example when you hand over, not on the map.
-- **Show where the agent fails.** If it can only do 60%, the other 40% still need a way, a person and a time. When two gates are used up already, say it on the step: `role: what it cannot read goes to the office`.
+- **Show where the agent fails.** If it can only do 60%, the other 40% still need a way, a person and a time. When the gates are used up already, say it on the step: `role: what it cannot read goes to the office`.
 - **New numbers are targets.** Mark them with `?`. Checking takes time too: a signed-off draft is not free.
 - **Set low targets.** A few of the silent ones coming back is `p: 5%?`. What depends on somebody remembering gets rarer, not zero. If the result is better than you said, nobody minds.
 - **Do not count agent minutes as savings.** `numbers` counts people's hours only.
 - **Before a machine writes to anyone, ask who else reads that phone.** A reminder about a divorce, a test result or a debt can land in front of the wrong person. Then the message only says "please ring us".
+- **A new daily task has its own price.** "Look at the list every morning" belongs to no single request, so no sum contains it. Say it in the message: "ten minutes every morning".
 - **A shorter wait is worth as much as less work.** An answer in one day and not eight may win more jobs, but do not put a number on that unless the client did.
 - **Say what is not on the map:** setting it up, running cost, someone to look after it, and what a mistake would cost.
 - **Remove chores, not people.** Everybody who works there today keeps something that is theirs: usually the sign-off, or the cases a machine cannot do. If somebody really has no step left on this map, delete their line, and say when you hand over what they now have time for.
 
 ## Keep the comparison readable
 - Start from a copy of `today.flow`. Same id for the same thing, also when its name, its performer or its place changes: a paper list that becomes a shared sheet is still `list`.
-- One gate more than today at most, three in all. A follow-up can do without its own gate; `layout.md`, "A side way that comes back to the main way", shows both shapes.
+- One gate more than today at most. A follow-up can do without its own gate; `layout.md`, "A side way that comes back to the main way", shows both shapes.
 - Move `at:` as little as you can. Adding one step in the middle shifts the rest of the row by one column.
-- Delete the `dropped` end only if those runs really get an answer now; lead them to where they go. After a reminder or two that is an `aside` end, such as "Closed after two tries".
+- Delete the `dropped` end only if those runs really get an answer now; lead them to where they go. Silent after a reminder or two is an `aside` end, such as "Closed after two tries". What still is a loss stays `dropped`, only rarer.
 - Following up takes time, so the ways that go through a reminder get longer, and with them the average. `numbers` says so when it happens; repeat it in your own words, because those runs just stopped before.
-- Look at the `-changes.png` that `look` saves. Green is added, red removed, amber changed. If most of it is coloured, you changed too much for one step: keep the two or three changes that answer what hurts most.
+- Look at the `-changes.png` that `look` saves. What is new carries a plus, what changed an equals sign, and what goes is struck through. If most of it is marked, you changed too much for one step: keep the two or three changes that answer what hurts most.
 - Two stages are often easier to agree to than one: `proposed.flow` for next month, `later.flow` for after that.
 
 ## What to say with it

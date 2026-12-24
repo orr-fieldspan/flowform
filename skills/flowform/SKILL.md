@@ -105,7 +105,7 @@ Lines are `kind id "Name" key: value` and `from verb to "words" key: value`. An 
 | `trigger` | what starts one run |
 | `step` | work somebody does; always `by:` |
 | `gate` | a question whose answer changes what happens next; every arrow out has an answer and a share `p:` |
-| `end` | how a run finishes. `status: done`: there is an answer, and a clear no is one. `dropped`: it should have gone on, and it just stops. `aside`: set aside on purpose, because it goes elsewhere, they call it off, or it is closed after a fair try. Write the good ending first: the headline of the picture counts to it |
+| `end` | how a run finishes. `status: done`: it got where it was going, or there is a clear answer, and a no is one. `dropped`: it is lost, whether somebody forgot it or tried and failed. `aside`: it ends here on purpose and nobody is left with a loss: sent elsewhere, called off, closed after they were asked twice. In doubt: would the owner call it a loss? Write the good ending first: the headline of the picture counts to it |
 | `role`, `person` | a seat in the business; one named human. Only those who do a step; a name in the call is not a reason to be on the map |
 | `external` | anyone outside whom the work waits for: their customer, a supplier, an insurer. They do steps too, which is how you show the waiting |
 | `agent` | one job that AI does, named after the job: "Quote drafter", never "Claude" or "Gemini". Needs `limits:`; more under "AI on the map" |
@@ -134,6 +134,7 @@ How to write them:
 - **`ct` is work, `wait` is time on the calendar.** `ct: 2d` counts 16 hours of work, `wait: 2d` counts 48 hours. "It takes three days to get the quote out" is nearly all `wait`.
 - **Write a pile as they said it.** "Two hours every Friday for the whole pile of thirty" is `ct: 2h  batch: 30  wait: until fri`: four minutes each, and half a week in the pile on average. Three calls of five minutes are `ct: 5m  times: 3`; two people together are `people: 2`.
 - Times go on steps. A time on the arrow counts as well, so never write the same one twice.
+- When only one or two steps have a time, the number at the top of the picture is the time of those steps and not of the whole. Ask for the others before you show it, or leave a lone guess out.
 - Shares out of a gate add up to 100%, and count from those who reach that gate, not from all that came in. A count will do: `p: 12/40`. The last one is the rest: `p: 45%  # the other 18 of 40`.
 - A pile is not a share. "There are fifteen lying in that drawer" says how long things lie, not how many go wrong.
 - Two people disagree: a count or a list beats a feeling, and the one who does the work beats the one who does not. What was counted stands as it is, a feeling gets a `?`. Put both in the comment.
@@ -141,11 +142,11 @@ How to write them:
 ## What goes on the map
 
 - **What really happens,** not what should. "We're supposed to…" is worth a note; "I'd love it if…" belongs in the proposal.
-- **A new step** when a different person takes over or when it lies waiting. The same person carrying on is the same step. Most small-business processes come to 5 to 9 steps.
+- **A new step** when a different person takes over or when it lies waiting. The same person carrying on is the same step. Most small-business processes come to 5 to 9 steps. One that runs from the order to the delivery can take 12 to 14: two full rows, with the tools left out, or one stretch in a map of its own (`drill:`).
 - **The path of the work is made of steps, never of people.** "Compare with the order", `by:` the bookkeeper, tells what happens to the bill. "Bookkeeper" with an arrow in and an arrow out does not.
 - **Steps are a verb and a thing** in their own words, 2 to 4 words: "Chase the deposit". Gates are questions. Ends say what happened: "Job booked".
 - **Every arrow out of a step says what the work is by then:** one to three words for a thing the next one gets in hand, "photos, sizes", then "price", then "quote". Not what somebody does, and not into an end, whose name says what came of it. Can't name it? Then ask what that step is for.
-- **A gate only where the answer changes what happens next.** Two are plenty, because every gate doubles the ways to read. A third is fine only if one of its ways ends at once. If one in three takes five minutes longer, that is two minutes more in the step.
+- **A gate only where the answer changes what happens next.** Two or three read well, because every gate doubles the ways to read. A fourth only where work gets lost that nothing else on the map can show. What a gate would say about a small difference fits inside a step: if one in three takes five minutes longer, that is two minutes more. When you leave out a gate, say in the step's `role:` what happens there, and mention at hand-over that it is not in the sums. A gate may be the first thing after the trigger.
 - **Only tools and channels they named.** The examples use WhatsApp a lot; your client may not.
 - **Roles, not names.** "Dana" becomes "Office manager". Maps get forwarded, so leave out customers' names and whatever would hurt when the whole team reads it: margins, pay, who made which mistake, anything said "between us".
 - **Ask what happens to the ones that don't.** Whatever is forgotten, lost or never answered gets its own `dropped` end. It is often the most valuable thing on the page.
@@ -192,7 +193,7 @@ That and other patterns are in `references/layout.md`.
 
 Copy `today.flow` to `proposed.flow`, set `state: proposed` and add `baseline: ./today.flow`. **Keep the id of everything that stays,** even when its name changes, or the comparison shows it as removed and added.
 
-- **Change two or three things and leave the rest alone.** Same order, same names, same places, and at most one gate more than today, three in all. If the owner has to learn a new process to read it, they say no. Start from what hurts and what gets dropped, not from what AI can do.
+- **Change two or three things and leave the rest alone.** Same order, same names, same places, and at most one gate more than today. If the owner has to learn a new process to read it, they say no. Start from what hurts and what gets dropped, not from what AI can do.
 - Every `agent` is one job with a `goal:` and `limits:` in plain words, short enough to read on the picture.
 - Where a mistake costs money, trust or safety, a person signs off: `review: human` on that person's step.
 - If an agent does something, show where the cases go that it cannot do. They still happen. Everybody who works there today keeps something that is theirs, usually the sign-off or the exceptions.
@@ -209,4 +210,4 @@ Copy `today.flow` to `proposed.flow`, set `state: proposed` and add `baseline: .
 
 ## Handing over
 
-Say, in a few lines: what you mapped and what you left out, the one finding that matters most (with its number), what you guessed, and what to ask next. Give hours or money only from `numbers`, with "about" while anything is an estimate. Then list the files.
+Say, in a few lines: what you mapped and what you left out, the one finding that matters most (with its number), what you guessed, and what to ask next. Give hours or money only from `numbers`, with "about" while anything is an estimate. Then list the files, with the detail maps if there are any.
