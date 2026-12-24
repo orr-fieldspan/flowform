@@ -3,9 +3,9 @@
 
 // the word the tools read: other words for it
 const KEY = {
-  ct: 'time cycle cycletime cycle_time duration work worktime work_time effort takes', wait: 'delay waiting waittime wait_time lead leadtime lead_time lag pause sla', by: 'owner who actor assignee performer responsible agent', p: 'share percent pct prob probability chance rate rework_rate', cost: 'price fee amount budget',
+  ct: 'time cycle cycletime cycle_time duration work worktime work_time effort takes', wait: 'delay waiting waittime wait_time lead leadtime lead_time lag pause sla', by: 'owner who actor assignee performer responsible agent', p: 'share percent pct prob probability chance rate rework_rate', cost: 'expense expenses spend budget token_cost', income: 'revenue price fee amount earns brings_in turnover sales billing charge',
   role: 'desc description note notes text about does label', tint: 'color colour', people: 'staff headcount persons workers crew', parallel: 'concurrent concurrency at_once', times: 'count repeat repeats each quantity', max: 'limit max_rounds max_iterations rounds retries', drill: 'child map detail inside submap subflow', source: 'src evidence ref from', limits: 'guardrail guardrails restriction restrictions permissions constraints policy', review: 'approval checkedby signoff verify', on: 'zone runs_in where location env environment', as: 'login account identity credentials',
-  goal: 'objective purpose outcome mission', instructions: 'prompt system_prompt playbook skill skills instruction spec', runtime: 'harness platform framework engine tool_runner app host runs_on powered_by', model: 'llm llms model_id', holders: 'seats size', kind: 'type category',
+  goal: 'objective purpose outcome mission', instructions: 'prompt system_prompt playbook skill skills instruction spec', runtime: 'harness platform framework engine tool_runner app host runs_on powered_by', model: 'llm llms model_id', holders: 'seats size', kind: 'type category', region: 'country residency jurisdiction location', data: 'data_class data_classes pii gdpr sensitivity classification holds contains',
 };
 const VALUE = {
   done: 'complete completed finished success successful closed ok', dropped: 'lost failed fail failure cancelled canceled abandoned rejected churned', aside: 'elsewhere handedoff handed_off external out', human: 'manual person people', rule: 'auto automatic automated deterministic', reasoning: 'ai llm', deterministic: 'rule rules scripted automatic automated',
@@ -69,7 +69,7 @@ function repair(line, { kinds, verbs, keys, reads, find = () => null }) {
   // key=value, (key: value) and commas between keys
   s = s.replace(/\s[[({]\s*((?!label)[A-Za-z_]+\s*[:=][^[\](){}]*)[\])}]\s*$/, ' $1').replace(/([\s,])([A-Za-z_]+)\s*=\s*(?=["\w])/g, (t, c, k) => (known(k) ? `${c}${k}: ` : t)).replace(new RegExp(`[,;]\\s+(?=${KV})`, 'g'), ' ');
   // a number without its colon: ct 5m
-  s = s.replace(/\s(ct|wait|p|rework|max|times|parallel|people|batch|cost)\s+(?=[~$€£₪]?\d)/g, ' $1: ');
+  s = s.replace(/\s(ct|wait|p|rework|max|times|parallel|people|batch|cost|income)\s+(?=[~$€£₪]?\d)/g, ' $1: ');
   const tries = [s], END = `(?=\\s+${KV}|$)`;
   // the words after an arrow: put free words in quotes
   const label = rest => { const t = rest.trim().replace(/^[,;:]\s*/, ''); if (!t || t.startsWith('"') || new RegExp(`^${KV}`).test(t)) return t; const free = t.match(new RegExp(`^(.*?)${END}`))[1]; return `${quoted(free)}${t.slice(free.length)}`; };

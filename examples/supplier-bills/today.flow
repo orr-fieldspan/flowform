@@ -7,21 +7,21 @@ source: made-up example
 zone cloud "Our cloud"  kind: cloud
 zone bank  "The bank"   kind: vendor
 
-role     books    "Bookkeeper"         holders: 1
-role     manager  "Shop manager"       holders: 6
+role     books    "Bookkeeper"         holders: 1  cost: 25 EUR/h?
+role     manager  "Shop manager"       holders: 6  cost: 30 EUR/h?
 system   ledger   "Accounting system"  on: cloud  icon: table
 external portal   "Bank portal"        on: bank   icon: laptop  form: system  api: none
 
 trigger bill   "Supplier bill"                role: arrives by email
-step enter     "Type the bill in"             by: books    ct: 6m?
+step enter     "Type the bill in"             by: books    ct: 6m?  wait: 1d?
 step compare   "Compare it with the order"    by: books    ct: 4m?
 gate match     "Same price and count?"
-step pay       "Pay the bill"                 by: books    ct: 3m?
-step sort      "Sort it out with the shop"    by: manager  drill: ./query.flow
-step late_pay  "Pay the right amount"         by: books    ct: 3m?
+step pay       "Pay the bill"                 by: books    ct: 3m?  wait: until thu
+step sort      "Sort it out with the shop"    by: manager  wait: 3d?  drill: ./query.flow
+step late_pay  "Pay the right amount"         by: books    ct: 3m?  wait: until thu
 end paid       "Bill paid"                    status: done
 end asked      "Paid after a check"           status: done
-end late       "Forgotten in a mailbox"       status: dropped
+end late       "Forgotten in a mailbox"       status: dropped  cost: 40 EUR?  role: costs a late fee
 
 bill starts enter
 enter writes ledger

@@ -19,6 +19,7 @@ answer -> ok
 ok back answer "one more thing" p: 20%
 ok -> done "yes" p: 70%
 ok -> lost "silence" p: 10%
+source: made-up example
 `, GOOD = PLAIN.replace('read -> answer', 'read -> answer "labelled mail"').replace('answer -> ok', 'answer -> ok "answer"');
 const look = (text, more = {}) => { const errors = [], g = parse(text, errors); return check({ g, R: run(g, more.children), errors, text, ...more }, { icons: ['mail', 'robot'] }); };
 const WRONG = [
@@ -103,6 +104,7 @@ const WRONG = [
   ['a step nobody does', ' by: clerk ct', ' ct', 'error', /has no performer/],
   ['somebody who takes no part', 'mail starts read', 'person boss "Owner"\nmail starts read', 'warn', /"Owner" takes no part/],
   ['a person who is a group', 'role clerk "Clerk"', 'person clerk "Office team"', 'warn', /use role/, 'role clerk "Office team" on: office'],
+  ['a person with several holders', 'role clerk "Clerk"', 'person clerk "Clerk" holders: 3', 'warn', /"Clerk" is a seat or a group; use role/, 'role clerk "Clerk" holders: 3 on: office'],
   ['an agent that runs a person', 'mail starts read', 'reader runs clerk "please"\nmail starts read', 'warn', /use assigns or asks/, 'reader assigns clerk "please"'],
   ['a store that reads', 'mail starts read', 'store box "Mailbox"\nbox reads read\nmail starts read', 'warn', /does nothing itself; write: read writes box/, 'read writes box'],
   ['work that ends in a store', 'mail starts read', 'store box "Mailbox"\nread -> box "a copy"\nmail starts read', 'warn', /write: read writes box/, 'read writes box "a copy"'],
@@ -116,7 +118,15 @@ const WRONG = [
   ['a side job that the rest waits for', 'read -> answer', 'step ring "Ring the customer" by: clerk ct: 5m\nread -> ring p: 30%\nring -> answer\nread -> answer', 'warn', /only 30% of the runs take the arrow from "Read it" to "Ring the customer", but the rest of the work waits for it/],
   ['a key that is there already, but cannot be read', 'p: 10%', 'p: 10%end', 'error', /"p: 10%end" cannot be read/],
   ['a name whose own line cannot be read', 'agent reader "Mail reader"', 'agent reader "Mail reader" (new)', 'error', /by: on "read" names "reader", and the line that says what that is cannot be read: line 6/],
+  ['a key that stands there already, with a name nobody has', 'by: clerk ct: 10m', 'by: human ct: 10m owner: model', 'error', /there is no key owner:\. If it is part of/],
   ['a slip in a name that stands twice on its line', 'by: clerk ct: 10m', 'by: answe ct: 10m', 'error', /names unknown actor "answe"/],
+  ['numbers without a source', 'source: made-up example', '# nothing', 'note', /6 of 6 numbers have neither a source: nor a \?/],
+  ['what a customer pays, written as a cost', '"Answer it" by: clerk ct: 10m', '"Answer it" by: clerk ct: 10m\nexternal buyer "Buyer"\nbuyer pays clerk "thanks" cost: 5 USD', 'error', /what "Buyer" pays comes in; write income: 5 USD on the step or the end where it arrives/],
+  ['a share that the others leave', 'p: 10%', 'p: unknown', 'warn', /is known after all: the others leave 10%; write p: 10%/, 'ok -> lost "silence" p: 10%'],
+  ['shares that nobody knows', 'ok -> done "yes" p: 70%\nok -> lost "silence" p: 10%', 'step file "File it" by: clerk ct: 5m\nok -> file "yes" p: unknown\nfile -> done "filed mail"\nok -> lost "silence" p: unknown\nunit: mail\nvolume: 40 mails a day', 'note', /nobody knows how often a run takes each way out of "Is that all\?", so there is no average/],
+  ['work that nobody does', 'p: 10%', 'p: 10% ct: 5m', 'warn', /ct: 5m on the arrow from "Is that all\?" to "No reply" is work that nobody does/],
+  ['a time that stands in words', '"Read it" by: reader ct: 1m', '"Read it for 5 minutes" by: reader', 'note', /has a time in its words, .* write ct: 5m; if it is a wait, wait: 5m/],
+  ['a person whose work has no time', 'by: clerk ct: 10m', 'by: clerk', 'note', /no time on the map for "Answer it" \(line 9\), so the totals leave that work out/],
   ['three ways in without shares', 'mail starts read', 'trigger call "Phone rings"\ncall starts answer\nmail starts read', 'warn', /does not say how often each/],
 ];
 const tests = {
@@ -147,13 +157,26 @@ const tests = {
     for (const n of ['Returns helper', 'Mail reader', 'Translator', 'Kitchen assistant', 'Code reviewer', 'Make the tea', 'Refund guard', 'Website agent', 'Second reader', 'Model trainer', 'סוכן תרגום']) assert(!product(n), n);
     assert.deepEqual([product('Claude (Sonnet)'), product('Claude Code'), product('Gemini 3 Pro agent')], [{ model: 'Claude Sonnet' }, { program: 'Claude Code' }, { model: 'Gemini 3 Pro' }]);
     const two = GOOD.replace('mail starts read', 'trigger call "Phone rings"\ncall starts answer p: 30%\nmail starts read p: 70%'), copies = GOOD.replace('model: Claude Opus', 'model: opus\nmodel opus "Claude Opus" cost: 0.10 USD').replace('by: reader ct: 1m', 'by: reader times: 10');
+    const rule = GOOD.replace('"Answer it" by: clerk ct: 10m', '"Answer mails older than 30 days" by: clerk ct: unknown').replace('"yes"', '"within 5 days"'); assert(!look(rule).some(x => /in its words|no time on the map/.test(x.text)), 'a rule is no time that passes, and unknown is an answer');
     assert.deepEqual(look(two), [], 'shares on several ways in'); assert.deepEqual(look(copies), [], 'copies whose cost stands on the model');
+  },
+  'it says where data goes, and asks when the map does not'() {
+    const { carried } = require('./parse.js'), notes = text => look(text).map(x => x.text).join('\n');
+    const text = GOOD.replace('zone office "Office" kind: local', 'zone office "Office" kind: local region: EU\nzone lab "Lab abroad" kind: vendor region: Turkey\nzone far "Google cloud" kind: vendor region: US\nmodel big "Gemini" on: far\nexternal maker "Lab" on: lab\nstore files "Files" on: office data: health, personal')
+      .replace('model: Claude Opus', 'model: big').replace('mail starts read', 'read reads files\nanswer asks maker "a scan" data: health channel: email\nmail starts read');
+    assert.deepEqual(carried(parse(text)).map(d => [d.from.id, d.to.id, d.data.join(), (d.into || {}).id]), [['files', 'reader', 'health,personal', 'office'], ['files', 'big', 'health,personal', 'far'], ['clerk', 'maker', 'health', 'lab']]);
+    assert.match(notes(text), /health and personal data goes from "Office" \(EU\) to "Google cloud" \(US\): "Files" to "Gemini" \(line \d+\)/); assert.match(notes(text), /health data goes from "Office" \(EU\) to "Lab abroad" \(Turkey\): "Clerk" to "Lab" by email/);
+    assert.match(notes(text.replace('"Claude Code" on: office', '"Claude Code"')), /"Mail reader" gets health and personal data, and the map does not say where it runs; add on:/);
+    assert.match(notes(text.replace('model: big', 'model: Claude Opus')), /"Mail reader" gets health and personal data, and so does the model, Claude Opus\. .* model opus "Claude Opus" on: us, and write model: opus/); assert.match(notes(text.replace('"Gemini" on: far', '"Gemini"')), /so does the model, Gemini\. .* add on: with a zone to line 6/);
+    assert.doesNotMatch(notes(text.replace('model: big', 'model: Claude Opus').replace('answer asks maker', 'answer asks clerk')), /data goes from/, 'what stays in the office is no news');
   },
   'an agent can read the map without the picture, and its own part of it'() {
     const { load } = require('./files.js'), { read, tell, brief } = require('./read.js'), fs = require('fs'), os = require('os'), path = require('path');
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), 'map.flow'); fs.writeFileSync(file, GOOD);
     const o = read(load(file)), words = tell(o), mine = brief(o, 'reader');
     assert.deepEqual([o.agents.map(a => [a.id, a.runtime, a.model, a.on, a.does]), o.shared.runtime[0].agents], [[['reader', 'Claude Code', 'Claude Opus', 'Office', ['read']]], ['reader']], 'what the runtime says holds for the agent');
+    fs.writeFileSync(file, GOOD.replace('state: as-is', 'unit: mail\nvolume: 90 mails a month').replace('by: clerk ct: 10m', 'by: clerk')); const bare = tell(read(load(file))); assert.match(bare, /No time on the map for answer "Answer it", so the totals leave that work out/);
+    fs.writeFileSync(file, GOOD.replace('state: as-is', 'unit: mail\nvolume: 90 mails a month')); assert.match(tell(read(load(file))), /A month adds up to 18\.8h of people's work\./); fs.writeFileSync(file, GOOD);
     assert.deepEqual(o.steps.map(s => s.id), ['mail', 'read', 'answer', 'ok'], 'in the order of a run'); assert.deepEqual(o.ends.map(e => [e.id, e.share]), [['done', .875], ['lost', .125]]);
     assert.equal(Math.round(o.run.total), 164); assert.match(words, /One run takes 2h 44m, of which 14m is work and 2h 30m is waiting/); assert.match(words, /hands on "labelled mail" to answer "Answer it"/); assert.match(words, /one more thing: back to answer "Answer it" \(20% of the time\)/);
     assert.match(mine.text, /^You are "Mail reader".*\nYour goal: every mail has a label\.\nYour limits: never answers\.\nYour setup: runs on Claude Code, uses Claude Opus, in Office\./s); assert.match(mine.text, /then hands on "labelled mail" to answer "Answer it", done by Clerk/);

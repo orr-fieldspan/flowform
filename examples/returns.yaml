@@ -1,7 +1,8 @@
 flowform: 0.0.2
 id: acme.returns
 version: 14
-profiles: [cx, assurance]
+source: made-up example
+profiles: [cx]
 assurance: { owner: role:cx_head, risk_class: limited, ai_act_role: deployer, dora_critical: false }
 zones: { eu: { kind: vendor, region: eu-west, data_plane: customer, keys: customer } }
 participants:
@@ -10,7 +11,8 @@ participants:
   r1:      { kind: route, rules: [{ when: "locale=he", model: m_he }], fallback: [m_main] }
   m_main:  { kind: model, provider: acme, model: acme-large, version: "2026-10-01" }
   m_he:    { kind: model, provider: acme, model: acme-large-he, version: "2026-10-01" }
-  guard:   { kind: supervisor, on: eu, scope: [refund], verdicts: [block, escalate] }
+  guard:   { kind: supervisor, on: eu, runtime: desk, model: m_guard, scope: [refund], verdicts: [block, escalate] }
+  m_guard: { kind: model, provider: acme, model: acme-guard, version: "2026-10-01" }
   oms:     { kind: system, interface: mcp, binding: { mcp: { server: oms, tool: refund } } }
   tier2:   { kind: role, authority: [stop], holders: [{ who: dana, from: "2026-01-01" }] }
 procedures:
@@ -20,10 +22,10 @@ procedures:
     action_limits: [{ action: oms.refund, max: "200 EUR", per: case, else: tier2, report: log }]
     steps:
       - { id: find,  type: do,   mode: reasoning, by: helper, ct: PT40S }
-      - { id: window, type: gate, kind: decision, mode: deterministic, rule: window_30d, branches: { ok: { to: pay, share: unknown }, late: { to: h_late, share: unknown } } }
+      - { id: window, type: gate, kind: decision, mode: deterministic, rule: window_30d, branches: { ok: { to: pay, share: unknown }, late: { to: take, handoff: h_late, share: unknown } } }
       - { id: pay,   type: do,   mode: reasoning, by: helper, verify: rule }
       - { id: closed, type: end, status: done }
-      - { id: take,  type: do,   mode: human, by: tier2 }
+      - { id: take,  type: do,   mode: human, by: tier2, ct: unknown }
       - { id: handed, type: end, status: aside }
 handoffs:  { h_late: { to: tier2, triggers: [rule:window_30d, customer_asks], warm: true } }
 disclosure: { first_contact: { en: "I'm an AI assistant", he: "אני עוזר דיגיטלי" } }

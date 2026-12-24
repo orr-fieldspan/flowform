@@ -9,7 +9,7 @@ function said(a, not = []) {
   const out = {};
   for (const [k, v] of Object.entries(a)) {
     if (VIEW.includes(k) || not.includes(k) || v === '') continue;
-    if (k === 'api') out.interface = 'ui-only'; else if (k === 'orchestrator') out[k] = v === 'true'; else if (k === 'step') out.verify ??= v === 'judge' ? 'human' : 'rule'; else out[SAME[k] || k] = v;
+    if (k === 'api') out.interface = 'ui-only'; else if (k === 'data') out.data_classes = v.split(/\s*,\s*/).filter(Boolean); else if (k === 'orchestrator') out[k] = v === 'true'; else if (k === 'step') out.verify ??= v === 'judge' ? 'human' : 'rule'; else out[SAME[k] || k] = v;
   }
   const view = Object.fromEntries(VIEW.filter(k => a[k]).map(k => [k, a[k]]));
   return Object.keys(view).length ? { ...out, view } : out;
@@ -21,7 +21,7 @@ function model(g, id = slug(g.title)) {
   const steps = of(n => ['step', 'gate', 'end'].includes(n.kind)).map(n => ({ id: n.id, type: { step: 'do' }[n.kind] || n.kind, ...(n.kind === 'gate' ? { kind: 'decision' } : {}), title: n.name, ...said(n.a), ...(n.kind === 'end' ? { status: n.a.status || 'done' } : {}) }));
   return pick({
     flowform: '0.0.2', id, title: g.title || undefined, ...pick(Object.fromEntries(['state', 'unit', 'volume', 'source', 'baseline'].map(k => [k, g[k] || undefined]))),
-    zones: map(g.zones, z => pick({ name: z.name, kind: z.kind, source: z.source })),
+    zones: map(g.zones, z => pick({ name: z.name, kind: z.kind, region: z.region, source: z.source })),
     participants: map(of(n => ACTORS.includes(n.kind)), n => ({ kind: n.kind, name: n.name, ...said(n.a) })),
     triggers: map(of(n => n.kind === 'trigger'), n => ({ kind: 'event', name: n.name, ...said(n.a) })),
     procedures: steps.length ? { [name]: { steps } } : undefined,
