@@ -74,14 +74,14 @@ function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 })
     // them: it comes out on the road below the words of a sign, and over the front edge of a tile it goes round them.
     const HIGH = 38 * size, under = (id, [, y]) => !art[id].desk && y > art[id].y + 30;
     const jump = id => { S.push({ show: 0 }); P.to(desk(id)); go(P.len, .02); S.push({ show: 1 }); };
-    const low = (id, [, y1, , y2]) => !!art[id].desk && y1 !== y2 && Math.max(y1, y2) > art[id].y + art[id].b, round = id => P.to(abs(id, [art[id].desk[0] * 1.08, art[id].b + HIGH - 8]));
+    const low = (id, [, y1, , y2]) => !!art[id].desk && y1 !== y2 && Math.max(y1, y2) > art[id].y + art[id].b, round = (id, up) => { const a = art[id], x = Math.sign(a.desk[0]) * (Math.max(a.half, -a.text[0]) + 6 + 4 * size), way = [[x, a.desk[1] + 14], [x, a.b + HIGH - 8]]; for (const p of up ? way.reverse() : way) P.to(abs(id, p)); };
     // r: the line it comes over
     const arrive = (id, wait, ct, r) => {
       at(id, ct); const kind = by[id].kind, tile = art[id].desk, [x1, y1, x2, y2] = r ? r.seg[r.seg.length - 1] : [];
       if (tile) {
         // the first in the row stands right before the tile
         if (wait) { const flat = y1 === y2, off = !r ? 0 : (r.under || 0) + (flat ? 19 * size : y2 > y1 ? 8 : 42 * size); go(Math.max(from, P.len - off)); S.push({ row: id, wait, gap: PITCH[flat ? 0 : 1] * size }); }
-        if (r && y2 < y1 && low(id, r.seg[r.seg.length - 1])) round(id);
+        if (r && y2 < y1 && low(id, r.seg[r.seg.length - 1])) round(id, true);
         P.to(desk(id)); go(P.len, x1 === undefined ? .3 : undefined);
       } else if (kind === 'gate') { go(Math.max(from, P.len - ((r && r.under) || 0) - 18)); S.push({ hold: .4 }); P.to(mid(id)); }
       else if (r && under(id, r.e) && kind === 'end') { go(Math.max(from, P.len - HIGH)); S.push({ show: 0 }, { end: id }); } else { P.to(mid(id)); if (kind === 'end') { go(P.len); S.push({ end: id }); } }
