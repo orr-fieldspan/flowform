@@ -14,7 +14,7 @@ role      owner      "Owner"               initials: O
 role      recruiter  "Recruiter"           initials: R
 external  people     "Applicants"          initials: A
 system    booking    "Booking tool"        icon: clock
-agent     drafter    "Write-up drafter"    goal: "five write-ups that need only a read"  limits: "facts from CV and call notes only; sends nothing"
+agent     drafter    "Write-up drafter"    goal: "five write-ups that need only a read"  limits: "facts from CV and call notes only; sends nothing"  tools: "Folder per client (read only), Call list in Excel (read only)"  how: "Who are they? What have they driven? When can they start? Does every line stand in the CV or in the call notes?"
 
 # what happens, in order. Top row: getting the CVs
 trigger   ask     "Client asks for people"  role: by email

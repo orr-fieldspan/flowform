@@ -3,7 +3,7 @@
    node skills/test.js */
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..'), kit = path.join(__dirname, 'flowform', 'scripts', 'kit');
-const { lint } = require(path.join(kit, 'lint.js')), { parse } = require('../tools/parse.js');
+const { lint, findings } = require(path.join(kit, 'lint.js')), { parse } = require('../tools/parse.js');
 const { load } = require('../tools/files.js'), check = f => require('../tools/check.js').check(load(f, { tolerant: true })).filter(x => x.level !== 'note');
 const bad = [], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-'));
 
@@ -76,6 +76,15 @@ const paid = path.join(tmp, 'paid.flow'); fs.writeFileSync(paid, fs.readFileSync
 is('numbers shows what comes in, for one and for a month', /What it brings in\n  one cancellation, on average\s+20 EUR\n  a month\s+1,040 EUR/.test(table(read(paid))));
 is('look asks why work gets lost', /"Hour stays empty" does not say why/.test(seen));
 is('the message asks what the author asks', /1\. How many do you try\?/.test(confirm(m)));
+
+// how an AI does its job: asked for today, wanted in a proposal, shown on the page, with a link only where the reader said where the files are
+const plain = (...a) => spawnSync(process.execPath, [path.join(root, 'tools', 'cli.js'), ...a], { encoding: 'utf8' }), ai = path.join(tmp, 'ai.flow'), said = 'tools: "mail (drafts only)" how: "Who wrote it? What do they want?" instructions: ./skills/reply/SKILL.md', mail = (...more) => { fs.writeFileSync(ai, ['title: Answer the mail', 'state: as-is', 'unit: mail', 'volume: ~300 mails a month', 'source: call (invented example)', `agent writer "Reply writer" goal: "a reply to send" limits: "never sends" ${more.join(' ')}`, 'role clerk "Clerk"', 'trigger in "New mail"', 'step draft "Draft a reply" by: writer', 'step send "Read and send" by: clerk ct: 2m wait: 1h how: "Would I say it like that?" # "two minutes" / "an hour"', 'end done "Answered" status: done', 'in starts draft', 'draft -> send "draft"', 'send -> done'].join('\n')); return findings(ai, plain).all.map(x => `${x.level} ${x.text}`).join('\n'); };
+is('a map that does not say how the AI does its job says that the message will ask', /^note the map does not say how "Reply writer" does its job.*confirm asks the client/m.test(mail()));
+is('the message asks what the AI can open, and for its instructions', /What can "Reply writer" open by itself.*may I see the instructions\?/.test(confirm(read(ai))));
+is('look warns when an AI that must not send is able to', /^look "Reply writer" must not send, and it can use "mail"/m.test(mail('tools: mail')) && !/must not send/.test(mail(said)) && !/open by itself/.test(confirm(read(ai))));
+const shown = home => dress('<style></style><main></main>', read(ai), null, home), bare = shown(), linked = shown(() => ({ root: 'https://example.com/acme/blob/main', dir: 'maps' }));
+is('the page says how the AI does its job, and what a person looks at', /<h3>Reply writer<\/h3><ol><li>Who wrote it\?<\/li>/.test(bare) && bare.includes('Mail (drafts only)') && bare.includes('Would I say it like that?'));
+is('a skill file becomes a link only with the address of its repository', !/<a href/.test(bare) && linked.includes('<a href="https://example.com/acme/blob/main/maps/skills/reply/SKILL.md"'));
 
 // Others copy these scripts into their own projects, and many of those say that every script in them is a module.
 const project = path.join(tmp, 'project'), away = path.join(project, '.claude', 'skills', 'flowform'), go = (...a) => spawnSync(process.execPath, a, { cwd: project, encoding: 'utf8' }), made = f => fs.existsSync(path.join(project, f)), why = r => (r.status || r.error ? `: ${String(r.stderr || r.error).trim().split('\n').slice(0, 5).join(' ')}` : '');

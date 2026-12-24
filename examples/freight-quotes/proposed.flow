@@ -19,8 +19,8 @@ role      clerk    "Pricing clerk"          initials: PC
 role      sales    "Sales lead"             initials: SL
 external  customer "Customer"               initials: C
 external  carriers "Three carriers"         initials: 3
-agent     asker    "Rate asker"             goal: "a rate from every carrier that answers"  limits: "writes to carriers only"
-agent     lister   "Rate comparer"          goal: "no surcharge overlooked"  limits: "never picks a rate, marks what is unclear"
+agent     asker    "Rate asker"             goal: "a rate from every carrier that answers"  limits: "writes to carriers only"  tools: "mail (to the three carriers only)"  how: "Are weight, size, places and date there? How does this carrier want to be asked? Who has not answered yet?"
+agent     lister   "Rate comparer"          goal: "no surcharge overlooked"  limits: "never picks a rate, marks what is unclear"  tools: none  how: "What is the rate? Which surcharges are there: fuel, tail lift, booking in? What stands in the small print?"
 system    reminder "Quote reminder"         icon: clock
 
 # what happens, in order. First row: getting the rates

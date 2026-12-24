@@ -13,7 +13,7 @@ source: our proposal after the call of 6 Oct 2026 (invented example). Numbers ma
 role      surveyor "Surveyor"               initials: S
 role      team     "Install team"           initials: T  holders: 6     # "One of the two teams, three people"
 external  grid     "Grid operator"          initials: G                 # "three grid operators round here"
-agent     checker  "Papers checker"         goal: "nothing comes back for a missing page"  limits: "says what is missing, sends nothing"
+agent     checker  "Papers checker"         goal: "nothing comes back for a missing page"  limits: "says what is missing, sends nothing"  tools: "A list per grid operator"  how: "Which grid operator is it? Is every photo, data sheet and signature on its list there? Is each in the right place?"
 
 # these two also stand on the map by themselves: customers ring while their job waits
 role      office   "Project coordinator"  initials: P  role: "or whoever is in; reads the stage in the tracker"

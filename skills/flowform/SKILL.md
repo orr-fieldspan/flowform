@@ -28,7 +28,7 @@ node "$KIT" language                                 # the whole language on one
 | `today.flow` | how it works today, as text, with the words behind every number |
 | message to the client | how you understood it, the open questions and your guesses, short enough to answer on a phone (`node "$KIT" confirm today.flow` drafts it). `today.png` goes with it |
 | `proposed.flow` | how it could work, measured against today |
-| `map.html` | one page to send or show: today, proposed, what changes. Below the picture it lists what the picture leaves out, your estimates, the open questions, and what the change should bring |
+| `map.html` | one page to send or show: today, proposed, what changes. Below the picture it says how each AI job is done, what the picture leaves out, your estimates, the open questions, and what the change should bring |
 | `live.html` | for a meeting, or whoever wants to try things: the same maps to click through. They follow one request stop by stop, take a step out, and see what that does to the time (`node "$KIT" play proposed.flow live.html`) |
 
 If they only asked for the map, stop after today's map, the message and the page, and offer the proposal.
@@ -166,10 +166,17 @@ Claude Code can do six jobs in one process, and one Gemini can sit behind six su
 ```
 system  claude_code "Claude Code"  as: owner
 agent   drafter  "Quote drafter"  runtime: claude_code  goal: "a price the owner can stand behind"  limits: "never sends anything"
-agent   checker  "Quote checker"  runtime: claude_code  model: Gemini 3 Pro  goal: "no quote below cost"  limits: "remarks only"
+agent   checker  "Quote checker"  runtime: claude_code  model: Gemini 3 Pro  goal: "no quote below cost"  limits: "remarks only"  tools: "past jobs (read only)"  how: "Is every cost in it? Is it above what such a job came to last time?"  instructions: ./skills/check-quote/SKILL.md
 ```
 
-`goal:` is what is true when the job is done, `limits:` what it never does alone. What runs it and which model it uses are facts about it: `runtime:`, `model:`. Leave them out while nobody has decided. Whoever makes something does not check it. More in `references/agents.md`.
+`goal:` is what is true when the job is done, `limits:` what it never does alone. What runs it and which model it uses are facts about it: `runtime:`, `model:`. Leave them out while nobody has decided. Whoever makes something does not check it.
+
+**Then say how it does the job.** It is the first thing people ask in front of the picture: can it open a browser, what does it look at, where is that written?
+- `tools:` is everything it can open, with what it may do there in brackets. `none` is an answer too.
+- `how:` is what it goes through, in order: three to five points, most of them questions.
+- `instructions:` is where its prompt or its skill stands, a file or an address. On the page it becomes a link.
+
+You find all three in its settings and its prompt. When nobody told you, leave them out of today's map, and `confirm` asks the client. In a proposal they are yours to decide. More in `references/agents.md`.
 
 ## The picture arranges itself
 
@@ -189,7 +196,7 @@ So when a picture is hard to read, change the words or the map: fewer things, sh
 Copy `today.flow` to `proposed.flow`, set `state: proposed` and add `baseline: ./today.flow`. **Keep the id of everything that stays,** even when its name changes, or the comparison shows it as removed and added.
 
 - **Change two or three things and leave the rest alone.** Same order, same names, and at most one gate more than today. If the owner has to learn a new process to read it, they say no. Start from what hurts and what gets dropped, not from what AI can do.
-- Every `agent` is one job with a `goal:` and `limits:` in plain words, short enough to read on the picture.
+- Every `agent` is one job with a `goal:` and `limits:` in plain words, short enough to read on the picture. `tools:` holds no more than the job needs, and `how:` holds the questions that the person who does it today asks themself: they become its instructions.
 - Where a mistake costs money, trust or safety, a person signs off: `review: human` on that person's step.
 - If an agent does something, show where the cases go that it cannot do. They still happen. Everybody who works there today keeps something that is theirs, usually the sign-off or the exceptions.
 - A fixed rule or a reminder is a `system`, not an `agent`. Say so; it is cheaper.

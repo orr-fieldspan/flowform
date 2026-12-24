@@ -10,7 +10,7 @@ role      grants   "Grants officer"           initials: G
 role      leads    "Project leads"            initials: L  holders: 5
 role      director "Director"                 initials: D
 system    chaser   "Reminder"                 icon: clock
-agent     drafter  "Report drafter"           goal: "a full draft, every number from the register"  limits: "sends nothing, invents nothing, sees no child's name"
+agent     drafter  "Report drafter"           goal: "a full draft, every number from the register"  limits: "sends nothing, invents nothing, sees no child's name"  tools: "Night register (totals only), What each funder wants"  how: "What does this funder want: numbers, a story, or both? Is the same number the same everywhere? Could anybody pick out a child from the story?"
 
 # what happens, in order
 trigger   due      "Report date comes up"  role: each funder, once a quarter   # "they each want one a quarter"; "March is grim"
