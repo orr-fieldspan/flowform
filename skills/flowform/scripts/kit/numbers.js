@@ -27,7 +27,7 @@ const own = p => p.steps.filter(s => PEOPLE.includes(s.kind)), add = (l, f) => l
 function average(m) {
   const P = m.R.paths, C = cases(m);
   const span = f => { const v = C.map(f).filter(x => x != null && isFinite(x)); return v.length ? [Math.min(...v), Math.max(...v)] : null; };
-  const mean = (f, keep = () => true) => span(W => { let t = 0, s = 0; for (const p of W) if (keep(p)) { t += f(p) * (p.share ?? 0); s += p.share ?? 0; } return s ? t / s : null; }), part = keep => mean(p => +keep(p));
+  const mean = (f, keep = () => true) => span(W => { let t = 0, s = 0; for (const p of W) if (keep(p)) { t += f(p) * (p.share ?? 0); s += p.share ?? 0; } return !s ? null : Math.abs(s - 1) < 1e-9 ? t : t / s; }), part = keep => mean(p => +keep(p));
   const who = [...new Set(P.flatMap(p => own(p).filter(s => s.work).map(s => s.who)))], names = f => [...new Set(P.flatMap(p => f(p).map(x => x.name)))];
   const ends = [...new Map(P.map(p => [endOf(p), p.end || { id: '', name: 'no end', status: 'done' }])).values()], roughly = P.some(p => p.branches.some(l => guess(l.a.p)));
   return {

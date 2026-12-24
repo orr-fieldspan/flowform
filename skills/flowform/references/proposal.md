@@ -3,7 +3,7 @@
 The proposal is today's map with a few things changed. The owner should see their own business, better, not somebody else's software. Follow the same piece of work along the same path: they should be able to say where it moves faster now, and who has it at each point.
 
 ## Where to look, in this order
-Begin with what they wished for on the call, in their words, and with what they have tried already. What they tried without effect ("we text them all, nobody answers") comes back only if you can say what is different this time.
+Begin with what they wished for on the call, in their words, and with what they have tried already. What they tried without effect ("we text them all, nobody answers") comes back only if you can say what is different this time, on the map too: `# note: the mail in March asked for a reply; this one has a button`. `look` reminds you when both maps speak of the same means.
 
 1. **What is dropped.** Runs that just stop are money already paid for and lost. Following up is cheap and rarely argued with.
 2. **What lies waiting for one person.** A long `wait` before a short `ct` means the work is small and the queue is the problem. Let someone or something prepare it, so that the busy person only decides.
@@ -33,7 +33,7 @@ step  price  "Check the price"  by: owner   wait: 1d?  ct: 10m?  review: human
 system chaser "Reminder"  icon: clock
 step   chase  "Ask again, twice"  by: chaser  wait: 1w?  channel: email  role: the same two messages for everyone
 ```
-That is a fixed rule, so it is a `system`. It becomes an `agent` when it has to understand the answers.
+That is a fixed rule, so it is a `system`. It becomes an `agent` when it has to understand the answers. (The signs that `icon:` knows are listed in `language.md`, under "How it looks".)
 **Sort at the door.** The agent reads what comes in, answers the plain ones, and passes on the rest with a summary.
 ```
 gate sorted "Can it answer?"
@@ -46,6 +46,7 @@ sorted -> person  "no, with a summary"  p: 40%?
 ## Keep it honest
 - **Limits in plain words.** "Never sends a price the owner has not approved" beats "human in the loop". Write them once, on the agent; the picture repeats them on each of its steps.
 - **One job, one agent.** Something that asks the suppliers and then compares their answers has two jobs with two different limits. Show both, and who checks what; `agents.md` has the shapes.
+- **A check that comes after the moment they wait for,** such as a call after a month, makes the whole longer. Mark that moment in both maps: `hard-cases.md`, "A check weeks later".
 - **Use what they have.** A message goes out on the channel they already use with their customers. A tool they would have to buy is a decision of its own: name it as an example when you hand over, not on the map.
 - **Show where the agent fails.** If it can only do 60%, the other 40% still need a way, a person and a time. When the gates are used up already, say it on the step: `role: what it cannot read goes to the office`.
 - **New numbers are targets.** Mark them with `?`. Checking takes time too: a signed-off draft is not free.
