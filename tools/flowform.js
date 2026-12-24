@@ -5,8 +5,8 @@
 const { parse, plain, byId, linkKey, facts, DATA } = require('./parse.js'), { run, fmt, mins, pct, many } = require('./time.js'), { path, conductors } = require('./path.js');
 const { layout: place, drawn, turns, U, RIM, BEND } = require('./layout.js'), { routeAll, commons, placeTags, finish } = require('./route.js');
 const { studio, Q, n1, mix } = require('./solid.js'), { look, dress, track, road, streak, strip, crossings, broad, LIFT, TURN, gaps, linkText, put } = require('./lines.js'), { cards, PITCH } = require('./pieces.js');
-const { header, legend, timeBlock, describe, ST } = require('./page.js'), { cast } = require('./cast.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
-const { text, width, wrap, esc } = require('./type.js'), { actor, crew, hue, slab, stage, bead, beadW, plus, pill, pillW, takes, THINGS } = require('./nodes.js'), { IC } = require('./icons.js'), { JOBS } = require('./hats.js'), brands = require('./brands.js'), theme = require('./theme.js');
+const { header, legend, describe, ST } = require('./page.js'), { timeBlock } = require('./rows.js'), { cast } = require('./cast.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
+const { text, width, wrap, esc } = require('./type.js'), { actor, crew, hue, slab, stage, bead, beadW, plus, pill, pillW, takes, THINGS, MARKED } = require('./nodes.js'), { IC } = require('./icons.js'), { JOBS } = require('./hats.js'), brands = require('./brands.js'), theme = require('./theme.js');
 
 // The typeface, and what moves by itself: on paper and for readers who asked their system for less motion it stands still.
 // Work that waits stands in a row in a still picture, and comes and goes in one that moves.
@@ -33,7 +33,7 @@ const context = (g, opt) => {
   }
   const team = crew(g, conductors(g)), doer = n => (n.kind === 'step' && by[n.a.by]) || n, link = Object.fromEntries(g.links.map(l => [linkKey(l), l]));
   // the colour of a stop: of whoever does it; in a picture of a change green for what is new
-  const tint = o => { const l = o.key && link[o.key], n = by[o.id || (l.type === 'runs' ? l.to : l.from)], p = doer(n); return opt.status ? (S['n:' + n.id] || (o.key && S['l:' + o.key]) ? '#15803d' : '#8a90a3') : p.kind === 'step' ? '#4a5062' : hue(p, team[n.id]); };
+  const tint = o => { const l = o.key && link[o.key], n = by[o.id || (l.type === 'runs' ? l.to : l.from)], p = doer(n); return opt.status ? MARKED[S['n:' + n.id] || (o.key && S['l:' + o.key])] || MARKED.same : p.kind === 'step' ? '#4a5062' : hue(p, team[n.id]); };
   const main = way.segments.filter(s => R.main.items.some(x => x.key === s.key)), places = new Set(drawn(g).map(n => known[n.id].on).filter(id => g.zones.some(q => q.id === id))), whole = R.paths.reduce((t, p) => t + p.mass, 0) || 1;
   // how many of all runs come by on one of these arrows
   const among = keys => R.paths.reduce((t, p) => t + p.mass * Math.max(0, ...p.items.filter(x => keys.includes(x.key)).map(x => Math.min(1, x.times))), 0) / whole;
@@ -44,7 +44,7 @@ const context = (g, opt) => {
     if (kind === 'gate') return []; const out = way.segments.filter(s => s.from === id && nth(s.to) > nth(id)), into = way.segments.filter(s => s.to === id && nth(s.from) && nth(s.from) < nth(id)), met = R.paths.map(p => into.filter(s => p.items.some(x => x.key === s.key))).reduce((a, b) => (b.length > a.length ? b : a), []);
     return [out.length > 1 && { fork: true, keys: out.map(s => s.key), say: `${all_(out.length)} at the same time` }, met.length > 1 && { keys: met.map(s => s.key), say: `waits for ${all_(met.length)}` }].filter(Boolean);
   });
-  return { by, opt, R, way, among, lines, apart, at: way.at, on: way.on, heads, known, crew: team, unit: g.unit, time, said, tint, stops: Math.max(1, ...main.map(s => s.done.length)), place: places.size > 1 ? byId(g.nodes, n => g.zones.find(q => q.id === known[n.id].on)) : byId(), beside: n => THINGS.includes(n.kind) && !onway.has(n.id) && !way.at[n.id],
+  return { by, opt, R, way, old, among, lines, apart, at: way.at, on: way.on, heads, known, crew: team, unit: g.unit, time, said, tint, stops: Math.max(1, ...main.map(s => s.done.length)), place: places.size > 1 ? byId(g.nodes, n => g.zones.find(q => q.id === known[n.id].on)) : byId(), beside: n => THINGS.includes(n.kind) && !onway.has(n.id) && !way.at[n.id],
     rest: n => (opt.status || !way.segments.some(s => s.to === n.id && by[s.from]) ? 0 : rest[n.id] || 0), sheets: n => (!opt.status && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? Math.max(1, Math.round(24 * ends[n.id].s)) : 0), z: opt.portrait ? 1.3 : 1, status: S, share: n => (n.kind === 'end' && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? `${pct(ends[n.id].s, R.digits)} of ${all}` : '') };
 };
 // Where the words of a gate stand: below it like those of every sign (2), above it when a way goes down from there (0), and beside it

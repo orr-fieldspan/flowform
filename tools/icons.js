@@ -9,6 +9,7 @@ const IC = {
   wave: 'M1 8h1.5M4 5v6M6.5 2.5v11M9 5v6M11.5 6.5v3M14 8h1',
   flow: 'M2 4h4v4H2zM10 8h4v4h-4zM6 6h2.5v4H10',
   form: 'M3 1.5h10v13H3zM5.5 5h5M5.5 8h5M5.5 11h3',
+  again: 'M12.8 6.3A5.1 5.1 0 1 0 13 9.2M13.2 2.8v3.6H9.6',
   clock: 'M8 1.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M8 4.5V8l2.5 1.8',
   unplug: 'M5 2v3M9 2v3M3.5 5h7v3a3.5 3.5 0 0 1-7 0zM7 11.5V14M2 14L14 2',
   check: 'M3 8.5l3 3l7-7',

@@ -8,7 +8,7 @@ const LIGHT = {
   person: '#b8391c', agent: '#3a46dc', model: '#0b7467', system: '#565a68', store: '#8a5706', book: '#8a4b1c', outside: '#4f5d76',
   cloud: '#e3eaf3', 'cloud-ink': '#2b5f8e', local: '#e9e9e6', 'local-ink': '#5f5c53', theirs: '#e4e6ee', 'theirs-ink': '#4a5878',
   road: '#6b7590', 'road-side': '#4a536c', 'road-mark': '#ffffff', strip: '#d3d8e4', chip: '#eceff5', 'added-side': '#0a5227',
-  added: '#15803d', changed: '#15803d', removed: '#6f7687', lost: '#c52b1c', drill: '#4f46e5',
+  added: '#15803d', changed: '#1f5fd0', same: '#747b8e', removed: '#6f7687', lost: '#c52b1c', drill: '#4f46e5',
 };
 const DARK = {
   sheet: '#20232e', stage: '#222849', 'stage-side': '#3a4377', 'stage-line': '#384070', floor: '#1b1e28', floor2: '#13151d', floor3: '#0b0c11', glow: '#2f3449', shade: '#000000',
@@ -17,7 +17,7 @@ const DARK = {
   person: '#ff9b7f', agent: '#a0aaff', model: '#4fd0be', system: '#b4b9c7', store: '#f0bd4f', book: '#e2a672', outside: '#a9b6c8',
   cloud: '#10151f', 'cloud-ink': '#8fbfe8', local: '#121317', 'local-ink': '#b9b4a8', theirs: '#11131c', 'theirs-ink': '#aab7d6',
   road: '#4a5372', 'road-side': '#262b40', 'road-mark': '#c3cae0', strip: '#434a63', chip: '#3b4156', 'added-side': '#22804a',
-  added: '#4fce83', changed: '#4fce83', removed: '#8b92a8', lost: '#ff8171', drill: '#9a94ff',
+  added: '#4fce83', changed: '#8db4ff', same: '#69708a', removed: '#8b92a8', lost: '#ff8171', drill: '#9a94ff',
 };
 const list = t => Object.entries(t).map(([k, v]) => `--${k}:${v}`).join(';');
 // 'auto' follows the reader's system; light and dark are fixed

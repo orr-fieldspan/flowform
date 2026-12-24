@@ -1,7 +1,7 @@
 // One actor on the map: the tile it stands on, the piece, its words, and where lines may touch it. Everything is measured from
 // the actor's place: x in the middle, y where the main line passes.
 const { Q, contrast, n1 } = require('./solid.js'), { piece, coin, pile, FLAT, setsOff, C } = require('./pieces.js'), { width, wrap, esc, text } = require('./type.js');
-const { IC, SOLID, glyph } = require('./icons.js'), { jobOf, isHat, dyed } = require('./hats.js'), { signOf } = require('./gear.js'), brands = require('./brands.js');
+const { IC, SOLID, glyph } = require('./icons.js'), { jobOf, isHat, suit } = require('./hats.js'), { signOf } = require('./gear.js'), brands = require('./brands.js');
 const { facts, byId, AGENTS: AI, readCount } = require('./parse.js'), { fmt, labour, guess } = require('./time.js');
 
 const HALF = 84, TOP = 58, INNER = 148, LIP = 8, FEET = 16; // half a tile, how far it reaches above the road, room for words, thickness, where pieces stand
@@ -9,17 +9,18 @@ const FREE = ['trigger', 'gate', 'end'], PEOPLE = ['person', 'role'], OWN = ['ag
 const KIND = { person: 'Person', role: 'Role', agent: 'AI agent', model: 'AI model', supervisor: 'AI supervisor', system: 'Software', store: 'Data store', knowledge: 'Knowledge', external: 'Outside party', item: 'Work item', resource: 'Limited capacity', queue: 'Queue', pool: 'Pool', trigger: 'Starts here', step: 'Step', gate: 'Decision', end: 'End' };
 const ENDNAME = { done: 'Done', dropped: 'Dropped', aside: 'Not finished here' };
 const REVIEW = { rule: ['Automatic check', 'check'], model: ['Checked by AI', 'star4'], human: ['Human sign-off', 'user'] };
-const STATUS = { added: ['New', 'M-4.6,0H4.6M0,-4.6V4.6'], removed: ['Removed', 'M-4.6,0H4.6'], changed: ['Changed', 'M-4.8,-2.2H4.8M-4.8,2.2H4.8'] };
+// what became of something, in a picture of a change: its name, its sign and its colour
+const MARKED = { added: '#15803d', changed: '#1f5fd0', same: '#8a90a3' };
+const STATUS = { added: ['New', 'M-4.6,0H4.6M0,-4.6V4.6'], removed: ['Removed', 'M-4.6,0H4.6'], changed: ['Changed', 'M-4.7,4.7l.8,-3l5.9,-5.9l2.2,2.2l-5.9,5.9z'] };
 // a value from a map may be any word, also one that every object knows, such as "constructor"
 const pick = (table, name) => (Object.hasOwn(table, name || '') ? table[name] : undefined);
 const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v);
 
 // How much work something is, in words: "4m work, 6 times, 3 at once". What it costs: "costs 0.30 USD each time".
 const count = v => readCount(v).v || 1, together = a => Math.min(count(a.times), count(a.parallel)); // how many work at the same time
-function effort(a) {
-  const n = k => count(a[k]), times = n('times'), side = together(a), rest = [times > 1 && side < times && `${show(a.times)} times`, side > 1 && `${side} at once`, n('people') > 1 && `${show(a.people)} people`, n('batch') > 1 && `for ${show(a.batch)} together`].filter(Boolean);
-  return a.ct ? [`${show(a.ct)} work`, ...rest].join(', ') : '';
-}
+// each: the time of one of them stands with it
+const often = (a, each) => { const n = k => count(a[k]), side = together(a); return [n('times') > 1 && side < n('times') && `${show(a.times)} times${each && a.ct ? ` ${show(a.ct)}` : ''}`, side > 1 && `${side} at once`, n('people') > 1 && `${show(a.people)} people`, n('batch') > 1 && `for ${show(a.batch)} together`].filter(Boolean); };
+const effort = a => (a.ct ? [`${show(a.ct)} work`, ...often(a)].join(', ') : '');
 const price = a => (a.cost ? `costs ${show(a.cost).replace(/\s*\/\s*h\b/, ' an hour')}${/\/\s*h\b/.test(a.cost) || count(a.times) < 2 ? '' : ' each time'}` : '');
 
 // ---- a map can come from anyone, so nothing in it may reach the page as markup, and nothing in it may call home ----
@@ -41,25 +42,24 @@ const mark = ({ id, name }, by) => {
   const n = by[id], image = n && picture(n.a.image), b = brands.find(n && n.a.icon) || brands.find(name);
   return image ? { image } : b ? { d: b.d, c: b.c, id: b.id } : { text: esc((name.match(/[\p{L}\p{N}]+/gu) || ['?']).slice(0, 2).map(w => [...w][0].toUpperCase()).join('')) };
 };
-// For every agent, and for every step that an agent does: { hat: { job, n }, runs, model, host }.
-// runs and model are { id, name, mark }; host is the one of them on its coin. n counts the agents with the same job, so that two of
-// them do not look alike.
+// For every agent, and for every step that an agent does: { hat: { job, c }, runs, model, host }.
+// runs and model are { id, name, mark }; host is the one of them on its coin. c is the colour of the hat, one of its own for everybody.
 function crew(g, heads = []) {
-  const by = byId(g.nodes), known = facts(g), out = byId(), worn = {}, chip = q => (q ? { ...q, mark: mark(q, by) } : null), set = n => (isHat(n.a.icon) ? n.a.icon : null);
+  const by = byId(g.nodes), known = facts(g), out = byId(), worn = byId(), others = [...new Set(g.nodes.map(n => (n.kind === 'step' && by[n.a.by] || {}).kind))].filter(k => ['model', 'system'].includes(k)).map(kind => hue({ kind })), chip = q => (q ? { ...q, mark: mark(q, by) } : null), set = n => (isHat(n.a.icon) ? n.a.icon : null);
   for (const n of g.nodes) {
     const p = n.kind === 'step' ? by[n.a.by] : n; if (!p || !AI.includes(p.kind)) continue;
     // Its line says which hat, or its name does. "Claude Code" names a product and no job, so there each step tells what it takes.
     const named = brands.rest(p.name), task = !named && n !== p ? set(n) || jobOf(n.name, true) : null, does = () => g.nodes.filter(s => s.kind === 'step' && s.a.by === p.id).map(s => jobOf(s.name, true)).find(Boolean);
     const job = set(p) || task || (heads.includes(p.id) ? 'captain' : jobOf(named) || jobOf(p.a.role, true) || jobOf(p.a.goal, true) || (named && does()) || (p.kind === 'supervisor' ? 'shield' : null));
-    const same = job ? (worn[job] ??= []) : []; if (job && !same.includes(p.id)) same.push(p.id);
+    const as = `${p.id} ${job}`; if (job) worn[as] ??= suit(job, [...others, ...Object.values(worn)]);
     const { runtime, model } = known[p.id], runs = chip(runtime), thinks = chip(model), own = brands.find(p.name) && { name: p.name, mark: mark(p, by) };
-    out[n.id] = { hat: job && { job, n: same.indexOf(p.id) }, runs, model: thinks, host: runs || own || thinks };
+    out[n.id] = { hat: job && { job, c: worn[as] }, runs, model: thinks, host: runs || own || thinks };
   }
   return out;
 }
 // The colour of whoever does a step: an agent's is that of its hat. The number of the step and its line on the work have it too.
 const HUE = { person: ['person', 2], role: ['person', 2], agent: ['agent', 2], supervisor: ['agent', 2], model: ['model', 2], system: ['system', 1], store: ['store', 2], knowledge: ['book', 2], external: ['outside', 2] };
-const hue = (p, who) => { if (who && who.hat) return dyed(who.hat.job, who.hat.n); const [c, i] = pick(HUE, p && p.kind) || HUE.system; return C[c][i]; };
+const hue = (p, who) => { if (who && who.hat) return who.hat.c; const [c, i] = pick(HUE, p && p.kind) || HUE.system; return C[c][i]; };
 // what a piece shows of its actor; `who` is its entry in crew()
 function face(n, who) {
   if (!AI.includes(n.kind)) return emblem(n);
@@ -110,11 +110,12 @@ function takes(n, { opt, known, time }) {
   return { work: effort(act) || (c && c.expected.work ? `${about(labour(c.expected.work), 'work')} work` : ''), price: price(act), wait: due.wait ? show(due.wait) : c && c.expected.wait ? about(fmt(c.expected.wait), 'wait') : '' };
 }
 
-// which steps a conductor runs, by their numbers: "runs steps 1 to 5"
-function runs(nos) {
-  const all = nos.slice().sort((a, b) => a.localeCompare(b, 'en', { numeric: true })), v = all.map(q => parseInt(q, 10)), row = v.every((q, i) => !i || q - v[i - 1] <= 1); if (!all.length) return 'runs the steps on this stage';
-  return all.length === 1 ? `runs step ${all[0]}` : all.length > 2 && row ? `runs steps ${v[0]} to ${v.at(-1)}` : all.length > 6 ? `runs ${all.length} steps` : `runs steps ${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
+// several steps by their numbers: "step 3", "steps 2 and 3", "steps 1 to 5"
+function span(nos) {
+  const all = [...new Set(nos)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })), v = all.map(q => parseInt(q, 10)), row = v.every((q, i) => !i || q - v[i - 1] <= 1);
+  return all.length < 2 ? `step ${all[0]}` : all.length > 2 && row ? `steps ${v[0]} to ${v.at(-1)}` : all.length > 6 ? `${all.length} steps` : `steps ${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 }
+const runs = nos => (nos.length ? `runs ${span(nos)}` : 'runs the steps on this stage');
 // what is written under a piece; z enlarges the type, for phones
 function words(n, ctx, { room, big = 15, side = 'middle', lead } = {}) {
   const { by, opt, z = 1 } = ctx, a = n.a, p = a.by && by[a.by], cost = takes(n, ctx), rows = [], free = FREE.includes(n.kind), st = ctx.status['n:' + n.id], what = ctx.status['d:' + n.id], gone = st === 'removed', who = ctx.crew && ctx.crew[n.id];
@@ -269,4 +270,4 @@ const glow = (beat, shape) => `<g class="anim" opacity="0"><animate attributeNam
 const badge = (x, y, st, r = 11) => `<g transform="translate(${n1(x)},${n1(y)}) scale(${+(r / 11).toFixed(3)})"><circle r="11" fill="var(--${st})" stroke="var(--card)" stroke-width="2"/><path d="${STATUS[st][1]}" fill="none" stroke="var(--card)" stroke-width="2.6" stroke-linecap="round"/></g>`;
 // opens the map inside
 const plus = (x, y) => `<g class="ff-plus" transform="translate(${n1(x)},${n1(y)})"><circle r="11" fill="var(--drill)" stroke="var(--card)" stroke-width="2"/>${glyph('search', .3, .3, 11.5, 'var(--card)', 2.6)}</g>`;
-module.exports = { actor, figure, words, gear, token, takes, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS };
+module.exports = { actor, figure, words, gear, token, takes, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS, MARKED, often, span };

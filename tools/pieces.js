@@ -91,7 +91,7 @@ function agent(k, m) {
     (m && (m.d || m.image || m.text || m.icon) ? `<g class="ff-coin">${coin(k, m, 23, -22)}</g>` : '') + '</g>';
 }
 // copies of one agent that work side by side wear the same hat
-const agents = (k, m, n) => (n > 1 ? [[-25, -7], [25, -7]].slice(0, n - 1).map(([x, y]) => k.stamp(`copy${m && m.hat ? m.hat.job + m.hat.n : ''}`, () => agent(k, { hat: m && m.hat }), x, y, .8)).join('') : '') + agent(k, m);
+const agents = (k, m, n) => (n > 1 ? [[-25, -7], [25, -7]].slice(0, n - 1).map(([x, y]) => k.stamp(`copy${m && m.hat ? m.hat.job + m.hat.c : ''}`, () => agent(k, { hat: m && m.hat }), x, y, .8)).join('') : '') + agent(k, m);
 // a mark on a white coin
 const coin = (k, m, x, y, r = 11) => `<g transform="translate(${n1(x)},${n1(y)})"><circle cx=".8" cy="1.8" r="${r}" fill="#1b1f36" fill-opacity=".22"/><circle r="${r}" fill="#fff" stroke="#d9deea" stroke-width="${n1(r / 11)}"/>${emblem(k, { ...m, c: m.d ? m.c : m.c || C.agent[1] }, 0, 0, r * (m.d ? 1.24 : m.image ? 1.2 : 1.12), '#ffffff')}</g>`;
 

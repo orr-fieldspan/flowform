@@ -2,22 +2,22 @@
 // Words and lines are ink. Only two kinds of line have a colour of their own: instructions (ask) and data. Green marks what is
 // new or done, red what is lost. All other colour belongs to the pieces.
 const LIGHT = {
-  sheet: '#fdfdfd', stage: '#eff1fc', floor: '#f7f7f6', floor2: '#eff1f3', floor3: '#e2e6ec', glow: '#ffffff', shade: '#1b1f36',
+  sheet: '#fdfdfd', stage: '#e9edfc', 'stage-side': '#bcc5ef', 'stage-line': '#d3daf6', floor: '#f7f7f6', floor2: '#eff1f3', floor3: '#e2e6ec', glow: '#ffffff', shade: '#1b1f36',
   card: '#ffffff', card2: '#f6f7fa', side: '#d9dee9', side2: '#b7bfd0', edge: '#dde1e9', line: '#dfe2e8', bed: '#f3f4f5',
   ink: '#16171d', mute: '#5b606e', flow: '#20222c', flow2: '#4a5062', flow3: '#747b8e', ask: '#3a46dc', data: '#985d06', wait: '#6d6a64',
   person: '#b8391c', agent: '#3a46dc', model: '#0b7467', system: '#565a68', store: '#8a5706', book: '#8a4b1c', outside: '#4f5d76',
   cloud: '#e3eaf3', 'cloud-ink': '#2b5f8e', local: '#e9e9e6', 'local-ink': '#5f5c53', theirs: '#e4e6ee', 'theirs-ink': '#4a5878',
-  road: '#2a2d3a', 'road-side': '#0f1118', 'road-mark': '#c9cede', 'added-side': '#0a5227',
-  added: '#15803d', changed: '#15803d', removed: '#6f7687', lost: '#c52b1c', drill: '#4f46e5',
+  road: '#6b7590', 'road-side': '#4a536c', 'road-mark': '#ffffff', strip: '#d3d8e4', chip: '#eceff5', 'added-side': '#0a5227',
+  added: '#15803d', changed: '#1f5fd0', same: '#747b8e', removed: '#6f7687', lost: '#c52b1c', drill: '#4f46e5',
 };
 const DARK = {
-  sheet: '#20232e', stage: '#1d2140', floor: '#1b1e28', floor2: '#13151d', floor3: '#0b0c11', glow: '#2f3449', shade: '#000000',
+  sheet: '#20232e', stage: '#222849', 'stage-side': '#3a4377', 'stage-line': '#384070', floor: '#1b1e28', floor2: '#13151d', floor3: '#0b0c11', glow: '#2f3449', shade: '#000000',
   card: '#2c303e', card2: '#262936', side: '#4c5166', side2: '#1a1c26', edge: '#474c60', line: '#2f3342', bed: '#151720',
   ink: '#f3f4f8', mute: '#adb2c3', flow: '#e3e7f5', flow2: '#a9b0c8', flow3: '#7e86a2', ask: '#9aa5ff', data: '#e3a63f', wait: '#a09c94',
   person: '#ff9b7f', agent: '#a0aaff', model: '#4fd0be', system: '#b4b9c7', store: '#f0bd4f', book: '#e2a672', outside: '#a9b6c8',
   cloud: '#10151f', 'cloud-ink': '#8fbfe8', local: '#121317', 'local-ink': '#b9b4a8', theirs: '#11131c', 'theirs-ink': '#aab7d6',
-  road: '#c3c9dc', 'road-side': '#6c7389', 'road-mark': '#2a2d3a', 'added-side': '#22804a',
-  added: '#4fce83', changed: '#4fce83', removed: '#8b92a8', lost: '#ff8171', drill: '#9a94ff',
+  road: '#4a5372', 'road-side': '#262b40', 'road-mark': '#c3cae0', strip: '#434a63', chip: '#3b4156', 'added-side': '#22804a',
+  added: '#4fce83', changed: '#8db4ff', same: '#69708a', removed: '#8b92a8', lost: '#ff8171', drill: '#9a94ff',
 };
 const list = t => Object.entries(t).map(([k, v]) => `--${k}:${v}`).join(';');
 // 'auto' follows the reader's system; light and dark are fixed

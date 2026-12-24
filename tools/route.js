@@ -244,7 +244,7 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags) {
         }
       }
     }
-    if (!best) { const s = r.seg[0], x = (s[0] + s[2]) / 2; best = { hit: t.spare ? 1 : 0, card: t.card ? [x, (s[1] + s[3]) / 2 + 2] : null, head: w ? [x, s[1] - gap - h, 'middle'] : null, meta: w ? [x, s[1] - gap - t.meta.h, 'middle'] : null, boxes: [] }; }
+    if (!best) { const s = r.seg[0], x = (s[0] + s[2]) / 2, y = (s[1] + s[3]) / 2 + 2; best = { hit: t.spare ? 1 : 0, flat: s[1] === s[3], line: s.slice(0, 4), at: 0, open: 0, top: t.card ? y - t.card[1] - sh : 0, card: t.card ? [x, y] : null, head: w ? [x, s[1] - gap - h, 'middle'] : null, meta: w ? [x, s[1] - gap - t.meta.h, 'middle'] : null, boxes: [] }; }
     if (t.spare && best.hit) best = { hit: 0, left: 1, boxes: [] };
     taken.push(...best.boxes); out[nth] = best;
   }
