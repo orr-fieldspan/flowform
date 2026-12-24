@@ -1,20 +1,23 @@
 // One self-contained page: a map at full width, the maps inside it, and optionally a proposal with its changes. A tap on
 // anything opens what the map knows about it; a phone gets the upright drawing.
 // notes: { "<map>": { "<node id>": { k, loop, knows, lives, learns } } }, every field optional
-const ff = require('./flowform.js'), { linkKey } = require('./parse.js'), { KIND, ENDNAME, REVIEW, show, pick } = require('./nodes.js'), { esc } = ff;
+const ff = require('./flowform.js'), { linkKey, facts: resolve, shared } = require('./parse.js'), { KIND, ENDNAME, REVIEW, show, pick, effort, price } = require('./nodes.js'), { facts: told } = require('./lines.js'), { list } = require('./words.js'), { esc } = ff;
 
 // What a map says about one of its nodes, as [heading, lines]. Numbers are those on the picture.
 function facts(n, { g, R }) {
-  const by = Object.fromEntries(g.nodes.map(m => [m.id, m])), a = n.a, own = n.kind === 'step' && by[a.by] ? by[a.by] : n, free = ['trigger', 'gate', 'end'].includes(n.kind), zone = (g.zones.find(z => z.id === (own.a.on || a.on)) || {}).name;
+  const by = Object.fromEntries(g.nodes.map(m => [m.id, m])), a = n.a, all = resolve(g), f = all[n.id], team = shared(g, all), own = n.kind === 'step' && by[a.by] ? by[a.by] : n, free = ['trigger', 'gate', 'end'].includes(n.kind), zone = g.zones.find(z => z.id === f.on);
   const kind = n.kind === 'end' ? ENDNAME[a.status || 'done'] || 'End' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : own !== n ? `Done by ${own.name}` : KIND[n.kind];
   // what is read comes in, although the link starts at the reader
-  const into = l => (l.type === 'reads' ? l.from : l.to) === n.id, tell = l => { const no = R.order[linkKey(l)], other = by[l.from === n.id ? l.to : l.from].name; return `${no ? no + '  ' : ''}${!l.label ? other : into(l) ? `${l.label}, from ${other}` : `${l.label} → ${other}`}${[l.a.p && show(l.a.p), l.a.ct && show(l.a.ct), l.a.wait && 'waits ' + show(l.a.wait), l.a.rework && show(l.a.rework) + ' redone'].filter(Boolean).map(v => ', ' + v).join('')}`; }, mine = g.links.filter(l => l.from === n.id || l.to === n.id);
+  const into = l => (l.type === 'reads' ? l.from : l.to) === n.id, tell = l => { const no = R.order[linkKey(l)], other = by[l.from === n.id ? l.to : l.from].name; return `${no ? no + '  ' : ''}${!l.label ? other : into(l) ? `${l.label}, from ${other}` : `${l.label} → ${other}`}${Object.values(told(l)).filter(Boolean).map(v => ', ' + v).join('')}`; }, mine = g.links.filter(l => l.from === n.id || l.to === n.id);
   const ends = R.paths.filter(p => p.end && p.end.id === n.id), times = [...new Set(ends.filter(p => p.total).map(p => ff.fmt(p.total)))], share = ends.length && R.paths.length > 1 && ends.every(p => p.share != null) ? ends.reduce((t, p) => t + p.share, 0) : null;
-  const rest = [a.ct && `${show(a.ct)} work`, a.wait && `waits ${show(a.wait)}`, +own.a.holders > 1 && `${own.a.holders} people`, pick(REVIEW, a.review) && REVIEW[a.review][0], own.a.api === 'none' && 'by hand, there is no API', own.a.as && `logs in as ${(by[own.a.as] || { name: own.a.as }).name}`].filter(Boolean);
-  return { kind: [kind, zone && !free && `in ${zone}`].filter(Boolean).join(', '), role: a.role || (own !== n && own.a.role) || '', rows: [
+  // one product can run several agents, and one model can serve them: name the others
+  const with_ = (k, does) => { const q = f[k], others = q ? (team[k].find(t => (q.id ? t.id === q.id : t.name === q.name)) || { agents: [] }).agents.filter(id => id !== own.id) : []; return q ? [q.name + (others.length ? `, which also ${does} ${list(others.map(id => by[id].name), 'and')}` : '')] : []; };
+  const rest = [effort(a), price(a), a.wait && `waits ${show(a.wait)}`, +own.a.holders > 1 && `${own.a.holders} people`, pick(REVIEW, a.review) && REVIEW[a.review][0], own.a.api === 'none' && 'by hand, there is no API', f.as && `logs in as ${(by[f.as] || { name: f.as }).name}`].filter(Boolean);
+  return { kind: [kind, zone && !free && `${zone.kind === 'local' ? 'on' : 'in'} ${zone.name}`].filter(Boolean).join(', '), role: a.role || (own !== n && own.a.role) || '', rows: [
+    ['Goal', own.a.goal ? [own.a.goal] : []], ['Runs on', with_('runtime', 'runs')], ['Model', with_('model', 'serves')], ['Instructions', own.a.instructions ? [own.a.instructions] : []],
     ['How often', share == null ? [] : [`${ff.pct(share, R.digits)} of ${ff.many(g.unit || 'run')}`]], ['After', n.kind === 'end' ? times : []],
     ['Comes in', mine.filter(into).map(tell)], [n.kind === 'gate' ? 'Ways out' : 'Goes out', mine.filter(l => !into(l)).map(tell)],
-    ['Good to know', rest], ['Limits', own.a.limits ? [own.a.limits] : []]].filter(r => r[1].length) };
+    ['Good to know', rest], ['Limits', f.limits ? [f.limits] : []]].filter(r => r[1].length) };
 }
 
 // draw(map, options) and changes(options) return pictures; both are drawn twice, across and upright
@@ -44,6 +47,7 @@ header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 
 .pause{margin-left:auto;display:flex;gap:7px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:999px;font-size:14px;font-weight:600;padding:7px 15px 7px 12px;color:var(--mute)}
 .stage{overflow:hidden}.stage svg{display:block;width:100%;height:auto;margin:0 auto;animation:in .34s cubic-bezier(.2,.7,.2,1);transform-origin:var(--x,50%) var(--y,30%)}@keyframes in{from{opacity:0;transform:scale(var(--z,.985))}}
 .ff-node{cursor:pointer}.ff-node:focus:not(:focus-visible){outline:none}.ff-node:hover .ff-hit,.ff-node.sel .ff-hit{stroke:var(--drill);stroke-width:2;fill:var(--drill);fill-opacity:.05}
+.ff-team{cursor:pointer}.team .ff-node:not(.lit),.team .ff-tile:not(.lit),.team .ff-link,.team .ff-words,.team .anim{opacity:.22}.ff-node,.ff-tile,.ff-link,.ff-words{transition:opacity .2s}
 .quiet .ff-float,.quiet .ff-eye{animation-play-state:paused!important}
 aside{position:fixed;right:16px;top:16px;width:min(340px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px 20px;box-shadow:0 18px 50px rgb(15 18 35/.22),0 2px 6px rgb(15 18 35/.1);transition:transform .26s cubic-bezier(.2,.7,.2,1),opacity .2s,visibility 0s .26s;transform:translateX(24px);opacity:0;visibility:hidden}
 aside.on{transform:none;opacity:1;visibility:visible;transition-delay:0s}aside h2{margin:0 40px 2px 0;font-size:19px;line-height:1.25}aside p{margin:2px 0 0;color:var(--mute)}
@@ -84,6 +88,8 @@ function draw(at){
   stage.querySelectorAll('.ff-node').forEach(n=>{const f=page.about[n.dataset.id];n.setAttribute('tabindex','0');n.setAttribute('role','button');n.setAttribute('aria-label',[n.dataset.name,f&&f.kind].filter(Boolean).join(', '));
     const pick=e=>{e.stopPropagation();const d=has(page.drill,n.dataset.drill);if(d&&(sel===n||e.target.closest('.ff-plus')))return dive(d,n);if(sel===n)return close();open(m,n)};
     n.onclick=pick;n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}}});
+  // everything that one product runs, or one model serves
+  stage.querySelectorAll('.ff-team').forEach(t=>{const [k,v]=Object.entries(t.dataset)[0],on=y=>{stage.classList.toggle('team',y);stage.querySelectorAll('.ff-node,.ff-tile').forEach(n=>n.classList.toggle('lit',y&&n.dataset[k]===v))};let held=false;t.onmouseenter=()=>on(true);t.onmouseleave=()=>held||on(false);t.onclick=e=>{e.stopPropagation();held=!held;on(held)}});
   know(m);still()}
 function dive(k,n){const a=stage.getBoundingClientRect(),b=n.getBoundingClientRect();stack.push(k);draw([b.left+b.width/2-a.left,b.top+b.height/2-a.top]);scrollTo({top:0})}
 stage.onclick=close;$('pause').onclick=()=>{quiet=!quiet;still()};addEventListener('keydown',e=>{if(e.key==='Escape')close()});

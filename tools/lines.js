@@ -45,13 +45,14 @@ function track(route, v, gaps = []) {
   if (v.plug) { const [sx, sy] = q.s, [tx, ty] = q.pts[1], M = Math.hypot(tx - sx, ty - sy) || 1, o = (q.tuck || 0) + 8 + v.w * .3; s += `<circle cx="${n1(sx + (tx - sx) / M * o)}" cy="${n1(sy + (ty - sy) / M * o)}" r="${n1(3 + v.w * .8)}" fill="${c}"/>`; }
   return s + head(v, x - ux * back, y - uy * back, deg(ux, uy));
 }
-// Several lines out of one gate begin as one, as wide as all of them together, and get thinner where one leaves.
+// Several lines out of one gate begin as one, as wide as all of them together, and get thinner where one leaves. What a step hands
+// to several at once is the same work for each of them, so there the trunk is as wide as one.
 // Returns what to draw over the line that carries the others: { route: svg }
 function trunks(links, routes) {
   const out = {}, kids = i => routes.flatMap((r, j) => (r.kin === i ? [j] : [])), load = i => (links[i].v.gone ? 0 : links[i].flow) + kids(i).reduce((s, j) => s + load(j), 0), alive = i => !links[i].v.gone || kids(i).some(alive);
   routes.forEach((r, i) => {
     const leave = kids(i).sort((a, b) => routes[b].stem.len - routes[a].stem.len); let f = links[i].v.gone ? 0 : links[i].flow, on = !links[i].v.gone;
-    for (const j of leave) { f += load(j); on = on || alive(j); const v = dress('hand', f, on ? '' : 'removed'); (out[i] ??= []).push(`<path d="${trail(routes[j].stem.pts)}" fill="none" stroke="var(--${v.col})" stroke-width="${v.w}"${v.dash ? ` stroke-dasharray="${v.dash}"` : ''}/>`); }
+    for (const j of leave) { f = links[i].fork ? Math.max(f, load(j)) : f + load(j); on = on || alive(j); const v = dress('hand', f, on ? '' : 'removed'); (out[i] ??= []).push(`<path d="${trail(routes[j].stem.pts)}" fill="none" stroke="var(--${v.col})" stroke-width="${v.w}"${v.dash ? ` stroke-dasharray="${v.dash}"` : ''}/>`); }
   });
   return Object.fromEntries(Object.entries(out).map(([i, s]) => [i, s.join('')]));
 }
@@ -77,16 +78,23 @@ function sample(v) {
 }
 
 // ---- the words that travel with a line: what it is, and under it the facts ----
+// What a line says besides its verb. On a line that goes back, the share is how often that happens.
+function facts(l) {
+  const back = l.type === 'rework', odds = back ? l.a.p ?? l.a.rework : l.a.p, unknown = odds && share(odds) == null;
+  return {
+    p: odds && !back ? (unknown ? 'share unknown' : show(odds)) : '', again: !back ? '' : [unknown ? 'how often is unknown' : odds && !String(l.label).includes(odds) && `${show(odds)} redone`, l.a.max && `at most ${show(l.a.max)} times`].filter(Boolean).join(', '),
+    work: effort(l.a).replace(' work', ''), cost: price(l.a), wait: l.a.wait ? `waits ${show(l.a.wait)}` : '',
+  };
+}
 function linkText(l, z = 1, { st, what } = {}) {
   const big = 12.4, small = 11.8, col = st === 'removed' ? 'var(--removed)' : st === 'added' ? 'var(--added)' : LINE[look(l.type)].col, name = col.startsWith('var') ? col : ['ask', 'data'].includes(col) ? `var(--${col})` : 'var(--ink)';
   const fold = (t, size, w) => wrap(t, size * z, z > 1 ? Math.max(88, ...String(t).split(' ').map(q => Math.min(126, width(q, size * z, w) + 1))) : 108, w);
   const line = (t, size, w, c, strike) => (t ? fold(t, size, w).map(s => ({ t: s, size: size * z, w, c, strike, h: 14.6 * z, width: width(s, size * z, w) })) : []), tag = (t, icon, more) => (t ? [{ pill: t, icon, more, h: 22 * z, width: pillW(t, z, icon) }] : []);
   const block = t => ({ t, w: Math.max(0, ...t.map(q => q.width + (q.mark ? 17 : 0))), h: t.reduce((s, q) => s + q.h, 0) });
-  // on a line that goes back, the share is how often that happens
-  const back = l.type === 'rework', odds = back ? l.a.p ?? l.a.rework : l.a.p, unknown = odds && share(odds) == null, p = odds && !back ? (unknown ? 'share unknown' : show(odds)) : '', again = !back ? '' : [unknown ? 'how often is unknown' : odds && !String(l.label).includes(odds) && `${show(odds)} redone`, l.a.max && `at most ${show(l.a.max)} times`].filter(Boolean).join(', '), rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)';
+  const { p, again, work, cost, wait } = facts(l), rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)';
   const verb = line([l.label, l.a.channel && `by ${l.a.channel}`].filter(Boolean).join(', '), big, 700, name, gone);
   if (verb.length && st === 'added') verb[0].mark = st;
-  return { head: block(verb), meta: block([...line(p, big, 700, gone ? dim : 'var(--ink)'), ...line(again, small, 700, dim), ...line(effort(l.a).replace(' work', ''), small, 500, dim), ...line(price(l.a), small, 500, dim), ...(gone ? line(l.a.wait && `waits ${show(l.a.wait)}`, small, 500, dim) : tag(l.a.wait && `waits ${show(l.a.wait)}`, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
+  return { head: block(verb), meta: block([...line(p, big, 700, gone ? dim : 'var(--ink)'), ...line(again, small, 700, dim), ...line(work, small, 500, dim), ...line(cost, small, 500, dim), ...(gone ? line(wait, small, 500, dim) : tag(wait, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
 }
 // draws a block of such words; at: [x, y of its top, anchor]
 function put(k, b, at, z = 1) {
@@ -99,4 +107,4 @@ function put(k, b, at, z = 1) {
   }
   return s;
 }
-module.exports = { LINE, look, dress, track, trunks, gaps, sample, linkText, put };
+module.exports = { LINE, look, dress, track, trunks, gaps, sample, facts, linkText, put };
