@@ -1,6 +1,6 @@
 // The mistakes that people and AI models make, and what `flowform check` has to say about each. Every case is the good map below
 // without the words on its arrows and with one thing changed: [what is wrong, text, what stands there instead, 'error' | 'warn' | 'note', words of the answer, the line after the repair].
-const assert = require('node:assert'), { parse } = require('./parse.js'), { run, fmt } = require('./time.js'), { check, mend } = require('./check.js');
+const assert = require('node:assert'), { parse, READ } = require('./parse.js'), { run, fmt } = require('./time.js'), { check, mend, due } = require('./check.js');
 const PLAIN = `title: Answer a request
 state: as-is
 zone office "Office" kind: local
@@ -35,7 +35,29 @@ const WRONG = [
   ['no quotes around a name', 'trigger mail "Mail comes in"', 'trigger mail Mail comes in', 'error', /Write: trigger mail "Mail comes in"/, 'trigger mail "Mail comes in"'],
   ['equal signs', 'by: reader ct: 1m', 'by=reader ct=1m', 'error', /by: reader ct: 1m/, 'step read "Read it" by: reader ct: 1m'],
   ['a list in Markdown', 'read -> answer', '- read -> answer', 'error', /Write: read -> answer/, 'read -> answer'],
-  ['two arrows on one line', 'read -> answer', 'read -> answer -> ok', 'error', /one arrow on each line/],
+  ['two arrows on one line', 'read -> answer', 'read -> answer -> ok', 'error', /one arrow on each line/, 'read -> answer\nanswer -> ok'],
+  ['an arrow to two at once', 'read -> answer', 'read -> answer, ok', 'error', /one arrow on each line: read -> answer and read -> ok/, 'read -> answer\nread -> ok'],
+  ['full names without quotes', 'read -> answer', 'Read it -> Answer it a mail', 'error', /Write: read -> answer "a mail"/, 'read -> answer "a mail"'],
+  ['a colon behind the kind', 'trigger mail "Mail comes in"', 'trigger: Mail comes in', 'error', /Write: trigger mail_comes_in "Mail comes in"/, 'trigger mail_comes_in "Mail comes in"'],
+  ['the title without its colon', 'title: Answer a request', 'title "Answer a request"', 'error', /Write: title: Answer a request/, 'title: Answer a request'],
+  ['a heading instead of a title', 'title: Answer a request', '# Answer a request', 'warn', /no title/, 'title: Answer a request'],
+  ['what somebody is, behind the name', 'role clerk "Clerk" on: office', 'role clerk "Clerk" (the owner) on: office', 'error', /Write: role clerk/, 'role clerk "Clerk" role: "the owner" on: office'],
+  ['a program and a model behind the name', '"Mail reader" runtime: app', '"Mail reader" (Claude Code, Opus)', 'error', /Write: agent reader/, /^agent reader "Mail reader" runtime: "Claude Code" model: "Opus" goal: /],
+  ['who and how long, behind the name', '"Answer it" by: clerk ct: 10m wait: 2h', '"Answer it" by clerk (10 min, wait 2 hours)', 'error', /Write: step answer/, 'step answer "Answer it" by: clerk ct: 10m wait: 2h'],
+  // ---- keys ----
+  ['keys on lines of their own', '"Answer it" by: clerk ct: 10m wait: 2h', '"Answer it"\n  by: clerk\n  ct: 10m\n  wait: 2h', 'error', /by: clerk and the 2 lines below it belong on the line of what they are about: step answer/, 'step answer "Answer it"  by: clerk  ct: 10m  wait: 2h'],
+  ['a list below its key', ' tools: none how: "Who wrote it? What do they want?"', '\n  tools:\n    - web browser\n    - mail (read only)\n  how:\n    - Who wrote it?\n    - look at the label', 'error', /belong on the line/, /  tools: "web browser, mail \(read only\)"  how: "Who wrote it\? look at the label"$/],
+  ['a list in several quotes', 'tools: none', 'tools: "web browser", "mail"', 'error', /tools: "web browser, mail"/, / tools: "web browser, mail" how: /],
+  ['a list in square brackets', 'tools: none', 'tools: [web browser, mail]', 'error', /stands in square brackets/, / tools: "web browser, mail" how: /],
+  ['an arrow written as a key', '"Read it" by: reader ct: 1m', '"Read it" by: reader ct: 1m writes: box\nstore box "Mailbox"', 'error', /write read writes box/, 'step read "Read it" by: reader ct: 1m\nread writes box'],
+  ['the ways out as keys of a gate', 'gate ok "Is that all?"', 'gate ok "Is that all?" yes: done no: lost', 'error', /it is there already/, 'gate ok "Is that all?"'],
+  ['the words of an arrow as a key', '"yes" p: 70%', 'label: yes p: 70%', 'error', /the words on an arrow have no key/, 'ok -> done "yes" p: 70%'],
+  ['a key without its colon', 'ct: 10m wait: 2h', 'ct: 10m wait 2h', 'error', /"wait" needs a colon after it/, 'step answer "Answer it" by: clerk ct: 10m wait: 2h'],
+  ['a comment behind a line, from another language', 'read -> answer', 'read -> answer // labelled', 'error', /starts with #/, 'read -> answer # labelled'],
+  ['a time in words', 'wait: 2h', 'wait: about half an hour', 'error', /write ~30m/, 'step answer "Answer it" by: clerk ct: 10m wait: ~30m'],
+  ['a share in words of its own', 'p: 10%', 'p: 1 in 10', 'error', /write 10%/, 'ok -> lost "silence" p: 10%'],
+  ['two people for one step', 'step answer "Answer it" by: clerk ct', 'person boss "Owner"\nstep answer "Answer it" by: clerk, boss ct', 'error', /a step is done by one/, 'step answer "Answer it" by: clerk people: 2 ct: 10m wait: 2h'],
+  ['reading written as an arrow', 'mail starts read', 'store box "Mailbox"\nread -> box "reads the address"\nmail starts read', 'warn', /write: read reads box "the address"/, 'read reads box "the address"'],
   ['a comment from another language', 'read -> answer', '// what comes next\nread -> answer', 'error', /starts with #/, '# what comes next'],
   ['a fence from a chat', 'title: Answer', '```flow\ntitle: Answer', 'error', /Leave this line out/, ''],
   ['another word for the title', 'title: Answer', 'name: Answer', 'error', /Write: title: Answer a request/, 'title: Answer a request'],
@@ -79,7 +101,7 @@ const WRONG = [
   ['a share without a percent sign', 'p: 70%', 'p: 70', 'error', /write 70%/, 'ok -> done "yes" p: 70%'],
   ['a share as a fraction', 'p: 70%', 'p: 0.7', 'error', /write 70%/, 'ok -> done "yes" p: 70%'],
   ['a cost without a currency', 'ct: 10m', 'ct: 10m cost: 5', 'error', /an amount and a currency/],
-  ['a share in the words', '"yes" p: 70%', '"yes 70%"', 'warn', /write p: 70%/, 'ok -> done "yes 70%"  p: 70%'],
+  ['a share in the words', '"yes" p: 70%', '"yes 70%"', 'warn', /write p: 70%/, 'ok -> done "yes"  p: 70%'],
   ['copies with nothing to do', 'by: reader ct: 1m', 'by: reader times: 6', 'warn', /no time or cost to count/],
   ['copies of an agent as people', 'by: reader ct: 1m', 'by: reader ct: 1m people: 3', 'warn', /write times: 3 parallel: 3/, 'step read "Read it" by: reader ct: 1m times: 3 parallel: 3'],
   ['one time in two places', 'answer -> ok', 'answer -> ok ct: 10m', 'warn', /both say ct: 10m, and both count/, 'answer -> ok'],
@@ -150,13 +172,109 @@ const tests = {
       if (!hit) { bad.push(`${what}: not found among\n${found.map(x => `          ${x.level} ${x.line || ''}: ${x.text}`).join('\n') || '          nothing'}`); continue; }
       if (level !== 'note' && !hit.line && what !== 'no trigger') bad.push(`${what}: no line`);
       if (after === undefined) continue;
-      const row = hit.fix && mend(text, [hit]).split('\n')[hit.fix.after ?? hit.fix.line - 1];
-      if (row !== after) bad.push(`${what}: the repair gives ${JSON.stringify(row)}`);
+      const top = hit.fix && (hit.fix.after ?? hit.fix.line - 1), row = hit.fix && mend(text, [hit]).split('\n').slice(top, top + String(after).split('\n').length).join('\n');
+      if (after instanceof RegExp ? !after.test(row) : row !== after) bad.push(`${what}: the repair gives ${JSON.stringify(row)}`);
     }
     assert(!bad.length, bad.length + ' cases\n       ' + bad.join('\n       '));
   },
+  'a whole map in the way of YAML, JSON or D2, or in plain lines, comes out as it was meant'() {
+    // what a map says, without its short names and the order of its lines
+    const said = text => { const errors = [], g = parse(text, errors), name = id => (g.nodes.find(n => n.id === id) || {}).name; assert.deepEqual(errors, [], text); return [g.title, ...g.nodes.map(n => [n.kind, n.name, ...Object.entries({ ...n.a, ...(n.a.by && { by: name(n.a.by) }) }).map(([k, v]) => `${k}: ${READ[k] ? READ[k](v).v : v}`).sort()].join(' | ')), ...g.links.map(l => [name(l.from), l.type, name(l.to), l.label, l.a.p].join(' | '))].sort(); };
+    const WANT = `title: Refund a customer
+agent checker "Refund checker" runtime: "Claude Code" tools: "web browser, files" limits: "never pays"
+person dana "Dana"
+store db "Order list"
+trigger ask "A customer asks"
+step look "Look it up" by: checker ct: 4m
+step pay "Send the money" by: dana ct: 5m wait: 2h
+gate ok "Refund it?"
+end done "Money is back"
+end told "Told why not"
+ask -> look
+look reads db
+look -> ok
+ok -> pay "yes" p: 70%
+ok -> told "no" p: 30%
+pay -> done`;
+    const WAYS = { YAML: `title: Refund a customer
+agent checker "Refund checker"
+  runtime: Claude Code
+  tools:
+    - web browser
+    - files
+  limits: never pays
+person dana "Dana"
+store db "Order list"
+trigger ask "A customer asks"
+  next: look
+step look "Look it up"
+  by: checker
+  ct: 4m
+  reads: db
+  next: ok
+gate ok "Refund it?"
+step pay {
+  name: Send the money
+  by: dana
+  ct: 5 minutes
+  wait: 2 hours
+  next: done
+}
+end done "Money is back"
+end told "Told why not"
+ok -> pay
+  label: yes
+  p: 70%
+ok -> told
+  label: no
+  p: 30%`, JSON: `title = "Refund a customer"
+agent checker = { name: "Refund checker", runtime: "Claude Code", tools: ["web browser", "files"], limits: "never pays" }
+person dana = { name: "Dana" }
+store db = { name: "Order list" }
+trigger ask = { name: "A customer asks" }
+step look = { name: "Look it up", by: checker, ct: "4m", reads: db }
+step pay = { name: "Send the money", by: dana, ct: "5m", wait: "2h" }
+gate ok = { name: "Refund it?" }
+end done = { name: "Money is back" }
+end told = { name: "Told why not" }
+ask -> look
+look -> ok
+ok -> pay [label="yes", p=70%]
+ok -> told [label="no", p=30%]
+pay -> done`, D2: `# Refund a customer
+checker: agent "Refund checker" { runtime: Claude Code, tools: [web browser, files], limits: never pays }
+dana: person "Dana"
+db: store "Order list"
+ask: trigger "A customer asks"
+look: step "Look it up" { by: checker, ct: 4m }
+pay: step "Send the money" { by: dana, ct: 5m, wait: 2h }
+ok: gate "Refund it?"
+done: end "Money is back"
+told: end "Told why not"
+ask -> look -> ok
+look -> db: reads
+ok -> pay: yes (70%)
+ok -> told: no (30%)
+pay -> done`, 'plain lines': `Title: Refund a customer
+- agent: Refund checker runtime: "Claude Code" tools: "web browser", "files" limits: "never pays"
+- person: Dana
+- store: Order list
+1. trigger: A customer asks
+2. step: Look it up by: Refund checker ct: 4 min
+3. gate: Refund it?
+4. step: Send the money by: Dana ct: 5 min wait: 2 hours
+5. end: Money is back
+6. end: Told why not
+A customer asks -> Look it up
+Look it up reads Order list
+Look it up -> Refund it?
+Refund it? -> Send the money: yes, 70%
+Refund it? -> Told why not: no, 30%
+Send the money -> Money is back` };
+    for (const [way, text] of Object.entries(WAYS)) { let map = text; for (let n = 0; n < 30; n++) { const next = mend(map, due(map, look(map))); if (next === map) break; map = next; } assert.deepEqual(said(map), said(WANT), `${way}\n${map}`); }
+  },
   'repairs never undo each other, and none is made twice'() {
-    const mendAll = text => { let n = 0; for (; n < 30; n++) { const next = mend(text, look(text)); if (next === text) break; text = next; } return [n, text]; };
+    const mendAll = text => { let n = 0; for (; n < 30; n++) { const next = mend(text, due(text, look(text))); if (next === text) break; text = next; } return [n, text]; };
     // the share cannot be read, so it is not written a second time; two stores cannot do anything to each other; a name that is part of another name
     for (const [from, to, part] of [['p: 70%', 'p: 70%end', 'p: 70%end'], ['mail starts read', 'store a "A"\nstore b "B"\na reads b\nmail starts read', 'a reads b'], ['step answer "Answer it" by: clerk', 'step clerks "Answer it" by: clerc', 'step clerks "Answer it" by: clerk'], ['by: clerk ct', 'by: clerk agent: human ct', 'by: clerk']]) { const [n, text] = mendAll(PLAIN.replace(from, to)); assert(n < 9 && text.includes(part) && !text.includes(`${part}  p:`), `${to} became\n${text}`); }
     // two arrows that both have to turn around: turning one of them is enough, so they are turned one at a time

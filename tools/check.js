@@ -2,9 +2,9 @@
 // Returns [{ level: 'error' | 'warn' | 'note', line, text, fix }]. An error means that the map says something false or loses
 // something its author wrote; a warning is a gap or a likely slip; a note is good to know. `fix`, when one repair stands out, is an
 // edit to that line: { line, old, new } replaces old by new, an empty old adds new at the end (before a # comment), and
-// { after: line, new } puts in a new line. Several fixes of one line can be made one after the other. One that is `alone` turns an
+// { after: line, new } puts in a new line. `old` can go on over the lines below it, and `new` can be more than one line. Several fixes of one line can be made one after the other. One that is `alone` turns an
 // arrow around: make it, and check again before the next one.
-const { guess, mins, share, fmt, sums } = require('./time.js'), { FLOW, KEYS, VALUES, READ, ACTORS, AGENTS, KINDS, fits, byId, facts, shared, carried, address, items, same, readTime, uncomment } = require('./parse.js');
+const { guess, mins, share, fmt, sums } = require('./time.js'), { FLOW, KEYS, VERBS, VALUES, READ, ACTORS, AGENTS, KINDS, fits, byId, facts, shared, carried, address, items, same, readTime, uncomment } = require('./parse.js');
 const { WITHIN, QUIET, sum, timed } = require('./walk.js'), W = require('./words.js'), { far, list } = W;
 const isFlow = l => FLOW.includes(l.type), HANDS = ['person', 'role', 'agent', 'model', 'supervisor', 'system', 'external', 'pool', 'resource'], TEAM = ['person', 'role', 'external'];
 
@@ -22,38 +22,59 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   const swap = (at, from, to) => { const row = at && rows[at.line - 1], i = row ? row.indexOf(from) : -1; return i < 0 || row.indexOf(from, i + 1) >= 0 ? undefined : { line: at.line, old: from, new: to }; };
   const value = (at, k, v, to) => { const row = (at && rows[at.line - 1]) || '', m = row.match(new RegExp(`(?<![\\w.])${k}:\\s*"?${String(v).replace(/[^\w\s]/g, '\\$&')}"?(?![\\w%])`)); return m ? swap(at, m[0], to) : undefined; };
   const kindOf = (n, to) => { const m = (rows[n.line - 1] || '').match(new RegExp(`^\\s*${n.kind}\\s+${n.id}\\b`)); return m ? swap(n, m[0].trim(), `${to} ${n.id}`) : undefined; };
-  // a key that is there already, but cannot be read, is not written a second time
   // an arrow that turns around changes what comes before what, so only one of those is made at a time, and none while a line is lost
   const turn = (at, from, to) => { const f = !errors.some(e => e.lost) && swap(at, from, to); return f ? { ...f, alone: true } : undefined; };
-  const stands = (at, k) => new RegExp(`(?<![\\w.])${k}:`).test(uncomment(rows[at.line - 1] || '')); // is there such a key on this line, even one that could not be read?
+  // a key that is there already, but cannot be read, is not written a second time
+  const stands = (at, k) => new RegExp(`(?<![\\w.])${k}:`).test(uncomment(rows[at.line - 1] || ''));
   const add = (at, t) => (at && rows[at.line - 1] != null && !stands(at, t.split(':')[0]) ? { line: at.line, old: '', new: t } : undefined);
   const by = byId(g.nodes), nm = id => `"${(by[id] || { name: id }).name}"`, arrow = l => `${nm(l.from)} to ${nm(l.to)}`, F = facts(g);
   const ways = id => g.links.filter(l => isFlow(l) && l.from === id), back = id => g.links.filter(l => l.type === 'rework' && l.from === id), said = l => l.a.p ?? l.a.rework;
+  const sharing = l => { const all = l.label.match(/\d+(?:\.\d+)?\s?%/g) || []; return all.length === 1 ? all[0].replace(' ', '') : null; }; // "yes (70%)": 70%
   errors.forEach(e => err(e.text, e, e.fix));
   const broken = new Set(errors.map(e => e.line)); // what is missing there may only be unreadable
-  if (!g.title) warn('no title; begin with: title: What this process does', { line: 1 });
+  // a heading in the way of Markdown on top is the title
+  const top = rows.findIndex(r => r.trim()), heading = !g.title && top >= 0 && rows[top].match(/^\s*#+\s+(\p{Lu}[^.:#/]{2,70})$/u);
+  if (!g.title) warn('no title; begin with: title: What this process does', { line: heading ? top + 1 : 1 }, heading ? { line: top + 1, old: rows[top], new: `title: ${heading[1].trim()}` } : undefined);
 
   // ---- words the tools do not know: nobody would see that they are lost ----
   const oneOf = (k, v, ok, at) => { if (v == null || ok.includes(v)) return; const n = W.near(v, ok, W.VALUE); err(`"${k}: ${v}" means nothing to the tools; ${n ? `did you mean ${k}: ${n}?` : `write ${k}: ${list(ok)}`}`, at, n && value(at, k, v, `${k}: ${n}`)); };
   oneOf('state', g.state, VALUES.state, { line: rows.findIndex(r => /^\s*state:/.test(r)) + 1 });
   const all = [...g.zones.map(z => ({ x: z, a: Object.fromEntries(Object.entries(z).filter(([k]) => !['id', 'name', 'line'].includes(k))) })), ...g.nodes.map(n => ({ x: n, a: n.a })), ...g.links.map(l => ({ x: l, a: l.a }))];
   const thing = x => (x.type ? (x.type === 'rework' ? 'a back line' : 'an arrow') : KINDS.includes(x.kind) && x.a ? `${/^[aeio]/.test(x.kind) ? 'an' : 'a'} ${x.kind}` : 'a zone');
-  for (const { x, a } of all) for (const [k, v] of Object.entries(a)) {
-    if (k.includes('.')) continue; // somebody's own key, such as com.acme.queue
+  // an arrow written as a key: next: ok, after: look, reads: db, or the ways out of a gate, yes: pay no: tell
+  const pointing = (x, a) => (x.type || !x.a ? [] : Object.entries(a).flatMap(([k, v]) => {
+    const verb = W.pointer(k); if (Object.hasOwn(KEYS, k) || !(verb || x.kind === 'gate')) return [];
+    const to = String(v).split(/\s*(?:,|&|\band\b)\s*/).map(q => (by[q] ? q : (g.nodes.find(o => same(o.name) === same(q)) || {}).id)); return to.every(Boolean) ? [{ k, v, verb, to }] : [];
+  }));
+  function turned(x, keys) {
+    let row = rows[x.line - 1] || ''; const was = row, more = [];
+    for (const { k, verb, to } of keys) {
+      row = row.replace(new RegExp(`\\s+${k}:\\s*("[^"]*"|.*?(?=\\s+[A-Za-z][\\w.-]*:(?:\\s|$)|\\s+#\\s|\\s*$))`), () => '');
+      for (const q of to) { const [a, w, b, ...say] = verb === 'from' ? [q, '->', x.id] : verb ? [x.id, verb, q] : [x.id, '->', q, `"${k.replace(/_+/g, ' ')}"`]; if (!g.links.some(l => l.from === a && l.to === b && l.type === VERBS[w])) more.push([a, w, b, ...say].join(' ')); }
+    }
+    err(`${list(keys.map(({ k, v }) => `"${k}: ${v}"`), 'and')} ${keys.length > 1 ? 'are' : 'is'} lost, because an arrow stands on a line of its own; ${more.length ? `write ${list(more, 'and')}` : 'it is there already, so leave the key out'}`, x, was ? { line: x.line, old: was, new: [row, ...more].join('\n') } : undefined);
+  }
+  for (const { x, a } of all) { const arrows = pointing(x, a); if (arrows.length) turned(x, arrows); for (const [k, v] of Object.entries(a)) {
+    if (k.includes('.') || arrows.some(q => q.k === k)) continue; // somebody's own key, such as com.acme.queue
     if (!Object.hasOwn(KEYS, k)) {
+      // label: "yes" on an arrow: the words stand right after the two names, without a key
+      const row = x.type && !x.label && /^(label|text|says?|title|name|message|payload|msg|caption)$/i.test(k) && (rows[x.line - 1] || '').match(new RegExp(`^(\\s*\\w+\\s+\\S+\\s+\\w+)((?:\\s.*?)?)\\s+${k}:\\s*("[^"]*"|.*?(?=\\s+[A-Za-z][\\w.-]*:(?:\\s|$)|\\s*$))(.*)$`));
+      if (row) { const said = `"${v}"`; err(`"${k}: ${v}" is lost, because the words on an arrow have no key; write ${x.from} ${Object.keys(VERBS).find(q => VERBS[q] === x.type)} ${x.to} ${said}`, x, { line: x.line, old: rows[x.line - 1], new: `${row[1]} ${said}${row[2]}${row[4]}` }); continue; }
       const n = W.near(k, Object.keys(KEYS).filter(q => fits(q, x) && !stands(x, q)), W.KEY);
       err(`"${k}: ${v}" is lost, because there is no key ${k}:. ${n ? `Did you mean ${n}:?` : 'If it is part of the words before it, put them all in quotes'}`, x, n && !(Object.hasOwn(READ, n) && READ[n](v).bad) ? swap(x, `${k}:`, `${n}:`) : undefined); continue;
     }
     if (!fits(k, x)) {
       if (k === 'holders' && x.kind === 'person') continue; // a person with holders: is a role, and that is said below
       const who = x.kind === 'step' && by[a.by], move = who && fits(k, who);
-      err(`"${k}: ${v}" does nothing on ${thing(x)}; it belongs on ${list(KEYS[k][0].split(' ').map(w => GROUP[w]))}${move ? `: write it on line ${who.line}, ${who.kind} ${who.id}` : ''}`, x); continue;
+      // written on the step, but a fact about whoever does it: it goes there first, and from here once it stands there. A goal is one job's
+      const has = move && who.a[k] === v, goes = move && !has && who.a[k] == null && (k !== 'goal' || g.nodes.filter(n => n.a.by === who.id).length === 1);
+      err(`"${k}: ${v}" does nothing on ${thing(x)}; it belongs on ${list(KEYS[k][0].split(' ').map(w => GROUP[w]))}${has ? `, and ${who.id} says so already` : move ? `: write it on line ${who.line}, ${who.kind} ${who.id}` : ''}`, x, has ? value(x, k, v, '') : goes ? add(who, `${k}: ${/\s/.test(v) ? `"${v}"` : v}`) : undefined); continue;
     }
     if (k === 'status') oneOf(k, v, VALUES.status[x.kind], x); else if (k === 'step') { oneOf(k, v, VALUES.step, x); if (VALUES.step.includes(v)) { const to = `review: ${v === 'check' ? 'rule' : 'human'}`; warn(`"step: ${v}" is an older spelling; write ${to}`, x, value(x, 'step', v, to)); } } else if (VALUES[k]) oneOf(k, v, VALUES[k], x);
     if (k === 'on' && !g.zones.some(z => z.id === v)) { const n = W.near(v, g.zones.map(z => z.id)); err(`on: ${v} names no zone; ${n ? `did you mean ${n}?` : 'add a line for it'}`, x, n ? value(x, 'on', v, `on: ${n}`) : rows.length && /^\w+$/.test(v) ? { after: 0, new: `zone ${v} "${v}"` } : undefined); }
     if (k === 'icon' && icons && !icons.includes(v)) { const n = W.near(v, icons); err(`there is no icon called ${v}; ${n ? `did you mean ${n}?` : `use ${list(icons.slice(0, 30))}${icons.length > 30 ? ', a product such as gmail' : ''}, or initials: AB`}`, x, n && value(x, 'icon', v, `icon: ${n}`)); }
     if (k === 'image' && !/^(https:\/\/|data:image\/)/i.test(v)) err('image: takes an address that starts with https://, or a data:image', x);
-  }
+  } }
   g.zones.forEach((z, i) => { if (g.zones.findIndex(q => q.id === z.id) < i) err(`zone ${z.id} is declared twice`, z); });
 
   // ---- agents: one job each ----
@@ -119,7 +140,7 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
       if (each.length < 2) err(`gate ${nm(n.id)} needs at least two ways out`, n);
       else if (each.every(l => share(said(l)) != null) ? Math.abs(s - 1) > .005 && !beside : s > 1.005) err(`gate ${nm(n.id)}: shares add to ${+(s * 100).toFixed(1)}%, not 100%`, n);
       else for (const l of each) {
-        if (share(said(l)) != null || (beside && backs.includes(l) && said(l)) || broken.has(l.line)) continue;
+        if (share(said(l)) != null || (!said(l) && sharing(l)) || (beside && backs.includes(l) && said(l)) || broken.has(l.line)) continue;
         const left = each.filter(x => share(said(x)) == null).length === 1 && s < .995 ? `${+((1 - s) * 100).toFixed(1)}%` : null;
         if (s > .995) err(`gate ${nm(n.id)}: the other ways already make up 100%, so nothing is left for the way to ${nm(l.to)}`, l);
         else if (!said(l)) warn(`gate ${nm(n.id)}: way to ${nm(l.to)} has no share; ${left ? `the others leave ${left}, so write p: ${left}` : 'write p: 40%, or p: unknown'}`, l, left && add(l, `p: ${left}`));
@@ -151,13 +172,21 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
     else if (a.people && AGENTS.includes((by[a.by] || x).kind)) { const to = `${a.times ? '' : `times: ${a.people} `}parallel: ${a.people}`; warn(`people: counts people. For copies of an agent that work side by side write ${to}`, x, a.parallel ? undefined : value(x, 'people', a.people, to)); }
   }
   for (const l of g.links) {
-    const from = by[l.from], to = by[l.to], told = (l.label.match(/\d+(?:\.\d+)?\s?%/g) || []);
-    if (told.length === 1 && !said(l) && (from.kind === 'gate' || l.type === 'rework')) warn(`"${l.label}" has a share in its words, where the tools cannot count it; write p: ${told[0].replace(' ', '')}`, l, add(l, `p: ${told[0].replace(' ', '')}`));
+    const from = by[l.from], to = by[l.to], told = sharing(l);
+    if (told && !said(l) && (from.kind === 'gate' || l.type === 'rework')) {
+      // "yes (70%)" becomes "yes" p: 70%; a share in the middle of a sentence stays there as well
+      const p = `p: ${told}`, rest = l.label.replace(/^[(\[]?~?\d+(?:\.\d+)?\s*%[)\]]?[\s,:;–—-]+(?!of\b)|[\s,:;–—-]*[(\[]?~?\d+(?:\.\d+)?\s*%[)\]]?$/, ''), row = rows[l.line - 1] || '', was = `"${l.label}"`;
+      warn(`"${l.label}" has a share in its words, where the tools cannot count it; write ${p}`, l, rest !== l.label && !stands(l, 'p') && row.includes(was) ? { line: l.line, old: was, new: `${rest ? `"${rest}"  ` : ''}${p}` } : add(l, p));
+    }
     if (l.type === 'rework' && l.a.p && l.a.rework && share(l.a.p) !== share(l.a.rework)) err(`p: ${l.a.p} and rework: ${l.a.rework} say different things about the same arrow; keep p:`, l);
     if (l.a.ct && from.a.ct && l.type !== 'runs' && isFlow(l) && mins(l.a.ct) && mins(l.a.ct) === mins(from.a.ct)) warn(`${nm(l.from)} and its arrow to ${nm(l.to)} both say ct: ${l.a.ct}, and both count; keep it on ${nm(l.from)}`, l, value(l, 'ct', l.a.ct, ''));
     if (l.a.wait && to.a.wait && isFlow(l) && mins(l.a.wait) && mins(l.a.wait) === mins(to.a.wait)) warn(`${nm(l.to)} and the arrow to it both say wait: ${l.a.wait}, and both count; keep it on ${nm(l.to)}`, l, value(l, 'wait', l.a.wait, ''));
     if (HOLDS.includes(from.kind) && ['reads', 'writes', 'calls', 'checks', 'runs', 'asks'].includes(l.type)) { const verb = l.type === 'reads' ? 'writes' : 'reads'; warn(`${nm(l.from)} is ${thing(from)} and does nothing itself; write: ${l.to} ${verb} ${l.from}`, l, ['reads', 'writes'].includes(l.type) && !HOLDS.includes(to.kind) ? swap(l, `${l.from} ${l.type} ${l.to}`, `${l.to} ${verb} ${l.from}`) : undefined); }
-    if (HOLDS.includes(to.kind) && l.type === 'hand' && !ways(to.id).length) warn(`work ends up in ${nm(l.to)} and nobody takes it on; to file something there write: ${l.from} writes ${l.to}, and lead the run on to who comes next`, l, swap(l, `${l.from} -> ${l.to}`, `${l.from} writes ${l.to}`));
+    if (HOLDS.includes(to.kind) && l.type === 'hand' && !ways(to.id).length) {
+      const row = rows[l.line - 1] || '', gets = l.label.match(/^(?:reads?|gets?|fetch(?:es)?|looks? ?(?:it )?up|quer(?:y|ies)|loads?|search(?:es)?|opens?)\b\s*(.*)$/i), was = `"${l.label}"`; // look -> db "reads order"
+      if (gets && row.includes(was)) warn(`${l.from} -> ${l.to} says that ${nm(l.to)} is handed the work; to read there write: ${l.from} reads ${l.to}${gets[1] ? ` "${gets[1]}"` : ''}`, l, { line: l.line, old: row, new: row.replace(was, () => (gets[1] ? `"${gets[1]}"` : '')).replace(/(\S)\s*(?=$)/, '$1').replace('->', 'reads') });
+      else warn(`work ends up in ${nm(l.to)} and nobody takes it on; to file something there write: ${l.from} writes ${l.to}, and lead the run on to who comes next`, l, swap(l, `${l.from} -> ${l.to}`, `${l.from} writes ${l.to}`));
+    }
     if (l.type === 'runs' && TEAM.includes(to.kind)) warn(`${nm(l.from)} runs a person; use assigns or asks`, l, swap(l, ' runs ', ' assigns '));
     if (isFlow(l) && mins(l.a.ct) && IDLE.includes(from.kind) && IDLE.includes(to.kind)) warn(`ct: ${l.a.ct} on the arrow from ${arrow(l)} is work that nobody does, because neither of them can work. Put a step between them: step next "What is done" by: ann ct: ${l.a.ct}`, l);
     if (l.type === 'money' && l.a.cost && from.kind === 'external' && !R.missed.includes(l)) warn(`what ${nm(l.from)} pays is not a cost of yours, so it does not count; write income: ${l.a.cost}`, l, l.a.income ? undefined : swap(l, `cost: ${l.a.cost}`, `income: ${l.a.cost}`));
@@ -247,16 +276,24 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   return out.sort((a, b) => rank[a.level] - rank[b.level] || (a.line || 0) - (b.line || 0));
 }
 // The text with every fix made that still applies. Run the check again after it: one repair can bring up the next.
+// The repairs of one round. What gives a line up, as a comment, and what adds a line for a name that nothing has wait until no other
+// repair is left, because another one may explain it. Of those that are `alone`, one is made at a time.
+function due(text, findings) {
+  const all = findings.filter(x => x.fix), early = all.filter(({ fix: f }) => f.after == null && !/^\s*#/.test(f.new)); let one = false;
+  return (mend(text, early) === text ? all : early).filter(x => !x.fix.alone || (!one && (one = true)));
+}
 function mend(text, findings) {
-  const rows = text.split('\n'), more = []; let turned = false;
+  const rows = text.split('\n'), more = [], made = new Set(); let turned = false;
   for (const { fix: f } of findings) {
-    if (!f || (f.alone && turned)) continue;
+    const one = JSON.stringify(f); if (!f || (f.alone && turned) || made.has(one)) continue; made.add(one); // two mistakes can have one repair
     turned ||= !!f.alone;
+    if (f.after == null && rows[f.line - 1] == null) continue; // part of a line above by now
     if (f.after != null) { if (!more.some(x => x.after === f.after && x.new === f.new)) more.push(f); }
-    else if (f.old === '') { const m = rows[f.line - 1].match(/^((?:[^"#]|"[^"]*"|#(?=\S))*?)(\s*)(\s#(?:\s.*)?)?$/); if (m) rows[f.line - 1] = `${m[1]}  ${f.new}${m[3] ? '  ' + m[3].trim() : ''}`; }
+    else if (f.old === '') { const k = f.new.match(/^[\w-]+:/); if (k && new RegExp(`(?<![\\w.])${k[0]}`).test(uncomment(rows[f.line - 1]))) continue; const m = rows[f.line - 1].match(/^((?:[^"#]|"[^"]*"|#(?=\S))*?)(\s*)(\s#(?:\s.*)?)?$/); if (m) rows[f.line - 1] = `${m[1]}  ${f.new}${m[3] ? '  ' + m[3].trim() : ''}`; }
+    else if (f.old.includes('\n')) { const n = f.old.split('\n').length, at = f.line - 1; if (rows.slice(at, at + n).join('\n') === f.old) { rows[at] = f.new; rows.fill(null, at + 1, at + n); } }
     else if (rows[f.line - 1].includes(f.old)) rows[f.line - 1] = rows[f.line - 1].replace(f.old, () => f.new).trimEnd();
   }
   more.sort((a, b) => b.after - a.after).forEach(f => rows.splice(f.after, 0, f.new));
-  return rows.join('\n');
+  return rows.filter(r => r != null).join('\n');
 }
-module.exports = { check, mend };
+module.exports = { check, mend, due };

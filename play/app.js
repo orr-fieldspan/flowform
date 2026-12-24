@@ -298,6 +298,7 @@ function begin() {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { panels.ed.paint(); inset(); });
 }
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(state);
-if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+// in a frame on another page of the same artifact nobody calls back, so there the page starts by itself
+if (hot && hot.ready && !window.frameElement) hot.ready(start); else start(hot && hot.data);
 window.flowform = { ...createAgents(app, talk), app };
 })();

@@ -19,7 +19,7 @@
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow)
                 [--repo https://github.com/you/repo/blob/main]  diff, book and play with out.html: where the folder you are in stands on the web, so that skill files become links */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, baseline, face: typeface } = require('./files.js'), { check, mend } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), N = require('./nest.js');
+const { load, baseline, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), N = require('./nest.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
 const valued = ['notes', 'with', 'theme', 'for', 'repo', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
@@ -79,8 +79,8 @@ const DO = {
       try { m = load(f, { tolerant: true }); out = look(m); } catch (e) { out = [{ level: 'error', text: e.message.replace(/^flowform: /, '') }]; }
       // one repair can bring up the next, such as a name that can be found once its own line can be read
       for (let i = 0; m && f !== '-' && flag('fix') && i < 99 && out.some(x => x.fix); i++) {
-        const text = mend(m.text, out); if (text === m.text) break;
-        for (const x of out) if (x.fix && !made.some(y => JSON.stringify(y.fix) === JSON.stringify(x.fix))) made.push(x);
+        const now = due(m.text, out), text = mend(m.text, now); if (text === m.text) break;
+        for (const x of now) if (!made.some(y => JSON.stringify(y.fix) === JSON.stringify(x.fix))) made.push(x);
         fs.writeFileSync(f, text); m = load(f, { tolerant: true }); out = look(m);
       }
       all.push(...out.map(({ level, line, text, fix }) => ({ file: f, line, level, text, fix })));
