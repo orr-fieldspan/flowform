@@ -34,8 +34,8 @@ Ask two questions at every stop, and always apart: *how long does that take you?
 2. **Look at the picture for a minute.** Can you tell from it how one job moves, from the start to the end? Is there anything on it that they did not say?
 3. **Send the message with the picture, the same day.** People correct a picture faster than they fill in a form.
 4. **"They say it is three days, not five, and the office sends the invoices."** Pass on their answers as they come. The map and all its sums change with them.
-5. **"Now write the proposal and the page."** You get one page that opens in any browser: today, proposed, what changes. Below the picture it says what the picture leaves out, how each AI job is done, which numbers are estimates, and what the change should bring.
-6. **"Make the live page for our meeting."** One more file, also for a phone. Press **Follow one request** and go through it together, stop by stop. When the client says "what if we skip that?", press the step, then **Edit** and **Delete**, and see what it does to the time.
+5. **"Now write the proposal and the page."** You get a PDF to send: today, proposed, what changes. Below the pictures it says what they leave out, how each AI job is done, which numbers are estimates, and what the change should bring. It opens on every phone, and it prints. The same page comes for a browser too, where every step can be tapped.
+6. **"Make the live page for our meeting."** One more file, to open in the browser on the screen that you share. Press **Follow one request** and go through it together, stop by stop. When the client says "what if we skip that?", press the step, then **Edit** and **Delete**, and see what it does to the time.
 
 ## How to read a map
 

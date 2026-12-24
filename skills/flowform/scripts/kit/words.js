@@ -16,4 +16,6 @@ function spell(v, about = 'about') {
 }
 // a share the way one says it: "9 of 60", "maybe 20%", "about 1 of 8"
 const part = v => { const t = String(v).trim(), x = t.replace(/^~\s*|\s*\?$/g, '').replace(/^(\d+)\s*\/\s*(\d+)$/, '$1 of $2'); return (/\?$/.test(t) ? 'maybe ' : /^~/.test(t) ? 'about ' : '') + x; };
-module.exports = { an, many, count, all, labour, spell, part };
+// a sentence that ends in somebody's own words may have its mark already
+const stop = t => (/[.?!…]$/.test(t) ? t : t + '.');
+module.exports = { an, many, count, all, labour, spell, part, stop };

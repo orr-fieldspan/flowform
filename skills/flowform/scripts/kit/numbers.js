@@ -1,5 +1,5 @@
 // The numbers a consultant quotes, worked out from the map so that nobody does the sums by hand.
-const { tool } = require('./where.js'), { an, many, count, all, labour } = require('./words.js');
+const { tool } = require('./where.js'), { an, many, count, all, labour, stop } = require('./words.js');
 const { fmt, share, guess, money, volume, run } = tool('time.js');
 
 // Every way one run can go, once for each way the unknown shares could fall: what is left at a gate goes to one of its unknown ways.
@@ -116,9 +116,9 @@ function table(today, next) {
   else notes.push(`No work a month, because the volume: line does not say how many. Use the word of the unit: line, and a day, a week, a month or a year: volume: ~40 ${many(unit)} a month`);
   if (rows.some(r => / the usual way$/.test(r[0]))) notes.push(`The usual way is the most common one, and its time is the one at the top of the picture. The average has every way in it that gets there, the slow ones too. Tell the client one of the two, and the same one each time.`);
   if (two.some(a => !a.known)) notes.push(`Nobody knows some of the shares${two.every(a => !a.known) ? '' : A.known ? ' in the proposal' : ' today'}. A number with "to" in it is the lowest and the highest it can be: ask for the shares before you quote it.`);
-  for (const [n, a] of [['today', A], ['in the proposal', B]]) if (a && a.unworked.length) notes.push(`Nobody said how much work these are ${n}, so the real total is higher: ${a.unworked.join('; ')}.`);
+  for (const [n, a] of [['today', A], ['in the proposal', B]]) if (a && a.unworked.length) notes.push(stop(`Nobody said how much work these are ${n}, so the real total is higher: ${a.unworked.join('; ')}`));
   const plus = [...new Set(two.filter(a => a.ends.some(e => goals.some(g => g.id === e.id) && e.open)).flatMap(a => a.untimed))];
-  if (plus.length) notes.push(`+ = not all of it, because nobody gave a time for ${plus.join('; ')}.`);
+  if (plus.length) notes.push(stop(`+ = not all of it, because nobody gave a time for ${plus.join('; ')}`));
   if (B) notes.push(...compare(today, next, A, B, v, w, goals, unit));
   return [...out, '', ...notes].join('\n');
 }

@@ -2,7 +2,7 @@
 // where it goes back and how it can end. The order, the numbers and the ways are those of the picture and of the live page, since
 // all of them come from journey() in tools/story.js. The words are the client's own, as they stand in the map.
 // If this does not sound like the call, the map shows connections and not a process.
-const { tool } = require('./where.js'), { all, labour, spell, part } = require('./words.js'), { average } = require('./numbers.js');
+const { tool } = require('./where.js'), { all, labour, spell, part, stop } = require('./words.js'), { average } = require('./numbers.js');
 const { journey, turn } = tool('story.js'), { FLOW, linkKey } = tool('parse.js'), { fmt, mins } = tool('time.js');
 
 const STATE = { 'as-is': 'as it works today', proposed: 'as proposed' }, STOP = { dropped: 'There it just stops', aside: 'It is set aside', done: '' };
@@ -92,7 +92,7 @@ function text(s) {
       x.meanwhile && 'Meanwhile:', x.needs && `Starts when everything is in: ${all(x.needs)}.`, x.before_that && `${x.before_that.who} needs ${spell(x.before_that.takes || 'unknown')} before that.`, x.waits && !x.outside && `It lies there ${waits(x.waits)}.`,
       `${x.who ? `${x.who}: ${low(name(x.what))}` : `${name(x.what)}${x.kind === 'step' ? '' : ' has it'}`}${more}.`, x.looks_up && `Looks up ${all(pieces(x.looks_up))}.`, x.uses && `Uses ${all(pieces(x.uses))}.`, x.saves && `Saves ${x.saves.some(y => y.what) ? '' : 'it in '}${all(pieces(x.saves))}.`,
       ...(x.only_some || []).map(y => `Only for ${y.share ? some(y.share) : 'some'}: ${y.who ? `${y.who}, ` : ''}${low(name(y.what))}${y.work ? `, ${spell(y.work)} of work` : ''}${y.waits ? `, after ${spell(y.waits)}` : ''}${y.back_to ? `, then back to "${y.back_to}"` : ''}.`),
-      x.goes_on_as && `It moves on as: ${x.goes_on_as}.`, ...(x.sent_back || []).map(b => `Goes back to ${back(b)}${often(b.share)}${b.because ? `: ${b.because}` : ''}.`), x.detail && `In detail: ${x.detail}.`,
+      x.goes_on_as && stop(`It moves on as: ${x.goes_on_as}`), ...(x.sent_back || []).map(b => `Goes back to ${back(b)}${often(b.share)}${b.because ? `: ${b.because}` : ''}.`), x.detail && `In detail: ${x.detail}.`,
     ].filter(Boolean).join(' ') + then;
   };
   // in the margin the number that a step has on the picture
