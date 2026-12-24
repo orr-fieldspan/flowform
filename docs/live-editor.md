@@ -16,10 +16,13 @@ For a page that you send, add `--repo https://github.com/you/repo/blob/main`: it
 
 A map can also travel in the address of a page that stands on a server: **Copy a link to it** in the menu does that, and an agent writes `#flow=` and the text of the map, URL-encoded. The part behind the `#` never reaches the server. `#garage-approvals` opens the example with that name. Pasting works too, straight from a chat, with other text around the map.
 
+A **Mermaid flowchart** becomes a map when you paste it. `node tools/cli.js mermaid chart.mmd map.flow` does the same without the page, and `node tools/cli.js mermaid map.flow` makes a flowchart of a map, for a README or a wiki. Paste two versions of a flowchart, and the page shows what changed.
+
 ## For people
 - **Follow one piece of work.** Step by step from start to end: what it is by then, who has it, how long it takes, where it waits and where it goes back.
 - **Open a step.** A step with a map inside opens in its place, and closes again to one line.
 - **See how an agent does its job.** Every step shows what the agent goes through, what it can use, such as a web browser or your mail, and a link to its skill.
+- **Start from a flowchart.** ChatGPT, Claude and many tools draw a process as a Mermaid flowchart. Paste one, and the page asks what it leaves out: who does each step, how often a decision goes each way, and how long a step takes. Pick the answers from a list. A share or a time you type there counts as a guess until you take the `?` away.
 - **Compare.** Today, the changes and the proposal are one picture. **What changes** walks through them one by one, and **Race them** sends one piece of work through both versions. A change to an agent shows as a change to its job: each new or dropped tool, question or skill has its own mark.
 - **See the team.** Every agent is a job. The page shows which jobs share a program or a model, and who can use what: who has a browser, who reads the mail, who works only with what it is given. A box called "Claude Code" becomes its separate jobs with one press.
 - **Change it.** Tap a step to edit it or to add what comes next, or write the text. **Fix all** makes every repair the check offers, also for a map that somebody pasted in the manner of YAML, JSON or plain lines. Everything can be undone.
@@ -50,7 +53,7 @@ It waits until the person keeps or discards the change, prints one line of JSON 
 | `open_map({ files, before })` | Opens another map |
 | `show_on_map({ step, view })` | Points the person to a step |
 
-`await flowform.help()` prints all of this with every parameter.
+Wherever a function takes the text of a map, a Mermaid flowchart works too. `await flowform.help()` prints all of this with every parameter.
 
 **You only have text.** `node tools/cli.js diff before.flow after.flow --json` prints the changes as data, each with its keys before and after, its file and its line, together with the times of both versions and what the check found.
 
@@ -67,8 +70,10 @@ The page draws with the same code as `flowform render`, so a map looks the same 
 | The way of one piece of work, and every sentence about it | `tools/story.js` |
 | How an agent does its job, today and after the change | `play/how.js`, with the words from `tools/story.js` |
 | Reading, repairing and editing the text line by line | `tools/text.js` |
+| What a map leaves open, asked one by one | `play/gaps.js` |
+| Mermaid flowcharts, in both directions | `tools/mermaid.js` |
 | Who shares a program, a model or a tool; one box into several jobs | `tools/team.js`, `tools/jobs.js` |
 | The answers for agents | `tools/api.js` |
 | All of it in one file; the link to the files | `tools/bundle.js`, `tools/play.js` |
 
-`node tools/test-play.js` tests what stands behind the page, also with hundreds of broken maps. In another project copy `play/` into the folder of `cli.js`.
+`node tools/test-play.js` tests what stands behind the page, also with hundreds of broken maps, and `node tools/test-mermaid.js` the flowcharts. In another project copy `play/` into the folder of `cli.js`.

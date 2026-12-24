@@ -1,6 +1,6 @@
 // Working on .flow text itself, for editors and chats: colour it, suggest what comes next, change one value and leave the
 // rest of the line alone, say in plain words why a line cannot be read, and find the maps in a pasted chat answer.
-const { parse, facts, fits, KINDS, VERBS, HEADERS, KEYS, VALUES, AGENTS } = require('./parse.js'), { duration, portion } = require('./words.js');
+const { parse, facts, fits, KINDS, VERBS, HEADERS, KEYS, VALUES, AGENTS } = require('./parse.js'), { duration, portion } = require('./words.js'), { isFlowchart, versions } = require('./mermaid.js');
 
 // a few words each, short enough for a button on a phone; the full meaning stands in language.js and parse.js
 const WHAT = {
@@ -225,10 +225,17 @@ function merge(base, mine, theirs) {
 // `1. step look "Look it up"`, `agent: Checker`, `look: step "Look it up"`, `title = "x"`, `Look it up -> Decide`: other ways of writing a
 // line of a map, and the lines that only belong to one when such a line stands near, such as `by: dana` or `- web browser`
 const OTHER = new RegExp(`^\\s*(?:(?:[-*•]|\\d+[.)])\\s+)?(?:(?:trigger|step|gate|end|agent|person|store)\\s*:\\s*\\S|(?:${KINDS.join('|')}|zone)\\s+[\\w-]+\\s*(?:"|[={:])|[\\w-]+\\s*:\\s*(?:${KINDS.join('|')}|zone)\\s+"|(?:title|state|unit|volume|baseline)\\s*[:=]\\s*\\S)|[\\w"?)\\]]\\s*(?:-+>|=>|→)\\s*[\\w"[({]`, 'i'), NEAR = /^\s*(?:"?[\w-]+"?\s*[:=]|[-*•]\s|[{}[\]]+[,;]?\s*$)/;
+// a Mermaid flowchart in the lines of a text, from its first line to its last arrow or box
+const CHART = /^\s*(?:flowchart|graph)(?:-elk)?\s+(?:TB|TD|BT|RL|LR)\b/, PART = /--|==>|-\.|[\])}]\s*;?\s*$|^\s*(?:end|subgraph\b.*)$/;
+function charted(lines) {
+  if (isFlowchart(lines.join('\n'))) return lines.join('\n'); const at = lines.findIndex(l => CHART.test(l)); if (at < 0) return null;
+  let from = at, to = lines.length; while (from && /^\s*%%/.test(lines[from - 1])) from--; while (to > at && !PART.test(lines[to - 1])) to--; return lines.slice(from, to).join('\n');
+}
 // Returns { files: { name: text }, main, before }. Works on plain .flow text, on ``` blocks, on several maps under each other
 // (each starts with its title:) and on text with talk around it. Without a baseline:, a map of today and a proposal still pair up.
+// A Mermaid flowchart becomes a map when the text holds no map; chart: true says so.
 function unpack(pasted) {
-  const text = String(pasted).replace(/\r\n?/g, '\n').replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ').replace(/^(\s*>)+ ?/gm, '').split('\n').map(gershayim).join('\n'), files = {}, lines = text.split('\n');
+  const text = String(pasted).replace(/\r\n?/g, '\n').replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ').replace(/^(\s*>)+ ?/gm, '').split('\n').map(gershayim).join('\n'), files = {}, lines = text.split('\n'), charts = [];
   const nameIn = s => (s || '').match(/([\w./-]+\.flow)\b/)?.[1].replace(/^\.?\//, '') || '', ids = new Set(lines.map(scan).filter(s => s.type === 'node').map(s => s.id));
   // "he calls her" reads like a line of the map; it is one only when the map knows him or her
   const sure = l => { const s = scan(l); return s.type === 'link' ? s.verb === '->' || ids.has(s.from) || ids.has(s.to) : s.type !== 'none' || OTHER.test(l); };
@@ -247,10 +254,12 @@ function unpack(pasted) {
       const f = lines[i].match(/^\s*(```+|~~~+)(.*)$/); if (!f) continue;
       let j = i + 1; while (j < lines.length && !lines[j].trim().startsWith(f[1].slice(0, 3))) j++;
       const body = lines.slice(i + 1, j); let up = i - 1; while (up >= 0 && !lines[up].trim()) up--;
-      if (body.some(sure)) save(nameIn(f[2]) || nameIn(up >= 0 && !/^\s*(```|~~~)/.test(lines[up]) && lines[up].length < 90 ? lines[up] : '') || (/^\s*#/.test(body[0]) && nameIn(body[0])), body);
+      if (/^\s*mermaid\b/i.test(f[2]) || isFlowchart(body.join('\n'))) charts.push(body.join('\n')); else if (body.some(sure)) save(nameIn(f[2]) || nameIn(up >= 0 && !/^\s*(```|~~~)/.test(lines[up]) && lines[up].length < 90 ? lines[up] : '') || (/^\s*#/.test(body[0]) && nameIn(body[0])), body);
       i = j;
     }
   }
+  const bare = !Object.keys(files).length && !charts.length && charted(lines); if (bare) charts.push(bare);
+  const chart = !Object.keys(files).length && charts.length > 0; if (chart) for (const m of asMaps(charts)) files[free('map.flow')] = m;
   if (!Object.keys(files).length) {
     // no blocks: keep the paragraphs that are mostly map, and the lines of the map in the others
     let name = '', body = [], para = []; const flush = () => { if (body.some(sure)) save(name, body); body = []; name = ''; };
@@ -262,11 +271,16 @@ function unpack(pasted) {
     for (const l of [...lines, '']) if (l.trim()) para.push(l); else close();
     flush(); if (!Object.keys(files).length && text.trim()) files['map.flow'] = text.trim() + '\n';
   }
-  const names = Object.keys(files), G = Object.fromEntries(names.map(f => [f, parse(files[f], [])])), bare = f => (f || '').replace(/^\.\//, ''), held = new Set(names.flatMap(f => G[f].nodes.map(n => bare(n.a.drill))));
-  const tops = names.filter(f => !held.has(f)), based = names.find(f => files[bare(G[f].baseline)]), now = tops.find(f => G[f].state === 'proposed') || (tops.length > 1 && !tops.some(f => G[f].state) && tops[1]);
-  if (based) return { files, main: based, before: bare(G[based].baseline) };
-  const old = now && tops.find(f => f !== now && (G[f].state === 'as-is' || (!G[f].state && G[f].nodes.some(n => G[now].nodes.some(m => m.id === n.id)))));
-  return { files, main: (old && now) || tops[0] || names[0], before: old || null };
+  const names = Object.keys(files), G = Object.fromEntries(names.map(f => [f, parse(files[f], [])])), drill = f => (f || '').replace(/^\.\//, ''), held = new Set(names.flatMap(f => G[f].nodes.map(n => drill(n.a.drill))));
+  const tops = names.filter(f => !held.has(f)), based = names.find(f => files[drill(G[f].baseline)]), now = tops.find(f => G[f].state === 'proposed') || (tops.length > 1 && !tops.some(f => G[f].state) && tops[1]);
+  if (based) return { files, main: based, before: drill(G[based].baseline) };
+  // two maps that say nothing about it are before and after when a good part of the things in them is the same
+  const alike = (a, b) => a.nodes.filter(n => b.nodes.some(m => m.id === n.id)).length * 3 >= Math.min(a.nodes.length, b.nodes.length);
+  const old = now && tops.find(f => f !== now && (G[f].state === 'as-is' || (!G[f].state && alike(G[f], G[now]))));
+  return { files, main: (old && now) || tops[0] || names[0], before: old || null, ...(chart && { chart }) };
 }
 
-module.exports = { WHAT, keysOf, named, scan, setAttr, append, setName, setKind, setVerb, setLabel, setEnd, setId, setHeader, squeeze, freshId, suggest, explain, faults, duration, portion, gershayim, merge, unpack };
+// Maps as text, the older version first. A flowchart in Mermaid becomes a map, and a map stays as it is.
+const asMaps = texts => versions(texts, freshId);
+
+module.exports = { asMaps, WHAT, keysOf, named, scan, setAttr, append, setName, setKind, setVerb, setLabel, setEnd, setId, setHeader, squeeze, freshId, suggest, explain, faults, duration, portion, gershayim, merge, unpack };

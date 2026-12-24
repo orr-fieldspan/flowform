@@ -12,6 +12,7 @@ Everything runs with plain Node.js 18 or newer: nothing to install, nothing goes
 | do a job in a process that has a map | `node tools/cli.js read map.flow --for <id>` prints your brief: goal, limits, what comes in, what you decide, who gets the result. `read map.flow` lists the ids |
 | understand a map, or answer questions about it | `node tools/cli.js read map.flow`, with `--json` for data |
 | write or repair a `.flow` file | `node tools/cli.js language` prints the whole language on one page, with an example. Then `node tools/cli.js check map.flow --json` until no error is left: each finding has its line and a ready-made edit, and `--fix` makes the safe ones |
+| turn a Mermaid flowchart into a map | `node tools/cli.js mermaid chart.mmd map.flow`, then `check` lists what a flowchart leaves out, first of all who does each step: ask for it, or take it from the text you have. `mermaid map.flow` goes the other way. `diff old.mmd new.mmd folder/` compares two flowcharts as they are |
 | show what a change does to a process | `node tools/cli.js diff old.flow new.flow folder/` |
 | let people click through a map, or change it together with them | `node tools/cli.js play map.flow live.html` makes one file to open or send. Without `live.html` the page is served on this computer and linked to the file: they change one, you change the other. `--ask "Keep this?"` waits until a person decides, and prints the answer with what they wrote to you |
 | put that picture on every pull request of a repository | [`templates/pr-diff/`](templates/pr-diff) |
