@@ -18,12 +18,14 @@ A map can also travel in the address of a page that stands on a server: **Copy a
 
 A **Mermaid flowchart** becomes a map when you paste it. `node tools/cli.js mermaid chart.mmd map.flow` does the same without the page, and `node tools/cli.js mermaid map.flow` makes a flowchart of a map, for a README or a wiki. Paste two versions of a flowchart, and the page shows what changed.
 
+It also works the other way round: **Copy it as a Mermaid flowchart**, let any chat or any flowchart tool change it, and paste it again. The page shows what is different, and you keep it or not. Only the difference goes into your map. The tools and limits of your agents, the times, and all else that a flowchart has no room for stay as they are. In a shell, `mermaid map.flow chart.mmd` and then `mermaid chart.mmd map.flow` do the same.
+
 ## For people
 - **Follow one piece of work.** Step by step from start to end: what it is by then, who has it, how long it takes, where it waits and where it goes back.
 - **Open a step.** A step with a map inside opens in its place, and closes again to one line.
 - **See how an agent does its job.** Every step shows what the agent goes through, what it can use, such as a web browser or your mail, and a link to its skill.
 - **Start from a flowchart.** ChatGPT, Claude and many tools draw a process as a Mermaid flowchart. Paste one, and the page asks what it leaves out: who does each step, how often a decision goes each way, and how long a step takes. Pick the answers from a list. A share or a time you type there counts as a guess until you take the `?` away.
-- **Compare.** Today, the changes and the proposal are one picture. **What changes** walks through them one by one, and **Race them** sends one piece of work through both versions. A change to an agent shows as a change to its job: each new or dropped tool, question or skill has its own mark.
+- **Compare.** Today, the changes and the proposal are one picture. **What changes** walks through them one by one, and **Race them** sends one piece of work through both versions. A change to an agent shows as a change to its job: each new or dropped tool, question or skill has its own mark. What makes a change less safe, such as a limit or a sign-off that is gone, stands on top, also when an agent asks you to say yes.
 - **See the team.** Every agent is a job. The page shows which jobs share a program or a model, and who can use what: who has a browser, who reads the mail, who works only with what it is given. A box called "Claude Code" becomes its separate jobs with one press.
 - **Change it.** Tap a step to edit it or to add what comes next, or write the text. **Fix all** makes every repair the check offers, also for a map that somebody pasted in the manner of YAML, JSON or plain lines. Everything can be undone.
 
@@ -48,7 +50,7 @@ It waits until the person keeps or discards the change, prints one line of JSON 
 | `read_brief({ who })` | What one agent has to know to do its job |
 | `read_language()` | The language, with an example |
 | `check_map({ files, edits, repair })` | Every mistake with its line. `repair: true` also returns the repaired text |
-| `list_changes()` | What differs between the two versions: in words, as keys with their value before and after, and with the file and line |
+| `list_changes()` | What differs between the two versions: in words, as keys with their value before and after, and with the file and line. `risks` says what makes the change less safe |
 | `propose_change({ reason, edits })` | Shows your version to the person, who keeps or discards it. `read_map()` tells you which, and what they wrote to you about it |
 | `open_map({ files, before })` | Opens another map |
 | `show_on_map({ step, view })` | Points the person to a step |
@@ -72,6 +74,7 @@ The page draws with the same code as `flowform render`, so a map looks the same 
 | Reading, repairing and editing the text line by line | `tools/text.js` |
 | What a map leaves open, asked one by one | `play/gaps.js` |
 | Mermaid flowcharts, in both directions | `tools/mermaid.js` |
+| A changed flowchart, back into its map | `tools/redraw.js` |
 | Who shares a program, a model or a tool; one box into several jobs | `tools/team.js`, `tools/jobs.js` |
 | The answers for agents | `tools/api.js` |
 | All of it in one file; the link to the files | `tools/bundle.js`, `tools/play.js` |

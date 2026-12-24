@@ -9,7 +9,7 @@ function createPanels(app) {
       const had = !!(S.before || S.pending), empty = !app.M.B.g.nodes.length;
       el.innerHTML = `<h3>${had ? 'Both versions are the same' : 'Nothing has changed yet'}</h3><p class="muted">${had ? 'Change one of them and the difference shows up here and on the map.' : empty ? 'Once there is a map, every change to it is listed here and marked on the picture.' : 'Change the map by hand or ask Claude. Every difference is then listed here and marked on the picture.'}</p>`; return;
     }
-    el.innerHTML = `<ul class="list">${B.map((b, i) => `<li><button type="button" data-beat="${i}"${S.beat === b.key ? ' class="lit" aria-current="true"' : ''}>${mark(b.mark)}<strong>${bdi(b.name)}</strong><em>${esc(b.effect)}</em>${b.inside.length ? `<small>Inside ${bdi(b.inside.join(', '))}</small>` : ''}${b.lines.map(l => `<small dir="auto">${esc(l)}</small>`).join('')}</button></li>`).join('')}</ul>
+    el.innerHTML = `${risks(app.risks())}<ul class="list">${B.map((b, i) => `<li><button type="button" data-beat="${i}"${S.beat === b.key ? ' class="lit" aria-current="true"' : ''}>${mark(b.mark)}<strong>${bdi(b.name)}</strong><em>${esc(b.effect)}</em>${b.inside.length ? `<small>Inside ${bdi(b.inside.join(', '))}</small>` : ''}${b.lines.map(l => `<small dir="auto">${esc(l)}</small>`).join('')}</button></li>`).join('')}</ul>
       <div class="btns"><button type="button" class="btn" data-do="summary">${icon('copy')}Copy the summary</button>${S.pending ? '' : `<button type="button" class="btn" data-do="rebase">Compare from here on</button>`}</div>`;
   }
   $('#p-changes').addEventListener('click', e => {
@@ -58,7 +58,7 @@ function createPanels(app) {
     change(t) { app.edit(files => { files[S.file] = t; }, { key: 'type:' + S.file, follow: true }); },
     line(n) { const at = lineOf(n); stage.mark(at || {}); if (at && at.nodes) stage.reveal(at.ids); },
     fix(e) { repair([e]); app.toast('Fixed', 'Undo', app.undo); if (wide()) ed.go(e.line, { focus: true }); },
-    paste(t) { const chart = T.unpack(t).chart; if (chart) app.maps.openText(t); return chart; },
+    paste(t) { const chart = !!T.unpack(t).charts; if (chart) app.maps.openText(t); return chart; },
     undo: again => app.undo(again), focus(on) { if (on && !wide() && ['low', 'half'].includes(S.sheet)) app.sheet('tall'); if (!on) app.marks(); },
   });
   const typedAt = () => { const t = $('#text'), at = lineOf(t.value.slice(0, t.selectionStart).split('\n').length); return at && at.ids; };

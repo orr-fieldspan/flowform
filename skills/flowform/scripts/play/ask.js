@@ -26,12 +26,18 @@ If the map changes, then give every changed or new file in full, each in its own
     return { errors: errors.map(e => `${e.file} line ${e.line}: ${e.text}`), notes: lv.g.nodes.length ? check(lv).filter(x => x.level === 'error').map(x => x.text) : ['the map is empty'] };
   };
   const base = f => f.replace(/^\.?\//, '').replace(/ \(.*$/, '');
+  // a flowchart that somebody made from a map on the page and changed: the maps with the change in them
+  function redrawn(got, now) {
+    if (!got.charts || got.charts.length > 1) return null;
+    for (const f of [now.main, ...Object.keys(now.files)]) { const t = FF('redraw').redraw(now.files[f], got.charts[0]); if (t != null) return { files: { ...now.files, [f]: t }, main: now.main }; }
+    return null;
+  }
   // an answer in words with files in it: what it says, and the map with those files in place. Plain map text without ``` counts as one file.
   function read(text, now) {
     const say = text.replace(/(^|\n)[^\n]*\.flow[^\n]*\n+(?=\s*```)/g, '\n').replace(/```[\s\S]*?(```|$)/g, '').replace(/\*\*|__|^#+\s*/gm, '').replace(/\n{3,}/g, '\n\n').trim(), got = T.unpack(text), names = Object.keys(got.files), bare = !/```/.test(text);
     if (bare && !Object.values(got.files).some(f => FF('parse').parse(f, []).nodes.length)) return { say, next: null };
-    const next = { files: { ...now.files }, main: now.main };
-    for (const f of names) { const same = Object.keys(now.files).find(x => x === base(f) || x.split('/').pop() === base(f).split('/').pop()); next.files[same || (names.length === 1 && !/\.flow/.test(text.split('```')[0]) ? now.main : base(f))] = got.files[f]; }
+    const drawn = redrawn(got, now), next = drawn || { files: { ...now.files }, main: now.main };
+    if (!drawn) for (const f of names) { const same = Object.keys(now.files).find(x => x === base(f) || x.split('/').pop() === base(f).split('/').pop()); next.files[same || (names.length === 1 && !/\.flow/.test(text.split('```')[0]) ? now.main : base(f))] = got.files[f]; }
     return { say: bare ? '' : say, next: Object.keys(next.files).some(f => next.files[f].trim() !== (now.files[f] || '').trim()) ? next : null };
   }
   async function ask(q, ctx, { onText, signal } = {}) {
@@ -48,5 +54,5 @@ If the map changes, then give every changed or new file in full, each in its own
     const get = (n, put) => Promise.resolve().then(() => c.use(n)).then(put, () => {});
     get('sample', x => { sample = x; look(); }); get('dictation', x => { speech = x; look(); });
   }
-  return { start, ask, read, prompt, language, faults, get on() { return !!sample; }, off() { sample = null; look(); }, get speech() { return speech; } };
+  return { start, ask, read, redrawn, prompt, language, faults, get on() { return !!sample; }, off() { sample = null; look(); }, get speech() { return speech; } };
 }

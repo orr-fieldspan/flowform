@@ -12,6 +12,8 @@ const LOW = matchMedia('(min-width:600px) and (max-height:520px)');
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MARK = { added: ['+', 'New'], removed: ['−', 'Gone'], changed: [icon('pen'), 'Changed'] };
 const mark = m => `<span class="mk ${m}" aria-label="${MARK[m][1]}">${MARK[m][0]}</span>`;
+// what makes a change less safe, such as a sign-off that is gone
+const risks = (list, most = 9) => (list.length ? `<ul class="risks">${list.slice(0, most).map(t => `<li><span class="mk bad" aria-label="Risk">!</span><span dir="auto">${esc(cap(t))}</span></li>`).join('')}${list.length > most ? `<li><span></span><span>and ${list.length - most} more</span></li>` : ''}</ul>` : '');
 // one of a fixed set of buttons was pressed: data-<name>="value" -> what[value]
 const pressed = (e, name) => { const b = e.target.closest(`[data-${name}]`); return b && !b.disabled ? b.dataset[name] : null; };
 // the colour of a participant, as on the map
