@@ -112,12 +112,13 @@ function createStage(root, on = {}) {
     if (!scene) return ids; const v = view(), m = v.w < 640 ? 14 : 40, c = id => at(scene, id), a = c(ids[0]); if (!a) return ids; const out = [ids[0]], d = id => Math.hypot(c(id)[0] - a[0], c(id)[1] - a[1]);
     for (const id of ids.slice(1).filter(c).sort((x, y) => d(x) - d(y))) { const r = rectOf([...out, id]); if ((r[2] - r[0]) * k <= v.w - 2 * m && (r[3] - r[1]) * k <= v.h - 2 * m) out.push(id); } return out;
   }
-  // Brings places into view, and moves only when it must. near: how close to come at least; force: also when they are in sight already
-  function reveal(ids, { ms = 520, near = .62, far = 1.2, force } = {}) {
+  // Brings places into view, and moves only when it must. near: how close to come at least; force: also when they are in sight already;
+  // least: no smaller than this, even if the lower part is then out of sight. On a phone a step is always as wide as the screen
+  function reveal(ids, { ms = 520, near = .62, far = 1.2, least = !wide() && ids.length === 1 ? 1 : Math.min(near, .5), force } = {}) {
     const r = scene && rectOf(ids); if (!r) return Promise.resolve(true);
     const v = view(), m = v.w < 640 ? 14 : 40, bw = r[2] - r[0], bh = r[3] - r[1], [lo] = limits(), at = [r[0] * cam.k + cam.x, r[1] * cam.k + cam.y, r[2] * cam.k + cam.x, r[3] * cam.k + cam.y];
     if (!force && cam.k >= near * .7 && at[0] >= v.x + m && at[1] >= v.y + m && at[2] <= v.x + v.w - m && at[3] <= v.y + v.h - m) return Promise.resolve(true);
-    const k = Math.max(lo, Math.min(force ? far : Math.max(cam.k, near), (v.w - 2 * m) / bw, Math.max((v.h - 2 * m) / bh, Math.min(near, .5)), far)), all = bounds(); touched = true;
+    const k = Math.max(lo, Math.min(force ? far : Math.max(cam.k, near), (v.w - 2 * m) / bw, Math.max((v.h - 2 * m) / bh, least), far)), all = bounds(); touched = true;
     // no need to push the map off centre when all of it fits across
     const x = v.x + v.w / 2 - ((all[2] - all[0]) * k <= v.w - 20 ? (all[0] + all[2]) / 2 : (r[0] + r[2]) / 2) * k, y = bh * k > v.h - 2 * m ? v.y + m - r[1] * k : v.y + v.h / 2 - (r[1] + r[3]) / 2 * k;
     return glide({ k, x, y }, ms);

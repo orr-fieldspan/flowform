@@ -3,6 +3,8 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const icon = (n, more = '') => `<svg class="i ${more}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : ''), has = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : null);
+// a line of words, in which a number and its unit stay together: "5 days 13 h" does not break before the h
+const tied = s => esc(s).replace(/(\d) (?=(?:h|min|sec|hours?|days?|weeks?|months?|in \d+)\b)/g, '$1\u00a0');
 // a name keeps its own direction, in markup and in plain text
 const bdi = s => `<bdi>${esc(s)}</bdi>`, { iso } = FF('story');
 // map and panel side by side, from tablet size on and on a phone held sideways

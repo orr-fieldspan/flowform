@@ -49,7 +49,8 @@ const prefix = f => { const walk = (lv, pre) => { for (const [id, m] of Object.e
 // ---- drawing: in a worker, so the map can be moved while the next picture is made ----
 let peek = null; // where the map stood before a step was picked
 const stage = createStage($('#stage'), { tap, drag: () => { peek = null; if (trip.on) trip.hold(); }, mix: mixed, hover, camera: () => { if (run) run.place(); if (trip) trip.place(); }, moved: () => looked(), resize: () => { if (M && portrait() !== turned) { stage.still = true; draw({ fit: 'fit' }); } } });
-const portrait = () => { const r = $('#stage'); return r.clientWidth / Math.max(1, r.clientHeight - (wide() ? 0 : 230)) < .95; };
+// a road that runs down, with steps as wide as the screen: on every phone held upright, however little of it the map gets
+const portrait = () => { const r = $('#stage'); return (!wide() && r.clientWidth < 600) || r.clientWidth / Math.max(1, r.clientHeight - (wide() ? 0 : 230)) < .95; };
 let turned = false, ticket = 0, busy = false, queued = null;
 const painter = (() => {
   let w = null, broken = false; const open = new Map(), mem = {};
@@ -196,7 +197,7 @@ function marks() { const s = S.sel; if (S.lit && S.beat) return stage.mark(S.lit
 // lights up one change, opens the map it is in, and brings it to the middle
 async function spotlight(b, { tour: guided = false } = {}) {
   cut(); S.sel = null; S.beat = b.key; const up = b.id.split('/').slice(0, -1).map((_, i, p) => p.slice(0, i + 1).join('/')), need = up.filter(p => !S.opened.has(p) && N.openable(M.D).includes(p)), turn = S.view !== 'changes'; need.forEach(p => S.opened.add(p)); S.at = up[up.length - 1] || ''; S.view = 'changes';
-  const to = moved(M.D); S.lit = { nodes: [b.id], near: b.nodes, links: b.links.map(k => to[k] || k), dim: true }; head(); panel(); const go = () => { if (S.beat !== b.key) return; stage.mark(S.lit); return stage.reveal(stage.gather([b.id, ...b.nodes.filter(id => id !== b.id)]), { force: true, near: .7, far: 1, ms: 700 }); };
+  const to = moved(M.D); S.lit = { nodes: [b.id], near: b.nodes, links: b.links.map(k => to[k] || k), dim: true }; head(); panel(); const go = () => { if (S.beat !== b.key) return; stage.mark(S.lit); return stage.reveal(stage.gather([b.id, ...b.nodes.filter(id => id !== b.id)], wide() ? .56 : .9), { force: true, near: .7, far: 1, ms: 700, ...(!wide() && { least: 1 }) }); };
   if (need.length || !linked() || !stage.layers || !stage.layers.both) { await draw({ mix: .5, anchor: need[0] }); return go(); } if (turn || stage.mixed !== .5) stage.rollTo(.5, guided ? 900 : 500); return go();
 }
 const changed = () => { const to = moved(M.D); return [...new Set(M.D.changes.flatMap(c => { const k = c.at.slice(2); return c.at[0] === 'n' ? [k] : ends(to[k] || k); }))]; };
