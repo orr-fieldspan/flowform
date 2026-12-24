@@ -81,7 +81,7 @@ function open(m,n){
   const d=has(pages[m].drill,n.dataset.drill);if(d){const b=el('button','go','Open the map inside');b.onclick=()=>dive(d,n);side.append(b)}
   side.classList.add('on');side.scrollTop=0}
 function know(m){const s=$('know'),v=Object.values(notes[m==='changes'?'proposed':m]||{});s.hidden=!v.length;if(!v.length)return;s.replaceChildren(el('h3','','Where the know-how lives'));
-  const put=(n,t)=>{if(!n)return;const d=el('span');d.append(el('b','',n),document.createTextNode(t));s.append(d)};for(const k in WHERE)put(v.filter(x=>x.k===k).length,WHERE[k][0].toLowerCase());put(v.filter(x=>x.loop==='broken').length,'steps that do not learn')}
+  const put=(n,t)=>{if(!n)return;const d=el('span');d.append(el('b','',n),document.createTextNode(t));s.append(d)};for(const k in WHERE)put(v.filter(x=>x.k===k).length,WHERE[k][0].toLowerCase());{const n=v.filter(x=>x.loop==='broken').length;put(n,n===1?'step that does not learn':'steps that do not learn')}}
 function still(){const s=stage.querySelector('svg'),b=$('pause'),moves=!!s.querySelector('.anim,.ff-float');b.hidden=!moves;stage.classList.toggle('quiet',quiet);if(quiet)s.pauseAnimations();else s.unpauseAnimations();b.innerHTML=(quiet?'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>':'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2v10M10 2v10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>')+(quiet?'Play':'Pause')}
 function draw(at){
   const m=here(),page=pages[m];tall=narrow();close();stage.style.cssText=at?'--z:.25;--x:'+at[0]+'px;--y:'+at[1]+'px':'';stage.innerHTML=page.svg[+tall];

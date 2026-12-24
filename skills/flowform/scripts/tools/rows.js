@@ -90,7 +90,7 @@ function scale(c, px, most, least) {
 // how large whoever stands on the road is drawn, and how much of them lies in front of their foot
 const MINI = { person: [.35, 5], role: [.35, 5], external: [.35, 5], agent: [.33, 0], supervisor: [.33, 0], system: [.3, 4], store: [.36, 5], knowledge: [.36, 7], model: [.3, 7], item: [.33, 2] };
 const HIGH = 16, SIDE = 3.6, UP = 30; // the road, the edge of it that the reader sees, and how far whoever stands on it stands out above it
-function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, on = {}, status: S = {}, way, old }, was) {
+function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, on = {}, status: S = {}, quiet = () => false, way, old }, was) {
   const one = unit || 'run', name = title || `Time for one ${one}`;
   if (![R, was].some(r => r && r.paths.some(p => p.steps.length))) return { svg: text(EDGE, 32, `${name}: no times yet`, 14, { w: 700, c: mute }), h: 50 };
   // ---- which ways: the same way before and after stands together, few enough to read ----
@@ -106,10 +106,10 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
   const [from] = shown[0].now && !was && !wide ? shown[0].now.p.items : [], begin = from && by[from.from || from.to], ends = begin && shown[0].end, tale = ends && `from “${begin.name}” to “${ends.name}”`; if (tale && hx + width(tale, 13) < W - EDGE) s += text(hx - 4, 32, tale, 13, { c: mute });
   for (const t of was ? wrap(two ? shift(R, was, one) : 'The change does not touch the times.', 13, W - 2 * EDGE, 500) : []) { s += text(EDGE, y - 2, t, 13, { c: mute }); y += 18; }
   // ---- one way, one run ----
-  // A step has the number and the colour that it has on the map. In a picture of a change the colour says what became of it.
-  const noOf = q => { const i = spot(q); return (i === q.from ? on[q.key] || at[i] : at[i] || on[q.key]) || ''; }, whoOf = q => crew[spot(q)] || crew[q.doer], become = (r, now) => (!was ? '' : now ? hl[r.id] || '' : S['n:' + spot(r.q)] || '');
+  // A step has the number and the colour that it has on the map. In a picture of a change the colour says what became of its time.
+  const noOf = q => { const i = spot(q); return (i === q.from ? on[q.key] || at[i] : at[i] || on[q.key]) || ''; }, whoOf = q => crew[spot(q)] || crew[q.doer], become = (r, now) => (!was ? '' : !now && S['n:' + spot(r.q)] === 'removed' ? 'removed' : hl[r.id] || '');
   const colour = (q, st) => (was ? MARKED[st] || MARKED.same : by[q.doer] ? (by[q.doer].kind === 'step' ? '#4a5062' : hue(by[q.doer], whoOf(q))) : hue({ kind: q.kind }));
-  const all = shown.flatMap(r => [r.now, r.was]).filter(Boolean).map(q => q.p), lost = p => p.end && p.end.status === 'dropped', total = p => (lost(p) ? 'after ' : '') + near(p, all), said = p => (!p.work ? (p.wait ? 'all of it waiting' : '') : !(p.wait || beside(p)) || !(wide || was) ? '' : lost(p) ? `${labour(p.work)} of work` : beside(p) ? `${labour(p.work)} of work in all` : `${labour(p.work)} of it work`);
+  const all = shown.flatMap(r => [r.now, r.was]).filter(Boolean).map(q => q.p), lost = p => p.end && p.end.status === 'dropped', total = p => (lost(p) ? 'after ' : '') + near(p.total, was ? [was.main.total, R.main.total] : []), said = p => (!p.work ? (p.wait ? 'all of it waiting' : '') : !(p.wait || beside(p)) || !(wide || was) ? '' : lost(p) ? `${labour(p.work)} of work` : beside(p) ? `${labour(p.work)} of work in all` : `${labour(p.work)} of it work`);
   // a step that only some runs need is as long as its share of the time that it takes them
   const some = r => (!r.loop && r.q.times < .955 ? r.q.times : 1), takes = a => (a.again ? `+${fmt(a.v < 1 ? a.v : Math.round(a.v))}` : fmt(a.full / some(a.r)));
   const longest = Math.max(1e-9, ...all.map(p => p.total)), tail = slim ? 0 : Math.max(0, ...all.filter(p => p.total).map(p => 26 + width(total(p), 16, 800) + width(said(p), 12, 500)));
@@ -155,10 +155,10 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
     if (i) { s += `<path d="M${EDGE},${n1(y - 13)}H${W - EDGE}" stroke="var(--line)" stroke-width="1"/>`; }
     const sum = (p, y) => (p.total ? text(W - EDGE, y, total(p), 15, { w: 800, a: 'end' }) : '');
     if (wide) {
-      const several = r.ends.length > 1, room = slim ? W - 2 * EDGE - 100 : 188, names = r.ends.map(e => wrap(e.name, 13.5, room, 700, 2)), high = names.reduce((t, nm) => t + nm.length * 16 + (several ? 26 : 24), 0); let h = !slim && r.now && (!was || same(r)) ? Math.max(0, UP * z + HIGH / 2 - high / 2 + 2) : 0;
+      const several = r.ends.length > 1, room = slim ? W - 2 * EDGE - 100 : 188, names = r.ends.map(e => wrap(e.name, 13.5, room, 700, 2)), high = names.reduce((t, nm) => t + nm.length * 16 + (several ? 26 : 24), 0); let h = !slim && r.now && r.now.p.total && (!was || same(r)) ? Math.max(0, UP * z + HIGH / 2 - high / 2 + 2) : 0;
       for (const [i, e] of r.ends.entries()) {
-        const st = e.end ? e.end.status : 'done', a = e.now && of(e.now), b = e.was && of(e.was), said = !was ? a : !e.now ? `${b} before, none now` : !e.was ? `${a}, new` : a === b ? a : `${a}, was ${e.was.share == null ? 'unknown' : pct(e.was.share, e.was.digits)}`, nm = names[i];
-        s += k.stamp(`end${st}`, () => piece(k, e.end ? 'end' : 'trigger', null, { status: st }), EDGE + 14, y + h + (several ? 20 : 26), several ? .36 : .46) + nm.map((t, j) => text(EDGE + 38, y + h + 12 + j * 16, t, 13.5, { w: 700 })).join('') + text(EDGE + 38, y + h + 12 + nm.length * 16, said, 12, { c: mute });
+        const st = e.end ? e.end.status : 'done', low = !!e.end && quiet(e.end.id), a = e.now && of(e.now), b = e.was && of(e.was), said = !was ? a : !e.now ? `${b} before, none now` : !e.was ? `${a}, new` : a === b ? a : `${a}, was ${e.was.share == null ? 'unknown' : pct(e.was.share, e.was.digits)}`, nm = names[i];
+        s += k.stamp(`end${st}${low ? 'low' : ''}`, () => piece(k, e.end ? 'end' : 'trigger', null, { status: st, quiet: low }), EDGE + 14, y + h + (several ? 20 : 26), several ? .36 : .46) + nm.map((t, j) => text(EDGE + 38, y + h + 12 + j * 16, t, 13.5, { w: 700 })).join('') + text(EDGE + 38, y + h + 12 + nm.length * 16, said, 12, { c: mute });
         h += nm.length * 16 + (several ? 26 : 24);
       }
       if (slim && r.now && (!was || same(r))) s += sum(r.now.p, y + 12);
@@ -186,7 +186,7 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
   return { svg: s, h: y + 12 };
 }
 // A total beside others: 27h and not 1d 3h where one of them is shorter than a day, so that they compare at a glance
-const near = (p, all) => { const t = all.map(q => q.total).filter(Boolean); return t.some(v => v < 1440) && Math.max(...t) < 5760 && p.total >= 1440 ? `${Math.round(p.total / 60)}h` : fmt(p.total); };
+const near = (v, all) => { const t = all.filter(Boolean); return t.some(x => x < 1440) && Math.max(...t, v) < 5760 && v >= 1440 ? `${Math.round(v / 60)}h` : fmt(v); };
 // What every step adds to the average run, once and by being done again: { id: { name, wait, ct, more, often: how often a run comes
 // by, long: { wait, ct } when it does } }
 function adds(r) {
@@ -208,6 +208,6 @@ function shift(R, was, one) {
   }
   const [x, y] = [again(A), again(B)]; add(y - x, y < .5 ? `nothing is done again, which took ${fmt(x)}` : x < .5 ? `what is done again takes ${fmt(y)}` : `what is done again takes ${fmt(y)}, was ${fmt(x)}`);
   const most = why.sort((a, b) => b[0] - a[0]).filter((w, i, all) => i < 2 && w[0] > all[0][0] * .5).map(w => w[1]), reason = most.length ? `The main reason${most.length > 1 ? 's' : ''}: ${most.join('; ')}.` : '';
-  return single ? reason : `On average ${near(a, [a, b])} before, ${near(b, [a, b])} after.${reason && ' ' + reason}`;
+  return single ? reason : `On average ${near(a.total, [a.total, b.total])} before, ${near(b.total, [a.total, b.total])} after.${reason && ' ' + reason}`;
 }
-module.exports = { timeBlock, shift, beside, narrow, EDGE };
+module.exports = { timeBlock, shift, beside, narrow, near, EDGE };

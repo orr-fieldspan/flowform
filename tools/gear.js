@@ -9,6 +9,8 @@ const SIGNS = [
   ['mic', 'voice|speech|audio|microphone|sound'], ['calc', 'calculator|calculations?|maths?'], ['coin', 'payments?|bank|banking|refunds?|card|cash'], ['folder', 'files?|folders?|documents?|docs?|drive|disk|pdfs?|sharepoint|onedrive'],
   ['book', 'knowledge|handbook|manual|wiki|guides?|archive|library|help pages?|rules'], ['plug', 'api|apis|mcp|connectors?|webhooks?'], ['user', 'people|person|human|colleagues?'],
 ].map(([icon, w]) => [icon, new RegExp(`(?<![\\p{L}\\p{N}])(?:${w})(?![\\p{L}\\p{N}])`, 'iu')]);
-// { icon } or the mark of a product, { d, c, id }
-function signOf(name) { const b = brands.find(name); if (b) return { d: b.d, c: b.c, id: b.id }; const r = SIGNS.find(([, w]) => w.test(name)); return { icon: r ? r[0] : 'tool' }; }
+// what stands on the map and has a name that says nothing
+const KINDS = { store: 'table', knowledge: 'book', system: 'browser', external: 'building' };
+// { icon } or the mark of a product, { d, c, id }; kind: what it is on the map
+function signOf(name, kind) { const b = brands.find(name); if (b) return { d: b.d, c: b.c, id: b.id }; const r = SIGNS.find(([, w]) => w.test(name)); return { icon: r ? r[0] : KINDS[kind] || 'tool' }; }
 module.exports = { signOf };

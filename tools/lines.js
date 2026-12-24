@@ -1,8 +1,8 @@
 // The grammar of lines. The work has a road of its own, as wide as the share of all runs that come by. Everything else is a thin line:
 // instructions are blue and data is brown. Every other difference is one of shape, so that it survives a grey printer and eyes that
 // see no colour.
-const { share } = require('./time.js'), { Q, n1, mix } = require('./solid.js'), { trail } = require('./route.js');
-const { text, width, wrap } = require('./type.js'), { pill, pillW, show, effort, price, hatch, badge, REVIEW } = require('./nodes.js');
+const { share } = require('./time.js'), { n1, mix } = require('./solid.js'), { trail } = require('./route.js');
+const { text, width, wrap } = require('./type.js'), { pill, pillW, show, effort, price, hatch, badge, risky, REVIEW } = require('./nodes.js');
 
 const LINE = {
   way: { name: 'the way of the work', col: 'flow', w: 3.4, head: 1, flow: 1 },
@@ -42,18 +42,18 @@ function track(route, v, gaps = []) {
   s += head(v, x - ux * back, y - uy * back, deg(ux, uy)); return v.low ? `<g opacity=".5">${s}</g>` : s;
 }
 // ---- the road ----
-// It lies on the floor, so it is drawn as seen from straight above and then flattened: a stretch that comes towards the reader looks
-// wider than one across the page.
-const ROAD = 24, LIFT = 4, TURN = 34; // its width when all of the work comes by, its height, the radius of a bend
+// It lies on the floor, so it is drawn as seen from straight above and then flattened. By less than the floor itself: with its edge a
+// stretch across the page is as high as one that comes towards the reader is wide, because its width says how much work comes by.
+const ROAD = 24, LIFT = 4, TURN = 34, LIE = .78; // its width when all of the work comes by, its height, the radius of a bend, how flat
 const broad = f => ROAD * Math.max(.3, Math.sqrt(Math.min(1, f)));
-const above = q => trail(q.pts.map(([x, y]) => [x, y / Q]), { r: TURN, q: 1 }), flatten = s => `<g transform="scale(1,${Q})" fill="none" stroke-linecap="round">${s}</g>`;
+const above = q => trail(q.pts.map(([x, y]) => [x, y / LIE]), { r: TURN, q: 1 }), flatten = s => `<g transform="scale(1,${LIE})" fill="none" stroke-linecap="round">${s}</g>`;
 // Small arrows that say which way it goes. from, to: how much of either end lies under a tile; over: the bridges, which hide what
 // passes under them; taken: rectangles where the work stands or has just been, which says the same
 function marks(q, w, from, to, over = [], taken = []) {
   const size = Math.min(5.4, Math.max(2.6, w * .27)), gap = 32, whole = q.seg.reduce((s, g) => s + g[4], 0); let out = '', run = 0;
   for (const [i, [x1, y1, x2, y2, L]] of q.seg.entries()) {
-    const flat = y1 === y2, k = flat ? 1 : Q, a = Math.max(i ? TURN * k : 0, from - run) + 8 * k, b = Math.min(L - (i < q.seg.length - 1 ? TURN * k : 0), whole - to - run) - 8 * k, n = Math.floor((b - a) / gap), rest = (b - a - n * gap) / 2, turn = deg(x2 - x1, y2 - y1);
-    for (let j = 0; j <= n && b > a; j++) { const t = a + rest + j * gap, y = y1 + (y2 - y1) * t / L; if (!flat && over.some(o => Math.abs(o.x - x1) < 2 && Math.abs(o.y + LIFT / 2 - y) < o.w * Q / 2 + 7)) continue; const x = x1 + (x2 - x1) * t / L; if (taken.some(b => x > b[0] - 5 && x < b[2] + 5 && y > b[1] - 5 && y < b[3] + 5)) continue; out += `<path d="M${n1(-size * .55)},${n1(-size)}l${n1(size * 1.1)},${n1(size)}l${n1(-size * 1.1)},${n1(size)}" transform="translate(${n1(x)},${n1(y / Q)}) rotate(${turn})"/>`; }
+    const flat = y1 === y2, k = flat ? 1 : LIE, a = Math.max(i ? TURN * k : 0, from - run) + 8 * k, b = Math.min(L - (i < q.seg.length - 1 ? TURN * k : 0), whole - to - run) - 8 * k, n = Math.floor((b - a) / gap), rest = (b - a - n * gap) / 2, turn = deg(x2 - x1, y2 - y1);
+    for (let j = 0; j <= n && b > a; j++) { const t = a + rest + j * gap, y = y1 + (y2 - y1) * t / L; if (!flat && over.some(o => Math.abs(o.x - x1) < 2 && Math.abs(o.y + LIFT / 2 - y) < o.w * LIE / 2 + 7)) continue; const x = x1 + (x2 - x1) * t / L; if (taken.some(b => x > b[0] - 5 && x < b[2] + 5 && y > b[1] - 5 && y < b[3] + 5)) continue; out += `<path d="M${n1(-size * .55)},${n1(-size)}l${n1(size * 1.1)},${n1(size)}l${n1(-size * 1.1)},${n1(size)}" transform="translate(${n1(x)},${n1(y / LIE)}) rotate(${turn})"/>`; }
     run += L;
   }
   return out;
@@ -65,24 +65,25 @@ function marks(q, w, from, to, over = [], taken = []) {
 // taken: where the work stands on it. base: the colour of a stretch that is not new.
 function road(ways, wide = [], over = [], taken = [], base = 'road') {
   const line = ({ q }, w, col, more = '') => `<path d="${above(q)}" stroke="var(--${col})" stroke-width="${n1(w)}"${more}/>`, tone = p => (p.st === 'added' ? 'added' : base), all = [...ways, ...wide], every = f => all.map(f).join('');
-  const cast = (o, dx, dy, more) => `<g stroke-opacity="1" opacity="${o}" transform="translate(${dx},${dy})">${every(p => line(p, p.w + more, 'shade'))}</g>`, mid = p => `<path d="${trail(p.q.pts, { r: TURN })}" fill="none" stroke="none"/>`;
-  const edge = p => `<g transform="translate(0,${n1(LIFT / Q)})">${line(p, p.w, `${tone(p)}-side`)}</g>`, top = p => line(p, p.w, tone(p)) + line(p, Math.max(1, p.w - 3), 'glow', ' stroke-opacity=".16"'), inner = p => line(p, Math.max(1, p.w - 5), tone(p));
+  const cast = (o, dx, dy, more) => `<g stroke-opacity="1" opacity="${o}" transform="translate(${dx},${dy})">${every(p => line(p, p.w + more, 'shade'))}</g>`, mid = p => `<path d="${trail(p.q.pts, { r: TURN, q: LIE })}" fill="none" stroke="none"/>`;
+  const edge = p => `<g transform="translate(0,${n1(LIFT / LIE)})">${line(p, p.w, `${tone(p)}-side`)}</g>`, top = p => line(p, p.w, tone(p)) + line(p, Math.max(1, p.w - 3), 'glow', ' stroke-opacity=".16"'), inner = p => line(p, Math.max(1, p.w - 5), tone(p));
   const arrows = p => `<g stroke="var(--road-mark)" stroke-opacity=".8" stroke-width="2.3" stroke-linejoin="round">${marks(p.own || p.q, p.w, p.from || 0, p.to || 0, over, taken)}</g>`, shade = flatten(cast('.07', 4, 15, 9) + cast('.1', 2, 11, 3));
   if (all.length === 1) return ways[0].wrap(mid(ways[0]) + shade + flatten(edge(ways[0]) + top(ways[0]) + inner(ways[0]) + arrows(ways[0])));
   const layer = f => ways.map(p => p.wrap(mid(p) + flatten(f(p)))).join('') + wide.map(p => p.wrap(flatten(f(p)))).join('');
   return shade + layer(edge) + layer(top) + layer(inner) + over.map(o => bridge(o, base)).join('') + ways.map(p => p.wrap(mid(p) + flatten(arrows(p)))).join('');
 }
 // The light that moving work leaves behind it, like a car on a photo taken at night. So a still picture shows where the work comes
-// from. a, b: from where to where, on a straight piece; w: the width of the road; c: the colour of whoever had the work last.
+// from. It fades and does not get thinner, because a tip would point back like an arrow. a, b: from where to where, on a straight
+// piece; w: the width of the road; c: the colour of whoever had the work last.
 function streak(k, a, b, w, c) {
-  const flat = a[1] === b[1], [dx, dy] = [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])], wedge = (v, c, o, mid) => { const h = v / 2 * (flat ? Q : 1), [ox, oy] = flat ? [0, h] : [h, 0]; return `<path d="M${n1(a[0])},${n1(a[1])}L${n1(b[0] - ox)},${n1(b[1] - oy)}L${n1(b[0] + ox)},${n1(b[1] + oy)}Z" fill="${k.linear([[0, c, 0], [.55, c, mid], [1, c, o]], dx < 0 ? 1 : 0, dy < 0 ? 1 : 0, dx > 0 ? 1 : 0, dy > 0 ? 1 : 0)}"/>`; };
-  return c[0] === '#' ? wedge(w * .96, c, .9, .55) + wedge(w * .4, mix(c, '#ffffff', .5), 1, .75) : wedge(w * .6, c, .95, .5);
+  const flat = a[1] === b[1], [dx, dy] = [Math.sign(b[0] - a[0]), Math.sign(b[1] - a[1])], band = (v, c, mid, end) => { const h = v / 2 * (flat ? LIE : 1), [ox, oy] = flat ? [0, h] : [h, 0], at = (p, d) => `${n1(p[0] + d * ox)},${n1(p[1] + d * oy)}`; return `<path d="M${at(a, -1)}L${at(b, -1)}L${at(b, 1)}L${at(a, 1)}Z" fill="${k.linear([[0, c, 0], [.5, c, mid], [1, c, end]], dx < 0 ? 1 : 0, dy < 0 ? 1 : 0, dx > 0 ? 1 : 0, dy > 0 ? 1 : 0)}"/>`; };
+  return c[0] === '#' ? band(w - 5, c, .4, .95) + band((w - 5) * .3, mix(c, '#ffffff', .6), .15, .8) : band(w - 5, c, .12, .5);
 }
 // The road where it goes over a tile: flat, because the tile is thicker than it. ports: [{ x, y, dx, w, st }], where it comes in or
 // goes out, seen from the middle of the tile. It passes the feet of whoever stands there.
-const strip = ports => ['', 'added'].map(st => { const here = ports.filter(p => (p.st || '') === st && !(p.dy > 0)); return here.length ? flatten(`<g stroke-linejoin="round" stroke-linecap="butt" stroke="var(--${st || 'strip'})"${st ? ' opacity=".3"' : ''}>${here.map(p => `<path d="M${n1(p.x)},${n1(p.y / Q)}${p.dx ? `H0V0` : `V0H0`}" stroke-width="${n1(p.w)}"/>`).join('')}</g>`) : ''; }).join('');
+const strip = ports => ['', 'added'].map(st => { const here = ports.filter(p => (p.st || '') === st && !(p.dy > 0)); return here.length ? flatten(`<g stroke-linejoin="round" stroke-linecap="butt" stroke="var(--${st || 'strip'})"${st ? ' opacity=".3"' : ''}>${here.map(p => `<path d="M${n1(p.x)},${n1(p.y / LIE)}${p.dx ? `H0V0` : `V0H0`}" stroke-width="${n1(p.w)}"/>`).join('')}</g>`) : ''; }).join('');
 function bridge({ x, y, w, under, st }, base) {
-  const t = st === 'added' ? 'added' : base, half = under / 2 + 7, line = (v, col, more = '', to = half) => `<path d="M${n1(x - to)},${n1(y / Q)}H${n1(x + to)}" stroke="var(--${col})" stroke-width="${n1(v)}"${more}/>`, down = v => ` transform="translate(0,${n1(v / Q)})"`;
+  const t = st === 'added' ? 'added' : base, half = under / 2 + 7, line = (v, col, more = '', to = half) => `<path d="M${n1(x - to)},${n1(y / LIE)}H${n1(x + to)}" stroke="var(--${col})" stroke-width="${n1(v)}"${more}/>`, down = v => ` transform="translate(0,${n1(v / LIE)})"`;
   return flatten(`<g stroke-linecap="butt">${line(w, 'shade', ` stroke-opacity=".5"${down(LIFT + 5)}`, under / 2 - 1)}${line(w, `${t}-side`, down(LIFT))}${line(w, t)}${line(w - 3, 'glow', ' stroke-opacity=".16"')}${line(w - 5, t)}</g>`);
 }
 // { a, b, x, y } for every place where road a, across the page, meets road b, up or down the page, and both go on
@@ -119,26 +120,27 @@ function crossing(uneven) {
 }
 
 // ---- the words that travel with a line: what it is, and under it the facts ----
-// What a line says besides its verb. On a line that goes back, the share is how often that happens.
-function facts(l) {
+// What a line says besides its verb. On a line that goes back, the share is how often that happens. asked: it is the answer to a
+// question, which has a share like every other answer.
+function facts(l, asked) {
   const back = l.type === 'rework', odds = back ? l.a.p ?? l.a.rework : l.a.p, unknown = odds && share(odds) == null;
   return {
-    p: odds && !back ? (unknown ? 'share unknown' : show(odds)) : '', again: !back ? '' : [unknown ? 'how often is unknown' : odds && !String(l.label).includes(odds) && `${show(odds)} redone`, l.a.max && `at most ${{ 1: 'once', 2: 'twice' }[l.a.max] || `${show(l.a.max)} times`}`].filter(Boolean).join(', '),
+    p: odds && (!back || asked) ? (unknown ? 'share unknown' : show(odds)) : '', again: !back ? '' : [!asked && (unknown ? 'how often is unknown' : odds && !String(l.label).includes(odds) && `${show(odds)} redone`), l.a.max && `at most ${{ 1: 'once', 2: 'twice' }[l.a.max] || `${show(l.a.max)} times`}`].filter(Boolean).join(', '),
     work: effort(l.a).replace(' work', ''), cost: price(l.a), wait: l.a.wait ? `waits ${show(l.a.wait)}` : '',
   };
 }
 // way: a stretch of the road. Its name is what the work is there; behind a gate it is the answer. said: { work, wait }, what its tile
-// already says. calm: it stays as it was while others change. led: where a way that is gone went to.
-function linkText(l, z = 1, { st, what, way, said = {}, calm, led } = {}) {
-  const big = 12.4, small = 11.8, look_ = LINE[look(l.type)].col, ink = calm && !what ? 'var(--mute)' : 'var(--ink)', name = ink !== 'var(--ink)' ? ink : st === 'removed' ? 'var(--removed)' : st === 'added' ? 'var(--added)' : !way && ['ask', 'data'].includes(look_) ? `var(--${look_})` : 'var(--ink)';
+// already says. calm: it stays as it was while others change. led: where a way that is gone went to; was: where this one went before.
+function linkText(l, z = 1, { st, what, risk, way, said = {}, calm, led, was } = {}) {
+  const big = 12.4, small = 11.8, look_ = LINE[look(l.type)].col, ink = calm && !what && !risk ? 'var(--mute)' : 'var(--ink)', name = ink !== 'var(--ink)' ? ink : st === 'removed' ? 'var(--removed)' : st === 'added' ? 'var(--added)' : !way && ['ask', 'data'].includes(look_) ? `var(--${look_})` : 'var(--ink)';
   const fold = (t, size, w) => wrap(t, size * z, z > 1 ? Math.max(88, ...String(t).split(' ').map(q => Math.min(126, width(q, size * z, w) + 1))) : 108, w);
   const line = (t, size, w, c, strike) => (t ? fold(t, size, w).map(s => ({ t: s, size: size * z, w, c, strike, h: 14.6 * z, width: width(s, size * z, w) })) : []), tag = (t, icon, more) => (t ? [{ pill: t, icon, more, h: 22 * z, width: pillW(t, z, icon) }] : []);
   const block = t => ({ t, w: Math.max(0, ...t.map(q => q.width + (q.mark ? 17 : 0))), h: t.reduce((s, q) => s + q.h, 0) });
-  const { p, again, work, cost, wait } = facts(l), rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)', by = l.a.channel && `by ${l.a.channel}`, label = way && way.card ? way.name : l.label;
+  const answer = way && !way.card, { p, again, work, cost, wait } = facts(l, answer), rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)', by = l.a.channel && `by ${l.a.channel}`, label = way && way.card ? way.name : l.label;
   // behind a gate the answer and how often it is given belong together; what nobody knows yet is said under the picture
-  const answer = way && !way.card, odds = p === 'share unknown' && way ? '' : p, said_ = [label, by].filter(Boolean).join(', '), both = `${said_} · ${odds}`, one = answer && odds && said_ && fold(both, big, 700).length === 1, verb = line(one ? both : said_, big, 700, name, gone); if (answer && odds && !one) verb.push(...line(odds, big, 700, ink));
+  const odds = p === 'share unknown' && way ? '' : p, said_ = [label, by].filter(Boolean).join(', '), both = `${said_} · ${odds}`, one = answer && odds && said_ && fold(both, big, 700).length === 1, verb = line(one ? both : said_, big, 700, name, gone); if (answer && odds && !one) verb.push(...line(odds, big, 700, ink));
   if (verb.length && st === 'added') verb[0].mark = st;
-  return { head: block(verb), meta: block([...(answer ? [] : line(odds, big, 700, gone ? dim : ink, gone)), ...line(again, small, 700, dim, gone), ...line(led && `led to ${led}`, small, 500, dim), ...(said.work ? [] : [...line(work, small, 500, dim), ...line(cost, small, 500, dim)]), ...(said.wait ? [] : gone ? line(wait, small, 500, dim) : tag(wait, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
+  return { head: block(verb), meta: block([...(answer ? [] : line(odds, big, 700, gone ? dim : ink, gone)), ...line(again, small, 700, dim, gone), ...line(led ? `led to ${led}` : was && `led to ${was} before`, small, 500, dim), ...(said.work ? [] : [...line(work, small, 500, dim), ...line(cost, small, 500, dim)]), ...(said.wait ? [] : gone ? line(wait, small, 500, dim) : tag(wait, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...risky(risk).flatMap(t => line(t, small, 700, 'var(--lost)')), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
 }
 // draws a block of such words; at: [x, y of its top, anchor]
 function put(k, b, at, z = 1) {
@@ -151,4 +153,4 @@ function put(k, b, at, z = 1) {
   }
   return s;
 }
-module.exports = { LINE, look, dress, track, road, streak, strip, crossings, broad, LIFT, TURN, gaps, sample, crossing, facts, linkText, put };
+module.exports = { LINE, look, dress, track, road, streak, strip, crossings, broad, LIFT, TURN, LIE, gaps, sample, crossing, facts, linkText, put };

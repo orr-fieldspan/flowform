@@ -74,13 +74,20 @@ function foldRows(pos, held, per) {
   }
   const row = []; for (let i = n, cut = []; ; ) { cut.unshift(best[i].j); i = best[i].j; if (!i) { for (let k = 0, r = -1; k < n; k++) { if (cut.includes(k)) r++; row[k] = r; } return row; } }
 }
+// The column of everyone on the main way: the second row begins right below the end of the first and runs back, and so on
+function columns(row, pos) {
+  const from = [0], first = row.map(r => pos[row.indexOf(r)]), out = [];
+  row.forEach((r, k) => { if (k && r !== row[k - 1]) from[r] = out[k - 1]; out[k] = from[r] + (r % 2 ? -1 : 1) * (pos[k] - first[k]); });
+  const left = Math.min(...out); return out.map(c => c - left);
+}
 // The rows that suit a page best. People meet most pictures in a column of text, so one that is no wider than 1120 stays readable
-// there. wide: how much room each place takes; hang: how much hangs below it, things it uses or other ways out of it
+// there, and they look for the start at the upper left. wide: how much room each place takes; hang: how much hangs below it, things it
+// uses or other ways out of it
 function fold(pos, held, wide, hang) {
   let best = null; const n = pos.length, all = pos[n - 1] + 1;
   for (let per = Math.min(all, 3); per <= Math.min(all, 6); per++) {
-    const row = foldRows(pos, held, per), rows = row[n - 1] + 1, cols = [], low = Array(rows).fill(0); row.forEach((r, k) => { const c = pos[k] - pos[row.indexOf(r)]; cols[c] = Math.max(cols[c] || 0, wide[k]); low[r] = Math.max(low[r], hang[k]); });
-    const W = Math.max(1120, Array.from(cols, w => w || 168).reduce((t, w) => t + w + 130, -58) + BEND * Math.min(2, rows - 1)), H = low.reduce((t, h) => t + 270 + h, 60), v = 1.1 * Math.abs(Math.log(W / H / 1.6)) + (W - 1120) / 450 + .4 * (rows * cols.length - all) / cols.length + .1 * rows;
+    const row = foldRows(pos, held, per), rows = row[n - 1] + 1, col = columns(row, pos), cols = [], low = Array(rows).fill(0); row.forEach((r, k) => { cols[col[k]] = Math.max(cols[col[k]] || 0, wide[k]); low[r] = Math.max(low[r], hang[k]); });
+    const W = Math.max(1120, Array.from(cols, w => w || 168).reduce((t, w) => t + w + 130, -58) + BEND * Math.min(2, rows - 1)), H = low.reduce((t, h) => t + 270 + h, 60), v = 1.1 * Math.abs(Math.log(W / H / 1.6)) + (W - 1120) / 400 + .4 * (rows * cols.length - all) / cols.length + .1 * rows + .45 * col[0] / cols.length;
     if (!best || v < best.v) best = { v, row, per: cols.length };
   }
   return best;
@@ -110,12 +117,10 @@ function place(g, opt) {
   const plan = !chain.length ? { per: 5 } : opt.perRow ? { row: foldRows(pos, held, opt.perRow), per: opt.perRow } : fold(pos, held, chain.map(id => (SIGNS.includes(nodes[by[id]].kind) ? 110 : 168)), hang), per = plan.per;
   const dir = y => (Math.floor(y / F) % 2 ? -1 : 1);
   if (chain.length) {
-    const row = plan.row, first = row.map(r => pos[row.indexOf(r)]), from = [0]; folds = row[row.length - 1] + 1;
-    const col = k => from[row[k]] + (row[k] % 2 ? -1 : 1) * (pos[k] - first[k]);
-    chain.forEach((id, k) => { if (k && row[k] !== row[k - 1]) { from[row[k]] = col(k - 1); if (!opt.portrait) round.set(by[chain[k - 1]] + '>' + by[id], row[k] % 2 ? 1 : -1); } });
-    const left = Math.min(...chain.map((id, k) => col(k))), stay = (id, c, r) => { put(by[id], c - left, r); still[by[id]] = 1; };
-    for (const { way, k, to, nth } of ways) if (row[k] === row[to]) { const d = row[k] % 2 ? -1 : 1; let r = row[k] * F + nth; while (way.some((_, j) => hit(col(k) + d * (j + 1) - left, r, -1) >= 0)) r++; way.forEach((id, j) => stay(id, col(k) + d * (j + 1), r)); }
-    chain.forEach((id, k) => { if (!on[by[id]]) stay(id, col(k), row[k] * F); });
+    const row = plan.row, col = columns(row, pos), stay = (id, c, r) => { put(by[id], c, r); still[by[id]] = 1; }; folds = row[row.length - 1] + 1;
+    if (!opt.portrait) chain.forEach((id, k) => { if (k && row[k] !== row[k - 1]) round.set(by[chain[k - 1]] + '>' + by[id], row[k] % 2 ? 1 : -1); });
+    for (const { way, k, to, nth } of ways) if (row[k] === row[to]) { const d = row[k] % 2 ? -1 : 1; let r = row[k] * F + nth; while (way.some((_, j) => hit(col[k] + d * (j + 1), r, -1) >= 0)) r++; way.forEach((id, j) => stay(id, col[k] + d * (j + 1), r)); }
+    chain.forEach((id, k) => { if (!on[by[id]]) stay(id, col[k], row[k] * F); });
   }
   // ---- what makes a picture hard to read, as one number ----
   const met = table(); for (const p of R.paths) for (const x of p.items) { const q = x.key && way.segments.find(s => s.key === x.key); for (const i of q ? [q.from, q.to] : [x.from, x.to]) if (i && !(i in met)) met[i] = Object.keys(met).length; }
@@ -190,14 +195,18 @@ function place(g, opt) {
   return table(nodes.map((n, i) => [n.id, [cx[i] - c0, byHand ? cy[i] : lv[i]]]));
 }
 
-// size(node) -> how far its drawing reaches from its place: { l, r, t, b }; room(link) -> the space its words want: { w } between
-// neighbours in a row, { h } between rows
+// size(node) -> how far its drawing reaches from its place: { l, r, t, b, card: [,,, how far down its tile goes] }; room(link) -> the
+// space its words want: { w } between neighbours in a row, { h } between rows. Returns where everybody stands, P, how much room they
+// take there, S, and how far down a tile goes that is as high as its neighbours, tall.
 function layout(g, opt = {}) {
   const R = opt.run || run(g, opt.children || {}), way = opt.way || path(g, R);
   const C = cells(g, { ...(opt.portrait ? { perRow: 99 } : {}), ...opt, run: R, way }), ids = Object.keys(C);
   if (opt.portrait) for (const id of ids) C[id] = [C[id][1], C[id][0]];
-  if (!ids.length) return { P: table(), S: table(), W: 400, H: 200 };
+  if (!ids.length) return { P: table(), S: table(), tall: table(), W: 400, H: 200 };
   const size = opt.size || (() => ({ l: 84, r: 84, t: 86, b: 104 })), S = table(g.nodes.filter(n => C[n.id]).map(n => [n.id, size(n, C)]));
+  // tiles in a row are equally high, unless one of them has far more to say than the others
+  const tall = table(); for (const id of ids) if (S[id].card) { const foot = i => S[i].card[3], most = Math.max(...ids.filter(i => S[i].card && C[i][1] === C[id][1] && foot(i) - foot(id) <= 64).map(foot)); if (most > foot(id)) tall[id] = most; }
+  for (const id in tall) S[id] = { ...S[id], b: S[id].b + tall[id] - S[id].card[3] };
   const gapX = opt.gapX || (opt.portrait ? 36 : 84), gapY = opt.gapY || (opt.portrait ? 96 : 44);
   // room for the road where it turns round, and for one that goes back over a row
   const turn = opt.portrait ? table() : turns(g, way, C), wider = (id, k, v) => { S[id] = { ...S[id], [k]: S[id][k] + v }; };
@@ -225,18 +234,18 @@ function layout(g, opt = {}) {
     }
     X[c] = up(x);
   });
-  const tall = {}; if (opt.room) for (const l of [...way.segments, ...g.links]) tall[[l.from, l.to].sort()] = Math.max(tall[[l.from, l.to].sort()] || 0, opt.room(l, !!turn[l.key]).h);
+  const between = {}; if (opt.room) for (const l of [...way.segments, ...g.links]) between[[l.from, l.to].sort()] = Math.max(between[[l.from, l.to].sort()] || 0, opt.room(l, !!turn[l.key]).h);
   const Y = {}; lines.forEach((ln, i) => {
     let y = Math.max(...ln.ids.map(k => S[k].t)) + margin - 8;
     for (let j = 0; j < i; j++) for (const a of lines[j].ids) for (const b of ln.ids) {
       const near = Math.abs(X[C[a][0]] - X[C[b][0]]) < S[a].r + S[b].l + 24;
-      y = Math.max(y, Y[lines[j].r] + (near ? S[a].b + Math.max(gapY, tall[[a, b].sort()] || 0) + S[b].t : 36 + (j === i - 1 ? 60 : 0)));
+      y = Math.max(y, Y[lines[j].r] + (near ? S[a].b + Math.max(gapY, between[[a, b].sort()] || 0) + S[b].t : 36 + (j === i - 1 ? 60 : 0)));
     }
     Y[ln.r] = up(y);
   });
   const row = table(); for (const ln of lines) for (const i of ln.ids) row[i] = Y[ln.r];
   const P = table(); for (const id of ids) P[id] = [X[C[id][0]], row[id]];
   for (const q of stages) { const row = q.on.filter(i => C[i][1] === q.top); P[q.id] = [Math.min(...row.map(i => P[i][0] - S[i].l)) + q.x, Math.min(...row.map(i => P[i][1] - S[i].t)) + q.up + q.h - q.y]; S[q.id] = { l: q.x, r: q.w - q.x, t: q.h - q.y, b: q.y }; }
-  return { P, S, W: Math.max(...ids.map(i => P[i][0] + S[i].r), ...stages.map(q => P[q.id][0] - q.x + q.w)) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin };
+  return { P, S, tall, W: Math.max(...ids.map(i => P[i][0] + S[i].r), ...stages.map(q => P[q.id][0] - q.x + q.w)) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin };
 }
 module.exports = { layout, cells, drawn, turns, U, RIM, BEND };

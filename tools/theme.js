@@ -11,12 +11,12 @@ const LIGHT = {
   added: '#15803d', changed: '#1f5fd0', same: '#747b8e', removed: '#6f7687', lost: '#c52b1c', drill: '#4f46e5',
 };
 const DARK = {
-  sheet: '#20232e', stage: '#222849', 'stage-side': '#3a4377', 'stage-line': '#384070', floor: '#1b1e28', floor2: '#13151d', floor3: '#0b0c11', glow: '#2f3449', shade: '#000000',
-  card: '#2c303e', card2: '#262936', side: '#4c5166', side2: '#1a1c26', edge: '#474c60', line: '#2f3342', bed: '#151720',
+  sheet: '#20232e', stage: '#1e2341', 'stage-side': '#39427a', 'stage-line': '#3d477e', floor: '#1b1e28', floor2: '#13151d', floor3: '#0b0c11', glow: '#2f3449', shade: '#000000',
+  card: '#353b53', card2: '#2d3247', side: '#5c6690', side2: '#20243a', edge: '#5a6284', line: '#2f3342', bed: '#151720',
   ink: '#f3f4f8', mute: '#adb2c3', flow: '#e3e7f5', flow2: '#a9b0c8', flow3: '#7e86a2', ask: '#9aa5ff', data: '#e3a63f', wait: '#a09c94',
   person: '#ff9b7f', agent: '#a0aaff', model: '#4fd0be', system: '#b4b9c7', store: '#f0bd4f', book: '#e2a672', outside: '#a9b6c8',
   cloud: '#10151f', 'cloud-ink': '#8fbfe8', local: '#121317', 'local-ink': '#b9b4a8', theirs: '#11131c', 'theirs-ink': '#aab7d6',
-  road: '#4a5372', 'road-side': '#262b40', 'road-low': '#393f56', 'road-low-side': '#1f2334', 'road-mark': '#c3cae0', strip: '#434a63', chip: '#3b4156', 'added-side': '#22804a',
+  road: '#66709a', 'road-side': '#363d5c', 'road-low': '#393f56', 'road-low-side': '#1f2334', 'road-mark': '#e6eaf7', strip: '#434a63', chip: '#464d6b', 'added-side': '#22804a',
   added: '#4fce83', changed: '#8db4ff', same: '#69708a', removed: '#8b92a8', lost: '#ff8171', drill: '#9a94ff',
 };
 const list = t => Object.entries(t).map(([k, v]) => `--${k}:${v}`).join(';');
