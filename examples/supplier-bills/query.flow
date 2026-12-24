@@ -7,12 +7,13 @@ store    slips     "Delivery slips"  icon: doc  role: paper, kept in the shop
 external supplier  "Supplier"
 
 trigger diff  "Bill does not match"
-step look     "Look up what arrived"     by: manager  ct: 10m?
-step ask      "Send the slip over"       by: manager  ct: 5m?
-end agreed    "Right amount agreed"      status: done
+step look     "Look up what arrived"        by: manager   ct: 10m?
+step ask      "Send the slip over"          by: manager   ct: 5m?
+step correct  "Correct the bill"            by: supplier  wait: 2d?
+end agreed    "Right amount agreed"         status: done
 
 diff starts look
 look reads slips
-look -> ask         "delivery slip"
-ask asks supplier
-supplier -> agreed  "corrected bill"  wait: 2d?
+look -> ask        "what really arrived"
+ask -> correct     "bill and delivery slip"
+correct -> agreed

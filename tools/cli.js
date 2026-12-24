@@ -56,7 +56,8 @@ const DO = {
       // one repair can bring up the next, such as a name that can be found once its own line can be read
       for (let i = 0; m && f !== '-' && flag('fix') && i < 9 && out.some(x => x.fix); i++) {
         const text = mend(m.text, out); if (text === m.text) break;
-        made.push(...out.filter(x => x.fix)); fs.writeFileSync(f, text); m = load(f, { tolerant: true }); out = look(m);
+        for (const x of out) if (x.fix && !made.some(y => JSON.stringify(y.fix) === JSON.stringify(x.fix))) made.push(x);
+        fs.writeFileSync(f, text); m = load(f, { tolerant: true }); out = look(m);
       }
       all.push(...out.map(({ level, line, text, fix }) => ({ file: f, line, level, text, fix })));
       if (flag('json')) continue;
@@ -71,8 +72,8 @@ const DO = {
     const { read, tell, brief } = require('./read.js'), o = read(open(f)), me = value('for') && brief(o, value('for'));
     if (flag('json')) { if (me) delete me.text; console.log(JSON.stringify(me || o, null, 1)); } else console.log(me ? me.text : tell(o));
   }],
-  language: [0, () => console.log(require('./language.js').sheet())],
   model: [1, f => console.log(JSON.stringify(require('./model.js').model(open(f).g), null, 2))],
+  language: [0, () => console.log(require('./language.js').sheet())],
   book: [2, (from, to) => {
     const { book } = require('./book.js'), m = open(from), w = value('with'), n = value('notes'), p = w && open(w);
     fs.writeFileSync(to, book({ main: m, proposed: p, changes: p && (o => compare(m, p, { security: false, ...o }).svg), notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, draw: one, face: face(), theme }));

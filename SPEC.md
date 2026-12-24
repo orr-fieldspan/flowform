@@ -64,7 +64,7 @@ Each step has:
 - `status`: live, partial, experiment, absent (holes are findings).
 - `defects`: classes with severity (cosmetic, technical, fatal) and rate.
 - numbers (optional): `ct` working time, `wait` waiting time, `times` it is done in one run, how many of these run in `parallel`, how many `people` do it together, how many units go in one `batch`, `cost` each time, `yield` first-pass, `volume`. ISO 8601 durations and ISO 4217 currencies. Section 2.9 says how they add up.
-Edges: handoff, reads, writes, trigger, rework (with the `share` that is sent back and the `max` number of rounds), escalate, money, and four that say how work is given: runs (an orchestrator starts a step), calls (uses a tool), assigns (gives work to a person or role), asks (waits for an answer), plus checks (a supervisor watches). Edges carry data classes.
+Edges: handoff, reads, writes, trigger, rework (with the `share` that is sent back and the `max` number of rounds), escalate, money, and four that say how work is given: runs (an orchestrator starts a step), calls (uses a tool), assigns (gives work to a person or role), asks (waits for an answer), plus checks (a supervisor watches). The `label` of a handoff out of a step says what the work is by then ("draft", "checked draft"). Edges carry data classes.
 
 ### 2.4 Control
 - Policies in three tiers: instruction (text), rule (code; id appears in traces), supervisor (participant above).
@@ -94,9 +94,9 @@ Two tools that show times, work or money for the same map MUST give the same num
 2. **Choices.** A run takes one way out of a gate. Every way through the gates is counted on its own and never added to another. Averages weigh the ways by their shares; without all the shares there is no average.
 3. **At the same time.** Several arrows out of a step or a trigger go at the same time, after everything the step itself reads, writes, calls or asks. A person, agent or system that stands in the flow itself does one thing after the other, in the order of the file. A share on one of several arrows says how often that side thing happens.
 4. **Joins.** Where arrows meet, the run waits for all that are on their way. The time of a way is its longest chain; its work is everything that is done.
-5. **Rework.** An arrow `back` repeats everything done since the step it leads to, with the same chance to be sent back again: with a share of r, 1/(1 - r) times in all, or 1 + r + ... + r^n with at most n extra rounds. A time on the arrow itself is the whole extra round instead.
+5. **Rework.** An arrow `back` repeats everything done since the step it leads to, with the same chance to be sent back again: with a share of r, 1/(1 - r) times in all, or 1 + r + ... + r^n with at most n extra rounds. A time on the arrow itself is the whole extra round instead. A run that came in further on, and is sent back to a step it has not passed, goes on from there like any other.
 6. **Work and time.** A step takes `ct` times `times` of work, multiplied by `people` and divided by `batch`. `wait` comes before each of the `times`. On the clock, `parallel` of them run side by side, and `people` and `batch` change nothing. A day is 24 hours on the clock. In a day of work a person works 8 hours, a machine 24.
-7. **Arrows.** `ct` on an arrow is work of the sender, after its own step; with `runs`, and where the sender cannot work (a gate, a trigger, a store), of the receiver. `wait` comes before the receiver gets it. Times on an arrow and on its step add up.
+7. **Arrows.** Times belong on the step. Where an arrow has some as well, they add up. `ct` on an arrow is work of the sender, after its own step. With `runs`, and where the sender cannot work (a gate, a trigger, a store), it is work of the receiver, as if it stood on the receiver's line. `wait` comes before the receiver gets it.
 8. **Money.** `cost` counts each time, or for each hour of work when it is written as an hourly rate. A performer's own cost comes on top of the step's, and an agent also costs what its model and its runtime cost. What an outside party pays is not a cost.
 9. **Maps inside.** A step with `drill` takes on the average waiting and cost of the inner map, and its work as well unless the step has its own `ct`.
 10. **The headline** is the time to the first `done` end in the file, on the way most runs take there. `dropped` runs are always shown and never count as finished. `aside` runs go on elsewhere and are not lost.
@@ -142,16 +142,21 @@ zone <id> "<Name>" [key: value ...]
 ```
 Quote a value that contains a colon, such as `limits: "never pays: only drafts"`. `flowform language` prints this section on one page, with a complete example.
 
-**How to write a map.** First say who takes part, one line each, and one line for every job an agent does. Then write each piece of work as a `step` with `by:`, each choice as a `gate`, and each way it can finish as an `end`. Then join them with arrows. Times, costs and repeats stand on the step; an arrow carries a share, a wait or a few words.
+**How to write a map.** Follow one piece of work from its trigger to an end.
+1. Say who takes part, one line each, and one line for every job an agent does.
+2. Everything on the way of the work is a `step`, and `by:` says who does it. Nobody stands on the way themselves: not `clerk -> boss`, but `step approve "Approve it" by: boss`.
+3. `ct:` and `wait:` stand on the step, and so do costs and repeats.
+4. Each choice is a `gate`, and each way it can finish an `end`.
+5. An arrow out of a step says what the work is by then: `write -> check "draft"`, `check -> send "checked draft"`. An arrow out of a gate says the answer and its share: `ok -> send "yes" p: 90%`.
 ```flow
 system desk   "Claude Code"  as: support  model: Claude Haiku
 agent  sorter "Mail sorter"  runtime: desk  goal: "every mail has a label"  limits: "never answers"
 agent  writer "Reply writer" runtime: desk  model: Claude Opus  goal: "a reply the clerk can send"  limits: "never sends"
 step   sort   "Sort it"        by: sorter  ct: 5s
 step   draft  "Draft a reply"  by: writer  ct: 40s
-sort -> draft
+sort -> draft "sorted mail"
 ```
-An arrow straight from one participant to the next is the short form, for maps on which everybody does one thing: `clerk -> boss "asks" ct: 5m` is five minutes of the clerk's work.
+An arrow straight from one participant to the next is the short form: `clerk -> boss "asks" ct: 5m` is five minutes of the clerk's work. It counts the same, but it does not show what happens to the work, so tools SHOULD point it out.
 
 | On top | Says |
 |---|---|
@@ -186,7 +191,7 @@ A `zone` line says where things run, and `on:` puts a participant there.
 
 | Verb | Edge in the model | Use it when |
 |---|---|---|
-| `->` | handoff | work moves on |
+| `->` | handoff | work moves on; the words in quotes say what it is by then |
 | `starts` | trigger | a trigger begins a run |
 | `runs` | runs | an agent has a step or another agent do something, and stays in charge |
 | `calls` | calls | somebody uses a tool and carries on |
@@ -316,6 +321,8 @@ procedures:
       - { id: window, type: gate, kind: decision, mode: deterministic, rule: window_30d, branches: { ok: { to: pay, share: unknown }, late: { to: h_late, share: unknown } } }
       - { id: pay,   type: do,   mode: reasoning, by: helper, verify: rule }
       - { id: closed, type: end, status: done }
+      - { id: take,  type: do,   mode: human, by: tier2 }
+      - { id: handed, type: end, status: aside }
 handoffs:  { h_late: { to: tier2, triggers: [rule:window_30d, customer_asks], warm: true } }
 disclosure: { first_contact: { en: "I'm an AI assistant", he: "אני עוזר דיגיטלי" } }
 outcomes:  { resolved: { predicate: "oms.case.status == 'closed' and no handoff", window: P7D, unit: case } }
@@ -337,18 +344,19 @@ trigger ask "Customer asks"
 step find "Find the order" by: helper ct: 40s
 gate window "Within 30 days?" mode: deterministic
 step pay "Refund" by: helper review: rule
+step take "Take the case over" by: tier2
 end closed "Case closed" status: done
 end handed "With a person" status: aside
 
 ask starts find
 find reads oms "order"
-find -> window
+find -> window "case with its order"
 window -> pay "yes" p: unknown
 pay calls oms "refund"
 guard checks pay
 pay -> closed
-window -> tier2 "late, warm handoff" p: unknown
-tier2 -> handed
+window -> take "late, warm handoff" p: unknown
+take -> handed
 ```
 
 ## 13. Roadmap

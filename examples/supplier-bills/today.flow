@@ -25,13 +25,13 @@ end late       "Forgotten in a mailbox"       status: dropped
 
 bill starts enter
 enter writes ledger
-enter -> compare   "typed bill"
+enter -> compare   "bill in the books"
 compare -> match   "compared bill"
 match -> pay       "yes"            p: 80%
 match -> sort      "no"             p: 17%?
 match -> late      "no answer"      p: 3%?
 pay writes portal
 pay -> paid
-sort -> late_pay   "right amount"
+sort -> late_pay   "agreed bill"
 late_pay writes portal
 late_pay -> asked

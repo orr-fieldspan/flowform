@@ -43,7 +43,7 @@ agent  critic     "Script checker"  runtime: cc                       goal: "no 
 
 step translate "Translate the lines"  by: translator  ct: 5m
 step check     "Check the script"     by: critic      ct: 10m
-translate -> check
+translate -> check   "English script"
 check back translate "meaning lost"  p: 20%?
 ```
 Agents also write and read these maps, and need no picture for it:
