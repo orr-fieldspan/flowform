@@ -1,276 +1,146 @@
-// Flowform renderer: a parsed map -> SVG (title, zones, nodes, routed links, legend, time per path), and the diff of two maps.
-const F = require('./lib.js'), { Q, K, GL, IC, actsAs, badge, floor } = F;
-const { parse, linkKey, FLOW, DATA } = require('./parse.js');
-const { run, fmt, mins, pct, share, guess } = require('./time.js');
-const { layout: place, drawn, hubOf } = require('./layout.js');
-const { routeAll, placeTags } = require('./route.js');
+// Flowform renderer: a parsed map -> SVG. Everything stands on one floor: zones are sunk into it, lines run across it, whoever
+// works stands on a raised tile. What surrounds the picture is in page.js, what is on it in nodes.js and lines.js.
+const { parse, linkKey, DATA } = require('./parse.js'), { run, fmt, mins, pct, many } = require('./time.js');
+const { layout: place, drawn, hubOf, U } = require('./layout.js'), { routeAll, placeTags } = require('./route.js');
+const { studio, Q, n1 } = require('./solid.js'), { look, dress, track, trunks, gaps, linkText, put } = require('./lines.js');
+const { header, legend, timeBlock, describe, ST } = require('./page.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
+const { text, width, wrap, esc } = require('./type.js'), { actor, slab, tray, glyph, badge, plus, pick } = require('./nodes.js'), theme = require('./theme.js');
 
-const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-const INK = 'var(--ink)', MUTE = 'var(--mute)', CARD = 'var(--card)', BLUE = '#3d4cf0', DATACOL = '#a16207', OUT = '#64748b';
-// ---- text ----
-const tw = (t, fs, bold) => [...String(t)].reduce((s, c) => s + (/[ilj.,:;'|!()\[\] ]/.test(c) ? .3 : /[mwMW@%]/.test(c) ? .9 : /[A-Z0-9]/.test(c) ? .64 : .53), 0) * fs * (bold ? 1.05 : 1);
-function wrap(t, fs, max, bold) {
-  const out = []; let cur = '';
-  for (const w of String(t).split(/\s+/)) { const n = cur ? cur + ' ' + w : w; if (cur && tw(n, fs, bold) > max) { out.push(cur); cur = w; } else cur = n; }
-  if (cur) out.push(cur);
-  return out;
-}
-const text = (x, y, t, fs, o = {}) => `<text x="${x}" y="${y}" font-size="${fs}" font-weight="${o.w || 500}" fill="${o.c || INK}"${o.a ? ` text-anchor="${o.a}"` : ''}${o.halo ? ` paint-order="stroke" stroke="${CARD}" stroke-width="4" stroke-linejoin="round"` : ''}>${esc(t)}</text>`;
-const pillW = t => tw(t, 11, 1) + 18;
-const pill = (x, y, t, bg, fg = '#fff', line) => `<g transform="translate(${x},${y})"><rect width="${pillW(t)}" height="19" rx="9.5" fill="${bg}"${line ? ` stroke="${line}" stroke-width="1.3"` : ''}/>${text(pillW(t) / 2, 13.4, t, 11, { w: 700, c: fg, a: 'middle' })}</g>`;
+const ZONE = { cloud: ['cloud', 'cloud'], local: ['local', 'laptop'], vendor: ['theirs', 'building'], customer: ['theirs', 'user'] };
+// what moves by itself, and stands still on paper and for readers who asked their system for less motion
+const STYLE = '.ff text{font-family:"Hanken Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI","Liberation Sans",Arial,sans-serif;unicode-bidi:plaintext}@keyframes ff-float{to{transform:translateY(-3px)}}@keyframes ff-blink{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.08)}}.ff .ff-float{animation:ff-float 1.7s ease-in-out infinite alternate}.ff .ff-eye{animation:ff-blink 4.3s infinite;transform-box:fill-box;transform-origin:center}@media print,(prefers-reduced-motion:reduce){.ff .anim{display:none}.ff .ff-float,.ff .ff-eye{animation:none}}';
+// the same map always gets the same ids, and two pictures on one page get different ones
+const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return (4294967296 * (2097151 & (b ^ (a >>> 15))) + ((a ^ (b >>> 13)) >>> 0)).toString(36); };
 
-// ---- the grammar: one look per meaning ----
-const LINE = {
-  hand: { name: 'hands work on', col: 'var(--edge)', w: 2.8, head: 'full', dots: 2 },
-  event: { name: 'starts', col: 'var(--edge)', w: 1.7, head: 'full', dash: '6 5', dots: 1 },
-  wait: { name: 'waits on', col: '#a8a29e', w: 2, head: 'open', dash: '0.1 6', dots: 0 },
-  control: { name: 'asks, assigns or runs', col: BLUE, w: 1.8, head: 'open', dots: 1 },
-  escalate: { name: 'escalates', col: '#c2410c', w: 2.6, head: 'full', dots: 2 },
-  money: { name: 'pays', col: '#15803d', w: 2.6, head: 'full', dots: 2 },
-  checks: { name: 'checks', col: '#1e293b', w: 1.6, head: 'open', dash: '2 4', dots: 0 },
-  reads: { name: 'reads data', col: DATACOL, w: 1.5, head: 'open', dots: 1, data: 1 },
-  writes: { name: 'writes data', col: DATACOL, w: 2.8, head: 'full', dots: 1, data: 1 },
-  rework: { name: 'sent back, done again', col: 'var(--rework)', w: 2.2, head: 'full', dots: 1 },
+const context = (g, opt) => {
+  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), R = opt.run || (opt.ribbons && opt.ribbons.length && opt.ribbons[opt.ribbons.length - 1].R) || run(g, opt.children || {}), all = many(g.unit || 'run');
+  // how often each end is reached, and how much of the work passes along each line
+  const ends = {}, flow = {}, mass = R.paths.reduce((t, p) => t + p.mass, 0) || 1;
+  for (const p of R.paths) { if (p.end) { const e = (ends[p.end.id] ??= { s: 0, known: true }); e.s += p.share || 0; if (p.share == null) e.known = false; } for (const k of new Set(p.items.map(x => x.key))) if (k) flow[k] = (flow[k] || 0) + p.mass / mass; }
+  // where work waits, and for how long; a picture of what changes leaves this and the piles out
+  const rest = {}; for (const p of R.paths) for (const x of p.items) if (x.wait && !(x.link && DATA.includes(x.link.type))) rest[x.to] = Math.max(rest[x.to] || 0, x.wait / x.times);
+  return { by, opt, R, flow, unit: g.unit, first: id => (g.links.some(l => l.from === id || l.to === id) ? '' : (g.nodes.find(n => n.a.by === id) || {}).id), rest: n => (opt.status ? 0 : rest[n.id] || 0), sheets: n => (!opt.status && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? Math.max(1, Math.round(24 * ends[n.id].s)) : 0), z: opt.portrait ? 1.3 : 1, status: opt.status || {}, hub: opt.layout ? opt.layout.hub : opt.hub === undefined ? hubOf(g) : opt.hub, share: n => (n.kind === 'end' && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? `${pct(ends[n.id].s, R.digits)} of ${all}` : '') };
 };
-const look = t => (['runs', 'calls', 'assigns', 'asks'].includes(t) ? 'control' : t);
-const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v);
-const REVIEW = { rule: ['Auto check', '#0f766e'], model: ['AI check', BLUE], human: ['Human sign-off', '#b45309'] };
-const KIND = { person: 'Person', role: 'Role', agent: 'AI agent', model: 'AI model', supervisor: 'Supervisor', system: 'Software', store: 'Data store', knowledge: 'Knowledge', external: 'Outside party', item: 'Work item', resource: 'Resource', queue: 'Queue', pool: 'Pool', trigger: 'Trigger', step: 'Step', gate: 'Split: one way out', end: 'End' };
-const ENDNAME = { done: 'Done', dropped: 'Dropped', aside: 'Ends elsewhere' };
-const KCOL = { person: K.person, role: K.person, agent: BLUE, supervisor: BLUE, model: K.model, system: '#78766f', store: K.store, knowledge: '#8a5a2b', external: OUT };
-const ST = { added: '#16a34a', removed: '#dc2626', changed: '#d97706' };
-const ZONE = { cloud: ['#0284c7', 'cloud'], local: ['#78716c', 'laptop'], vendor: ['#b45309', 'user', 1], customer: ['#b45309', 'user', 1] };
+const zoneOf = (n, by) => (n.a.by && by[n.a.by] && by[n.a.by].a.on) || n.a.on;
+const layout = (g, opt = {}) => {
+  const ctx = context(g, opt), zones = new Set(g.zones.map(z => z.id));
+  return place(g, { ...opt, hub: ctx.hub,
+    size: n => { const a = actor(n, ctx), z = zones.has(zoneOf(n, ctx.by)) ? 14 : 0; return { l: a.l + z, r: a.r + z, t: a.t + (z && 34 * (ctx.z + 1) / 2), b: a.b + z }; },
+    room: l => { const k = linkKey(l), t = linkText(l, ctx.z, { st: ctx.status['l:' + k], what: ctx.status['w:' + k] }), w = Math.max(t.head.w, t.meta.w); return { w: opt.portrait ? Math.min(124, w + 16) : w ? Math.min(136, w + 30) : 60, h: t.head.h + t.meta.h + 40 }; } });
+};
 
-const brand = a => (a.icon || a.image || a.initials ? { icon: a.icon, image: a.image, text: a.initials, tint: a.tint || '#444', fg: a.fg } : null);
-function glyph(n, x, y, by) {
-  const p = n.kind === 'step' && n.a.by ? by[n.a.by] : n, a = p.a, s = +(n.a.scale || 1), o = brand(a);
-  switch (p.kind) {
-    case 'system': return GL.system(x, y, s, o, a.api === 'none');
-    case 'external': return GL.external(x, y, s, o, a.form, a.api === 'none');
-    case 'role': return GL.role(x, y, s, o, +(a.holders || 1));
-    case 'resource': return GL.resource(x, y, s, o, +(a.load || 2), +(a.capacity || 4));
-    case 'end': return GL.end(x, y, s, o, a.status);
-    default: return GL[p.kind](x, y, s, o);
-  }
-}
-// caption under a node: name, who does it, what it is, times, pills
-function caption(n, by, opt) {
-  const a = n.a, L = [], P = [], p = a.by && by[a.by], c = opt.children && opt.children[a.drill];
-  wrap(n.name, 14.5, 178, 1).forEach(t => L.push([t, 14.5, { w: 750 }]));
-  const small = (t, o = {}) => wrap(t, 12.2, 182).forEach(x => L.push([x, 12.2, { c: MUTE, ...o }]));
-  if (p) small(p.name + (a.channel ? `, by ${a.channel}` : ''), { c: { person: '#b93a1c', role: '#b93a1c', agent: BLUE, model: '#0f766e', external: OUT }[p.kind] || '#57534e', w: 700 });
-  const kind = n.kind === 'end' ? (a.status && a.status !== 'done' ? ENDNAME[a.status] : '') : ['step', 'gate', 'trigger'].includes(n.kind) ? '' : KIND[n.kind] + (n.kind === 'external' && a.form === 'system' ? "'s system" : '');
-  const lead = [n.id === opt.hub ? 'Conductor' : '', kind].filter(Boolean).join(' · ');
-  small([lead, a.role].filter(Boolean).join(': ') || '');
-  const time = [a.wait && `waits ${show(a.wait)}`, a.ct ? `${show(a.ct)} work` : c && c.expected.work && `${fmt(c.expected.work)}${c.guessed ? ' est.' : ''} work inside`, c && c.expected.wait && `${fmt(c.expected.wait)}${c.guessed ? ' est.' : ''} waiting inside`].filter(Boolean).join(' · ');
-  if (time) small(time, { c: INK, w: 700 });
-  if (a.limits) small('Limits: ' + a.limits, { c: '#b45309', w: 600 });
-  if (opt.detail) small('changed: ' + opt.detail, { c: ST.changed, w: 700 });
-  const rv = a.review || { check: 'rule', judge: 'human' }[a.step];
-  if (rv && REVIEW[rv]) P.push(REVIEW[rv]);
-  if (a.api === 'none') P.push(['No API', '#fff', '#b91c1c', '#b91c1c']);
-  if (a.mode === 'deterministic') P.push(['Scripted, no AI', '#fff', '#57534e', '#a8a29e']);
-  if (opt.security && a.as) P.push(['acts as ' + a.as, '#334155']);
-  const lines = L.filter(l => l[0]), pw = P.reduce((s, q) => s + pillW(q[0]) + 5, -5);
-  const stack = pw > 200 ? P.length : P.length ? 1 : 0;
-  const h = lines.reduce((s, l) => s + (l[1] > 13 ? 17.5 : 15.5), 0) + stack * 23;
-  const w = Math.max(...lines.map(l => tw(l[0], l[1], (l[2].w || 0) > 600)), stack > 1 ? Math.max(...P.map(q => pillW(q[0]))) : P.length ? pw : 0);
-  return { h, w, draw(x, y) {
-    let s = '', yy = y;
-    for (const [t, fs, o] of lines) { yy += fs > 13 ? 17.5 : 15.5; s += text(x, yy - 4, t, fs, { a: 'middle', halo: 1, ...o }); }
-    if (stack === 1) { let px = x - pw / 2; for (const q of P) { s += pill(px, yy + 3, q[0], q[1], q[2], q[3]); px += pillW(q[0]) + 5; } }
-    else P.forEach((q, i) => { s += pill(x - pillW(q[0]) / 2, yy + 3 + i * 23, q[0], q[1], q[2], q[3]); });
-    return s;
-  } };
-}
-const layout = (g, opt = {}) => { const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), hub = opt.hub === undefined ? hubOf(g) : opt.hub; return place(g, { ...opt, hub, textHeight: n => caption(n, by, { ...opt, hub, detail: opt.status && opt.status['d:' + n.id] }).h }); };
-
-// words that travel with a link
-function linkText(l) {
-  const p = l.a.p ? (share(l.a.p) == null ? 'share unknown' : show(l.a.p)) : '';
-  const head = [l.label, l.a.channel && `by ${l.a.channel}`].filter(Boolean).join(', ');
-  const again = l.a.rework && !String(l.label).includes(l.a.rework) ? `${show(l.a.rework)} redone` : '';
-  const meta = [p, l.a.wait && `waits ${show(l.a.wait)}`, l.a.ct && `${show(l.a.ct)} work`, again, l.a.review && REVIEW[l.a.review] && REVIEW[l.a.review][0].toLowerCase()].filter(Boolean).join(' · ');
-  return [...wrap(head, 12, 122, 1).map(t => [t, 12, 700]), ...wrap(meta, 11.5, 122, 1).map(t => [t, 11.5, 600])].filter(x => x[0]);
-}
-
-function render(g, opt = {}) {
-  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), S = opt.status || {}, L = opt.layout || layout(g, opt), P = L.P, nodes = drawn(g).filter(n => P[n.id]);
-  const order = opt.order || {}, W = Math.max(L.W, 1120), dx = (W - L.W) / 2, top = 84, H = L.H, box = {}, art = {};
-  // ---- nodes ----
-  for (const n of nodes) {
-    const x = P[n.id][0] + dx, y = P[n.id][1] + top, gl = glyph(n, x, y, by), cap = caption(n, by, { ...opt, hub: L.hub, detail: S['d:' + n.id] });
-    const base = n.kind === 'trigger' || n.kind === 'end' ? 24 : 32, b = gl.bb;
-    art[n.id] = { x, y, gl, cap };
-    box[n.id] = { cx: x, glyph: [Math.min(b[0], x - 28) - 3, b[1] - 6, Math.max(b[2] + 9, x + 28), y + base], text: [x - cap.w / 2 - 3, y + base, x + cap.w / 2 + 3, y + base + cap.h + 4] };
-  }
-  // ---- zones: a named panel round neighbours that run in the same place ----
-  let zones = ''; const zoneTags = [];
-  for (const z of g.zones) {
-    const mem = nodes.filter(n => ((n.a.by && by[n.a.by].a.on) || n.a.on) === z.id), rect = ids => ids.reduce((r, i) => { const { glyph: a, text: t } = box[i]; return [Math.min(r[0], a[0], t[0]), Math.min(r[1], a[1]), Math.max(r[2], a[2], t[2]), Math.max(r[3], t[3])]; }, [1e9, 1e9, -1e9, -1e9]);
-    let groups = mem.map(n => [n.id]);
+const bounds = list => list.reduce((r, b) => [Math.min(r[0], b[0]), Math.min(r[1], b[1]), Math.max(r[2], b[2]), Math.max(r[3], b[3])], [1e9, 1e9, -1e9, -1e9]);
+// neighbours that run in the same place share a tray, unless somebody else stands between them
+function trays(g, nodes, box, by, z) {
+  const out = [], pad = r => [r[0] - 14, r[1] - 32 * (z + 1) / 2, r[2] + 14, r[3] + 13], area = q => (q[2] - q[0]) * (q[3] - q[1]);
+  for (const zone of g.zones) {
+    const rect = ids => pad(bounds(ids.map(i => box[i].all))); let groups = nodes.filter(n => zoneOf(n, by) === zone.id).map(n => [n.id]);
     for (let go = true; go; ) {
       go = false;
       outer: for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
         const both = [...groups[i], ...groups[j]], r = rect(both);
-        if (nodes.some(n => !both.includes(n.id) && [box[n.id].glyph, box[n.id].text].some(b => b[0] < r[2] + 8 && b[2] > r[0] - 8 && b[1] < r[3] + 6 && b[3] > r[1] - 26))) continue;
+        if (area(r) > 1.6 * (area(rect(groups[i])) + area(rect(groups[j])))) continue; // too far apart
+        if (nodes.some(n => { const b = box[n.id].all; return !both.includes(n.id) && b[0] < r[2] + 4 && b[2] > r[0] - 4 && b[1] < r[3] + 4 && b[3] > r[1] - 4; })) continue;
         groups[i] = both; groups.splice(j, 1); go = true; break outer;
       }
     }
-    const [c, ic, ext] = ZONE[z.kind] || ZONE.local;
-    for (const m of groups) {
-      const r = rect(m), x = r[0] - 9, y = r[1] - 25, w = tw(z.name, 11.5, 1) + 34;
-      zones += `<rect x="${x}" y="${y}" width="${Math.max(r[2] - r[0] + 18, w + 8)}" height="${r[3] - y + 7}" rx="14" fill="${c}" fill-opacity="${ext ? .07 : .06}" stroke="${c}" stroke-opacity=".65" stroke-width="1.4"${ext ? ' stroke-dasharray="7 5"' : ''}/>` +
-        `<g transform="translate(${x},${y - 10})"><rect width="${w}" height="21" rx="10.5" fill="${c}"/><path d="${IC[ic]}" transform="translate(8,4.2) scale(.78)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${text(26, 14.6, z.name, 11.5, { w: 700, c: '#fff' })}</g>`;
-      zoneTags.push([x, y - 10, x + w, y + 11]);
-    }
+    const [c, icon] = pick(ZONE, zone.kind) || ZONE.local; for (const m of groups) out.push({ r: rect(m), c, icon, name: zone.name, ids: m });
   }
-  // ---- links: data flows the way the arrow points, so a read runs from the store to its reader ----
-  const links = [];
-  for (const l of g.links) {
-    if (!box[l.from] || !box[l.to]) continue;
-    const ends = l.type === 'reads' ? [l.to, l.from] : [l.from, l.to], b = { l, look: LINE[look(l.type)], data: DATA.includes(l.type) };
-    if (l.a.via) links.push({ ...b, from: ends[0], to: l.a.via }, { ...b, from: l.a.via, to: ends[1], quiet: 1 }); else links.push({ ...b, from: ends[0], to: ends[1] });
-  }
-  const frame = [14, top - 8, W - 14, top + H - 8], routes = routeAll(links, box, frame, zoneTags);
-  const tags = links.map((k, i) => { const T = k.quiet ? [] : linkText(k.l), num = k.quiet ? '' : S['l:' + linkKey(k.l)] === 'removed' ? '' : order[linkKey(k.l)] || ''; return { i, T, num, w: T.length ? Math.max(...T.map(t => tw(t[0], t[1], 1))) + 8 : 0, h: T.length * 14.5 + 3 }; }).filter(t => t.T.length || t.num);
-  const spots = placeTags(tags, routes, [...Object.values(box).flatMap(b => [b.glyph, b.text]), ...zoneTags], frame);
-  let lines = '', words = '';
-  links.forEach((k, i) => {
-    const st = S['l:' + linkKey(k.l)], v = { ...k.look, ...(st ? { col: ST[st], ...(st === 'removed' ? { dash: '6 5', dots: 0 } : {}) } : {}) }, q = routes[i], id = `r${opt.uid || ''}${i}`, n = q.pts.length, e = q.pts[n - 1];
-    const back = q.pts[Math.max(0, n - 4)], ang = Math.atan2(e[1] - back[1], e[0] - back[0]) * 180 / Math.PI, z = 6 + v.w * 1.7;
-    lines += `<g${st === 'removed' ? ' opacity=".6"' : ''}><path id="${id}" d="${q.d}" fill="none" stroke="${CARD}" stroke-width="${v.w + 5}" stroke-opacity=".85"/><path d="${q.d}" fill="none" stroke="${v.col}" stroke-width="${v.w}" stroke-linecap="round"${v.dash ? ` stroke-dasharray="${v.dash}"` : ''}/>` +
-      `<path d="M${-z},${-z * .55}L0,0L${-z},${z * .55}${v.head === 'full' ? 'Z' : ''}" transform="translate(${e[0].toFixed(1)},${e[1].toFixed(1)}) rotate(${ang.toFixed(1)})" ${v.head === 'full' ? `fill="${v.col}"` : `fill="none" stroke="${v.col}" stroke-width="${Math.max(1.8, v.w)}" stroke-linecap="round" stroke-linejoin="round"`}/>`;
-    for (let d = 0; d < v.dots; d++) lines += `<circle r="${v.w > 2.5 ? 3.4 : 2.8}" fill="${v.col}" class="anim"><animateMotion dur="2.8s" begin="${(-d * 2.8 / v.dots).toFixed(2)}s" repeatCount="indefinite"><mpath href="#${id}"/></animateMotion></circle>`;
-    lines += '</g>';
-    k.col = v.col;
-  });
-  for (const t of tags) {
-    const s = spots[t.i], c = links[t.i].col;
-    if (s.box) t.T.forEach((x, j) => { words += text(((s.box[0] + s.box[2]) / 2).toFixed(1), (s.box[1] + 12.5 + j * 14.5).toFixed(1), x[0], x[1], { w: x[2], c, a: 'middle', halo: 1 }); });
-    if (t.num) { const w = Math.max(11, tw(t.num, 11.5, 1) / 2 + 5); words += `<rect x="${(s.p[0] - w).toFixed(1)}" y="${(s.p[1] - 11).toFixed(1)}" width="${(2 * w).toFixed(1)}" height="22" rx="11" fill="${CARD}" stroke="${c}" stroke-width="2"/>${text(s.p[0].toFixed(1), (s.p[1] + 4.2).toFixed(1), t.num, 11.5, { w: 800, c, a: 'middle' })}`; }
-  }
-  // ---- draw nodes ----
-  let body = '', under = '';
-  if (L.hub && art[L.hub]) { const { x, y } = art[L.hub]; let t = ''; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, r2 = i % 2 ? 60 : 65; t += `M${x + 54 * Math.cos(a)},${y + 54 * Q * Math.sin(a)}L${x + r2 * Math.cos(a)},${y + r2 * Q * Math.sin(a)}`; } under += `<ellipse cx="${x}" cy="${y}" rx="50" ry="${50 * Q}" fill="${BLUE}" fill-opacity=".1" stroke="${BLUE}" stroke-opacity=".5"/><path d="${t}" stroke="${BLUE}" stroke-opacity=".45" stroke-width="1.4"/>`; }
+  return out;
+}
+
+function render(g, opt = {}) {
+  const ctx = context(g, opt), { by, R, status: S, z } = ctx, L = opt.layout || layout(g, opt), P = L.P, nodes = drawn(g).filter(n => P[n.id]), order = opt.order || {}, rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
+  const k = studio(`f${opt.uid ?? hash(JSON.stringify([g, S, P, order, opt.theme, opt.portrait, opt.bare, opt.motion, opt.security, rows.length]))}-`);
+  const snap = v => Math.round(v / U) * U, W = Math.max(L.W, opt.minW ?? (opt.portrait ? 760 : 1120)), dx = snap((W - L.W) / 2), big = opt.portrait ? 1.35 : 1, page = W / big, head = opt.bare ? { svg: '', h: 0 } : header(g, R, page, was, !!opt.status), top = Math.ceil(head.h * big / U) * U, H = L.H;
+  // ---- who stands where ----
+  const art = {}, box = {};
   for (const n of nodes) {
-    const { x, y, gl, cap } = art[n.id], st = S['n:' + n.id], ell = (r, o) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * Q}" ${o}/>`;
-    if (n.kind === 'step' && !st) under += `<path d="M${x},${y - 46 * Q}L${x + 46},${y}L${x},${y + 46 * Q}L${x - 46},${y}Z" fill="var(--floor)" stroke="var(--edge)" stroke-opacity=".28"/>`;
-    if (st) under += ell(52, `fill="${ST[st]}" fill-opacity="${st === 'removed' ? 0 : .15}" stroke="${ST[st]}" stroke-width="2"${st === 'removed' ? ' stroke-dasharray="6 5"' : ''}`);
-    const mark = st ? `<g transform="translate(${box[n.id].glyph[0] - 4},${box[n.id].glyph[1] + 8})"><circle r="12" fill="${ST[st]}"/>${text(0, 5.5, { added: '+', removed: '−', changed: '~' }[st], 17, { w: 800, c: '#fff', a: 'middle' })}</g>` : '';
-    const plus = n.a.drill ? `<g class="ff-plus" transform="translate(${box[n.id].glyph[0] + 2},${y + 10})"><circle r="10" fill="#4f46e5" stroke="#fff" stroke-width="2"/><path d="M-4.5,0H4.5M0,-4.5V4.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></g>` : '';
-    const b = box[n.id];
-    body += `<g class="ff-node" data-id="${n.id}" data-name="${esc(n.name)}"${n.a.drill ? ` data-drill="${esc(n.a.drill)}"` : ''}><g${st === 'removed' ? ' opacity=".35" style="filter:grayscale(1)"' : ''}>${gl.svg}${cap.draw(x, y + (n.kind === 'trigger' || n.kind === 'end' ? 24 : 32))}</g>${plus}${mark}<rect class="ff-hit" x="${Math.min(b.glyph[0], b.text[0])}" y="${b.glyph[1]}" width="${Math.max(b.glyph[2], b.text[2]) - Math.min(b.glyph[0], b.text[0])}" height="${b.text[3] - b.glyph[1]}" rx="14" fill="transparent"/></g>`;
+    const x = snap(P[n.id][0] + dx), y = snap(P[n.id][1] + top), a = actor(n, ctx), at = b => [b[0] + x, b[1] + y, b[2] + x, b[3] + y];
+    art[n.id] = { ...a, x, y, hit: a.hit.map(at), ports: a.ports.map(p => ({ ...p, x: p.x + x, y: p.y + y })), centre: [a.centre[0] + x, a.centre[1] + y] };
+    const out = bounds(a.hit); box[n.id] = { cx: x, glyph: at(a.card ? out : a.piece), text: at(a.text), all: at(out) };
   }
-  // ---- title ----
-  const state = { 'as-is': ['As it works today', '#57534e'], proposed: ['Proposed', '#7c3aed'] }[g.state] || (g.state ? [g.state, '#57534e'] : null);
-  let head = text(32, 41, g.title || 'Process map', 22, { w: 800 }), hx = 32;
-  if (state) { head += pill(hx, 53, state[0], state[1]); hx += pillW(state[0]) + 10; }
-  if (g.volume) head += text(hx, 67, g.volume, 13, { c: MUTE });
-  // ---- legend and time ----
-  const leg = legend(g, nodes, links, S, W, by), rows = (opt.ribbons || []).map(r => timeBlock(r, W, g.unit));
-  let y = top + H + 6, foot = `<path d="M32,${y}H${W - 32}" stroke="var(--line)"/>` + `<g transform="translate(0,${y})">${leg.svg}</g>`;
-  y += leg.h;
-  for (const r of rows) { foot += `<path d="M32,${y}H${W - 32}" stroke="var(--line)"/><g transform="translate(0,${y})">${r.svg}</g>`; y += r.h; }
-  if (g.source) { foot += text(32, y + 16, 'Source: ' + g.source, 11.5, { c: MUTE }); y += 28; }
-  const h = Math.ceil(y + 6), w = Math.ceil(W);
-  const report = { w, h, crossings: routes.reduce((s, q) => s + q.hits, 0), covered: tags.filter(t => spots[t.i].hit > 0).map(t => linkKey(links[t.i].l)) };
-  if (opt.report) Object.assign(opt.report, report);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(g.title || 'Process map')}">${STYLE}${F.DEFS}<rect width="${w}" height="${h}" fill="${CARD}"/><g><clipPath id="fl${opt.uid || ''}"><rect y="${top}" width="${w}" height="${H}"/></clipPath><g clip-path="url(#fl${opt.uid || ''})" transform="translate(0,0)">${floor(w, top + H)}</g></g>${head}${zones}${under}${lines}${body}<g pointer-events="none">${words}</g>${foot}</svg>`;
+  // ---- zones and opened maps. A line may cross their rims, but not run along them ----
+  const tags = [], soft = [], rims = [], edges = r => [[r[0] - 5, r[1], r[0] + 5, r[3], 5], [r[2] - 5, r[1], r[2] + 5, r[3], 5], [r[0], r[1] - 5, r[2], r[1] + 5, 5], [r[0], r[3] - 5, r[2], r[3] + 9, 5]];
+  const size = n1(12.2 * (z + 1) / 2), wells = trays(g, nodes, box, by, z); let ground = '', names = '';
+  for (const { r, c, name, ids } of wells) { const t = tray(k, r[0], r[1], r[2] - r[0], r[3] - r[1], `var(--${c})`); ground += ids.every(i => art[i].st === 'removed') ? `<g opacity=".45">${t}</g>` : t; soft.push([r[0] + 8, r[1] + 6, r[0] + 36 + Math.min(width(name, size), r[2] - r[0] - 50), r[1] + 14 + size, 6]); rims.push(...edges(r)); soft.push(...edges(r)); }
+  let frames = ''; const buttons = []; // a map opened in place lies on a sheet of its own, with a button that closes it again
+  for (const f of opt.frames || []) {
+    const x = f.x0 + dx, y = f.y0 + top, w = f.x1 - f.x0, h = f.y1 - f.y0, c = f.status ? `var(--${f.status})` : 'var(--drill)', nm = wrap(f.name, 13, w - 60, 700, 1)[0], sub = f.title && f.title !== f.name ? wrap(f.title, 13, w - 74 - width(nm, 13), 500, 1)[0] : '', tw = width(nm, 13) + (sub ? width(sub, 13) + 62 : 52);
+    frames += `<g class="ff-frame" data-id="${esc(f.id)}">${slab(k, x, y, w, h, { lip: 7, r: 24, line: c, wide: 1.6, side: c, face: 'var(--sheet)', cls: 'ff-rim', shade: .14 })}` +
+      `<g class="ff-minus" data-id="${esc(f.id)}" data-name="${esc(f.name)}"><rect x="${x}" y="${y}" width="${n1(tw)}" height="38" fill="none" pointer-events="all"/><circle cx="${x + 22}" cy="${y + 20}" r="10.5" fill="${c}"/><path d="M${x + 17.4},${y + 20}h9.2" stroke="var(--card)" stroke-width="2.3" stroke-linecap="round"/>` + text(x + 39, y + 24.6, nm, 13, { w: 800, c }) + (sub ? text(x + 49 + width(nm, 13), y + 24.6, sub, 13, { c: 'var(--mute)' }) : '') + '</g></g>';
+    buttons.push([x, y, x + tw, y + 34]); tags.push([x, y, x + tw, y + 34]); rims.push(...edges([x, y, x + w, y + h])); soft.push(...edges([x, y, x + w, y + h]));
+  }
+  // ---- lines. Data flows the way the arrow points, so a read runs from the store to its reader ----
+  const main = new Set(R.main.items.map(x => x.key)), links = [];
+  for (const l of g.links) {
+    if (!box[l.from] || !box[l.to] || l.from === l.to) continue;
+    const key = linkKey(l), st = S['l:' + key], v = dress(l.type, ctx.flow[key], st), ends = l.type === 'reads' ? [l.to, l.from] : [l.from, l.to], spoke = L.round && !v.data && l.type !== 'rework' && (l.from === L.hub || l.to === L.hub);
+    const rank = st === 'removed' ? 4 : ['rework', 'checks'].includes(l.type) ? 3 : v.data || l.type === 'calls' ? 2 : main.has(key) ? 0 : 1, b = { l, key, st, v, flow: ctx.flow[key] || 0, direct: spoke, rank, faint: st === 'removed', trunk: by[l.from].kind === 'gate' && rank && !v.data ? l.from : null };
+    if (l.a.via && box[l.a.via]) links.push({ ...b, from: ends[0], to: l.a.via }, { ...b, from: l.a.via, to: ends[1], quiet: 1, trunk: null }); else links.push({ ...b, from: ends[0], to: ends[1] });
+  }
+  if (L.round && art[L.hub]) { const h = art[L.hub]; soft.push([h.x - 158, h.y - 74, h.x + 158, h.y + 102, 30]); }
+  const rim = opt.portrait ? 18 : 12, frame = [rim, top + 2, W - rim, top + H - 4], routes = routeAll(links, art, frame, [...tags, ...soft], (opt.frames || []).map(f => ({ b: [f.x0 + dx - 4, f.y0 + top - 4, f.x1 + dx + 4, f.y1 + top + 8], has: id => id.startsWith(f.id + '/') })));
+  // work that comes from the right waits on the right, and work from above or below on the side away from where it goes next
+  const mostly = (end, id) => links.map((q, i) => ({ q, r: routes[i] })).filter(({ q }) => q[end] === id && !q.v.data && q.l.type !== 'rework').sort((a, b) => b.q.flow - a.q.flow).map(({ r }) => (end === 'to' ? r.e : r.s)[0] - art[id].x)[0] || 0;
+  for (const id in art) { const a = mostly('to', id), b = mostly('from', id); art[id].side = a > 40 || (a > -40 && b < -40) ? -1 : 1; }
+  // the name of a tray stands in its top left corner, and gives way to a line that enters there
+  const strokes = routes.flatMap(q => q.seg.map(([a, b, c, d]) => [Math.min(a, c) - 14, Math.min(b, d) - 7, Math.max(a, c) + 14, Math.max(b, d) + 7])), wide = t => Math.max(...[t].flat().map(q => width(q, size))); tags.length = 0;
+  for (const { r, c, icon, name } of wells) {
+    const room = r[2] - r[0] - 20, y = r[1] + 9 + size, ink = `var(--${c}-ink)`, two = wrap(name, size, Math.max(width(name, size) * .62, ...name.split(' ').map(q => width(q, size) + 1)), 700, 2), tries = [[0, 20, name], [1, 20, name], [0, 0, name], [1, 0, name], [0, 20, two], [0, 0, two], [1, 0, two], ...[.6, .45].map(f => [0, 0, wrap(name, size, room * f, 700, 2)]), ...[.6, .45].map(f => [0, 0, wrap(name, size, room * f, 700, 1)[0]])].filter(t => t[1] + wide(t[2]) <= room);
+    const at = ([right, icon, t]) => { const w = icon + wide(t), x = right ? r[2] - 13 - w : r[0] + 13; return { x, icon, t: [t].flat(), b: [x - 2, r[1] + 7, x + w + 2, r[1] + 13 + size * [t].flat().length] }; }, free = b => !strokes.some(q => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]);
+    const all = (tries.length ? tries : [[0, 0, wrap(name, size, room, 700, 1)[0] || '']]).map(at), q = all.find(t => free(t.b)) || all[0];
+    names += (q.icon ? glyph(icon, q.x + 7, y - 4.6, 14, ink) : '') + q.t.map((t, i) => text(q.x + q.icon, y + (q.t.length > 1 ? (i - .28) * size * 1.08 : 0), t, size, { w: 700, c: ink })).join('');
+    tags.push(q.b);
+  }
+  tags.push(...buttons);
+  // ---- the words on the lines ----
+  const disc = 10.5 * z, none = { t: [], w: 0, h: 0 }, words = links.map((q, i) => {
+    const t = q.quiet ? { head: none, meta: none } : linkText(q.l, z, { st: q.st, what: S['w:' + q.key] }), num = q.quiet || q.st === 'removed' ? '' : order[q.key] || '';
+    return { i, ...t, num, nw: num ? Math.max(disc, width(num, 11.5 * z) / 2 + 5) : 0, early: by[q.l.from].kind === 'gate' };
+  }).filter(t => t.head.t.length || t.meta.t.length || t.num);
+  const spots = placeTags(words, routes, [...Object.values(art).flatMap(a => a.hit), ...tags], [4, frame[1], W - 4, frame[3]], disc, rims);
+  // words that found no room inside the picture get some: the same drawing once more, on a wider sheet
+  const boxes = spots.flatMap(s => s.boxes), out = [Math.max(0, 4 - Math.min(4, ...boxes.map(b => b[0]))), Math.max(0, Math.max(W - 4, ...boxes.map(b => b[2])) - W + 4)].map(v => Math.ceil(v / U) * U);
+  if ((out[0] || out[1]) && !opt.wider) return render(g, { ...opt, wider: 1, layout: { ...L, W: L.W + out[0] + out[1], P: Object.fromEntries(Object.entries(P).map(([i, p]) => [i, [p[0] + out[0], p[1]]])) }, frames: (opt.frames || []).map(f => ({ ...f, x0: f.x0 + out[0], x1: f.x1 + out[0] })) });
+  // ---- draw: the lesser lines first, so that the way most of the work takes lies on top ----
+  const under = gaps(routes, links.map(q => q.v)), stems = trunks(links, routes), sorted = links.map((q, i) => i).sort((a, b) => (links[a].v.gone ? 0 : 1) - (links[b].v.gone ? 0 : 1) || links[a].v.w - links[b].v.w);
+  const lines = sorted.map(i => `<g class="ff-link" data-key="${esc(links[i].key)}">${track(routes[i], links[i].v, under[i])}${stems[i] || ''}</g>`).join('');
+  let said = '';
+  for (const t of words) {
+    const s = spots[t.i], q = links[t.i], c = `var(--${q.v.col})`, plain = s.over ? (t.num ? s.boxes.slice(0, -1) : s.boxes).map(b => `<rect x="${n1(b[0] - 3)}" y="${n1(b[1])}" width="${n1(b[2] - b[0] + 6)}" height="${n1(b[3] - b[1] + 1)}" rx="5" fill="var(--bed)" fill-opacity=".94"/>`).join('') : '';
+    said += `<g class="ff-words" data-key="${esc(q.key)}">${plain}${put(k, t.head, s.head, z)}${put(k, t.meta, s.meta, z)}` + (t.num ? `<rect x="${n1(s.dot[0] - t.nw)}" y="${n1(s.dot[1] - disc)}" width="${n1(2 * t.nw)}" height="${n1(2 * disc)}" rx="${n1(disc)}" fill="var(--card)" stroke="${c}" stroke-width="2"/>${text(s.dot[0], s.dot[1] + 4.1 * z, t.num, n1(11.5 * z), { w: 800, a: 'middle' })}` : '') + '</g>';
+  }
+  const M = opt.motion === false ? null : play({ g, R, links, routes, art, k, words: boxes }), sortedNodes = nodes.slice().sort((a, b) => art[a.id].y - art[b.id].y);
+  let tiles = '', body = '';
+  for (const n of sortedNodes) {
+    const a = art[n.id], b = box[n.id].all, card = a.card, place = `transform="translate(${a.x},${a.y})"`, tile = a.tile(k, M && M.busy[n.id] && a.st !== 'removed' ? signal(M.busy[n.id], M.loop) : '', a.side);
+    if (tile) tiles += `<g class="ff-tile" data-id="${n.id}" ${place}>${tile}</g>`;
+    body += `<g class="ff-node" data-id="${n.id}" data-name="${esc(n.name)}"${n.a.drill ? ` data-drill="${esc(n.a.drill)}"` : ''}><g ${place}>${a.draw(k)}${M && a.top && M.land[n.id] ? drop(k, a.top, M.land[n.id], M.loop, g.unit, n.a.status) : ''}${n.a.drill ? plus(card ? card[2] - 15 : a.half - 4, card ? card[1] + 14 : 24) : ''}</g>` +
+      `<rect class="ff-hit" x="${b[0] - 2}" y="${b[1] - 2}" width="${b[2] - b[0] + 4}" height="${b[3] - b[1] + 4}" rx="16" fill="none" pointer-events="all"/></g>`;
+  }
+  const w = Math.ceil(W), id = `ff${k.id}`, report = { w, crossings: routes.reduce((s, q) => s + (q.hits ? 1 : 0), 0), covered: words.filter(t => spots[t.i].hit > 0).map(t => links[t.i].key), over: words.filter(t => spots[t.i].over).map(t => links[t.i].key), box, loop: M ? M.loop : 0 };
+  const open = h => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="ff ${id}" role="img" aria-labelledby="${id}t" aria-describedby="${id}d"><title id="${id}t">${esc(g.title || 'Process map')}</title><desc id="${id}d">${esc(describe(g, nodes, R, S))}</desc><style>${opt.theme === 'page' ? '' : theme.css(opt.theme || 'light', '.' + id)}${STYLE}${M ? `.${id} .still{display:none}@media print,(prefers-reduced-motion:reduce){.${id} .still{display:inline}}` : ''}</style>`;
+  const scene = `${frames}${ground}${names}${L.round && art[L.hub] ? dial(k, art[L.hub]) : ''}${lines}${tiles}${M ? `<g class="anim" aria-hidden="true">${M.parcels}</g>` : ''}${body}<g pointer-events="none">${said}</g>`;
+  // only the picture: a page that shows the title, legend and times itself
+  if (opt.bare) {
+    const h = Math.ceil(top + H);
+    if (opt.report) Object.assign(opt.report, report, { h, legend: legend(g, nodes, links, S, opt.legendW || W, by, k) });
+    return `${open(h)}${scene}${k.defs()}</svg>`;
+  }
+  let y = top + H, foot = ''; const zoom = big === 1 ? '' : ` scale(${big})`, add = t => { foot += `<g transform="translate(0,${n1(y)})${zoom}">${t.svg}</g>`; y += t.h * big; };
+  add(legend(g, nodes, links, S, page, by, k));
+  // two runs are the same map before and after: one block that sets them side by side
+  if (was) add(timeBlock(k, rows[rows.length - 1], page, g.unit, by, was)); else for (const r of rows) add(timeBlock(k, r, page, g.unit, by));
+  if (g.source) { const t = wrap('Source: ' + g.source, 12, page - 64, 500, 3); add({ svg: t.map((s, i) => text(32, 8 + i * 16, s, 12, { c: 'var(--mute)' })).join(''), h: 6 + t.length * 16 }); }
+  const h = Math.ceil(y + 8), floor = `<rect width="${w}" height="${h}" fill="${k.linear([[0, 'var(--floor)'], [.55, 'var(--floor2)'], [1, 'var(--floor3)']], 0, 0, .8, 1)}"/><rect width="${w}" height="${h}" fill="${k.radial([[0, 'var(--glow)', .95], [1, 'var(--glow)', 0]], .4, .22, .6)}"/>`;
+  if (opt.report) Object.assign(opt.report, report, { h });
+  return `${open(h)}${floor}${zoom ? `<g transform="${zoom.slice(1)}">${head.svg}</g>` : head.svg}${scene}${foot}${k.defs()}</svg>`;
 }
-const STYLE = `<style>svg{--card:#fff;--ink:#151514;--mute:#6f6d67;--line:#e3e2dd;--floor:#efeee9;--grid:#f3f2ee;--edge:#1a1a19;--agent:#3d4cf0;--risk:#e5482d;--rework:#d61f69;--paper:#fbfaf7}text{font-family:"Hanken Grotesk",system-ui,sans-serif}</style>`;
-
-// Only what this map uses, in one or more rows
-function legend(g, nodes, links, S, W, by) {
-  const items = [], kinds = [...new Set(nodes.map(n => (n.kind === 'step' && n.a.by ? by[n.a.by] : n)).map(n => (n.kind === 'end' ? 'end:' + (n.a.status || 'done') : n.kind === 'external' && n.a.form === 'system' ? 'external:system' : n.kind)))];
-  for (const k of kinds) {
-    const [kd, st] = k.split(':'), s = .4;
-    const gl = kd === 'end' ? GL.end(0, 6, s, null, st) : kd === 'external' ? GL.external(0, 11, s, null, st) : GL[kd](0, 11, s, {});
-    items.push([kd === 'end' ? ENDNAME[st] : KIND[kd] + (st ? "'s system" : ''), 38, `<g transform="translate(15,3)">${gl.svg}</g>`]);
-  }
-  for (const k of Object.keys(LINE)) if (links.some(l => look(l.l.type) === k)) {
-    const v = LINE[k], z = 5 + v.w * 1.2;
-    items.push([v.name, 46, `<path d="M0,0H34" stroke="${v.col}" stroke-width="${v.w}" stroke-linecap="round"${v.dash ? ` stroke-dasharray="${v.dash}"` : ''}/><path d="M${38 - z},${-z * .55}L38,0L${38 - z},${z * .55}${v.head === 'full' ? 'Z' : ''}" ${v.head === 'full' ? `fill="${v.col}"` : `fill="none" stroke="${v.col}" stroke-width="1.8"`}/>`]);
-  }
-  if (nodes.some(n => n.a.drill)) items.push(['opens a map inside', 24, `<circle cx="9" r="8" fill="#4f46e5"/><path d="M5.4,0H12.6M9,-3.6V3.6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`]);
-  for (const s of ['added', 'removed', 'changed']) if (Object.values(S).includes(s)) items.push([s, 24, `<circle cx="9" r="8" fill="${ST[s]}"/>`]);
-  let x = 32, y = 28, svg = '';
-  for (const [t, w, d] of items) { const full = w + tw(t, 12.2) + 24; if (x + full > W - 20) { x = 32; y += 34; } svg += `<g transform="translate(${x},${y})">${d}${text(w, 4.3, t, 12.2, { c: MUTE })}</g>`; x += full; }
-  return { svg, h: y + 26 };
+// the round table under a conductor
+function dial(k, a) {
+  const r = 158, y = a.y + 14, at = (q, r) => `${n1(a.x + r * Math.cos(q))},${n1(y + r * Q * Math.sin(q))}`, ring = (r, y, more) => `<ellipse cx="${a.x}" cy="${y}" rx="${r}" ry="${n1(r * Q)}" ${more}/>`; let t = '';
+  for (let i = 0; i < 60; i++) t += `M${at(i * Math.PI / 30, r)}L${at(i * Math.PI / 30, r - (i % 5 ? 7 : 13))}`;
+  return ring(r + 24, y + 13, `fill="${k.radial([[0, 'var(--shade)', .2], [.8, 'var(--shade)', .16], [1, 'var(--shade)', 0]])}"`) + ring(r + 8, y + 8, `fill="${k.linear([[0, 'var(--side)'], [1, 'var(--side2)']])}"`) + ring(r + 8, y, `fill="${k.linear([[0, 'var(--card)'], [1, 'var(--card2)']], 0, 0, .7, 1)}" stroke="var(--edge)" stroke-width=".8"`) + `<path d="${t}" stroke="var(--agent)" stroke-opacity=".5" stroke-width="1.3"/>`;
 }
-
-// One row per way the run can go. Boxes are steps, not to scale: hatched is waiting, solid is work.
-function timeBlock({ R, title, hl = {}, seq = 0 }, W, unit) {
-  const one = unit || 'run'; title = title || `Time for one ${one}`;
-  const rows = R.paths, many = rows.length > 1, LW = many ? 236 : 0, RW = 150, x0 = 32 + LW, room = W - 64 - LW - RW, max = Math.max(1, ...rows.map(r => r.steps.length)), cw = Math.min(210, room / max), pid = 'ht' + title.replace(/\W/g, '') + seq;
-  let s = `<defs><pattern id="${pid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--floor)"/><path d="M0,0V6" stroke="#c4c0b8" stroke-width="2"/></pattern></defs>`;
-  const m = R.main, big = [];
-  if (!rows.some(r => r.steps.length)) return { svg: s + text(32, 30, `${title}: no times recorded yet`, 14, { w: 700, c: MUTE }), h: 50 };
-  const ok = rows.filter(r => !r.end || r.end.status === 'done').map(r => r.total), lo = fmt(Math.min(...ok)), hi = fmt(Math.max(...ok)), spread = many && m.share == null && ok.length && lo !== hi;
-  big.push([!ok.length ? `${fmt(m.total)} per ${one}` : many && m.share != null ? `${pct(m.share)} finish in ${fmt(m.total)}` : spread ? `${lo} to ${hi} end to end` : `${fmt(m.total)} end to end`, 1]);
-  if (!many) big.push([`${m.work ? fmt(m.work) + ' work' : 'work not recorded'}, ${m.wait ? fmt(m.wait) + ' waiting' : 'no waiting recorded'}`]);
-  if (R.average) big.push([`average ${fmt(R.average.total)} per finished ${one}`]);
-  if (R.finishes != null && R.finishes < .9995) big.push(R.dropped ? [`${pct(1 - R.finishes)} not recorded as finished`, 2] : [`${pct(1 - R.finishes)} end elsewhere`]);
-  if (many && R.finishes === 1) big.push(['no work dropped']);
-  s += text(32, 32, title, 14.5, { w: 800 }) + (R.guessed ? pill(32 + tw(title, 14.5, 1) + 14, 18.5, 'Includes estimates to confirm', '#fff', '#b45309', '#d97706') : '') + `<text x="${W - 32}" y="32" text-anchor="end" font-size="14.5" fill="${MUTE}">${big.map(([t, k], i) => `<tspan font-weight="${k ? 800 : 500}" fill="${k === 1 ? INK : k ? '#b91c1c' : MUTE}">${i ? ' · ' : ''}${esc(t)}</tspan>`).join('')}</text>`;
-  let y = 48;
-  const twin = r => rows.filter(q => q.end && r.end && q.end.id === r.end.id).length > 1;
-  for (const r of rows) {
-    const col = r.end ? { done: K.ok, dropped: K.risk, aside: '#78716c' }[r.end.status] || K.ok : '#78716c';
-    if (many) {
-      const br = r.branches.map(l => `${R.names[l.from]} ${l.label}`), nm = twin(r) && br.length ? br.join(', ') : r.end ? r.end.name : 'Runs to the end';
-      const L2 = wrap(nm, 13, LW - 24, 1).slice(0, 2);
-      s += `<circle cx="38" cy="${y + 13}" r="5.5" fill="${col}"/>` + L2.map((t, i) => text(51, y + 17 + i * 15, t, 13, { w: 700 })).join('') + text(51, y + 17 + L2.length * 15, r.share == null ? (r.atMost < 1 ? `share unknown, at most ${pct(r.atMost)}` : 'share unknown') : `${pct(r.share)} of ${one}s`, 11.8, { c: MUTE });
-    }
-    r.steps.forEach((x, i) => {
-      const cx = x0 + i * cw, w = cw - 5, a = x.wait ? (x.ct ? .5 : 1) : 0, c = KCOL[x.kind] || '#78766f', ring = hl[x.key];
-      s += `<rect x="${cx}" y="${y}" width="${w}" height="26" rx="6" fill="${c}"/>` + (a ? `<path d="M${cx + 6},${y}H${cx + w * a - (a === 1 ? 6 : 0)}${a === 1 ? `a6,6 0 0 1 6,6v14a6,6 0 0 1 -6,6` : 'v26'}H${cx + 6}a6,6 0 0 1 -6,-6v-14a6,6 0 0 1 6,-6Z" fill="url(#${pid})"/>` : '') + (ring ? `<rect x="${cx}" y="${y}" width="${w}" height="26" rx="6" fill="none" stroke="${ring}" stroke-width="3"/>` : '');
-      // the longest wording that fits its half of the box
-      const fit = (room, ...t) => t.find(v => tw(v, 11.5, 1) <= room - 6) || t[t.length - 1], est = x.est ? ' est.' : '';
-      if (a) s += text(cx + w * a / 2, y + 17.5, fit(w * a, `wait ${fmt(x.wait)}${est}`, `wait ${fmt(x.wait)}`, fmt(x.wait)), 11.5, { w: 700, c: '#44423d', a: 'middle', halo: 1 });
-      if (x.ct) s += text(cx + w * (1 + a) / 2, y + 17.5, fit(w * (1 - a), fmt(x.ct) + (est || ' work'), fmt(x.ct)), 11.5, { w: 700, c: '#fff', a: 'middle' });
-      const num = R.order[x.key]; let nm = (num ? num + ' ' : '') + x.name;
-      const two = wrap(nm, 11.2, w - 2); if (two.length > 2) { two.length = 2; two[1] = two[1].replace(/.?$/, '…'); }
-      two.forEach((t, k) => { s += text(cx + 1, y + 40 + k * 13, t, 11.2, { c: MUTE }); });
-    });
-    if (!r.steps.length) s += text(x0, y + 17, 'no times recorded on this way', 12, { c: MUTE });
-    s += text(W - 32, y + 14, r.steps.length ? fmt(r.total) : '', 14.5, { w: 800, a: 'end' }) + (r.steps.length ? text(W - 32, y + 31, r.work ? `${fmt(r.work)} work` : 'work not recorded', 11.8, { c: MUTE, a: 'end' }) : '');
-    y += 62;
-    if (r.marks.length) { s += text(x0, y - 1, r.marks.map(k => `${k.name} after ${fmt(k.at)}`).join(' · '), 12, { w: 700, c: '#15803d' }); y += 16; }
-  }
-  const gaps = [...new Set(rows.flatMap(r => r.untimed))], notes = ['Boxes show order, not length'];
-  if (R.rework.length) notes.push(`repeat work is included (${R.rework.map(l => show(l.a.rework)).join(', ')} sent back)`);
-  if (gaps.length) notes.push(`no time recorded for: ${gaps.join(', ')}`);
-  for (const t of wrap(notes.map(t => t[0].toUpperCase() + t.slice(1)).join('. ') + '.', 11.8, W - 80)) { s += text(32, y + 8, t, 11.8, { c: MUTE }); y += 16; }
-  return { svg: s, h: y + 12 };
-}
-
-// ---- diff ----
-const sig = o => JSON.stringify(Object.entries(o).sort());
-const HINTS = ['at', 'icon', 'tint', 'fg', 'image', 'initials', 'scale'];
-const real = a => Object.fromEntries(Object.entries(a).filter(([k]) => !HINTS.includes(k)));
-function diff(a, b) {
-  const S = {}, changes = [], U = { ...b, title: b.title || a.title, zones: [...b.zones], nodes: [], links: [] };
-  const an = Object.fromEntries(a.nodes.map(n => [n.id, n])), bn = Object.fromEntries(b.nodes.map(n => [n.id, n])), nm = id => (bn[id] || an[id]).name, none = v => v ?? 'none';
-  for (const n of b.nodes) {
-    U.nodes.push(n); const o = an[n.id];
-    if (!o) { S['n:' + n.id] = 'added'; changes.push(['+', `${n.kind} ${n.name}`]); continue; }
-    const x = real(o.a), y = real(n.a), keys = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(k => x[k] !== y[k]);
-    if (o.kind !== n.kind) keys.unshift('kind'); if (o.name !== n.name) keys.unshift('name');
-    if (!keys.length) continue;
-    S['n:' + n.id] = 'changed'; S['d:' + n.id] = keys.slice(0, 2).join(', ');
-    changes.push(['~', `${n.name}: ` + keys.map(k => (k === 'kind' ? `${o.kind} → ${n.kind}` : k === 'name' ? `"${o.name}" → "${n.name}"` : `${k} ${none(x[k])} → ${none(y[k])}`)).join('; ')]);
-  }
-  for (const n of a.nodes) if (!bn[n.id]) { U.nodes.push(n); S['n:' + n.id] = 'removed'; changes.push(['−', `${n.kind} ${n.name}`]); }
-  for (const z of a.zones) if (!U.zones.some(x => x.id === z.id)) U.zones.push(z);
-  const al = Object.fromEntries(a.links.map(l => [linkKey(l), l])), bl = Object.fromEntries(b.links.map(l => [linkKey(l), l]));
-  const vb = { hand: 'hands to', event: 'starts', wait: 'waits on', escalate: 'escalates to', money: 'pays', rework: 'sends back to' }, say = l => `${nm(l.from)} ${vb[l.type] || l.type} ${nm(l.to)}`;
-  for (const l of b.links) {
-    U.links.push(l); const o = al[linkKey(l)];
-    if (!o) { S['l:' + linkKey(l)] = 'added'; changes.push(['+', say(l) + (l.label ? ` "${l.label}"` : '')]); }
-    else if (o.label !== l.label || sig(o.a) !== sig(l.a)) { S['l:' + linkKey(l)] = 'changed'; changes.push(['~', `${say(l)}: ` + [o.label !== l.label ? `"${o.label}" → "${l.label}"` : '', ...Object.keys({ ...o.a, ...l.a }).filter(k => o.a[k] !== l.a[k]).map(k => `${k} ${none(o.a[k])} → ${none(l.a[k])}`)].filter(Boolean).join('; ')]); }
-  }
-  for (const l of a.links) if (!bl[linkKey(l)]) { U.links.push(l); S['l:' + linkKey(l)] = 'removed'; changes.push(['−', say(l)]); }
-  return { union: U, status: S, changes };
-}
-module.exports = { parse, layout, render, diff, run, fmt, pct, mins, ST, esc };
+module.exports = { parse, layout, render, diff, run, fmt, pct, mins, ST, esc, css: theme.css, flat: theme.flat };

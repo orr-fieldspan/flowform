@@ -1,0 +1,64 @@
+// What a change did to a map: both versions as one map, what became of each part of it, and the changes in words.
+// status: 'n:<node>' and 'l:<link>' -> added, removed or changed; 'd:<node>' and 'w:<link>' -> what changed, in a few words
+// marks: which steps of the run are new or changed, for the time rows
+const { linkKey } = require('./parse.js'), { drawn } = require('./layout.js'), { KIND, show } = require('./nodes.js');
+const HINTS = ['at', 'icon', 'tint', 'fg', 'image', 'initials', 'scale']; // only looks
+const real = a => Object.fromEntries(Object.entries(a).filter(([k]) => !HINTS.includes(k)));
+const WORD = { ct: 'work', wait: 'waiting', p: 'share', rework: 'sent back', by: 'done by', on: 'runs in', role: 'task', holders: 'people', drill: 'map inside', as: 'login', api: 'API', mode: 'way of deciding', step: 'kind of step', status: 'ending', load: 'in use', orchestrator: 'conductor', via: 'goes through', mark: 'milestone' };
+const SAYS = { hand: 'hands to', event: 'starts', wait: 'waits before', escalate: 'escalates to', money: 'pays', rework: 'sends back to', assigns: 'assigns', writes: 'writes to', calls: 'uses' };
+
+function diff(a, b) {
+  const S = {}, changes = [], U = { ...b, title: b.title || a.title, zones: [...b.zones], nodes: [], links: [] }, index = l => Object.fromEntries(l);
+  const an = index(a.nodes.map(n => [n.id, n])), bn = index(b.nodes.map(n => [n.id, n])), nm = id => (bn[id] || an[id] || { name: id }).name, place = id => (U.zones.find(z => z.id === id) || { name: id }).name;
+  for (const z of a.zones) if (!U.zones.some(x => x.id === z.id)) U.zones.push(z);
+  const say = (k, v) => (v == null ? 'none' : ['by', 'via'].includes(k) ? nm(v) : k === 'on' ? place(v) : show(v));
+  // the list tells old and new; the picture has room for one or two short facts
+  const full = (k, x, y) => `${WORD[k] || k} ${say(k, x)} → ${say(k, y)}`;
+  const brief = (k, x, y) => {
+    const p = say(k, x).replace(/ est\.$/, '');
+    // the new value stands on the map, so it is the old one that is missing
+    if (k === 'holders') return `was ${p === 'none' ? 1 : p}`;
+    if (x == null) return ['ct', 'wait', 'p', 'rework'].includes(k) ? 'new number' : `new ${WORD[k] || k}`;
+    if (k === 'ct' || k === 'p') return `was ${p}`;
+    if (k === 'wait') return y == null ? `no longer waits ${p}` : `waited ${p}`;
+    if (k === 'rework') return `was ${p} redone`;
+    if (k === 'by') return `was done by ${p}`;
+    if (k === 'role' && p.length < 34) return `was "${p}"`;
+    return `${y == null ? 'no more' : 'other'} ${WORD[k] || k}`;
+  };
+  const differ = (x, y) => [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(k => x[k] !== y[k]).sort((p, q) => ['q', 'ct', 'wait', 'p', 'by'].indexOf(q) - ['q', 'ct', 'wait', 'p', 'by'].indexOf(p));
+  const what = n => `${n.name} (${KIND[n.kind].replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())})`;
+
+  for (const n of b.nodes) {
+    U.nodes.push(n); const o = an[n.id], key = 'n:' + n.id;
+    if (!o) { S[key] = 'added'; changes.push(['+', what(n), key]); continue; }
+    const x = real(o.a), y = real(n.a), keys = differ(x, y), told = [], short = [];
+    if (o.name !== n.name) { told.push(`was called "${o.name}"`); short.push(`was "${o.name}"`); }
+    if (o.kind !== n.kind) { told.push(`${KIND[o.kind]} → ${KIND[n.kind]}`); short.push(`was: ${KIND[o.kind]}`); }
+    for (const k of keys) { told.push(full(k, x[k], y[k])); short.push(brief(k, x[k], y[k])); }
+    if (!told.length) continue;
+    S[key] = 'changed'; S['d:' + n.id] = short.slice(0, 2).join(', ');
+    changes.push(['~', `${n.name}: ${told.join('; ')}`, key]);
+  }
+  for (const n of a.nodes) if (!bn[n.id]) { U.nodes.push(n); S['n:' + n.id] = 'removed'; changes.push(['−', what(n), 'n:' + n.id]); }
+
+  const al = index(a.links.map(l => [linkKey(l), l])), bl = index(b.links.map(l => [linkKey(l), l])), tell = l => `${nm(l.from)} ${SAYS[l.type] || l.type} ${nm(l.to)}`;
+  for (const l of b.links) {
+    U.links.push(l); const k = linkKey(l), o = al[k], key = 'l:' + k;
+    if (!o) { S[key] = 'added'; changes.push(['+', tell(l) + (l.label ? `, "${l.label}"` : ''), key]); continue; }
+    const keys = differ(o.a, l.a), named = (o.label || '') !== (l.label || ''); if (!keys.length && !named) continue;
+    S[key] = 'changed'; S['w:' + k] = [...keys.map(q => brief(q, o.a[q], l.a[q])), ...(named && o.label ? [`was "${o.label}"`] : [])].slice(0, 2).join(', ');
+    changes.push(['~', `${tell(l)}: ${[...(named ? [`"${o.label || 'no words'}" → "${l.label || 'no words'}"`] : []), ...keys.map(q => full(q, o.a[q], l.a[q]))].join('; ')}`, key]);
+  }
+  for (const l of a.links) if (!bl[linkKey(l)]) { U.links.push(l); S['l:' + linkKey(l)] = 'removed'; changes.push(['−', tell(l) + (l.label ? `, "${l.label}"` : ''), 'l:' + linkKey(l)]); }
+  // somebody who only performs steps is drawn on them; when the steps changed hands, the old hands do not appear by themselves
+  const seen = new Set([...drawn(a), ...drawn(b)].map(n => n.id)); U.hidden = U.nodes.filter(n => !seen.has(n.id)).map(n => n.id);
+  return { union: U, status: S, changes };
+}
+// A repeat that got rarer shortens every step inside it, which does not make those steps new: they are compared per turn.
+function marks(A, B) {
+  const was = {}, out = {}; for (const p of A.paths) for (const x of p.steps) was[x.key] = x;
+  for (const p of B.paths) for (const x of p.steps) { const o = was[x.key]; if (!o) out[x.key] = 'added'; else if (o.doer !== x.doer || Math.abs(o.ct / o.times - x.ct / x.times) > .01 || Math.abs(o.wait / o.times - x.wait / x.times) > .01) out[x.key] = 'changed'; }
+  return out;
+}
+module.exports = { diff, marks };

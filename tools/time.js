@@ -14,11 +14,29 @@ const fmt = m => {
   const h = Math.round(m / 60), d = Math.floor(h / 24);
   return d + 'd' + (d < 7 && h % 24 ? ` ${h % 24}h` : '');
 };
+// Work is counted in hours, however much it is: "2d 6h of work" would leave the reader to guess how long a working day is.
+const labour = m => (m < 600 ? fmt(m) : `${+(m / 60).toFixed(1)}h`);
 // a value that ends in ? is a guess by whoever drew the map, not something the source said
 const guess = v => /\?\s*$/.test(v || '');
 // "~40%" -> 0.4; "unknown" or missing -> null
 const share = p => { const m = String(p ?? '').match(/(\d+(?:\.\d+)?)\s*%/); return m ? +m[1] / 100 : null; };
-const pct = p => { const v = p * 100; return +v.toFixed(1) + '%'; };
+// Whole percents, because more would look measured. Close to nothing and close to everything the first decimal is what counts,
+// and a map whose own shares have decimals (digits) keeps them.
+const pct = (p, digits = 0) => { const v = p * 100; return v > 0 && v < .05 ? 'under 0.1%' : v > 99.95 && v < 100 - 1e-9 ? 'over 99.9%' : +v.toFixed(v < 1 || (v > 99 && v < 100) ? 1 : digits) + '%'; };
+
+const many = u => (/[^aeiou]y$/i.test(u) ? u.slice(0, -1) + 'ies' : /(s|x|z|ch|sh)$/i.test(u) ? u + 'es' : u + 's');
+// ("2 crews. ~40 new requests a month", "request") -> { month: 40, about: true }; null unless the words say how many of the unit
+// come in a time, because "180 clients at $20 a month" is no such number
+const PER = { day: 21, week: 52 / 12, month: 1, quarter: 1 / 3, year: 1 / 12 }, EVERY = { daily: 'day', weekly: 'week', monthly: 'month', quarterly: 'quarter', yearly: 'year', annually: 'year' };
+function volume(text, unit) {
+  if (!unit) return null;
+  const safe = s => s.replace(/[^\w\s]/g, '\\$&'), num = '(~|about |around |roughly |some )?(\\d[\\d,]*(?:\\.\\d+)?)(k)?(?:\\s*(?:-|–|to)\\s*(\\d[\\d,]*))?\\s+(?:(?!per\\b)[\\w\'-]+\\s+){0,2}?';
+  const m = String(text || '').match(new RegExp(`${num}(?:${safe(many(unit))}|${safe(unit)})\\s*(?:(?:a|an|per|each|every|/)\\s*(day|week|month|quarter|year)|(daily|weekly|monthly|quarterly|yearly|annually))\\b`, 'i')); if (!m) return null;
+  const val = x => +x.replace(/,/g, ''), n = val(m[2]) * (m[3] ? 1000 : 1), per = (m[5] || m[6]).toLowerCase();
+  return { month: (m[4] ? (n + val(m[4])) / 2 : n) * PER[EVERY[per] || per], about: !!m[1] || !!m[4] };
+}
+// minutes of work that your own people do for one run, on average over every way it can end; null when a share is unknown
+const people = R => (R.paths.length && R.paths.every(p => p.share != null) ? R.paths.reduce((t, p) => t + p.share * p.steps.reduce((a, s) => a + (['person', 'role'].includes(s.kind) ? s.ct : 0), 0), 0) : null);
 
 const isFlow = l => FLOW.includes(l.type);
 const timed = l => !!(l.a.ct || l.a.wait);
@@ -48,9 +66,9 @@ function run(g, drills = {}) {
     return {
       from: l && l.from, to: n.id, key: l && `${l.from}|${l.type}|${l.to}`, link: l,
       name: n.kind === 'step' ? n.name : viaEdge && l.label ? l.label : src.name,
-      who: performer(src).name, kind: performer(src).kind, mark: n.a.mark,
+      who: performer(src).name, kind: performer(src).kind, doer: performer(src).id, mark: n.a.mark,
       wait: (wait || mins(n.a.wait)) + (inner ? inner.expected.wait : 0), inside: inner ? inner.expected.wait : 0, ct: c ? c.expected.work : mins((l && l.a.ct) || n.a.ct), rolled: !!c, times: 1,
-      est: [l && l.a.ct, l && l.a.wait, n.a.wait, n.a.ct].some(guess) || !!(inner && inner.guessed),
+      est: [l && l.a.ct, n.a.ct].some(guess) || !!(c && c.guesses.work), estWait: [l && l.a.wait, n.a.wait].some(guess) || !!(inner && inner.guesses.wait),
       quiet: ['trigger', 'gate', 'end'].includes(n.kind) || !!(l && toolCall(g, l)),
     };
   };
@@ -90,7 +108,7 @@ function run(g, drills = {}) {
       let i = items.findIndex(x => x.to === b.to), ownWait = i;
       if (i < 0) { i = items.findIndex(x => x.from === b.to); ownWait = -1; }
       if (i < 0 || j < i) continue;
-      for (let k = i; k <= j; k++) { items[k].ct /= 1 - r; items[k].times /= 1 - r; if (k !== ownWait) items[k].wait /= 1 - r; else items[k].wait += items[k].inside * r / (1 - r); items[k].inside /= 1 - r; }
+      for (let k = i; k <= j; k++) { items[k].ct /= 1 - r; items[k].times /= 1 - r; if (k !== ownWait) { items[k].wait /= 1 - r; items[k].turns = (items[k].turns || 1) / (1 - r); } else items[k].wait += items[k].inside * r / (1 - r); items[k].inside /= 1 - r; }
     }
     const steps = items.filter(x => x.wait || x.ct);
     const work = steps.reduce((s, x) => s + x.ct, 0), wait = steps.reduce((s, x) => s + x.wait, 0);
@@ -108,9 +126,9 @@ function run(g, drills = {}) {
   const main = done.slice().sort((a, b) => (b.share ?? -1) - (a.share ?? -1))[0] || paths[0] || { steps: [], items: [], marks: [], work: 0, wait: 0, total: 0, share: 1, untimed: [], branches: [] };
   const known = done.length && done.every(x => x.share != null), sum = done.reduce((t, x) => t + (x.share || 0), 0);
   const mean = f => (known && sum ? done.reduce((t, x) => t + f(x) * x.share, 0) / sum : null);
-  const all = paths.length && paths.every(x => x.share != null);
+  const all = paths.length && paths.every(x => x.share != null), again = g.links.some(l => l.type === 'rework' && guess(l.a.rework)), guesses = { work: again || paths.some(x => x.steps.some(y => y.est)), wait: again || paths.some(x => x.steps.some(y => y.estWait)) };
   return {
-    guessed: paths.some(x => x.steps.some(y => y.est)) || g.links.some(l => l.type === 'rework' && guess(l.a.rework)),
+    guesses, guessed: guesses.work || guesses.wait, digits: g.links.some(l => /\d\.\d/.test(l.a.p || '')) ? 1 : 0,
     paths, main, finishes: done.length && done.length === paths.length ? 1 : known ? sum / paths.reduce((t, x) => t + x.mass, 0) : null, dropped: paths.some(x => x.end && x.end.status === 'dropped'),
     average: known && done.length > 1 ? { total: mean(x => x.total), work: mean(x => x.work) } : null,
     // what a parent map takes from this one: work per run over every outcome, or the main path when shares are unknown
@@ -123,12 +141,14 @@ function run(g, drills = {}) {
 }
 
 // Step numbers: 1, 2, 3, then a and b after a split (4a, 4b), b1 and b2 after a split inside branch b.
-// Where the branches meet again the plain numbers resume. A step calling a tool is part of that step, so it has no number.
+// Where the branches meet again the plain numbers resume. Everything that takes time has a number, and so has every hand-over;
+// fetching data, filing it or calling a tool without a time of its own is part of the step that does it.
 const toolCall = (g, l) => l.type === 'calls' && !timed(l) && !g.links.some(x => isFlow(x) && x.from === l.to);
 function number(g, by, out) {
   const num = {}, used = new Set();
-  const flows = id => (out[id] || []).filter(e => (isFlow(e.l) && !toolCall(g, e.l)) || (e.l.type === 'writes' && (out[e.l.to] || []).some(x => isFlow(x.l))));
-  const reach = (id, seen = new Set()) => { if (!seen.has(id)) { seen.add(id); flows(id).forEach(e => reach(e.l.to, seen)); } return seen; };
+  const flows = id => (out[id] || []).filter(e => (isFlow(e.l) && !toolCall(g, e.l)) || (e.l.type === 'writes' && (out[e.l.to] || []).some(x => isFlow(x.l))) || (DATA.includes(e.l.type) && timed(e.l)));
+  const onward = e => e.l.type !== 'reads'; // whoever is only read from does nothing next
+  const reach = (id, seen = new Set()) => { if (!seen.has(id)) { seen.add(id); flows(id).filter(onward).forEach(e => reach(e.l.to, seen)); } return seen; };
   // walks on from `id`; stops at nodes in `stop` and reports them, so the enclosing split can carry on from there
   const go = (id, n, suf, stop, met) => {
     if (stop.has(id)) { met.add(id); return n; }
@@ -150,7 +170,7 @@ function number(g, by, out) {
       used.add(e.i);
       if (by[e.l.to].kind === 'gate' && !e.l.label && !timed(e.l)) { n = go(e.l.to, n, suf, stop, met); continue; }
       num[e.i] = `${++n}${suf}`;
-      n = go(e.l.to, n, suf, stop, met);
+      if (onward(e)) n = go(e.l.to, n, suf, stop, met);
     }
     return n;
   };
@@ -159,4 +179,4 @@ function number(g, by, out) {
   return Object.fromEntries(Object.entries(num).map(([i, v]) => { const l = g.links[i]; return [`${l.from}|${l.type}|${l.to}`, v]; }));
 }
 
-module.exports = { guess, run, mins, fmt, share, pct, starts };
+module.exports = { guess, run, mins, fmt, labour, share, pct, many, volume, people, starts };

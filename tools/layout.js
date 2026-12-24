@@ -1,101 +1,192 @@
-// Where nodes stand. Work reads left to right and wraps like a snake; branches of a gate go to the rows below;
-// stores and knowledge stand next to whoever uses them. `at: column,row` on a node overrides its place.
-// A map with a conductor (`orchestrator: true`, or any `runs` link) is a ring: conductor in the middle, steps clockwise in run order.
-const { FLOW, DATA } = require('./parse.js');
-const { share, starts } = require('./time.js');
+// Where pieces stand. The way most runs take is one straight line, or several that read like lines of text; other ways out of
+// a gate go to the rows below; stores and tools stand right next to whoever uses them. `at: column,row` on a node overrides.
+// `portrait` turns the picture on its side for a phone: the run goes down and its branches go across.
+// A map with a conductor (`orchestrator: true`, or any `runs` link) is a round table: conductor in the middle, steps
+// clockwise in run order, stores on the outside.
+const { FLOW, DATA, linkKey } = require('./parse.js'), { run } = require('./time.js');
 const isFlow = l => FLOW.includes(l.type);
 const PASSIVE = ['store', 'knowledge', 'resource', 'pool'];
+const U = 12, up = v => Math.ceil(v / U - 1e-6) * U;
 
 // participants that only perform steps are drawn on their steps, not on their own
-const drawn = g => { const linked = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via])), does = new Set(g.nodes.map(n => n.a.by)); return g.nodes.filter(n => linked.has(n.id) || !does.has(n.id)); };
+const drawn = g => { const linked = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via])), does = new Set(g.nodes.map(n => n.a.by)); return g.nodes.filter(n => (linked.has(n.id) || !does.has(n.id)) && !(g.hidden || []).includes(n.id)); };
 const hubOf = g => (g.nodes.find(n => n.a.orchestrator === 'true') || {}).id || (g.links.find(l => l.type === 'runs') || {}).from;
 
+// what is only read, written or called leads nowhere, so it stands beside its user
+function helpers(g, nodes) {
+  const s = new Set(nodes.filter(n => PASSIVE.includes(n.kind) && !g.links.some(l => isFlow(l) && (l.from === n.id || l.to === n.id))).map(n => n.id));
+  for (const n of nodes) if (['system', 'external', 'model', 'agent', 'supervisor'].includes(n.kind) && !g.links.some(l => l.from === n.id && !['rework', 'checks'].includes(l.type)) && g.links.some(l => l.to === n.id || l.from === n.id) && g.links.filter(l => l.to === n.id).every(l => DATA.includes(l.type) || l.type === 'calls')) s.add(n.id);
+  return s;
+}
+// The main way as a chain in which every node is linked to the next. A round trip (Claude asks a tool and gets an answer)
+// is cut out of the chain, so that it hangs below it.
+function spine(g, nodes, side) {
+  const items = run(g).main.items.filter(x => x.link && !side.has(x.to) && !(DATA.includes(x.link.type) && side.has(x.from))), ends = new Set(nodes.filter(n => n.kind === 'end').map(n => n.id));
+  const back = k => {
+    const out = [items[k].to];
+    for (let j = k; j >= 0; ) {
+      const f = items[j].from, seen = out.indexOf(f);
+      if (seen >= 0) out.splice(0, seen); else out.unshift(f);
+      let p = j - 1; while (p >= 0 && items[p].to !== f) p--; j = p;
+    }
+    return out;
+  };
+  if (!items.length) return [];
+  // without an end state, the longest chain is the one worth a straight line
+  const all = ends.has(items[items.length - 1].to) ? [back(items.length - 1)] : items.map((x, i) => back(i)), ids = new Set(nodes.map(n => n.id));
+  return all.reduce((a, c) => (c.length > a.length ? c : a), []).filter(i => ids.has(i));
+}
+
+// Grid places: { id: [column, row] }. Same map, same places: the search below is seeded, and remembered for the next drawing.
+const memo = new Map();
+const gone = (id, opt) => (opt.status || {})['n:' + id] === 'removed';
 function cells(g, opt = {}) {
-  const nodes = drawn(g), by = Object.fromEntries(nodes.map(n => [n.id, n])), per = opt.perRow || 6;
-  const passive = new Set(nodes.filter(n => PASSIVE.includes(n.kind) && !g.links.some(l => isFlow(l) && (l.from === n.id || l.to === n.id))).map(n => n.id));
-  // systems that are only read, written or called, and lead nowhere, also stand beside their user
-  for (const n of nodes) if (['system', 'external', 'model'].includes(n.kind) && !g.links.some(l => l.from === n.id && l.type !== 'rework') && g.links.some(l => l.to === n.id) && g.links.filter(l => l.to === n.id).every(l => DATA.includes(l.type) || l.type === 'calls')) passive.add(n.id);
-  const C = {}, bumped = [];
-  const put = (id, c, r) => { C[id] = [c, r]; };
-  const free = (c, r) => !Object.values(C).some(([x, y]) => Math.abs(x - c) < .75 && Math.abs(y - r) < .6);
-  // two versions of a map drawn together can want the same place: the first one keeps it, the other is placed below
-  for (const n of nodes) if (n.a.at) { const [c, r] = n.a.at.split(',').map(Number); if (free(c, r)) put(n.id, c, r); else bumped.push([n.id, c, r]); }
-  for (const [id, c, r] of bumped) { let best; for (let y = 0; y <= Math.ceil(r) + 5; y++) for (let x = 0; x < per; x++) if (free(x, y)) { const d = Math.abs(x - c) + Math.abs(y - r) * .8 + (y < r ? .5 : 0); if (!best || d < best[0]) best = [d, x, y]; } put(id, best[1], best[2]); }
-  const next = id => g.links.filter(l => isFlow(l) && l.from === id && by[l.to]).sort((a, b) => (by[id].kind === 'gate' ? (share(b.a.p) ?? -1) - (share(a.a.p) ?? -1) : 0));
-  const queue = [];
-  const chain = (id, i, row) => {
-    // one straight run of steps, folded into rows of `per`
-    for (let cur = id; cur; ) {
-      if (!C[cur]) {
-        let c, r;
-        do { const f = Math.floor(i / per); r = row + f; c = f % 2 ? per - 1 - (i % per) : i % per; i++; } while (!free(c, r));
-        put(cur, c, r);
-      } else i++;
-      const outs = next(cur).filter(l => !C[l.to] && !passive.has(l.to));
-      outs.slice(1).forEach(l => queue.push([l.to, cur]));
-      cur = outs[0] && outs[0].to;
+  const key = JSON.stringify([opt.perRow, opt.prev, g.nodes.filter(n => gone(n.id, opt)).map(n => n.id), g.nodes.map(n => [n.id, n.kind, n.a.at, n.a.by, n.a.on]), g.links.map(l => [l.from, l.type, l.to, l.a.via, l.a.p])]);
+  if (!memo.has(key)) { if (memo.size > 60) memo.clear(); memo.set(key, place(g, opt)); }
+  return Object.fromEntries(Object.entries(memo.get(key)).map(([i, c]) => [i, c.slice()]));
+}
+function place(g, opt) {
+  const nodes = drawn(g), by = Object.fromEntries(nodes.map((n, i) => [n.id, i])), side = helpers(g, nodes), N = nodes.length;
+  const cx = new Float64Array(N), cy = new Float64Array(N), on = new Uint8Array(N), still = new Uint8Array(N), lv = new Float64Array(N);
+  const hit = (c, r, self) => { for (let i = 0; i < N; i++) if (on[i] && i !== self && Math.abs(cx[i] - c) < .75 && Math.abs(cy[i] - r) < .6) return i; return -1; };
+  const put = (i, c, r) => { cx[i] = c; cy[i] = r; on[i] = 1; };
+  // two versions of a map drawn together can want the same place: the first one keeps it, the other is placed freely
+  nodes.forEach((n, i) => { if (n.a.at) { const [c, r] = n.a.at.split(',').map(Number); if (hit(c, r, i) < 0) { put(i, c, r); still[i] = 1; } } });
+  // ---- the main way, folded into rows of about the same length ----
+  const F = 8, byHand = still.some(Boolean); let folds = 0; // F: rows kept free under each fold until we know how many are needed
+  // six in a row still read well on a laptop; what is longer than that goes into rows of five
+  const chain = byHand ? [] : spine(g, nodes, side).map(i => by[i]), per = opt.perRow || (chain.length > 6 ? 5 : 6);
+  if (chain.length) { folds = Math.ceil(chain.length / per); const w = Math.ceil(chain.length / folds); chain.forEach((i, k) => { put(i, k % w, Math.floor(k / w) * F); still[i] = 1; }); }
+  // ---- what makes a picture hard to read, as one number ----
+  const met = {}; for (const p of run(g).paths) for (const x of p.items) for (const i of [x.from, x.to]) if (i && !(i in met)) met[i] = Object.keys(met).length;
+  // home: a way back to somebody the run has already met, which has to go against the reading direction
+  const links = g.links.flatMap(l => (l.a.via ? [{ ...l, to: l.a.via }, { ...l, from: l.a.via }] : [l])).filter(l => l.from in by && l.to in by && l.from !== l.to).map(l => ({ a: by[l.from], b: by[l.to], flow: isFlow(l), home: met[l.to] < met[l.from], w: gone(l.from, opt) || gone(l.to, opt) || (opt.status || {})['l:' + linkKey(l)] === 'removed' ? .2 : l.type === 'rework' ? .4 : 1 })), faint = nodes.map(n => gone(n.id, opt));
+  const zone = nodes.map(n => { const z = n.a.on || (n.a.by && (g.nodes.find(m => m.id === n.a.by) || { a: {} }).a.on); return z ? 1 + g.zones.findIndex(q => q.id === z) : 0; });
+  const turn = (a, b, c) => Math.sign((cx[b] - cx[a]) * (lv[c] - lv[a]) - (lv[b] - lv[a]) * (cx[c] - cx[a]));
+  const used = new Float64Array(400); let rows = [], edge = 99; // edge: the last column of what is still there; nothing removed makes a picture wider
+  function total() {
+    // unused rows do not count: a row's level is its place among the rows in use
+    rows = []; for (let i = 0; i < N; i++) if (on[i]) { const q = Math.round((cy[i] + 20) * 4); if (used[q] !== 1) { used[q] = 1; rows.push(q); } }
+    rows.sort((p, q) => p - q); rows.forEach((q, k) => { used[q] = k + 2; });
+    for (let i = 0; i < N; i++) if (on[i]) lv[i] = used[Math.round((cy[i] + 20) * 4)] - 2;
+    for (const q of rows) used[q] = 0;
+    let s = rows.length * .9;
+    for (let i = 0; i < N; i++) if (on[i] && !still[i]) {
+      s += lv[i] * .12 + (cx[i] >= per ? .7 : 0) + (faint[i] && cx[i] > edge ? 3 + cx[i] - edge : 0);
+      if (zone[i]) { let d = 9; for (let j = 0; j < N; j++) if (j !== i && on[j] && zone[j] === zone[i]) d = Math.min(d, Math.abs(cx[j] - cx[i]) + Math.abs(lv[j] - lv[i])); if (d < 9 && d > 1) s += (d - 1) * .3; }
+      const p = opt.prev && opt.prev[nodes[i].id]; if (p) s += .5 * Math.min(3, Math.abs(p[0] - cx[i]) + Math.abs(p[1] - lv[i]));
     }
-  };
-  const begin = starts(g).filter(i => by[i] && !passive.has(i));
-  begin.forEach((s, k) => { if (!C[s]) chain(s, k ? per * (1 + Math.max(...Object.values(C).map(c => c[1]))) : 0, 0); });
-  const near = (from, bias) => {
-    const [c0, r0] = C[from]; let best = null;
-    for (let r = Math.floor(r0) - 1; r <= r0 + 6; r++) for (let c = 0; c < per; c++) {
-      if (!free(c, r)) continue;
-      const d = Math.abs(c - c0) * (bias === 'side' ? 1.3 : 1.05) + Math.abs(r - r0) * 1 + (r < r0 ? .9 : 0) + (r === r0 ? .3 : 0);
-      if (!best || d < best.d) best = { d, c, r };
+    for (let k = 0; k < links.length; k++) {
+      const { a, b, flow, home, w } = links[k]; if (!on[a] || !on[b]) continue;
+      const dx = cx[b] - cx[a], dy = lv[b] - lv[a];
+      let v = Math.abs(dx) * (flow ? 1 : 1.3) + Math.abs(dy) * 1.1 + (dx && dy ? .45 : 0);
+      if (flow && !home && dx < 0) v += 1.1 + .6 * Math.abs(dx); // against the reading direction
+      if (!flow && !dy) v += .3;
+      if (!dx || !dy) for (let i = 0; i < N; i++) { if (!on[i] || i === a || i === b) continue; if (!dy ? Math.abs(lv[i] - lv[a]) < .5 && (cx[i] - cx[a]) * (cx[i] - cx[b]) < 0 : Math.abs(cx[i] - cx[a]) < .5 && (lv[i] - lv[a]) * (lv[i] - lv[b]) < 0) v += 1.4; } // somebody stands on the line
+      for (let m = 0; m < k; m++) { const q = links[m]; if (!on[q.a] || !on[q.b] || q.a === a || q.a === b || q.b === a || q.b === b) continue; if (turn(a, b, q.a) * turn(a, b, q.b) < 0 && turn(q.a, q.b, a) * turn(q.a, q.b, b) < 0) v += flow && q.flow ? 1.6 : 1; } // two lines cross
+      s += v * w;
     }
-    return best;
-  };
-  while (queue.length) {
-    const [id, from] = queue.shift();
-    if (C[id]) continue;
-    let cur = id, prev = from;
-    while (cur && !C[cur]) { const p = near(prev); put(cur, p.c, p.r); const outs = next(cur).filter(l => !C[l.to] && !passive.has(l.to)); outs.slice(1).forEach(l => queue.push([l.to, cur])); prev = cur; cur = outs[0] && outs[0].to; }
+    return s;
   }
-  for (const n of nodes) if (!C[n.id]) {
-    const l = g.links.find(l => (l.from === n.id && C[l.to]) || (l.to === n.id && C[l.from]));
-    const p = l ? near(l.from === n.id ? l.to : l.from, 'side') : { c: Object.keys(C).length % per, r: Object.keys(C).length ? Math.max(...Object.values(C).map(c => c[1])) + 1 : 0 };
-    put(n.id, p.c, p.r);
+  // ---- everyone else: first the cheapest place in the order of the file, then a seeded search ----
+  const cols = Math.max(per - 1, ...Array.from(cx, Math.ceil)), move = [], widen = () => { edge = Math.max(...nodes.map((n, i) => (on[i] && !faint[i] ? cx[i] : 0))); };
+  const spots = () => { const out = [], rows = new Set([0]); for (let i = 0; i < N; i++) if (on[i]) for (const q of [cy[i], cy[i] + 1]) if (byHand || !folds || q % F < F - 1) rows.add(q); for (const r of rows) for (let c = 0; c <= cols; c++) out.push([c, r]); return out; };
+  const settle = i => { const was = on[i] ? [cx[i], cy[i]] : null; let best = null; for (const [c, r] of spots()) { if (hit(c, r, i) >= 0) continue; put(i, c, r); const v = total(); if (!best || v < best[0] - 1e-9) best = [v, c, r]; } if (best) put(i, best[1], best[2]); else if (was) put(i, ...was); else put(i, 0, 1 + Math.max(0, ...cy)); };
+  const rest = nodes.map((n, i) => i).filter(i => !on[i]).sort((a, b) => faint[a] - faint[b]);
+  while (rest.length) {
+    const linked = (i, f) => links.some(l => f(l) && ((l.a === i && on[l.b]) || (l.b === i && on[l.a])));
+    let k = rest.findIndex(i => links.some(l => l.flow && l.b === i && on[l.a])); if (k < 0) k = rest.findIndex(i => linked(i, l => l.flow)); if (k < 0) k = rest.findIndex(i => linked(i, () => true));
+    if (k > 0 && faint[rest[k]] > faint[rest[0]]) k = 0;
+    const i = rest.splice(Math.max(0, k), 1)[0], p = opt.prev && opt.prev[nodes[i].id];
+    if (p && hit(p[0], p[1], i) < 0) put(i, p[0], p[1]); else { if (faint[i]) widen(); settle(i); }
+    move.push(i);
+  }
+  if (move.length) {
+    let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, first = [cx.slice(), cy.slice()]; let low = total(), save = first;
+    for (let go = 0; go < (opt.prev ? 0 : 3); go++) {
+      cx.set((go > 1 ? save : first)[0]); cy.set((go > 1 ? save : first)[1]);
+      let now = total(); const tries = Math.min(4000, 450 * move.length);
+      for (let t = 0; t < tries; t++) {
+        const heat = (go > 1 ? .8 : 2) * (1 - t / tries) ** 2 + .02, i = move[Math.floor(rnd() * move.length)], x = cx[i], y = cy[i];
+        // aim near somebody it is linked to
+        const mine = links.filter(l => l.a === i || l.b === i), o = mine.length && rnd() < .85 ? mine[Math.floor(rnd() * mine.length)] : null, j = o ? (o.a === i ? o.b : o.a) : -1;
+        const c = j >= 0 ? Math.round(cx[j]) + Math.floor(rnd() * 3) - 1 : Math.floor(rnd() * (cols + 1)), q = rows[Math.max(0, Math.min(rows.length - 1, (j >= 0 ? lv[j] : lv[i]) + Math.floor(rnd() * 4) - 1))], r = q / 4 - 20 + (rnd() < .25 ? 1 : 0);
+        if (c < 0 || c > cols || (folds && (r % F === F - 1 || Math.floor(r / F) >= folds))) continue;
+        const h = hit(c, r, i); if (h >= 0 && still[h]) continue;
+        put(i, c, r); if (h >= 0) { if (hit(x, y, h) >= 0) { put(i, x, y); continue; } put(h, x, y); }
+        const v = total();
+        if (v <= now || rnd() < Math.exp((now - v) / heat)) { now = v; if (v < low - 1e-9) { low = v; save = [cx.slice(), cy.slice()]; } } else { put(i, x, y); if (h >= 0) put(h, c, r); }
+      }
+    }
+    cx.set(save[0]); cy.set(save[1]);
+    for (let round = 0, v = total(); round < 6; round++) { move.forEach(settle); const w = total(); if (w > v - .01) break; v = w; }
+  }
+  const c0 = byHand ? 0 : Math.min(...cx);
+  return Object.fromEntries(nodes.map((n, i) => [n.id, [cx[i] - c0, byHand ? cy[i] : lv[i]]]));
+}
+
+// Steps of a conducted run round the edge of a grid, clockwise from the top left, conductor in the middle, helpers outside.
+function table(g, hub, opt) {
+  const nodes = drawn(g), side = new Set([...helpers(g, nodes)].filter(i => i !== hub && !g.links.some(l => l.from === hub && l.to === i && l.type === 'runs'))), seq = [];
+  const add = id => { if (id !== hub && !side.has(id) && !seq.includes(id) && nodes.some(n => n.id === id)) seq.push(id); };
+  // spokes first, in run order, so the numbers climb clockwise; everyone else stands right after the step that leads to them
+  g.links.filter(l => isFlow(l) && (l.from === hub || l.to === hub)).forEach(l => add(l.from === hub ? l.to : l.from));
+  for (let go = true; go; ) { go = false; for (const l of g.links.filter(isFlow)) for (const [a, b] of [[l.from, l.to], [l.to, l.from]]) if (seq.includes(a) && b !== hub && !seq.includes(b) && !side.has(b)) { seq.splice(seq.indexOf(a) + 1, 0, b); go = true; } }
+  nodes.forEach(n => add(n.id));
+  const n = seq.length; let best = null;
+  for (let b = 3; b <= 7; b++) for (let a = 3; a <= 7; a++) { const room = 2 * (a + b) - 4; if (room < n) continue; const v = (room - n) * .5 + a * b * .1 + Math.abs(a * 264 / (b * 236) - (opt.portrait ? .6 : 1.55)) * 3; if (!best || v < best.v) best = { v, a, b }; }
+  const { a, b } = best, edge = [];
+  for (let c = 0; c < a; c++) edge.push([c, 0]); for (let r = 1; r < b; r++) edge.push([a - 1, r]); for (let c = a - 2; c >= 0; c--) edge.push([c, b - 1]); for (let r = b - 2; r > 0; r--) edge.push([0, r]);
+  const C = { [hub]: [(a - 1) / 2, (b - 1) / 2] }, taken = new Set();
+  seq.forEach((id, i) => { C[id] = edge[i]; });
+  for (const id of side) {
+    const l = g.links.find(l => (l.from === id || l.to === id) && C[l.from === id ? l.to : l.from]), h = l ? (l.from === id ? l.to : l.from) : hub, [c, r] = C[h];
+    const opts = [];
+    for (let k = 0; k < 7; k++) for (const s of k ? [k, -k] : [0]) { if (r === 0 || h === hub) opts.push([c + s, -1, k]); if (r === b - 1) opts.push([c + s, b, k]); if (c === 0) opts.push([-1, r + s, k + .4]); if (c === a - 1) opts.push([a, r + s, k + .4]); }
+    const [x, y] = opts.filter(([x, y]) => !taken.has(`${x},${y}`) && x >= -1 && x <= a && y >= -1 && y <= b).sort((p, q) => p[2] - q[2])[0]; taken.add(`${x},${y}`); C[id] = [x, y];
   }
   return C;
 }
 
-// textHeight(node) lets a row grow to fit its longest caption
+// size(node) -> how far its drawing reaches from its place: { l, r, t, b }; room(link) -> the space its words want: { w } between
+// neighbours in a row, { h } between rows
 function layout(g, opt = {}) {
-  const hub = opt.hub === undefined ? hubOf(g) : opt.hub, th = opt.textHeight || (() => 60);
-  if (hub && !g.nodes.some(n => n.a.at)) return ring(g, hub, opt);
-  const C = cells(g, opt), rows = [...new Set(Object.values(C).map(c => c[1]))].sort((a, b) => a - b), minC = Math.min(...Object.values(C).map(c => c[0]));
-  const DX = opt.dx || 238, Y = {}; let y = 128;
-  rows.forEach((r, i) => {
-    Y[r] = y;
-    const tall = Math.max(...g.nodes.filter(n => C[n.id] && C[n.id][1] === r).map(th)), step = (rows[i + 1] ?? r + 1) - r;
-    y += Math.max(200, 46 + tall + 140) * Math.max(.5, Math.min(1.5, step));
-  });
-  const P = {}; for (const id in C) P[id] = [150 + (C[id][0] - minC) * DX, Y[C[id][1]]];
-  const last = rows[rows.length - 1], tall = Math.max(...g.nodes.filter(n => C[n.id] && C[n.id][1] === last).map(th));
-  return { P, W: Math.max(...Object.values(P).map(p => p[0])) + 150, H: Y[last] + 46 + tall + 44 };
-}
-
-function ring(g, hub, opt) {
-  const nodes = drawn(g), th = opt.textHeight || (() => 60);
-  const sat = new Set(nodes.filter(n => PASSIVE.includes(n.kind) && g.links.every(l => (l.from !== n.id && l.to !== n.id) || DATA.includes(l.type))).map(n => n.id));
-  const seq = [], add = id => { if (id !== hub && !sat.has(id) && !seq.includes(id) && nodes.some(n => n.id === id)) seq.push(id); };
-  // spokes first, in run order, so the numbers climb clockwise; everyone else stands right after the spoke that leads to them
-  const spokes = g.links.filter(l => isFlow(l) && (l.from === hub || l.to === hub));
-  spokes.forEach(l => add(l.from === hub ? l.to : l.from));
-  for (let go = true; go; ) { go = false; for (const l of g.links.filter(isFlow)) for (const [a, b] of [[l.from, l.to], [l.to, l.from]]) if (seq.includes(a) && b !== hub && !seq.includes(b) && !sat.has(b)) { seq.splice(seq.indexOf(a) + 1, 0, b); go = true; } }
-  nodes.forEach(n => add(n.id));
-  const n = seq.length, R = Math.max(400, n * 62), Ry = R * .66, cx = R + 170, cy = Ry + 150, P = { [hub]: [cx, cy] };
-  seq.forEach((id, i) => { const t = -Math.PI * .62 + 2 * Math.PI * i / n; P[id] = [cx + R * Math.cos(t), cy + Ry * Math.sin(t)]; });
-  const used = {};
-  for (const id of sat) {
-    const l = g.links.find(l => (l.from === id || l.to === id) && P[l.from === id ? l.to : l.from]), h = l ? (l.from === id ? l.to : l.from) : hub, k = (used[h] = (used[h] || 0) + 1);
-    const dx = P[h][0] - cx, dy = (P[h][1] - cy) / .66, L = Math.hypot(dx, dy) || 1;
-    P[id] = h === hub ? [cx + 190 * k, cy + 40] : [P[h][0] + dx / L * 210 + (k - 1) * 90, P[h][1] + dy / L * 210 + (k - 1) * 30];
+  const hub = opt.hub === undefined ? hubOf(g) : opt.hub, round = !!hub && !g.nodes.some(n => n.a.at);
+  const C = round ? table(g, hub, opt) : cells(g, opt.portrait ? { perRow: 14, ...opt } : opt), ids = Object.keys(C);
+  if (opt.portrait && !round) for (const id of ids) C[id] = [C[id][1], C[id][0]];
+  if (!ids.length) return { P: {}, W: 400, H: 200, hub };
+  const size = opt.size || (() => ({ l: 84, r: 84, t: 86, b: 104 })), S = Object.fromEntries(g.nodes.filter(n => C[n.id]).map(n => [n.id, size(n)]));
+  const gapX = opt.gapX || (opt.portrait ? 36 : 84), gapY = opt.gapY || (opt.portrait ? 96 : 72);
+  // rows given by hand that nearly agree become one line, as long as nobody stands in the same column
+  const lines = []; for (const r of [...new Set(ids.map(i => C[i][1]))].sort((p, q) => p - q)) {
+    const here = ids.filter(i => C[i][1] === r), last = lines[lines.length - 1];
+    if (last && r - last.r <= .45 && !round && here.every(i => last.ids.every(j => Math.abs(C[i][0] - C[j][0]) >= .75))) last.ids.push(...here); else lines.push({ r, ids: here });
   }
-  const xs = Object.values(P).map(p => p[0]), ys = Object.values(P).map(p => p[1]), x0 = Math.min(...xs) - 150, y0 = Math.min(...ys) - 120;
-  for (const k in P) P[k] = [P[k][0] - x0, P[k][1] - y0];
-  return { P, W: Math.max(...xs) - x0 + 150, H: Math.max(...nodes.map(n => P[n.id][1] + th(n))) + 90, hub };
+  // links between neighbours in a row need room for their words
+  const facing = {}; for (const l of g.links) { const a = C[l.from], b = C[l.to]; if (!a || !b || a[1] !== b[1] || Math.abs(a[0] - b[0]) > 1.6) continue; const c = Math.min(a[0], b[0]); facing[c] = Math.max(facing[c] || 0, opt.room ? opt.room(l).w : 0); }
+  const X = {}, cs = [...new Set(ids.map(i => C[i][0]))].sort((p, q) => p - q), margin = opt.margin ?? (opt.portrait ? 30 : 36);
+  const widest = (c, k) => Math.max(...ids.filter(i => C[i][0] === c).map(i => S[i][k]));
+  cs.forEach((c, i) => {
+    if (!i) { X[c] = up(widest(c, 'l') + margin); return; }
+    let x = 0;
+    for (let j = 0; j < i; j++) {
+      const p = cs[j], pairs = ids.filter(a => C[a][0] === p).flatMap(a => ids.filter(b => C[b][0] === c && (round || Math.abs(C[a][1] - C[b][1]) < .75)).map(b => S[a].r + S[b].l));
+      const need = c - p >= .75 || pairs.length ? (pairs.length ? Math.max(...pairs) : (widest(p, 'r') + widest(c, 'l')) * .9) + Math.max(gapX, facing[p] || 0) * Math.max(1, Math.min(1.2, c - p)) : (c - p) * 200;
+      x = Math.max(x, X[p] + need);
+    }
+    X[c] = up(x);
+  });
+  const tall = {}; if (opt.room) for (const l of g.links) tall[[l.from, l.to].sort()] = Math.max(tall[[l.from, l.to].sort()] || 0, opt.room(l).h);
+  const Y = {}; lines.forEach((ln, i) => {
+    let y = Math.max(...ln.ids.map(k => S[k].t)) + margin - 8;
+    for (let j = 0; j < i; j++) for (const a of lines[j].ids) for (const b of ln.ids) {
+      const near = Math.abs(X[C[a][0]] - X[C[b][0]]) < S[a].r + S[b].l + 24;
+      y = Math.max(y, Y[lines[j].r] + (near ? S[a].b + Math.max(gapY, tall[[a, b].sort()] || 0) + S[b].t : 36 + (j === i - 1 ? 60 : 0)));
+    }
+    Y[ln.r] = up(y);
+  });
+  const row = {}; for (const ln of lines) for (const i of ln.ids) row[i] = Y[ln.r];
+  const P = {}; for (const id of ids) P[id] = [X[C[id][0]], row[id]];
+  return { P, W: Math.max(...ids.map(i => P[i][0] + S[i].r)) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin, hub, round };
 }
-module.exports = { layout, drawn, hubOf };
+module.exports = { layout, cells, drawn, hubOf, U };
