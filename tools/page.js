@@ -2,7 +2,7 @@
 // through the map, and the whole map in words for people who hear it instead of seeing it.
 const { linkKey, byId, facts } = require('./parse.js'), { fmt, labour, money, pct, many, volume, people } = require('./time.js'), { n1, contrast } = require('./solid.js');
 const { piece, coin, cards } = require('./pieces.js'), { LINE, look, sample, crossing } = require('./lines.js'), { text, width, wrap, esc } = require('./type.js');
-const { face, hue, plank, pill, pillW, hatch, badge, bead, beadW, plus, placeTag, placeOf, takes, show, KIND, ENDNAME, STATUS } = require('./nodes.js');
+const { face, hue, plank, pill, pillW, hatch, badge, bead, beadW, plus, placeTag, placeOf, takes, show, pick, KIND, ENDNAME, STATUS } = require('./nodes.js');
 const { rows: named, spot } = require('./diff.js');
 const { using } = require('./words.js');
 const EDGE = 32, mute = 'var(--mute)', narrow = W => W < 700; // a narrow page puts below each other what a wide one puts side by side
@@ -192,7 +192,7 @@ function describe(g, nodes, ctx) {
   const lead = way.stages.map(({ id, on: team }) => `${by[id].name} runs ${every(team.map(nm))}.`);
   const besides = g.links.filter(l => !mine.has(linkKey(l)) && !back.includes(l) && !way.told.includes(l)).map(l => `${mark('l:' + linkKey(l))}${by[l.from].name} ${{ reads: 'reads', writes: 'writes to', rework: 'sends back to', checks: 'checks', money: 'pays', calls: 'uses', runs: 'runs', asks: 'asks', assigns: 'assigns', escalate: 'escalates to', event: 'starts' }[l.type] || 'hands to'} ${by[l.to].name}${also([l.label && `"${l.label}"`, l.a.p && show(l.a.p)])}.`);
   const who = nodes.filter(n => !['trigger', 'gate', 'end', 'step'].includes(n.kind)).map(n => n.id), all = [...new Set([...nodes.filter(n => n.kind === 'step' && by[n.a.by]).map(n => n.a.by), ...who])].map(id => by[id]).map(n => `${mark('n:' + n.id)}${n.name} (${some([n.kind === 'external' && n.a.form === 'system' ? 'outside software' : KIND[n.kind].replace(/^AI|^[A-Z]/, c => (c === 'AI' ? c : c.toLowerCase())), known[n.id].runtime && `run by ${known[n.id].runtime.name}`, known[n.id].model && `model: ${known[n.id].model.name}`, +n.a.holders > 1 && `${n.a.holders} people`, zone[known[n.id].on], n.a.goal && `goal: ${n.a.goal}`, known[n.id].uses && `can use: ${using(known[n.id].uses).join(', ')}`, known[n.id].way && `how: ${known[n.id].way.map(p => p.text).join(' ')}`, n.a.limits && `limits: ${n.a.limits}`, n.a.api === 'none' && 'by hand, no API'])})`);
-  const ways = R.paths.filter(p => p.end).map(p => `${p.end.name}${p.end.status === 'done' ? '' : ` (${ENDNAME[p.end.status].toLowerCase()})`}${p.share == null ? '' : `, ${pct(p.share, R.digits)}`}${p.total ? `, ${fmt(p.total)}${p.wait ? ` of which ${fmt(p.wait)} is waiting` : ''}` : ''}`);
+  const ways = R.paths.filter(p => p.end).map(p => `${p.end.name}${p.end.status === 'done' ? '' : ` (${(pick(ENDNAME, p.end.status) || p.end.status || 'end').toLowerCase()})`}${p.share == null ? '' : `, ${pct(p.share, R.digits)}`}${p.total ? `, ${fmt(p.total)}${p.wait ? ` of which ${fmt(p.wait)} is waiting` : ''}` : ''}`);
   return [`Process map${{ 'as-is': ', as it works today', proposed: ', proposed' }[g.state] || ''}.`, story.length ? `How the work goes: ${[...story, ...lead].join(' ')}` : '', ways.length ? `How it ends: ${ways.join('; ')}.` : '', besides.length ? `Besides that: ${besides.join(' ')}` : '', all.length ? `Who and what takes part: ${all.join('; ')}.` : ''].filter(Boolean).join(' ');
 }
 module.exports = { header, legend, timeBlock, describe, numbers, shift, ST };

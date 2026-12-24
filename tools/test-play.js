@@ -1,0 +1,293 @@
+#!/usr/bin/env node
+// usage: node tools/test-play.js    checks what stands behind the live page: the way of one piece of work, who does what, maps inside
+// maps, edits to the text, the page itself, its link to the files, and that odd and broken maps never stop it
+const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), vm = require('vm'), { spawnSync } = require('child_process');
+const A = require('./api.js'), N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), Jobs = require('./jobs.js'), { team, shares } = require('./team.js'), { parse } = require('./parse.js');
+const map = (text, more = {}) => ({ files: { 'map.flow': text, ...more }, main: 'map.flow' }), level = (text, more) => A.load(map(text, more)).lv, folder = path.join(__dirname, '../examples');
+const example = (dir, main) => ({ main, files: Object.fromEntries(fs.readdirSync(path.join(folder, dir)).filter(f => f.endsWith('.flow')).map(f => [f, fs.readFileSync(path.join(folder, dir, f), 'utf8')])) });
+
+const ORDER = `title: Send an order
+unit: order
+role clerk "Clerk"
+store stock "Stock list"
+trigger mail "Customer orders"
+step read "Read the order" by: clerk ct: 5m
+gate ok "In stock?"
+step pack "Pack it" by: clerk ct: 10m wait: 1h
+end sent "Sent" status: done
+end no "Told no" status: dropped
+mail starts read
+read reads stock
+read -> ok "checked order"
+ok -> pack "yes" p: 80%
+ok -> no "no" p: 20%
+pack back read "wrong item" p: 10%
+pack -> sent "parcel"`;
+const MENU = `title: Put a menu online
+unit: menu
+trigger ask "Chef sends a menu"
+role office "Office"
+role photo "Photographer"
+step type "Write the texts" by: office ct: 5m
+step shoot "Take the photos" by: photo ct: 3h
+step price "Work out the prices" by: office ct: 10m
+step join "Build the page" by: office ct: 30m
+end live "Menu is online"
+ask starts type
+type -> shoot "list of photos"
+type -> price "list of dishes"
+shoot -> join "photos"
+price -> join "prices"
+join -> live "finished page"`;
+const OUTER = `title: Answer a customer
+unit: question
+system cc "Claude Code" model: opus
+model opus "Claude Opus"
+agent lead "Answer lead" runtime: cc limits: "never promises money"
+trigger mail "Customer writes"
+step write "Write the answer" by: lead drill: ./write.flow
+end done "Customer has an answer"
+mail -> write "question"
+write -> done "answer"`, INNER = `title: Write the answer
+unit: question
+agent finder "Order finder" runtime: cc
+agent writer "Answer writer" runtime: cc model: gem limits: "never sends"
+model gem "Gemini"
+trigger q "Question"
+step find "Find the order" by: finder ct: 2m
+step text "Write it" by: writer ct: 3m
+end ok "Answer"
+q -> find "question"
+find -> text "question and order"
+text -> ok "answer"`;
+const OLD = `title: Answer a customer
+agent claude "Claude Code" as: bot@shop limits: "never sends anything itself"
+agent gemini "Gemini"
+trigger mail "Customer writes"
+step sort "Sort the question" by: claude ct: 1m
+step look "Look up the order" by: claude ct: 2m
+step check "Check the tone" by: gemini ct: 1m   # new since May
+end done "Answered"
+mail -> sort "question"
+sort -> look "sorted question"
+look -> check "question and order"
+check -> done "answer"`;
+// an agent that has others do the work, with a map of its own; and work that is sent back for a round with a time of its own
+const REPORT = `title: Weekly market report
+unit: report
+system cc "Claude Code"
+agent lead "Report lead" runtime: cc limits: "never publishes" drill: lead.flow
+agent finder "Source finder" runtime: cc limits: "only reads"
+agent writer "Report writer" runtime: cc limits: "only drafts"
+store notes "Notes folder"
+trigger monday "Every Monday"
+step find "Find the news" by: finder ct: 10m
+step write "Write the draft" by: writer ct: 20m
+end sent "Report sent"
+monday starts lead
+lead runs find "question"
+find writes notes "sources"
+find -> lead "sources"
+lead runs write "sources"
+write -> lead "draft"
+lead -> sent "report"`, LEAD = `title: How the lead plans
+trigger go "New week"
+step plan "Plan the questions" ct: 2m
+step brief "Brief the others" ct: 1m
+end ok "Plan is ready"
+go -> plan
+plan -> brief "plan"
+brief -> ok "brief"`;
+const POSTER = `title: Print a poster
+unit: poster
+role designer "Designer"
+person client "Client"
+trigger order "Order comes in"
+step draw "Draw it" by: designer ct: 2h
+step look "Look at the proof" by: client ct: 10m wait: until Thursday
+gate ok "Good?"
+step print "Print it" by: designer ct: unknown
+end done "Poster hangs"
+order starts draw
+draw -> look "proof"
+look -> ok "remarks"
+ok -> print "yes" p: 70%
+ok back draw "changes" p: 30% ct: 25m wait: 3h
+print -> done "poster"`;
+
+const tests = {
+  // ---- one piece of work, from start to end ----
+  'one piece of work is followed from start to end, with what it is and who has it at each stop'() {
+    const way = Story.journey(level(ORDER));
+    assert.deepEqual(way.map(s => s.id), ['mail', 'read', 'ok', 'pack', 'sent']);
+    const [, read, ok, pack, sent] = way;
+    assert.equal(read.who, 'Clerk'); assert.deepEqual(read.uses.map(u => [u.how, u.name]), [['reads', 'Stock list']]);
+    assert.equal(ok.work, 'checked order'); assert.deepEqual(ok.ways.map(w => [w.words, w.p, w.taken]), [['yes', .8, true], ['no', .2, false]]);
+    assert.deepEqual([pack.work, pack.answer], ['checked order', 'yes'], 'a decision leaves the work as it was');
+    assert.deepEqual(pack.back.map(b => [b.name, b.words]), [['Read the order', 'wrong item']]); assert.equal(sent.gets, 'parcel');
+    assert(pack.wait > 60 && pack.start - pack.arrive === pack.wait, 'it waits before anybody works on it, and longer when it comes round again');
+  },
+  'the way in words has one line for each stop'() {
+    assert.deepEqual(A.journey(level(ORDER)), ['Start: Customer orders.', '1. Read the order (Clerk, 5 min). Reads Stock list. 1.1 rounds on average.', 'Decision: In stock? Gets: checked order. 8 in 10: yes, ends with Sent. 2 in 10: no.', '2. Pack it (Clerk, 11 min). Gets: checked order (yes). Waits 1 h 5 min. 1 in 10 goes back to Read the order: wrong item.', 'End: Sent (after 1 h 22 min). Gets: parcel.']);
+  },
+  'a stop has the number that stands on its tile, also in a map that is opened inside a step'() {
+    const lv = level(OUTER, { 'write.flow': INNER }), opened = new Set(['write']), nos = Story.journey(lv, lv.R.main, { opened }).map(s => s.no).filter(Boolean), drawn = [...N.draw(lv, { opened, motion: false }).svg.matchAll(/>(\d+[a-z]?(?:\.\d+[a-z]?)*)<\/text>/g)].map(m => m[1]);
+    assert.deepEqual(nos, ['1', '1.1', '1.2']); for (const no of nos.slice(1)) assert(drawn.includes(no), `${no} is on the picture`);
+  },
+  'an agent that directs others is met once, and the work goes from one of them to the next'() {
+    const lv = level(REPORT, { 'lead.flow': LEAD }), way = Story.journey(lv), at = id => way.find(s => s.id === id); assert.deepEqual(way.map(s => s.no + s.id), ['monday', 'lead', '1find', '2write', 'sent']);
+    assert.deepEqual(at('lead').leads.map(x => x.name), ['Find the news', 'Write the draft']); assert.deepEqual([at('write').from, at('write').led.name, at('write').led.ct, at('sent').from], ['find', 'Report lead', 3, 'write']);
+    const open = Story.journey(lv, lv.R.main, { opened: new Set(['lead']) }); assert.deepEqual(open.map(s => s.id), ['monday', 'lead', 'lead/go', 'lead/plan', 'lead/brief', 'lead/ok', 'find', 'write', 'sent']); assert.equal(open.at(-1).leave, way.at(-1).leave, 'opening a map takes no time');
+  },
+  'a time that is no number is told as it stands, an extra round with its own time, and where each answer ends'() {
+    const way = Story.journey(level(POSTER)), at = id => way.find(s => s.id === id); assert.deepEqual([at('look').waitText, at('print').ctText, at('print').ct], ['until Thursday', 'unknown', 0]);
+    const [b] = at('ok').back; assert.deepEqual([b.name, Math.round(b.ct), Math.round(b.wait), b.who], ['Draw it', 25, 180, 'Designer']); assert.deepEqual(at('ok').side, [], 'and it is told once');
+    assert.deepEqual(Story.journey(level(ORDER)).find(s => s.id === 'ok').ways.map(w => [w.words, w.ends.map(e => [e.name, Math.round(e.p * 100)])]), [['yes', [['Sent', 100]]], ['no', [['Told no', 100]]]]);
+    const said = A.journey(level(POSTER)).join('\n'); assert.match(said, /Waits until Thursday/); assert.match(said, /3 in 10 go back to Draw it: changes, 3 h 25 min more each time/); assert.match(said, /Nobody knows how long the work takes/);
+  },
+  'work that goes on beside the longest way is told as such'() {
+    const way = Story.journey(level(MENU)), at = id => way.find(s => s.id === id);
+    assert.deepEqual(way.filter(s => s.aside).map(s => s.id), ['price']); assert.equal(at('type').split, 2);
+    assert.deepEqual(at('join').meets.map(m => m.words).sort(), ['photos', 'prices']); assert.match(A.journey(level(MENU)).join('\n'), /Meanwhile: Work out the prices/);
+  },
+  'the way inside a step is told where it belongs, on the clock around it'() {
+    const lv = level(OUTER, { 'write.flow': INNER }), way = Story.journey(lv, lv.R.main, { opened: new Set(N.openable(lv)) });
+    assert.deepEqual(way.map(s => s.id), ['mail', 'write', 'write/q', 'write/find', 'write/text', 'write/ok', 'done']);
+    const [find, text] = way.slice(3, 5); assert.deepEqual([find.arrive, find.leave, text.leave].map(Math.round), [0, 2, 5]); assert.equal(way[6].arrive, 5); assert.equal(find.depth, 1);
+  },
+  'two versions make one way: what is new, what is changed and what is gone'() {
+    const a = level(ORDER), b = level(ORDER.replace('role clerk "Clerk"', 'role clerk "Clerk"\nagent reader "Order reader"').replace('by: clerk ct: 5m', 'by: reader ct: 1m').replace('ok -> pack "yes"', 'step book "Book the van" by: clerk ct: 2m\nbook -> pack "booked order"\nok -> book "yes"')), D = N.compare(a, b), way = Story.journeys(D, b.R.main);
+    assert.deepEqual(way.map(s => [s.id, s.mark]).filter(x => x[1]), [['read', 'changed'], ['book', 'added']]); assert.equal(way.find(s => s.id === 'read').was.who, 'Clerk');
+    const back = Story.journeys(N.compare(b, a), a.R.main).map(s => [s.id, s.mark]); assert.deepEqual(back[3], ['book', 'removed'], 'what is gone stands where it used to be');
+  },
+  // ---- who does the work ----
+  'an agent is one job, and jobs that share a program or a model stand together'() {
+    const lv = level(OUTER, { 'write.flow': INNER }), all = team(lv, Story.minutes), jobs = all.filter(j => j.type === 'job'); assert.deepEqual(jobs.map(j => j.name), ['Answer lead', 'Order finder', 'Answer writer']);
+    assert.deepEqual(shares(jobs, 'runtime').map(g => [g.name, g.jobs.length]), [['Claude Code', 3]], 'a map inside knows the programs of the map around it');
+    assert.deepEqual(shares(jobs, 'model').map(g => [g.name, g.jobs.length]), [['Claude Opus', 2], ['Gemini', 1]]);
+    const w = A.workers(lv); assert.deepEqual(w.shared[0], { runtime: 'Claude Code', jobs: ['Answer lead', 'Order finder', 'Answer writer'] }); assert.equal(w.team[0].limits, 'never promises money');
+  },
+  'everybody on the team has a brief'() {
+    const lv = level(OUTER, { 'write.flow': INNER }); for (const w of A.workers(lv).team) assert(A.brief(lv, w.id).brief.includes(w.name), w.id);
+    assert.match(A.brief(lv, 'answer writer').brief, /never sends/); assert.equal(A.brief(lv, 'somebody else'), null);
+  },
+  'a product that does several steps is split into its jobs, and nothing else changes'() {
+    const r = Jobs.split(OLD), g = parse(r.text), by = id => g.nodes.find(n => n.id === id), before = A.load(map(OLD)).lv, after = A.load(map(r.text)).lv;
+    assert.equal(by('claude').kind, 'system'); assert.equal(by('gemini').kind, 'model'); assert.equal(by('claude').a.as, 'bot@shop'); assert.equal(by('claude').a.limits, undefined);
+    assert.deepEqual(g.nodes.filter(n => n.kind === 'agent').map(n => [n.id, n.name, n.a.runtime || n.a.model, n.a.limits]), [['sorter', 'Question sorter', 'claude', 'never sends anything itself'], ['finder', 'Order finder', 'claude', 'never sends anything itself'], ['checker', 'Tone checker', 'gemini', undefined]]);
+    assert.deepEqual(['sort', 'look', 'check'].map(id => by(id).a.by), ['sorter', 'finder', 'checker']); assert.match(r.text, /# new since May/); assert.equal(after.R.main.total, before.R.main.total);
+    assert.equal(Jobs.split(r.text), null, 'once is enough'); assert.equal(A.split(map(ORDER)), null); assert.equal(Jobs.split(OLD + '\nclaude calls gemini'), null, 'an arrow of its own has to be shared out by a person');
+    assert.match(A.split(map(OLD)).say, /Claude Code is what runs 2 jobs: Question sorter and Order finder\. Gemini is the model that one job thinks with: Tone checker\./);
+  },
+  'a job is named after its step'() {
+    for (const [step, job] of [['Write the answer', 'Answer writer'], ['Translate the lines', 'Line translator'], ['Check the script for names', 'Script checker'], ['Look up the order', 'Order finder'], ['Take the voices out', 'Voice remover'], ['Plan the week', 'Week planner'], ['Classify emails', 'Email classifier'], ['Extract invoice lines', 'Invoice line extractor'], ['Menu texts', 'Menu texts'], ['Check who speaks', 'Check who speaks'], ['לבדוק את החשבון', 'לבדוק את החשבון']]) assert.equal(Jobs.jobName(step), job);
+  },
+  // ---- maps inside maps ----
+  'a new start or end inside a step can be compared and drawn'() {
+    const next = INNER.replace('trigger q "Question"', 'trigger w "Question comes in"').replace('q -> find', 'w -> find').replace('end ok "Answer"', 'end fine "Good answer"').replace('text -> ok', 'text -> fine');
+    const D = N.compare(level(OUTER, { 'write.flow': INNER }), level(OUTER, { 'write.flow': next })), o = N.draw(D, { opened: new Set(['write']), motion: false });
+    const ends = o.opened.g.links.filter(l => l.to === 'write/w' || l.from === 'write/fine').map(l => `${l.from} ${l.to}`); assert(ends.includes('mail write/w') && ends.includes('write/fine done'), 'the arrows from outside meet what is there now');
+    assert.doesNotMatch(o.svg, /NaN|undefined/);
+  },
+  'an opened map calls programs and models by their names, wherever they are declared'() {
+    const deep = `title: Look twice\nunit: question\nagent reader "Second reader" runtime: cc model: gem limits: "only comments"\ntrigger t "Draft"\nstep again "Read it again" by: reader ct: 1m\nend good "Good"\nt -> again\nagain -> good "read draft"`;
+    const lv = level(OUTER, { 'write.flow': INNER.replace('by: writer ct: 3m', 'by: writer drill: ./deep.flow'), 'deep.flow': deep }), svg = N.draw(lv, { opened: N.openable(lv), motion: false }).svg;
+    assert.deepEqual(N.openable(lv), ['write', 'write/text']); assert.match(svg, /Second reader/); assert.match(svg, /Gemini/); assert.doesNotMatch(svg, />(gem|cc)</);
+  },
+  'a change inside a step is on the picture of a pull request, with that step open'() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), put = (d, f, t) => { fs.mkdirSync(path.join(dir, d), { recursive: true }); fs.writeFileSync(path.join(dir, d, f), t); }, cli = (...a) => spawnSync(process.execPath, [path.join(__dirname, 'cli.js'), ...a], { encoding: 'utf8' });
+    try {
+      for (const d of ['a', 'b']) put(d, 'map.flow', OUTER); put('a', 'write.flow', INNER); put('b', 'write.flow', INNER.replace('ct: 3m', 'ct: 1m'));
+      const r = cli('diff', path.join(dir, 'a/map.flow'), path.join(dir, 'b/map.flow'), path.join(dir, 'out')); assert.equal(r.status, 0, r.stderr); const out = f => fs.readFileSync(path.join(dir, 'out', f), 'utf8');
+      assert.match(out('summary.md'), /\*\*Changed\*\* Write the answer \u203a Write it: work 3m → 1m/); for (const f of ['diff.svg', 'before.svg', 'after.svg']) assert.match(out(f), /Order finder/, `${f} shows the step open`); assert.doesNotMatch(out('before.svg'), /was 3m/);
+      assert.equal(out('size-before.txt').split(' ')[0], out('size-after.txt').split(' ')[0], 'the pictures line up');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  },
+  // ---- the text ----
+  'one thing on a line changes and the rest of it stays'() {
+    const l = 'step read "Read it"   by: clerk  ct: 5m   # every time'; assert.equal(T.setAttr(l, 'ct', '10m?'), 'step read "Read it"   by: clerk  ct: 10m?   # every time');
+    assert.equal(T.setAttr(l, 'ct', ''), 'step read "Read it"   by: clerk   # every time'); assert.equal(T.setName(l, 'Say "hi"'), 'step read "Say \'hi\'"   by: clerk  ct: 5m   # every time'); assert.equal(T.setId('role a "A"\nstep b "B" by: a\nb -> c', 'a', 'x'), 'role x "A"\nstep b "B" by: x\nb -> c');
+  },
+  'two people on one text: both changes stay, and a clash is said'() {
+    const base = 'one\ntwo\nthree\nfour'; assert.deepEqual(T.merge(base, 'one\n2\nthree\nfour', 'one\ntwo\nthree\nfour\nfive'), { text: 'one\n2\nthree\nfour\nfive', clash: false }); assert.equal(T.merge(base, 'one\n2\nthree\nfour', 'one\nzwei\nthree\nfour').clash, true);
+  },
+  'a map is found in a pasted chat answer'() {
+    const u = T.unpack(`Sure! Here is today:\n\n\`\`\`flow\n# today.flow\n${ORDER.replace('unit: order', 'unit: order\nstate: as-is')}\n\`\`\`\nand my proposal:\n\`\`\`\n${ORDER.replace('unit: order', 'unit: order\nstate: proposed')}\n\`\`\`\nHope it helps.`);
+    assert.equal(Object.keys(u.files).length, 2); assert.equal(parse(u.files[u.main]).state, 'proposed'); assert.equal(parse(u.files[u.before]).state, 'as-is');
+  },
+  // ---- what an agent does with a map ----
+  'an edit replaces exact text that stands there once, or says what is wrong'() {
+    const m = map(ORDER), good = A.revise(m, { edits: [{ old_text: 'ct: 5m', new_text: 'ct: 2m' }] }); assert.deepEqual(good.wrong, []); assert.match(good.next.files['map.flow'], /ct: 2m/); assert.match(m.files['map.flow'], /ct: 5m/, 'the old version stays');
+    assert.match(A.revise(m, { edits: [{ old_text: 'by: clerk', new_text: 'by: x' }] }).wrong[0], /stands there 2 times/); assert.match(A.revise(m, { edits: [{ old_text: 'nowhere', new_text: '' }] }).wrong[0], /not there/);
+    assert.deepEqual(A.revise(m, { files: { 'spare.flow': 'title: Spare' } }).loose, ['spare.flow']);
+  },
+  'every repair is made, one after the other, and a name is looked for before a line is made for it'() {
+    const m = map(ORDER.replace('role clerk', 'rol clerk').replace('step read', 'stpe read').replace('by: clerk ct: 5m', 'by: clrk ct: 5m').replace('p: 80%', 'p: 80').replace('read -> ok', 'raed -> ok')), r = A.repair(m);
+    assert.equal(r.files['map.flow'], ORDER); assert.equal(r.made.length, 5); assert.notEqual(m.files['map.flow'], ORDER, 'what was handed in stays as it was'); assert.deepEqual(A.repair(map(ORDER)).made, []);
+    assert.match(A.repair(map(ORDER.replace('role clerk "Clerk"\n', ''))).files['map.flow'], /role clerk "Clerk"/, 'somebody who is nowhere gets a line');
+  },
+  'what changed is given as data, with the time before and after'() {
+    const c = A.changes(map(ORDER), map(ORDER.replace('ct: 10m wait: 1h', 'ct: 10m'))); assert.equal(c.changes.length, 1); assert.deepEqual([c.changes[0].change, c.changes[0].id, c.changes[0].line], ['changed', 'pack', 8]); assert(c.before.one_run.minutes - c.after.one_run.minutes > 60);
+  },
+  // ---- the page ----
+  'the page is one file that loads nothing, and its tools give the same answers in a browser'() {
+    const { page, engine, examples } = require('./bundle.js'), html = page(); assert.doesNotMatch(html, /<(script|link|img|iframe)[^>]+(src|href)="?(https?:)?\/\//i); assert.doesNotMatch(html, /<!--(STYLE|DATA|ENGINE|APP)-->/);
+    for (const [, code] of html.matchAll(/<script(?: id="\w+")?>([\s\S]*?)<\/script>/g)) new vm.Script(code);
+    const box = vm.createContext({}); vm.runInContext(engine() + ';globalThis.FF = FF;', box); const m = map(OUTER, { 'write.flow': INNER }), same = f => JSON.stringify(f);
+    assert.equal(vm.runInContext(`JSON.stringify(FF('api').journey(FF('api').load(${same(m)}).lv))`, box), same(A.journey(A.load(m).lv))); assert.equal(vm.runInContext(`JSON.stringify(FF('api').findings(${same(m)}))`, box), same(A.findings(m)));
+    for (const e of examples()) { assert.deepEqual(A.load(e.after).errors, [], e.id); assert(e.now, `${e.id} has no time to show`); }
+  },
+  async 'the page on this computer opens only with its key, writes only files of its map, and hears of every change'() {
+    const { serve } = require('./play.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), at = f => path.join(dir, f), s = (fs.writeFileSync(at('map.flow'), ORDER), serve(at('map.flow'), { port: 4700 }));
+    try {
+      const url = new URL(await s.ready), ask = (p, { method = 'GET', body, origin = url.origin } = {}) => new Promise((ok, no) => { const q = http.request(new URL(p, url.origin), { method, headers: body ? { origin, 'content-type': 'application/json' } : {} }, r => { let t = ''; r.on('data', d => { t += d; }); r.on('end', () => ok({ code: r.statusCode, text: t })); }); q.on('error', no); q.end(body && JSON.stringify(body)); });
+      const save = (body, more) => ask(url.pathname + 'save', { method: 'POST', body, ...more }).then(r => r.code), next = ORDER.replace('ct: 5m', 'ct: 2m');
+      assert.equal((await ask('/')).code, 404); assert.equal((await ask(url.pathname)).code, 200);
+      assert.equal(await save({ files: { 'map.flow': next }, was: { 'map.flow': ORDER } }, { origin: 'http://example.com' }), 403, 'another site cannot write');
+      assert.equal(await save({ files: { '../out.flow': 'x' } }), 403); assert.equal(await save({ files: { 'notes.txt': 'x' } }), 403); assert.equal(await save({ files: { 'map.flow': next }, was: { 'map.flow': 'something old' } }), 409, 'what somebody else wrote meanwhile is not lost');
+      assert.equal(fs.readFileSync(at('map.flow'), 'utf8'), ORDER); assert.equal(await save({ files: { 'map.flow': next }, was: { 'map.flow': ORDER } }), 200); assert.equal(fs.readFileSync(at('map.flow'), 'utf8'), next);
+      const heard = new Promise((ok, no) => { const q = http.get(new URL(url.pathname + 'events', url.origin), r => { let t = ''; r.on('data', d => { t += d; if (t.includes('ct: 7m')) { q.destroy(); ok(); } }); }); q.on('error', e => (e.code === 'ECONNRESET' ? 0 : no(e))); setTimeout(() => no(new Error('no news of the change')), 5000).unref(); });
+      setTimeout(() => fs.writeFileSync(at('map.flow'), ORDER.replace('ct: 5m', 'ct: 7m')), 60); await heard;
+    } finally { s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  },
+  'a step that only takes another time is a change, and an id can be any word'() {
+    const odd = ORDER.replace(/\bpack\b/g, 'constructor').replace(/\bclerk\b/g, 'toString'), D = N.compare(level(ORDER.replace('Pack it', 'Fold it')), level(ORDER.replace('Pack it', 'Fold it').replace('ct: 10m', 'ct: 4m')));
+    assert.deepEqual(Story.change(D).map(b => [b.id, b.mark, b.effect, b.lines]), [['pack', 'changed', '10 min → 4 min', []]]);
+    const E = N.compare(level(ORDER), level(odd)); assert.deepEqual(Story.change(E).map(b => [b.id, b.mark]), [['read', 'changed'], ['pack', 'removed'], ['constructor', 'added']]);
+    const told = t => Story.itinerary(level(t)); assert.deepEqual(told(odd), told(ORDER));
+  },
+  'nothing is said about a month when nobody knows how often each way is taken'() {
+    const month = ORDER.replace('unit: order', 'unit: order\nvolume: 100 orders a month'), open = month.replace(/ p: [28]0%/g, ''), quick = t => t.replace('ct: 5m', 'ct: 2m');
+    const known = Story.headline(level(quick(month)), level(month)), not = Story.headline(level(quick(open)), level(open));
+    assert.match(known.gain, /^Frees about .* a month$/); assert.equal(known.month.n, 100); assert.match(not.gain, /^Frees 3 min .*of people's work per order$/); assert.equal(not.month, null); assert.match(not.about, /^for one of 2 ways; nobody knows/);
+  },
+  // ---- whatever somebody types ----
+  'odd and broken maps never stop anything'() {
+    let s = 20261224; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, int = n => Math.floor(rnd() * n), one = l => l[int(l.length)];
+    const WORDS = ['->', 'starts', 'runs', 'back', 'reads', 'calls', 'waits', 'ct:', 'wait:', 'p:', 'by:', 'drill:', '5m', '2h?', '80%', 'unknown', '-3m', '0', '"', '\\', '{', '😀', 'שלום', '<b>', '&amp;', '#', 'times:', 'max:', 'parallel:', '1e9d', '999%', 'step', 'agent', 'gate', 'end', 'trigger', 'zone', 'status:', 'constructor', '__proto__', 'review:', 'runtime:', 'model:'];
+    const spoil = t => {
+      const L = t.split('\n');
+      for (let i = 1 + int(4); i; i--) {
+        const k = int(L.length), w = L[k].split(/(\s+)/), what = int(7);
+        if (what === 0) L.splice(k, 1, ''); else if (what === 1) L.splice(k, 0, one(L)); else if (what === 2) { w.splice(int(w.length), 1); L[k] = w.join(''); } else if (what === 3) { w.splice(int(w.length + 1), 0, ` ${one(WORDS)} `); L[k] = w.join(''); }
+        else if (what === 4) { const c = int(L[k].length + 1); L[k] = L[k].slice(0, c) + one(['"', ':', '-', '>', ' ', '%', '\t', '\u200f']) + L[k].slice(c + int(2)); } else if (what === 5) { const ids = L.map(l => l.trim().split(/\s+/)[1]).filter(Boolean); L.push(`${one(ids)} ${one(['->', 'back', 'starts', 'runs', 'reads'])} ${one(ids)}`); } else L[k] = L[k].replace(/\b(\w+)\b/, () => one(WORDS));
+      }
+      const ids = L.map(l => (l.match(/^(?:role|agent|step|gate|end|trigger|store)\s+(\w+)/) || [])[1]).filter(Boolean), to = one(['constructor', 'toString', '__proto__']), text = L.join('\n');
+      return ids.length && !int(8) ? text.replace(new RegExp(`\\b${one(ids)}\\b`, 'g'), to) : text;
+    };
+    const maps = [map(ORDER), map(MENU), map(OLD), map(OUTER, { 'write.flow': INNER }), example('supplier-bills', 'proposed.flow'), example('dubbing', 'head.flow')], until = Date.now() + 6000;
+    for (let i = 0; i < 300 && Date.now() < until; i++) {
+      const was = one(maps), k = one(Object.keys(was.files)), next = { main: was.main, files: { ...was.files, [k]: spoil(was.files[k]) } };
+      try {
+        const a = A.load(was).lv, r = A.load(next), b = r.lv, F = A.findings(next, r), open = new Set(N.openable(b)), D = N.compare(a, b); for (const f of Object.keys(next.files)) A.mend(next.files[f], F.filter(x => x.file === f && x.fix));
+        for (const q of Story.journey(b, b.R.main, { opened: open })) assert(q.arrive <= q.start && q.start <= q.leave, `the clock runs back at ${q.id}`);
+        Story.journeys(D, b.R.main, { opened: new Set(N.openable(D)) }); Story.change(D); A.changes(was, next); N.summary(D); for (const w of A.workers(b).team) assert(A.brief(b, w.id), w.id); const sp = A.split(next); if (sp) assert.deepEqual(A.load(sp.next).errors.length, r.errors.length, 'splitting breaks no line');
+        if (i % 10 === 0 && b.g.nodes.length) assert.doesNotMatch(N.draw(D, { opened: new Set(N.openable(D)), motion: false }).svg, /NaN|undefined|Infinity/);
+      } catch (e) { e.message += `\n---- map ${i} (${k}) ----\n${next.files[k]}`; throw e; }
+    }
+  },
+};
+(async () => {
+  let bad = 0; for (const [n, f] of Object.entries(tests)) { try { await f(); console.log('ok   ' + n); } catch (e) { bad++; console.log('FAIL ' + n + '\n     ' + e.message); } }
+  process.exitCode = bad ? 1 : 0;
+})();

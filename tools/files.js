@@ -29,4 +29,6 @@ function load(file, opt = {}, seen = [], known = new Map(), outer = []) {
 }
 // The map this one is compared with, `baseline: ./today.flow`: null when there is none, and false when the file is not there.
 const baseline = (m, opt) => { if (!m.g.baseline) return null; const f = path.join(path.dirname(m.file), m.g.baseline); return there(f) && isMap(f) ? load(f, opt) : false; };
-module.exports = { load, baseline };
+// the typeface as a CSS rule with the font inside it, for a file that has to look right anywhere
+const face = () => `@font-face{font-family:"Hanken Grotesk";font-weight:400 800;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'font/hanken-grotesk-latin.woff2'), 'base64')}) format("woff2")}`;
+module.exports = { load, baseline, face };
