@@ -2,7 +2,7 @@
 
 One page that shows how the work moves, lets people and agents change it together, and draws every change as it is made. It works on a phone, needs no account and loads nothing from the network.
 
-![The live editor on a desktop and on a phone: a supplier bill takes 2 days 2 h in the proposal instead of 4 days 12 h, with the changed steps marked in green, and the phone follows one bill to the step where an AI bill reader compares it with the order](img/live-editor.webp)
+![The live editor on a desktop and on a phone. An AI fact checker now has a web browser and web search, goes through three more points and has a skill of its own, each marked with a green plus; an issue of the newsletter takes 3 h 49 min instead of 4 h 12 min](img/live-editor.webp)
 
 ## Open it
 ```bash
@@ -12,13 +12,16 @@ node tools/cli.js play map.flow --with today.flow  # compared with another file
 node tools/cli.js play map.flow page.html          # one file to open, send or put on a server
 node tools/cli.js play editor.html                 # the editor with the examples
 ```
+For a page that you send, add `--repo https://github.com/you/repo/blob/main`: it says where the folder you are in stands on the web, so that the skills of your agents become links.
+
 A map can also travel in the address: put `#flow=` and the text of the map, URL-encoded, behind the address of the page. Pasting works too, straight from a chat, with other text around the map.
 
 ## For people
 - **Follow one piece of work.** Step by step from start to end: what it is by then, who has it, how long it takes, where it waits and where it goes back.
 - **Open a step.** A step with a map inside opens in its place, and closes again to one line.
-- **Compare.** Today, the changes and the proposal are one picture. **What changes** walks through them one by one, and **Race them** sends one piece of work through both versions.
-- **See the team.** Every agent is a job. The page shows which jobs share a program or a model, and turns a box called "Claude Code" into its separate jobs with one press.
+- **See how an agent does its job.** Every step shows what the agent goes through, what it can use, such as a web browser or your mail, and a link to its skill.
+- **Compare.** Today, the changes and the proposal are one picture. **What changes** walks through them one by one, and **Race them** sends one piece of work through both versions. A change to an agent shows as a change to its job: each new or dropped tool, question or skill has its own mark.
+- **See the team.** Every agent is a job. The page shows which jobs share a program or a model, and who can use what: who has a browser, who reads the mail, who works only with what it is given. A box called "Claude Code" becomes its separate jobs with one press.
 - **Change it.** Tap a step to edit it or to add what comes next, or write the text. **Fix all** makes every repair the check offers. Everything can be undone.
 
 ## For agents
@@ -38,7 +41,7 @@ It waits until the person keeps or discards the change, prints one line of JSON 
 
 | Function | What it does |
 |---|---|
-| `read_map()` | The text of every map, the way of one piece of work, who does what, the times, and what the person has picked |
+| `read_map()` | The text of every map, the way of one piece of work, who does what and with which tools and skill, the times, and what the person has picked |
 | `read_brief({ who })` | What one agent has to know to do its job |
 | `read_language()` | The language, with an example |
 | `check_map({ files, edits, repair })` | Every mistake with its line. `repair: true` also returns the repaired text |
@@ -52,7 +55,7 @@ It waits until the person keeps or discards the change, prints one line of JSON 
 **You only have text.** `node tools/cli.js diff before.flow after.flow --json` prints the changes with file and line, the times of both versions and what the check found.
 
 ## What it may touch
-The linked page is served to this computer only, under an address with a key that nobody can guess. It writes to the maps in the folder of the file you named and to nothing else. When a file and the page change at the same moment, both changes are kept where they are on different lines, and shown as a suggestion where they are not.
+The linked page is served to this computer only, under an address with a key that nobody can guess. It writes to the maps in the folder of the file you named and to nothing else. It also shows the skill files that a map names in `instructions:`, as plain text, if they lie in the same project. No other file can be opened. When a file and the page change at the same moment, both changes are kept where they are on different lines, and shown as a suggestion where they are not.
 
 ## How it is built
 The page draws with the same code as `flowform render`, so a map looks the same everywhere.
@@ -62,8 +65,9 @@ The page draws with the same code as `flowform render`, so a map looks the same 
 | What is on the page, one file for each part | [`play/`](../play) |
 | Maps inside maps: load, open, compare | `tools/nest.js` |
 | The way of one piece of work, and every sentence about it | `tools/story.js` |
+| How an agent does its job, today and after the change | `play/how.js`, with the words from `tools/story.js` |
 | Reading, repairing and editing the text line by line | `tools/text.js` |
-| Who shares a program or a model; one box into several jobs | `tools/team.js`, `tools/jobs.js` |
+| Who shares a program, a model or a tool; one box into several jobs | `tools/team.js`, `tools/jobs.js` |
 | The answers for agents | `tools/api.js` |
 | All of it in one file; the link to the files | `tools/bundle.js`, `tools/play.js` |
 

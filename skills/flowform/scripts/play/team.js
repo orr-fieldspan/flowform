@@ -1,7 +1,7 @@
-// Who does the work: every AI job with its hat, in groups by what runs them or by the model they think with, and the people. One
-// Claude Code with six hats is one group of six jobs, and each of them can be opened as a process of its own.
+// Who does the work: every AI job with its hat, in groups by what runs them, by the model they think with or by what they can open,
+// and the people. One Claude Code with six hats is one group of six jobs, and each of them can be opened as a process of its own.
 function createTeam(app) {
-  const { S, stage, Story } = app, A = FF('api'), { team, shares } = FF('team'), say = Story.time, el = $('#p-team'), K = { runtime: ['Runs on', 'runs'], model: ['Thinks with', 'is the model of'] };
+  const { S, stage, Story, P } = app, A = FF('api'), { team, shares } = FF('team'), say = Story.time, el = $('#p-team'), K = { runtime: 'Runs on', model: 'Thinks with', uses: 'Can use' }, LAST = { runtime: 'Nobody said what runs them', model: 'Nobody said which model', uses: 'No tools' };
   let by = 'runtime', groups = [], jobs = [], people = [], rest = [];
   const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`, here = l => l.filter(j => j.mark !== 'removed');
 
@@ -15,10 +15,15 @@ function createTeam(app) {
     const runs = n > 1 && R.length && R[0].jobs.length > 1 ? `${bdi(R[0].name)} runs ${all(R[0].jobs.length)}${R.length === 2 ? `, ${bdi(R[1].name)} ${R[1].jobs.length}` : ''}.` : '', think = n > 1 && M.length && M[0].jobs.length > 1 ? (M[0].jobs.length === n ? `${n === 2 ? 'Both' : 'They all'} think with ${bdi(M[0].name)}.` : M.length > 3 ? `They think with ${M.length} models.` : `${cap(join(M.map((g, i) => `${g.jobs.length} ${i ? '' : g.jobs.length > 1 ? 'think ' : 'thinks '}with ${bdi(g.name)}`)))}.`) : '';
     return [`${who} ${one ? 'does' : 'do'} this work.`, runs, think].filter(Boolean).join(' ');
   }
-  const row = j => {
-    const other = by === 'runtime' ? j.model : j.runtime, w = j.was, swap = w && ['runtime', 'model'].filter(k => (w[k] || {}).name !== (j[k] || {}).name).map(k => `${K[k][0].toLowerCase()} ${j[k] ? iso(j[k].name) : 'nothing named'}, before ${w[k] ? iso(w[k].name) : 'nothing named'}`);
+  // what somebody can do with a tool, and whether that is new
+  const reach = (j, g) => {
+    if (!g.key) return j.uses ? 'Works only with what it gets' : 'Nobody said what it can use'; const own = u => u && u.all.find(t => P.same(t.name) === g.key), t = own(j.uses);
+    return [app.how.note(t), j.was && !own(j.was.uses) && 'new'].filter(Boolean).join(', ');
+  };
+  const row = (j, g) => {
+    const other = by === 'uses' ? null : by === 'runtime' ? j.model : j.runtime, can = by === 'uses' && j.type === 'job' ? reach(j, g) : '', w = j.was, swap = w && ['runtime', 'model'].filter(k => (w[k] || {}).name !== (j[k] || {}).name).map(k => `${K[k].toLowerCase()} ${j[k] ? iso(j[k].name) : 'nothing named'}, before ${w[k] ? iso(w[k].name) : 'nothing named'}`);
     const does = j.steps.map(p => (app.locate(p, app.M.B) || app.locate(p, app.M.A) || { n: {} }).n.name).filter(n => n && n !== j.name);
-    return `<li><button type="button" data-job="${esc(j.at)}"${j.mark === 'removed' ? ' class="gone"' : ''}><span class="face">${app.form.portrait(j.at, j.mark === 'removed')}</span><span class="nm"><strong dir="auto">${j.mark ? mark(j.mark) : ''}${esc(j.name)}</strong>${does.length ? `<small dir="auto">${esc(does.join(', '))}</small>` : ''}${j.type === 'job' && other ? `<small>${by === 'runtime' ? 'thinks with' : 'runs on'} ${bdi(other.name)}</small>` : ''}${swap && swap.length ? `<small class="was" dir="auto">${esc(cap(swap.join('; ')))}</small>` : ''}${j.inside.length ? `<small dir="auto">Inside ${esc(j.inside.join(', '))}</small>` : ''}</span><span class="tm">${j.minutes ? say(j.minutes) : ''}</span></button></li>`;
+    return `<li><button type="button" data-job="${esc(j.at)}"${j.mark === 'removed' ? ' class="gone"' : ''}><span class="face">${app.form.portrait(j.at, j.mark === 'removed')}</span><span class="nm"><strong dir="auto">${j.mark ? mark(j.mark) : ''}${esc(j.name)}</strong>${does.length ? `<small dir="auto">${esc(does.join(', '))}</small>` : ''}${j.type === 'job' && other ? `<small>${by === 'runtime' ? 'thinks with' : 'runs on'} ${bdi(other.name)}</small>` : ''}${can ? `<small dir="auto">${esc(can)}</small>` : ''}${swap && swap.length ? `<small class="was" dir="auto">${esc(cap(swap.join('; ')))}</small>` : ''}${j.inside.length ? `<small dir="auto">Inside ${esc(j.inside.join(', '))}</small>` : ''}</span><span class="tm">${j.minutes ? say(j.minutes) : ''}</span></button></li>`;
   };
   // a product that does steps under its own name; one press makes every job of it an agent, shown as a suggestion
   const lumps = () => (S.view === 'before' || S.pending || app.locked() ? null : A.split(app.cur()));
@@ -31,9 +36,9 @@ function createTeam(app) {
     if (!app.side().g.nodes.length) { el.innerHTML = '<h3>Nobody is on the team yet</h3><p class="muted">Everybody who does something on the map shows up here, people and AI agents.</p>'; return; }
     read(); const lit = S.beat && String(S.beat).startsWith('team:') ? S.beat : '';
     const heap = lumps(); el.innerHTML = `<p class="lead">${gist() || 'Nobody is named for the work yet.'}</p>${heap ? lump(heap.made) : ''}
-      ${jobs.length ? `<div class="pick" role="group" aria-label="Group the AI jobs by">${Object.entries(K).map(([k, [t]]) => `<button type="button" data-by="${k}" aria-pressed="${k === by}">${t}</button>`).join('')}</div>
-      ${groups.map(g => `<section class="crew"><button type="button" class="gh${lit === `team:${by}:${g.key}` ? ' lit' : ''}" data-group="${esc(g.key)}"${g.jobs.length ? '' : ' disabled'}>${g.key ? app.form.badge(g.name, g.id) : '<span class="coin none">?</span>'}<strong>${g.key ? bdi(g.name) : by === 'runtime' ? 'Nobody said what runs them' : 'Nobody said which model'}</strong><small>${here(g.jobs).length ? count(here(g.jobs).length, 'job') : 'not any more'}</small></button><ul>${g.jobs.map(row).join('')}</ul></section>`).join('')}` : ''}
-      ${[['People', people], ['Tools that do a step by themselves', rest.filter(j => j.type === 'tool')], ['Outside your company', rest.filter(j => j.type === 'outside')]].map(([t, l]) => (l.length ? `<section class="crew"><div class="gh"><strong>${t}</strong><small>${here(l).length}</small></div><ul>${l.map(row).join('')}</ul></section>` : '')).join('')}`;
+      ${jobs.length ? `<div class="pick" role="group" aria-label="Group the AI jobs by">${Object.entries(K).map(([k, t]) => `<button type="button" data-by="${k}" aria-pressed="${k === by}">${t}</button>`).join('')}</div>
+      ${groups.map(g => `<section class="crew"><button type="button" class="gh${lit === `team:${by}:${g.key}` ? ' lit' : ''}" data-group="${esc(g.key)}"${g.jobs.length ? '' : ' disabled'}>${by === 'uses' ? `<span class="coin tool">${icon(g.key ? app.how.shape(g, app.side()) : 'close')}</span>` : g.key ? app.form.badge(g.name, g.id) : '<span class="coin none">?</span>'}<strong>${g.key ? bdi(cap(g.name)) : LAST[by]}</strong><small>${here(g.jobs).length ? count(here(g.jobs).length, 'job') : 'not any more'}</small></button><ul>${g.jobs.map(j => row(j, g)).join('')}</ul></section>`).join('')}` : ''}
+      ${[['People', people], ['Tools that do a step by themselves', rest.filter(j => j.type === 'tool')], ['Outside your company', rest.filter(j => j.type === 'outside')]].map(([t, l]) => (l.length ? `<section class="crew"><div class="gh"><strong>${t}</strong><small>${here(l).length}</small></div><ul>${l.map(j => row(j)).join('')}</ul></section>` : '')).join('')}`;
   }
   // everybody in a group lights up on the map
   function light(k, key) {
