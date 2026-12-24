@@ -8,8 +8,8 @@ source: made-up example; new times are targets
 zone cloud "Our cloud"  kind: cloud
 zone bank  "The bank"   kind: vendor
 
-agent    reader   "Bill reader"        on: cloud  goal: "every bill compared the day it arrives"  limits: "never pays; never changes a supplier's bank details"  runtime: n8n  model: Claude Haiku  cost: 0.02 EUR?
-agent    chaser   "Answer chaser"      on: cloud  goal: "no bill waits without an answer"         limits: "asks and reminds; never settles a price"               runtime: n8n  model: Claude Haiku  cost: 0.02 EUR?
+agent    reader   "Bill reader"        on: cloud  goal: "every bill compared the day it arrives"  limits: "never pays; never changes a supplier's bank details"  runtime: n8n  model: Claude Haiku  cost: 0.02 EUR?  tools: "mail with the bills (read only)"  how: "Which order is this bill for? Is every price the same? Is every count the same? Did the bank details change?"
+agent    chaser   "Answer chaser"      on: cloud  goal: "no bill waits without an answer"         limits: "asks and reminds; never settles a price"               runtime: n8n  model: Claude Haiku  cost: 0.02 EUR?  tools: "chat with the shops"  how: "Which shop ordered this? Did they answer today? Is it three days yet?"
 role     books    "Bookkeeper"         holders: 1  cost: 25 EUR/h?
 role     manager  "Shop manager"       holders: 6  cost: 30 EUR/h?
 system   ledger   "Accounting system"  on: cloud  icon: table

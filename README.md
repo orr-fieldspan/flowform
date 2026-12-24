@@ -55,6 +55,13 @@ node tools/cli.js read map.flow --for translator    # the brief of one agent: it
 node tools/cli.js model map.flow                    # the map as a document in the model of the spec
 ```
 
+A map also says how each agent does its job, so nobody has to guess whether it can open a browser:
+```
+agent checker "Fact checker"      runtime: cc  tools: "web browser, past issues (read only)"  instructions: ./skills/fact-check/SKILL.md
+step  check   "Check every fact"  by: checker  how: "Is there a source? Does the source say this? Is the number right?"
+```
+`how:` can stand on the agent or on the step. A tap on the agent shows it on the page that `book` makes, with the skill as a link, and the pull request comment lists it. `--repo https://github.com/you/repo/blob/main` says where the files stand on the web.
+
 ## Add the process diff to your own repository
 1. Copy `tools/` to `.flowform/` and `templates/pr-diff/.github/workflows/flowform.yml` into your repository.
 2. Write `process.flow` at the root (see [`examples/dubbing/head.flow`](examples/dubbing/head.flow)).

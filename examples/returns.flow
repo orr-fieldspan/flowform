@@ -3,8 +3,8 @@ unit: case
 source: made-up example
 zone eu "EU cloud" kind: vendor
 
-agent helper "Returns helper" on: eu runtime: Acme Desk model: acme-large limits: "refunds up to 200 EUR per case"
-supervisor guard "Refund guard" on: eu runtime: Acme Desk model: acme-guard role: can block or escalate
+agent helper "Returns helper" on: eu runtime: Acme Desk model: acme-large limits: "refunds up to 200 EUR per case"  how: "Is it their order? Is it within 30 days? Is the amount what they paid?"
+supervisor guard "Refund guard" on: eu runtime: Acme Desk model: acme-guard role: can block or escalate  tools: none  how: "Is the refund within the limit? Has this case had one before?"
 role tier2 "Tier 2" role: may stop the agent
 system oms "Order system"
 
