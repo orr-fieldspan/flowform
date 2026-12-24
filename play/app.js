@@ -6,7 +6,7 @@ const data = JSON.parse($('#data').textContent), N = FF('nest'), T = FF('text'),
 // ---- what is on the table ----
 // a version is { files: { name: text }, main }. `before` is the map to compare with; without one, the map as it was opened.
 // `pending` is a suggestion the person has not decided on yet.
-const S = { id: null, own: false, title: '', before: null, start: null, after: null, pending: null, said: null, view: 'after', opened: new Set(), at: '', tab: 'flow', sheet: 'low', sel: null, edit: false, beat: null, file: null, doc: 0, legend: null };
+const S = { id: null, own: false, title: '', before: null, start: null, after: null, home: null, pending: null, said: null, view: 'after', opened: new Set(), at: '', tab: 'flow', sheet: 'low', sel: null, edit: false, beat: null, file: null, doc: 0, legend: null };
 let M = null, past = [], future = [], lastKey = '', lastAt = 0;
 const now = () => S.pending || S.after, was = () => (S.pending ? S.after : S.before || S.start), safe = (f, or) => { try { return f(); } catch (e) { console.warn('flowform:', e.message); return or; } };
 const load = m => { const errors = []; return { lv: N.load(f => has(m.files, f), m.main, { errors }), errors }; };
@@ -267,18 +267,18 @@ function toast(t, act, fn, on) { const e = $('#toast'); (on || document.body).ap
 
 // ---- the parts ----
 const app = { S, data, stage, N, T, P, Time, Story, get M() { return M; }, now, was, cur, side, pair, linked, locked, refuse, words, look, levels, fileLevel, locate, locateLink, pictureKey, moved, ends, prefix, changed, refresh, draw, head, edit, lines, undo, suggest, decide, follow, rebase, rename, setView, cut, rolling, toggle, select, aside, marks, spotlight, panel, show, sheet, inset, blank, copy, toast, open, asText: m => maps.asText(m) };
-const panels = app.panels = createPanels(app), form = app.form = createForm(app), flow = app.flow = createFlow(app), team = app.team = createTeam(app), trip = app.trip = createTrip(app), run = app.run = createRun(app), tour = app.tour = createTour(app), maps = app.maps = createMaps(app), talk = app.talk = createTalk(app); app.ask = talk.ask; let live = null;
+const panels = app.panels = createPanels(app), how = app.how = createHow(app), form = app.form = createForm(app), flow = app.flow = createFlow(app), team = app.team = createTeam(app), trip = app.trip = createTrip(app), run = app.run = createRun(app), tour = app.tour = createTour(app), maps = app.maps = createMaps(app), talk = app.talk = createTalk(app); app.ask = talk.ask; let live = null;
 
 // ---- opening a map, and keeping it ----
 const slim = m => m && { files: Object.fromEntries(Object.entries(m.files).map(([f, t]) => [f, T.squeeze(t)])), main: m.main };
 function open(d, { opened = [], view } = {}) {
   if (!wide() && !d.at && !d.start) d = { ...d, before: slim(d.before), after: slim(d.after) }; if (run) run.stop(); if (tour) tour.stop({ quiet: true }); cut();
-  const old = S.own && S.after ? M.B.g.title || 'Your map' : ''; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, pending: null, said: null, agent: false, answer: null, opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
+  const old = S.own && S.after ? M.B.g.title || 'Your map' : ''; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, home: d.home || null, pending: null, said: null, agent: false, answer: null, opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
   past = []; future = []; lastKey = ''; talk.show(''); S.view = view || 'after'; S.tab = 'flow'; trip.clear(); if (d.own && !d.id) { S.own = false; mine(); } if (live) live.sign(); if (!wide()) sheet('low');
   stage.still = true; mixed(STOP[S.view]); const up = refresh({ fit: 'fit', mix: STOP[S.view] }); if (old && !d.start) toast(`${iso(old)} is under Your maps`); if (!view && !calm()) { const me = reel; idle = true; up.then(() => setTimeout(() => { if (idle && rolling(me) && !S.sel && !S.pending && !$('#menu').open) trip.start({ first: true }); }, 1100)); } return up;
 }
-const state = () => ({ v: 2, id: S.id, own: S.own, title: S.title, before: S.before, start: S.start, after: S.after, pending: S.pending, said: S.said, view: S.view, opened: [...S.opened], tab: S.tab }); let saving = 0;
-function save() { if (S.id === 'live') return live && live.save(); clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }
+const state = () => ({ v: 2, id: S.id, own: S.own, title: S.title, before: S.before, start: S.start, after: S.after, home: S.home, pending: S.pending, said: S.said, view: S.view, opened: [...S.opened], tab: S.tab }); let saving = 0;
+function save() { if (S.id === 'live') return live && live.save(); clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, home: S.home, view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }
 function start(hot) {
   if (data.live) { live = app.live = createLive(app); return begin(); } let d = hot && hot.after ? hot : null; const hash = (location.hash.match(/^#flow=(.+)/) || [])[1];
   if (hash) { try { maps.openText(decodeURIComponent(hash)); d = null; } catch { /* not a map */ } }

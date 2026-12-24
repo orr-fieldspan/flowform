@@ -62,9 +62,10 @@ function createForm(app) {
     const ways = n.kind === 'gate' ? out.filter(isFlow) : [], who = n.kind === 'step' ? by[a.by] : n, ai = who && AGENTS.includes(who.kind) ? who : null, tasks = lv.g.nodes.filter(x => x.kind === 'step' && x.a.by === n.id && n.kind !== 'step');
     // what holds for the agent holds wherever it works: what runs it and what it thinks with are shared with other jobs
     const shared = ai ? ['runtime', 'model'].map(k => [k, factsOf(lv.g)[ai.id][k], app.team.mates(pre + ai.id, k)]).filter(x => x[1]).map(([k, t, g]) => `<button type="button" class="chip" data-mates="${k}:${esc(g ? g.key : '')}"${g ? '' : ' disabled'}>${badge(t.name, t.id)}<span>${k === 'runtime' ? 'Runs on' : 'Thinks with'} <b>${bdi(t.name)}</b>${g && g.others ? `, like ${g.others} other job${g.others > 1 ? 's' : ''}` : ''}</span></button>`).join('') : '';
-    el.innerHTML = `${head}${a.role ? `<p dir="auto">${esc(cap(a.role))}</p>` : ''}${ai && ai.a.goal ? `<p dir="auto"><span class="muted">Goal:</span> ${esc(ai.a.goal)}</p>` : ''}${shared ? `<div class="shares">${shared}</div>` : ''}
+    el.innerHTML = `${head}${a.role ? `<p dir="auto">${esc(cap(a.role))}</p>` : ''}${ai && ai.a.goal ? `<p dir="auto"><span class="muted">Goal:</span> ${esc(ai.a.goal)}</p>` : ''}
       ${facts.length || limits ? `<ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}${limits ? `<li class="warn">Limits: ${bdi(limits)}</li>` : ''}</ul>` : ''}
       ${beat && w && st === 'changed' ? `<div class="gist">${beat.effect ? `<b>${esc(beat.effect)}</b>` : ''}${beat.lines.map(l => `<div class="small" dir="auto">${esc(l)}</div>`).join('')}</div>` : ''}
+      ${w ? app.how.card(path, free) : ''}${shared ? `<div class="shares">${shared}</div>` : ''}
       ${!w ? `<p>This step is ${S.view === 'before' ? 'new, so it is not in this version' : 'gone in the later version'}.</p>` : ''}
       <div class="btns">${w && c && c.g.nodes.length ? `<button type="button" class="btn main" data-do="open">${icon(S.opened.has(path) ? 'outside' : 'inside')}${S.opened.has(path) ? 'Close the map inside' : 'Open the map inside'}</button>` : ''}
         ${free ? `<button type="button" class="btn${c ? '' : ' main'}" data-do="edit">${icon('pen')}Edit</button>${n.kind !== 'end' ? `<button type="button" class="btn" data-do="next">${icon('plus')}Add what comes next</button>` : ''}${!a.drill && ![...FREE, 'store', 'knowledge', 'item', 'external'].includes(n.kind) ? `<button type="button" class="btn" data-do="inside">${icon('inside')}Draw what happens inside</button>` : ''}` : ''}${w && ai ? `<button type="button" class="btn" data-do="brief">${icon('copy')}Copy its brief</button>` : ''}
@@ -76,6 +77,12 @@ function createForm(app) {
   // a program or a model by its name; those on the map, and a few that everybody knows, are offered
   const named = (lv, k, v, id) => { const list = T.named(lv.g, k), t = v && list.find(x => x.text === v), from = !v && factsOf(lv.g)[id][k]; return `<input dir="auto" data-k="${k}" value="${esc(t && t.label ? t.label : v || '')}" list="${k}s" placeholder="${from ? esc(from.name) : k === 'runtime' ? 'Claude Code' : 'Claude Opus'}" autocomplete="off"><datalist id="${k}s">${list.map(x => `<option value="${esc(x.label || x.text)}"></option>`).join('')}</datalist>`; };
   const guessBox = xs => (xs.some(x => x.a.ct || x.a.wait) ? `<label class="guess"><input type="checkbox" data-k="guess"${xs.some(x => Time.guess(x.a.ct) || Time.guess(x.a.wait)) ? ' checked' : ''}>These times are a guess</label>` : '');
+  // how the job is done. With an agent that does several steps this holds for all of them, so the form says so
+  function manner(w) {
+    const { n, lv } = w, H = app.how, at = k => H.seat(w, k); if (n.kind !== 'step' && !AGENTS.includes(n.kind)) return ''; const ai = !!at('tools'), v = k => at(k).a[k] || '', shared = ['how', 'tools', 'instructions'].map(k => at(k)).find(x => x && x !== n && H.tasks(lv, x) > 1), how = H.lines(v('how'));
+    return `${field(`What ${ai ? 'it goes' : 'they go'} through, one point on each line`, `<textarea dir="auto" data-k="how" rows="${Math.max(3, how.split('\n').length + 1)}" placeholder="Is there a source?&#10;Does it say the same?">${esc(how)}</textarea>`)}
+      ${ai ? field('Everything it can open or use', inp('tools', v('tools'), 'web browser, mail (read only)')) : ''}${field(ai ? 'Its skill or instructions' : 'Where this is written down', inp('instructions', v('instructions'), ai ? 'skills/fact-check/SKILL.md' : 'https://'))}${shared ? `<p class="muted small">${bdi(shared.name)} does ${H.tasks(lv, shared)} steps. This holds for all of them.</p>` : ''}`;
+  }
   function edit1(w, head) {
     const { n, lv } = w, a = n.a, actor = ![...FREE, 'step'].includes(n.kind), work = clockOf(lv, n), wait = waitOf(lv, n), many = list => list.map(l => `${say(Time.mins(l.a.ct || l.a.wait))} ${l.label ? iso(l.label) : `to ${iso(name(lv, l.to))}`}`).join(', '), ways = n.kind === 'gate' ? lv.g.links.filter(l => l.from === n.id && isFlow(l)) : [];
     const sum = ways.reduce((s, l) => s + (Time.share(l.a.p) || 0), 0), open = ways.some(l => Time.share(l.a.p) == null);
@@ -86,7 +93,7 @@ function createForm(app) {
       ${FREE.includes(n.kind) ? '' : `<div class="two">${work.many ? `<div class="f"><span>Working time</span><p class="small muted" dir="auto">${esc(many(work.many))}. Tap a line of this step to change it.</p></div>` : field('Working time', inp('ct', clock(work.x.a.ct), '15 min'))}${wait.many ? `<div class="f"><span>Waiting before it</span><p class="small muted" dir="auto">${esc(many(wait.many))}</p></div>` : field('Waiting before it', inp('wait', clock(wait.x.a.wait), '1 day'))}</div>${guessBox([work.x, wait.x].filter(Boolean))}`}
       ${AGENTS.includes(n.kind) ? `${field('Its goal', inp('goal', a.goal, 'every bill is typed in, without mistakes'))}<div class="two">${field('Runs on', named(lv, 'runtime', a.runtime, n.id))}${field('Thinks with', named(lv, 'model', a.model, n.id))}</div>` : ''}
       ${['agent', 'model', 'supervisor'].includes(n.kind) ? field('What it may not do alone', inp('limits', a.limits, 'never pays, only drafts')) : ''}
-      ${AGENTS.includes(n.kind) ? field('Where its instructions are', inp('instructions', a.instructions, 'agents/reader.md')) : ''}
+      ${manner(w)}
       ${actor || n.kind === 'trigger' ? field('In a few words', inp('role', a.role, 'what it does here')) : ''}
       ${n.kind === 'role' ? field('How many people', inp('holders', a.holders, '1', 'inputmode="numeric"')) : ''}
       ${lv.g.zones.length && actor ? field('Where it runs', sel('on', [['', 'Not said'], ...lv.g.zones.map(z => [z.id, z.name])], a.on)) : ''}
@@ -138,12 +145,13 @@ function createForm(app) {
     if (k === 'p') { const t = T.portion(v), y = f.dataset.l ? w.lv.g.links.find(l => linkKey(l) === f.dataset.l) : x; if (t == null) return refuse(f, 'Write a share such as 40%'); return y && put(y.line, r => T.setAttr(y.a.rework != null ? T.setAttr(r, 'rework', '') : r, k, t && t + (Time.guess(y.a.p ?? y.a.rework) && t !== 'unknown' ? '?' : ''))); }
     // the short name when the map has a line for it, else the name itself
     if (k === 'runtime' || k === 'model') { const t = T.named(w.lv.g, k).find(x => (x.label || x.text).toLowerCase() === v.toLowerCase()); return put(w.line, r => T.setAttr(r, k, t ? t.text : v)); }
+    if (['how', 'tools', 'instructions'].includes(k)) { const at = app.how.seat(w, k); return at && put(at.line, r => T.setAttr(r, k, k === 'how' ? app.how.text(v) : v)); }
     if (k === 'holders' && v && !/^\d+$/.test(v)) return refuse(f, 'Write a number');
     put(w.line, r => T.setAttr(r, k, v));
   }
   // A change is saved after the pointer or the Tab key has arrived, so the press that ends the typing still counts.
   let typing = 0, late = false, down = false; addEventListener('pointerdown', () => { down = true; }, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { down = false; }, true);
-  const settled = fn => (down ? addEventListener('pointerup', () => setTimeout(fn), { once: true }) : setTimeout(fn)), LIVE = ['name', 'doer', 'label', 'role', 'limits', 'goal', 'instructions'];
+  const settled = fn => (down ? addEventListener('pointerup', () => setTimeout(fn), { once: true }) : setTimeout(fn)), LIVE = ['name', 'doer', 'label', 'role', 'limits', 'goal', 'how', 'tools', 'instructions'];
   el.addEventListener('input', e => { e.target.removeAttribute('aria-invalid'); const why = e.target.parentElement.querySelector('.why[role]'); if (why) why.remove(); if (LIVE.includes(e.target.dataset.k)) { clearTimeout(typing); const t = e.target, s = S.sel; typing = setTimeout(() => setField(t, s), 240); } });
   el.addEventListener('change', e => { clearTimeout(typing); const t = e.target, s = S.sel; settled(() => setField(t, s, true)); });
   el.addEventListener('focusout', () => { settled(() => { if (late && S.sel) inspect(); }); });
@@ -152,7 +160,7 @@ function createForm(app) {
     const s = S.sel; if (!s) return; const w = s.link ? app.locateLink(s.link) : app.locate(s.node), old = !w && (s.link ? app.locateLink(s.link, app.M.A) : app.locate(s.node, app.M.A)), link = pressed(e, 'link'), go = pressed(e, 'go'), a = pressed(e, 'do'), mates = pressed(e, 'mates'), here = w || old; if (!here) return; if (mates) { const i = mates.indexOf(':'); return app.team.light(mates.slice(0, i), mates.slice(i + 1)); }
     if (link) { const l = here.lv.g.links.find(l => linkKey(l) === link); return l && app.select({ link: app.pictureKey(here.pre, l) }); }
     if (go) return app.select({ node: here.pre + go });
-    const does = { close: () => app.select(null), edit: () => begin(), read: () => { S.edit = false; inspect(); }, line: () => app.panels.toLine(w.file, w.line, wide()), open: () => app.toggle(s.node), restore: () => restore(s.node), next: () => palette({ after: w }), between: () => palette({ on: w }), inside: () => inside(w), brief: () => hand(here), delete: () => { if (!s.link) return remove(w); app.select(null, { quiet: true }); app.lines(w.file, L => L.splice(w.line - 1, 1)); app.toast('Line removed', 'Undo', app.undo); } }[a]; if (does) does();
+    const does = { close: () => app.select(null), edit: () => begin(), read: () => { S.edit = false; inspect(); }, how: () => begin('how'), line: () => app.panels.toLine(w.file, w.line, wide()), open: () => app.toggle(s.node), restore: () => restore(s.node), next: () => palette({ after: w }), between: () => palette({ on: w }), inside: () => inside(w), brief: () => hand(here), delete: () => { if (!s.link) return remove(w); app.select(null, { quiet: true }); app.lines(w.file, L => L.splice(w.line - 1, 1)); app.toast('Line removed', 'Undo', app.undo); } }[a]; if (does) does();
   });
   // to the form, with the cursor in the field that matters
   function begin(k) { S.edit = true; inspect(); if (!wide() && S.sheet === 'half') app.sheet('tall'); const f = k && $(`[data-k="${k}"]`, el); if (f) { f.focus({ preventScroll: false }); if (f.select) f.select(); } else el.scrollTop = 0; if (!wide()) stage.reveal(S.sel.node ? [S.sel.node] : ends(S.sel.link)); }

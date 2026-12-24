@@ -298,6 +298,24 @@ h3 small{font-weight:600;color:var(--mute);margin-left:8px}
 .gist{background:var(--soft);border-radius:14px;padding:12px 14px;margin:2px 0 12px}
 .gist b{display:block;font-size:20px;line-height:26px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 
+/* how a job is done: what it goes through, what it can use, its skill */
+.way{counter-reset:p;list-style:none;margin:0 0 10px;padding:0}
+.way li{counter-increment:p;position:relative;margin:0;padding:3px 0 3px 30px;font-size:15px;line-height:21px;overflow-wrap:anywhere}
+.way li::before{content:counter(p);position:absolute;inset-inline-start:0;top:4px;width:20px;height:20px;border-radius:50%;background:var(--tint);color:var(--accent);font-size:12px;font-weight:750;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.way li:dir(rtl){padding:3px 30px 3px 0}
+.kit{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 12px;padding:0}
+.kit .as,.kit button,.kit a{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:5px 12px 5px 9px;border-radius:11px;background:var(--soft);font-size:14px;line-height:19px;font-weight:650;text-align:left;text-decoration:none;color:inherit;overflow-wrap:anywhere}
+.kit em{font-style:normal;font-weight:500;color:var(--mute)}
+.kit .i{width:18px;height:18px;flex:none;color:var(--mute)}
+.kit a{background:var(--tint);color:var(--accent)}.kit a .i{color:inherit}.kit a .i:last-child{width:15px;height:15px;margin-left:-2px}
+@media (pointer:coarse){.kit button,.kit a{min-height:44px}}
+.how h3{margin:14px 0 6px}.how>.muted{margin:0 0 12px}
+.unsaid{margin:0 0 12px;padding:12px 14px 14px;border-radius:14px;border:1px dashed var(--field)}.unsaid p{margin:0 0 10px;color:var(--mute);font-size:14px;line-height:20px}
+.trip .way{margin:0 0 4px}.trip .way li{padding-top:2px;padding-bottom:2px;font-size:14px;line-height:20px;margin:0}.trip .way li::before{top:2px}
+.trip .how{margin:0 0 6px}.trip .how .row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}.trip .how .row>*{margin:0}.trip .how .muted{align-self:center;font-size:14px}
+.trip .kit li{margin:0}
+.link{min-height:32px;padding:2px 0 2px 30px;font-size:14px;font-weight:650;color:var(--accent);text-align:left}
+
 /* the selected step: a card to read, then a form to change it */
 .item header{display:flex;align-items:center;gap:12px;margin:-2px -8px 8px 0}
 .item header .gl{width:64px;height:60px;flex:none;margin-left:-4px}

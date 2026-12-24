@@ -25,8 +25,9 @@ function gather(file) {
   const add = m => { files[path.relative(dir, m.file)] = fs.readFileSync(m.file, 'utf8'); Object.values(m.maps).forEach(add); };
   add(load(file)); return { files, main: path.relative(dir, file) };
 }
+const HOME = 'https://github.com/orr-fieldspan/flowform/blob/main';
 function example(id, dir, after, before, more) {
-  const N = require('./nest.js'), Story = require('./story.js'), e = { id, ...more, after: gather(path.join(root, 'examples', dir, after)), before: before ? gather(path.join(root, 'examples', dir, before)) : null };
+  const N = require('./nest.js'), Story = require('./story.js'), e = { id, ...more, home: { root: HOME, dir: `examples/${dir === '.' ? '' : dir}` }, after: gather(path.join(root, 'examples', dir, after)), before: before ? gather(path.join(root, 'examples', dir, before)) : null };
   const [a, b] = [e.after, e.before].map(m => m && N.load(f => m.files[f], m.main)), h = Story.headline(a, b); return { ...e, now: h.now, was: h.was };
 }
 // the examples of this repository, or none where only the tools were copied to
@@ -34,6 +35,7 @@ function examples() {
   const at = f => path.join(root, 'examples', f); if (!['supplier-bills/today.flow', 'dubbing/head.flow', 'returns.flow'].every(f => fs.existsSync(at(f)))) return [];
   const list = [
     example('supplier-bills', 'supplier-bills', 'proposed.flow', 'today.flow', { title: 'Pay a supplier bill', industry: 'Bakery chain', summary: 'A bookkeeper types in 400 bills a month. An AI reader takes over the typing.' }),
+    example('newsletter', 'newsletter', 'newsletter.flow', null, { title: 'Send a weekly newsletter', industry: 'Media', summary: 'Six AI jobs in one Claude Code find, write, check, draw, translate and send. An editor approves.' }),
     example('dubbing', 'dubbing', 'head.flow', 'base.flow', { title: 'Dub an episode', industry: 'Media', summary: 'An AI dubbing line gets a dashboard, so the owner reviews only flagged lines.' }),
     example('returns', '.', 'returns.flow', null, { title: 'Resolve a return', industry: 'Online shop', summary: 'A returns agent with a guard, a spending limit and a person to hand over to.' }),
   ];
@@ -46,7 +48,7 @@ function examples() {
 }
 
 // the parts of the page, in the order they need each other
-const PARTS = ['kit', 'stage', 'editor', 'ask', 'talk', 'agents', 'panels', 'flow', 'team', 'form', 'trip', 'run', 'tour', 'maps', 'live', 'app'];
+const PARTS = ['kit', 'stage', 'editor', 'ask', 'talk', 'agents', 'panels', 'flow', 'team', 'how', 'form', 'trip', 'run', 'tour', 'maps', 'live', 'app'];
 // the map keeps its own colours whatever the page around it does; a few of them are lent to the panels as --p-*
 const LENT = ['person', 'agent', 'model', 'store', 'outside', 'system', 'added', 'removed', 'changed', 'floor', 'floor2', 'floor3', 'glow'], lend = t => LENT.map(k => `--p-${k}:${t[k]}`).join(';');
 const style = () => `${face()}\n:root{${lend(LIGHT)}}\n.dark{${lend(DARK)}}\n${text('play/style.css')}\n${css('light', '.pic,.gl')}\n${css('dark', '.dark .pic,.dark .gl')}`;
