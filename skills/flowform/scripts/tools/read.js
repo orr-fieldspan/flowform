@@ -43,7 +43,8 @@ function read(m) {
 const minutes = t => `${fmt(t.total)}${t.work && t.wait ? `, of which ${labour(t.work)} is work and ${fmt(t.wait)} is waiting` : t.wait ? ' of waiting' : ' of work'}${t.cost ? `, and it costs ${money(t.cost)}` : ''}`;
 const every = o => Object.fromEntries([...(o.agents || []), ...(o.people || []), ...(o.others || []), ...(o.steps || []), ...(o.ends || [])].map(x => [x.id, x]));
 const spell = a => [a.mode === 'deterministic' && 'by a fixed rule', a.ct && `${a.ct} of work`, a.times && `${a.times} times`, a.parallel && `${a.parallel} at once`, a.people && `${a.people} people together`, a.batch && `for ${a.batch} in one go`, a.wait && `after a wait of ${a.wait}`, a.cost, a.channel && `by ${a.channel}`, a.review && `checked by a ${a.review}`].filter(Boolean).join(', ');
-const goes = (x, all) => { const n = all[x.to] || {}, extra = [x.share && (x.share === 'unknown' ? 'nobody knows how often' : `${x.share} of the time`), x.max && `${x.max} rounds at most`, spell(x)].filter(Boolean).join(', '); return `${x.how} ${x.to}${n.name ? ` "${n.name}"` : ''}${n.status && n.kind === undefined ? ` (end: ${n.status})` : ''}${x.words ? `: ${x.words}` : ''}${extra ? ` (${extra})` : ''}`; };
+// the words on an arrow are the work itself, out of a gate the answer, and on any other arrow a remark
+const goes = (x, all, from = {}) => { const n = all[x.to] || {}, gate = from.kind === 'gate' && x.words, work = x.how === HOW.hand && x.words && !gate, extra = [x.share && (x.share === 'unknown' ? 'nobody knows how often' : `${x.share} of the time`), x.max && `${x.max} rounds at most`, spell(x)].filter(Boolean).join(', '); return `${gate ? `${x.words}: ${x.back ? 'back to' : x.how === HOW.hand ? 'on to' : x.how}` : work ? `hands on "${x.words}" to` : x.how} ${x.to}${n.name ? ` "${n.name}"` : ''}${n.status && n.kind === undefined ? ` (end: ${n.status})` : ''}${x.words && !gate && !work ? `: ${x.words}` : ''}${extra ? ` (${extra})` : ''}`; };
 const setup = a => [a.runtime && `runs on ${a.runtime}`, a.model && `uses ${a.model}`, a.on && `in ${a.on}`, a.as && `with the login of ${a.as}`].filter(Boolean).join(', ');
 
 function tell(o) {
@@ -55,7 +56,7 @@ function tell(o) {
   const full = a => [line(a), ...(a.arrows || []).map(x => `    ${goes(x, all)}`)];
   block('Agents', (o.agents || []).flatMap(full)); block('People', (o.people || []).flatMap(full)); block('Systems, data and others', (o.others || []).flatMap(full));
   const S = o.shared || {}; block('Shared', [...(S.runtime || []).filter(t => t.agents.length > 1).map(t => `- ${t.name} runs ${list(t.agents, 'and')}`), ...(S.model || []).filter(t => t.agents.length > 1).map(t => `- ${t.name} is the model of ${list(t.agents, 'and')}`)]);
-  block('Steps', (o.steps || []).flatMap(s => [`- ${s.id} "${s.name}"${s.kind === 'step' ? '' : ` (${s.kind})`}${[s.by && ` by ${s.by}`, spell(s), s.role, s.insideTakes && `${minutes(s.insideTakes)}, see ${s.inside}`].filter(Boolean).map((t, i) => (i || !s.by ? ', ' : '') + t).join('')}`, ...(s.next || []).map(x => `    ${goes(x, all)}`)]));
+  block('Steps', (o.steps || []).flatMap(s => [`- ${s.id} "${s.name}"${s.kind === 'step' ? '' : ` (${s.kind})`}${[s.by && ` by ${s.by}`, spell(s), s.role, s.insideTakes && `${minutes(s.insideTakes)}, see ${s.inside}`].filter(Boolean).map((t, i) => (i || !s.by ? ', ' : '') + t).join('')}`, ...(s.next || []).map(x => `    ${goes(x, all, s)}`)]));
   block('Ends', (o.ends || []).map(e => `- ${e.id} "${e.name}" (${e.status})${e.never ? ': no run gets there' : `${e.share == null ? '' : `: ${pct(e.share)} of the runs`}${e.total ? `, ${fmt(e.total)}` : ''}`}`));
   return out.join('\n');
 }
@@ -66,8 +67,10 @@ function brief(o, id) {
   const name = x => `${x.id} "${x.name}"${x.by && all[x.by] ? ` (${all[x.by].name})` : ''}`;
   // where an arrow leads, and behind a gate every answer with where that leads
   const done = x => (all[x.to] && all[x.to].by && all[x.to].by !== id ? `, done by ${all[all[x.to].by] ? all[all[x.to].by].name : all[x.to].by}` : '');
-  const onward = (x, pad) => [`${goes(x, all)}${done(x)}`, ...(all[x.to] && all[x.to].kind === 'gate' && !x.back ? all[x.to].next.map(y => `${pad}${y.words ? `if ${y.words}: ` : ''}${goes({ ...y, words: undefined }, all)}${done(y)}`) : [])];
-  const comes = to => into(to).sort((a, b) => !!a.back - !!b.back).map(x => `${x.back ? 'comes back from' : 'comes from'} ${name(x.from)}${x.words ? `: ${x.words}` : ''}${x.share ? ` (${x.share})` : ''}`);
+  const onward = (x, pad) => [`${goes(x, all)}${done(x)}`, ...(all[x.to] && all[x.to].kind === 'gate' && !x.back ? all[x.to].next.map(y => `${pad}${y.words ? 'if ' : ''}${goes(y, all, all[x.to])}${done(y)}`) : [])];
+  // what comes out of a gate is what went into it
+  const work = x => (x.how !== HOW.hand ? '' : x.from.kind !== 'gate' ? x.words : (into(x.from.id).find(y => y.how === HOW.hand && y.words && y.from.kind !== 'gate') || {}).words);
+  const comes = to => into(to).sort((a, b) => !!a.back - !!b.back).map(x => `${work(x) ? `"${work(x)}" comes from` : x.back ? 'comes back from' : 'comes from'} ${name(x.from)}${x.words && (x.how !== HOW.hand || x.from.kind === 'gate') ? `: ${x.words}` : ''}${x.share ? ` (${x.share})` : ''}`);
   return { ...me, process: o.title, state: o.state, unit: o.unit, volume: o.volume, comesIn: into(id).map(x => pick({ ...x, from: x.from.id, to: undefined })), steps: mine.map(s => ({ ...s, comesIn: into(s.id).map(x => pick({ ...x, from: x.from.id, to: undefined })) })), text: [
     `You are "${me.name}" in the process "${o.title || 'without a title'}"${STATE[o.state] ? `, ${STATE[o.state]}` : ''}.${o.unit ? ` One run is one ${o.unit}.` : ''}${o.volume ? ` ${o.volume}.` : ''}`,
     ...[me.role && `What you are here for: ${me.role}.`, me.goal && `Your goal: ${me.goal}.`, me.limits && `Your limits: ${me.limits}.`, me.instructions && `Your instructions: ${me.instructions}`, setup(me) && `Your setup: ${setup(me)}.`, me.checkedBy && `Your work is checked by ${list(me.checkedBy.map(x => name(all[x])), 'and')}.`].filter(Boolean),
