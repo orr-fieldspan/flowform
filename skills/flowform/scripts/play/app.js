@@ -9,9 +9,9 @@ const data = JSON.parse($('#data').textContent), N = FF('nest'), T = FF('text'),
 const S = { id: null, own: false, title: '', before: null, start: null, after: null, home: null, pending: null, said: null, view: 'after', opened: new Set(), at: '', tab: 'flow', sheet: 'low', sel: null, edit: false, beat: null, file: null, doc: 0, legend: null };
 let M = null, past = [], future = [], lastKey = '', lastAt = 0;
 const now = () => S.pending || S.after, was = () => (S.pending ? S.after : S.before || S.start), safe = (f, or) => { try { return f(); } catch (e) { console.warn('flowform:', e.message); return or; } };
-const load = m => { const errors = []; return { lv: N.load(f => has(m.files, f), m.main, { errors }), errors }; };
+const { load } = A;
 function model() {
-  const a = load(was()), b = load(now()), D = N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '' }, seen = {}; let beats = null;
+  const a = load(was()), b = load(now()), D = M && M.A === a.lv && M.B === b.lv ? M.D : N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '' }, seen = {}; let beats = null;
   M = { A: a.lv, B: b.lv, D, errors: { before: a.errors, after: b.errors }, seen, h: { A: safe(() => Story.headline(a.lv), none), B: none }, get beats() { return (beats ??= pair() ? safe(() => Story.change(D), []) : []); } };
   M.h.B = safe(() => Story.headline(b.lv, pair() ? a.lv : null), none);
 }
@@ -49,7 +49,8 @@ const prefix = f => { const walk = (lv, pre) => { for (const [id, m] of Object.e
 // ---- drawing: in a worker, so the map can be moved while the next picture is made ----
 let peek = null; // where the map stood before a step was picked
 const stage = createStage($('#stage'), { tap, drag: () => { peek = null; if (trip.on) trip.hold(); }, mix: mixed, hover, camera: () => { if (run) run.place(); if (trip) trip.place(); }, moved: () => looked(), resize: () => { if (M && portrait() !== turned) { stage.still = true; draw({ fit: 'fit' }); } } });
-const portrait = () => { const r = $('#stage'); return r.clientWidth / Math.max(1, r.clientHeight - (wide() ? 0 : 230)) < .95; };
+// a road that runs down, with steps as wide as the screen: on every phone held upright, however little of it the map gets
+const portrait = () => { const r = $('#stage'); return (!wide() && r.clientWidth < 600) || r.clientWidth / Math.max(1, r.clientHeight - (wide() ? 0 : 230)) < .95; };
 let turned = false, ticket = 0, busy = false, queued = null;
 const painter = (() => {
   let w = null, broken = false; const open = new Map(), mem = {};
@@ -77,7 +78,7 @@ async function paint() {
     try {
       const got = await painter({ ...q, id: ++ticket, want: [front], first: front }, o.fresh ? 45000 : 12000); drawn(); if (!got.w) throw new Error('nothing to draw');
       if ($('#top').hidden) { $('#top').hidden = false; inset(); } S.legend = got.legend; stage.show(got, { ...o, mix: t }); if (!two) mixed(STOP[S.view]);
-      if (two && !queued) { const more = await painter({ ...q, id: ++ticket, want: ['before', 'both', 'after'].filter(n => n !== front), first: front }); if (!queued) stage.extend(more); }
+      if (two && !queued) { const more = await painter({ ...q, id: ++ticket, want: ['before', 'both', 'after'].filter(n => n !== front), first: front }); for (const n in more.layers) { if (queued) break; stage.extend({ ...more, layers: { [n]: more.layers[n] } }); await breath(); } }
     } catch (e) { drawn(); if (e.message === 'slow') toast(o.fresh ? 'This map is too big for a picture here. Its steps, its team and its text still work' : 'This map is too big to redraw while you type'); else console.warn('flowform:', e.message); }
   }
   busy = false; steps(); looked(); done.forEach(f => f()); if (queued) { busy = true; requestAnimationFrame(paint); }
@@ -196,7 +197,7 @@ function marks() { const s = S.sel; if (S.lit && S.beat) return stage.mark(S.lit
 // lights up one change, opens the map it is in, and brings it to the middle
 async function spotlight(b, { tour: guided = false } = {}) {
   cut(); S.sel = null; S.beat = b.key; const up = b.id.split('/').slice(0, -1).map((_, i, p) => p.slice(0, i + 1).join('/')), need = up.filter(p => !S.opened.has(p) && N.openable(M.D).includes(p)), turn = S.view !== 'changes'; need.forEach(p => S.opened.add(p)); S.at = up[up.length - 1] || ''; S.view = 'changes';
-  const to = moved(M.D); S.lit = { nodes: [b.id], near: b.nodes, links: b.links.map(k => to[k] || k), dim: true }; head(); panel(); const go = () => { if (S.beat !== b.key) return; stage.mark(S.lit); return stage.reveal(stage.gather([b.id, ...b.nodes.filter(id => id !== b.id)]), { force: true, near: .7, far: 1, ms: 700 }); };
+  const to = moved(M.D); S.lit = { nodes: [b.id], near: b.nodes, links: b.links.map(k => to[k] || k), dim: true }; head(); panel(); const go = () => { if (S.beat !== b.key) return; stage.mark(S.lit); return stage.reveal(stage.gather([b.id, ...b.nodes.filter(id => id !== b.id)], wide() ? .56 : .9), { force: true, near: .7, far: 1, ms: 700, ...(!wide() && { least: 1 }) }); };
   if (need.length || !linked() || !stage.layers || !stage.layers.both) { await draw({ mix: .5, anchor: need[0] }); return go(); } if (turn || stage.mixed !== .5) stage.rollTo(.5, guided ? 900 : 500); return go();
 }
 const changed = () => { const to = moved(M.D); return [...new Set(M.D.changes.flatMap(c => { const k = c.at.slice(2); return c.at[0] === 'n' ? [k] : ends(to[k] || k); }))]; };

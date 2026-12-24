@@ -3,7 +3,14 @@
 // A version is { files: { name: text }, main }.
 const N = require('./nest.js'), T = require('./text.js'), { take } = require('./redraw.js'), Story = require('./story.js'), { check, mend, due } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), { using } = require('./words.js'), Read = require('./read.js'), Jobs = require('./jobs.js');
 
-const load = m => { const errors = []; return { lv: N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors }), errors }; };
+// Nobody writes on a map that was read, so the last few are kept: a page asks for the same two versions again and again.
+const kept = [];
+function load({ files, main }) {
+  const names = Object.keys(files), i = kept.findIndex(r => r.main === main && r.names.length === names.length && names.every(f => Object.hasOwn(r.files, f) && r.files[f] === files[f]));
+  if (i < 0) { const errors = [], lv = N.load(f => (Object.hasOwn(files, f) ? files[f] : null), main, { errors }); kept.unshift({ main, names, files: { ...files }, got: { lv, errors } }); kept.length = Math.min(kept.length, 4); }
+  else kept.unshift(...kept.splice(i, 1));
+  return kept[0].got;
+}
 const round = n => Math.round(n * 10) / 10, time = w => ({ minutes: round(w.total), work: round(w.work), waiting: round(w.wait) });
 
 // how long one run takes, and the ways it can go

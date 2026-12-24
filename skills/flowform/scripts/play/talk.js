@@ -43,11 +43,12 @@ function createTalk(app) {
     const ids = app.changed(); await nap(120); if (app.rolling(me)) stage.reveal(stage.gather(ids, .5), { near: .5, far: 1, ms: 900 }); await nap(920); if (app.rolling(me)) app.setView('changes', { ms: 900, film: true });
   }
   const back = () => { if (wide()) q.focus({ preventScroll: true }); };
-  box.addEventListener('click', e => {
+  box.addEventListener('click', async e => {
     const o = pressed(e, 'o'); if (!o) return; const was = S.pending, said = S.said, agent = S.agent;
     if (o === 'ok') return show(''); if (o === 'again') return retry && retry(); const why = $('#why'), word = why ? why.value.trim() : '';
     if (o === 'why') { why.hidden = false; e.target.closest('button').hidden = true; app.sheet('low'); return why.focus(); }
-    show(''); app.decide(o === 'keep', word); back(); if (app.live && app.live.asks) return; if (o === 'keep') app.toast('Kept', 'Undo', app.undo); else app.toast('Discarded', 'Bring it back', () => propose(was, said && said.text, said && said.q, agent));
+    // the card goes at once, and a big map follows in the next frame
+    show(''); await breath(); app.decide(o === 'keep', word); back(); if (app.live && app.live.asks) return; if (o === 'keep') app.toast('Kept', 'Undo', app.undo); else app.toast('Discarded', 'Bring it back', () => propose(was, said && said.text, said && said.q, agent));
   });
 
   // ---- speaking instead of typing ----

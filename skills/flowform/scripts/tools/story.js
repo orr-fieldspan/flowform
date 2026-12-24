@@ -1,6 +1,6 @@
 // A map in plain words: how one piece of work moves from start to end, how long that takes, and what a new version changes. The
 // page, the pull request and an agent all get their sentences here. Everything said is read off the map, and a guess stays one.
-const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND } = require('./nodes.js');
+const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND, days } = require('./nodes.js');
 
 // ---- numbers, the way people say them ----
 const time = m => {
@@ -16,7 +16,7 @@ const labour = m => (m < 1440 ? time(m) : `${Math.round(m / 60)} hours`), effort
 const iso = s => (/[\u0590-\u08ff]/.test(s) ? `\u2068${s}\u2069` : String(s ?? ''));
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : '');
 const many = u => (/[^s]s$/i.test(u) && !/(us|is|as)$/i.test(u) ? u : /[a-z]$/i.test(u) ? u.replace(/([^aeiou])y$/i, '$1ie').replace(/(s|x|ch|sh)$/i, '$1e') + 's' : u); // only words in Latin letters get an s, and only when they have none
-const often = p => { const n = Math.round(p * 10); return Math.abs(p * 10 - n) < .25 && n > 0 && n < 10 ? `${n} in 10` : p > .995 ? 'all' : `${+(p * 100).toFixed(p < .1 ? 1 : 0)}%`; };
+const often = p => { const n = Math.round(p * 10), k = Math.round(p * 8); return Math.abs(p * 10 - n) < .25 && n > 0 && n < 10 ? `${n} in 10` : k % 2 && Math.abs(p * 8 - k) < .01 ? `${k} in 8` : p > .995 ? 'all' : `${+(p * 100).toFixed(p < .1 ? 1 : 0)}%`; };
 const of = (p, unit) => { const s = often(p); return s + (s.endsWith('%') ? ' of ' : ' ') + iso(many(unit)); };
 const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] || '');
 
@@ -59,6 +59,8 @@ function placed(way, by) { const met = new Set(); return way.items.map(x => { co
 // }
 const paths = new WeakMap(), wayOf = level => paths.get(level) || (paths.set(level, path(level.g, level.R)), paths.get(level));
 const raw = v => { const r = v ? readTime(v) : {}; return r.days || r.unknown ? plain(v) : ''; };
+// a time as the map has it, in a person's words: "waits until Tue, Thu", "3 hours of work"
+const waits = v => (mins(v) || !raw(v) ? `waits ${days(raw(v)) || time(mins(v))}` : 'nobody knows how long it waits'), works = v => (mins(v) || !raw(v) ? `${time(mins(v))} of work` : 'nobody knows how long the work takes');
 function journey(level, way = level.R.main, { opened = new Set(), pre = '', depth = 0, num = '' } = {}) {
   const { g } = level, by = byId(g), F = facts(g), P = wayOf(level), staff = index(P.stages, q => q.on), taken = new Set(way.items.map(x => x.key)), out = [], here = index(), seen = new Set();
   const onward = id => g.links.some(l => l.from === id && FLOW.includes(l.type)), use = l => DATA.includes(l.type) || (['calls', 'asks'].includes(l.type) && !onward(l.to) && !['step', 'gate', 'end'].includes(by[l.to].kind));
@@ -151,7 +153,7 @@ function tell(s, unit = 'run') {
   if (s.meets.length > 1) out.push(`Starts when everything is in: ${list(s.meets.map(m => iso(m.words || m.name)))}`);
   if (s.leads) out.push(`Directs ${list(s.leads.map(x => iso(x.name)))}`);
   if (s.led) out.push(`${iso(s.led.name)} needs ${about(s.led.ct + s.led.wait, s.led.est)} before that`);
-  if (s.wait) out.push(s.waitText ? `Waits ${iso(s.waitText)}, ${time(s.wait)} on average` : `Waits ${about(s.wait, s.estWait)}`); else if (s.waitText) out.push('Nobody knows how long it waits');
+  if (s.wait) out.push(s.waitText ? `Waits ${iso(days(s.waitText))}: ${time(s.wait)} on average` : `Waits ${about(s.wait, s.estWait)}`); else if (s.waitText) out.push('Nobody knows how long it waits');
   if (s.ctText && !s.ct) out.push('Nobody knows how long the work takes');
   if (s.uses.length) out.push(...s.uses.map(u => cap(used(u)) + (u.ct ? `, ${about(u.ct, s.est)}` : '')));
   if (s.ways.length > 1) out.push(...s.ways.map(w => `${w.p == null ? 'Nobody knows how often' : cap((w.guess ? 'about ' : '') + often(w.p))}: ${iso(w.words || w.name)}${w.ends.length && w.ends[0].name && w.ends[0].id !== w.to ? `, ${w.ends[0].p > .995 ? '' : 'mostly '}ends with ${iso(w.ends[0].name)}` : ''}`));
@@ -203,7 +205,7 @@ function headline(level, before) {
 
 // ---- a line of the map, said by the one whose story it is ----
 const VERB = { ...SENDS, hand: 'hands work to', assigns: 'gives work to', runs: 'runs' };
-const plain = v => String(v).replace(/\s*\?\s*$/, ''), spell = v => (guess(v) || /^\s*~/.test(v) ? 'about ' : '') + (/^\s*~?\s*[\d.]+\s*[dhmsw]/i.test(v) && !/\.\./.test(v) ? time(mins(v)) : plain(v).replace(/^\s*~\s*/, ''));
+const plain = v => String(v).replace(/\s*\?\s*$/, ''), spell = v => (guess(v) || /^\s*~/.test(v) ? 'about ' : '') + (/^\s*~?\s*[\d.]+\s*[dhmsw]/i.test(v) && !/\.\./.test(v) ? time(mins(v)) : days(plain(v).replace(/^\s*~\s*/, '')));
 const cost = l => [l.a.ct && spell(l.a.ct), l.a.wait && `${l.a.ct ? 'then ' : ''}waits ${spell(l.a.wait)}`].filter(Boolean).join(', ');
 function act(l, by) {
   const to = iso(by[l.to].name); if (!l.label) return ['gate', 'end'].includes(by[l.to].kind) && l.type === 'hand' ? 'passes it on' : `${VERB[l.type] || l.type} ${to}`;
@@ -348,4 +350,4 @@ function change(D, pre = '', inside = []) {
   }
   return out;
 }
-module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne };
+module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works };
