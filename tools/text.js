@@ -238,8 +238,8 @@ function charted(lines) {
 // A map with the maps inside it, { files, main }, as one text to copy; unpack() reads it back. `exact` puts one map alone into a block
 // too, so that its name and every line stay, also one that cannot be read yet.
 const oneText = (m, exact) => { const names = [m.main, ...Object.keys(m.files).filter(f => f !== m.main)]; return exact || names.length > 1 ? names.map(f => `${f}\n\`\`\`\n${m.files[f].trim()}\n\`\`\``).join('\n\n') + '\n' : m.files[m.main]; };
-// Chats and notes bend the quotes of a line. Where straight ones hold it together, bent ones inside them are somebody's words.
-const straight = l => { if (!/[\u201c\u201d]/.test(l)) return l; const wrong = []; if (l.includes('"')) { parse(l, wrong); if (!wrong.some(e => e.lost)) return l; } return l.replace(/[\u201c\u201d]/g, '"'); };
+// Chats and notes bend the quotes of a line. Bent ones that stand between two straight ones are somebody's words, and stay.
+const straight = l => (l.split('"').every((s, i, all) => (i % 2 && i < all.length - 1) || !/[\u201c\u201d]/.test(s)) ? l : l.replace(/[\u201c\u201d]/g, '"'));
 // Returns { files: { name: text }, main, before }. Works on plain .flow text, on ``` blocks, on several maps under each other
 // (each starts with its title:) and on text with talk around it. Without a baseline:, a map of today and a proposal still pair up.
 // A Mermaid flowchart becomes a map when the text holds no map; charts has the flowcharts as they were.
