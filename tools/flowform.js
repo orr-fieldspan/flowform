@@ -1,6 +1,6 @@
 // Flowform renderer: a parsed map -> SVG (title, zones, nodes, routed links, legend, time per path), and the diff of two maps.
 const F = require('./lib.js'), { Q, K, GL, IC, actsAs, badge, floor } = F;
-const { parse, linkKey, FLOW, DATA } = require('./parse.js');
+const { parse, linkKey, facts, FLOW, DATA } = require('./parse.js');
 const { run, fmt, mins, pct, share, guess } = require('./time.js');
 const { layout: place, drawn, hubOf } = require('./layout.js');
 const { routeAll, placeTags } = require('./route.js');
@@ -60,13 +60,15 @@ function glyph(n, x, y, by) {
 }
 // caption under a node: name, who does it, what it is, times, pills
 function caption(n, by, opt) {
-  const a = n.a, L = [], P = [], p = a.by && by[a.by], c = opt.children && opt.children[a.drill];
+  const a = n.a, L = [], P = [], p = a.by && by[a.by], f = (opt.facts || {})[n.id] || {}, c = opt.children && opt.children[a.drill || f.drill];
   wrap(n.name, 14.5, 178, 1).forEach(t => L.push([t, 14.5, { w: 750 }]));
   const small = (t, o = {}) => wrap(t, 12.2, 182).forEach(x => L.push([x, 12.2, { c: MUTE, ...o }]));
   if (p) small(p.name + (a.channel ? `, by ${a.channel}` : ''), { c: { person: '#b93a1c', role: '#b93a1c', agent: BLUE, model: '#0f766e', external: OUT }[p.kind] || '#57534e', w: 700 });
   const kind = n.kind === 'end' ? (a.status && a.status !== 'done' ? ENDNAME[a.status] : '') : ['step', 'gate', 'trigger'].includes(n.kind) ? '' : KIND[n.kind] + (n.kind === 'external' && a.form === 'system' ? "'s system" : '');
   const lead = [n.id === opt.hub ? 'Conductor' : '', kind].filter(Boolean).join(' · ');
-  small([lead, a.role].filter(Boolean).join(': ') || '');
+  small([lead, a.role || a.goal].filter(Boolean).join(': ') || '');
+  // what runs the agent and which model it uses, so that agents that share them can be seen to
+  if (f.runtime || (f.model && n.kind !== 'system')) small([f.runtime, f.model].filter(Boolean).map(t => t.name).join(' · '));
   const time = [a.wait && `waits ${show(a.wait)}`, a.ct ? `${show(a.ct)} work` : c && c.expected.work && `${fmt(c.expected.work)}${c.guessed ? ' est.' : ''} work inside`, c && c.expected.wait && `${fmt(c.expected.wait)}${c.guessed ? ' est.' : ''} waiting inside`].filter(Boolean).join(' · ');
   if (time) small(time, { c: INK, w: 700 });
   if (a.limits) small('Limits: ' + a.limits, { c: '#b45309', w: 600 });
@@ -75,7 +77,7 @@ function caption(n, by, opt) {
   if (rv && REVIEW[rv]) P.push(REVIEW[rv]);
   if (a.api === 'none') P.push(['No API', '#fff', '#b91c1c', '#b91c1c']);
   if (a.mode === 'deterministic') P.push(['Scripted, no AI', '#fff', '#57534e', '#a8a29e']);
-  if (opt.security && a.as) P.push(['acts as ' + a.as, '#334155']);
+  if (opt.security && (a.as || f.as)) P.push(['acts as ' + (a.as || f.as), '#334155']);
   const lines = L.filter(l => l[0]), pw = P.reduce((s, q) => s + pillW(q[0]) + 5, -5);
   const stack = pw > 200 ? P.length : P.length ? 1 : 0;
   const h = lines.reduce((s, l) => s + (l[1] > 13 ? 17.5 : 15.5), 0) + stack * 23;
@@ -88,23 +90,23 @@ function caption(n, by, opt) {
     return s;
   } };
 }
-const layout = (g, opt = {}) => { const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), hub = opt.hub === undefined ? hubOf(g) : opt.hub; return place(g, { ...opt, hub, textHeight: n => caption(n, by, { ...opt, hub, detail: opt.status && opt.status['d:' + n.id] }).h }); };
+const layout = (g, opt = {}) => { const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), hub = opt.hub === undefined ? hubOf(g) : opt.hub, known = facts(g); return place(g, { ...opt, hub, textHeight: n => caption(n, by, { ...opt, hub, facts: known, detail: opt.status && opt.status['d:' + n.id] }).h }); };
 
 // words that travel with a link
-function linkText(l) {
-  const p = l.a.p ? (share(l.a.p) == null ? 'share unknown' : show(l.a.p)) : '';
+function linkText(l, by) {
+  const sent = l.type === 'rework' && by[l.from].kind !== 'gate' ? l.a.rework ?? l.a.p : l.a.rework, p = l.a.p && l.a.p !== sent ? (share(l.a.p) == null ? 'share unknown' : show(l.a.p)) : '';
   const head = [l.label, l.a.channel && `by ${l.a.channel}`].filter(Boolean).join(', ');
-  const again = l.a.rework && !String(l.label).includes(l.a.rework) ? `${show(l.a.rework)} redone` : '';
+  const again = sent && !String(l.label).includes(sent) ? (share(sent) == null ? 'nobody knows how often' : `${show(sent)} redone`) : '';
   const meta = [p, l.a.wait && `waits ${show(l.a.wait)}`, l.a.ct && `${show(l.a.ct)} work`, again, l.a.review && REVIEW[l.a.review] && REVIEW[l.a.review][0].toLowerCase()].filter(Boolean).join(' · ');
   return [...wrap(head, 12, 122, 1).map(t => [t, 12, 700]), ...wrap(meta, 11.5, 122, 1).map(t => [t, 11.5, 600])].filter(x => x[0]);
 }
 
 function render(g, opt = {}) {
-  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), S = opt.status || {}, L = opt.layout || layout(g, opt), P = L.P, nodes = drawn(g).filter(n => P[n.id]);
+  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), known = facts(g), S = opt.status || {}, L = opt.layout || layout(g, opt), P = L.P, nodes = drawn(g).filter(n => P[n.id]);
   const order = opt.order || {}, W = Math.max(L.W, opt.minW ?? 1120), dx = (W - L.W) / 2, top = opt.bare ? 0 : 84, H = L.H, box = {}, art = {};
   // ---- nodes ----
   for (const n of nodes) {
-    const x = P[n.id][0] + dx, y = P[n.id][1] + top, gl = glyph(n, x, y, by), cap = caption(n, by, { ...opt, hub: L.hub, detail: S['d:' + n.id] });
+    const x = P[n.id][0] + dx, y = P[n.id][1] + top, gl = glyph(n, x, y, by), cap = caption(n, by, { ...opt, hub: L.hub, facts: known, detail: S['d:' + n.id] });
     const base = n.kind === 'trigger' || n.kind === 'end' ? 24 : 32, b = gl.bb;
     art[n.id] = { x, y, gl, cap };
     box[n.id] = { cx: x, glyph: [Math.min(b[0], x - 28) - 3, b[1] - 6, Math.max(b[2] + 9, x + 28), y + base], text: [x - cap.w / 2 - 3, y + base, x + cap.w / 2 + 3, y + base + cap.h + 4] };
@@ -112,7 +114,7 @@ function render(g, opt = {}) {
   // ---- zones: a named panel round neighbours that run in the same place ----
   let zones = ''; const zoneTags = [];
   for (const z of g.zones) {
-    const mem = nodes.filter(n => ((n.a.by && by[n.a.by].a.on) || n.a.on) === z.id), rect = ids => ids.reduce((r, i) => { const { glyph: a, text: t } = box[i]; return [Math.min(r[0], a[0], t[0]), Math.min(r[1], a[1]), Math.max(r[2], a[2], t[2]), Math.max(r[3], t[3])]; }, [1e9, 1e9, -1e9, -1e9]);
+    const mem = nodes.filter(n => known[n.id].on === z.id), rect = ids => ids.reduce((r, i) => { const { glyph: a, text: t } = box[i]; return [Math.min(r[0], a[0], t[0]), Math.min(r[1], a[1]), Math.max(r[2], a[2], t[2]), Math.max(r[3], t[3])]; }, [1e9, 1e9, -1e9, -1e9]);
     let groups = mem.map(n => [n.id]);
     for (let go = true; go; ) {
       go = false;
@@ -147,7 +149,7 @@ function render(g, opt = {}) {
     if (l.a.via) links.push({ ...b, from: ends[0], to: l.a.via }, { ...b, from: l.a.via, to: ends[1], quiet: 1 }); else links.push({ ...b, from: ends[0], to: ends[1] });
   }
   const frame = [14, top - 8, W - 14, top + H - 8], routes = routeAll(links, box, frame, zoneTags);
-  const tags = links.map((k, i) => { const T = k.quiet ? [] : linkText(k.l), num = k.quiet ? '' : S['l:' + linkKey(k.l)] === 'removed' ? '' : order[linkKey(k.l)] || ''; return { i, T, num, w: T.length ? Math.max(...T.map(t => tw(t[0], t[1], 1))) + 8 : 0, h: T.length * 14.5 + 3 }; }).filter(t => t.T.length || t.num);
+  const tags = links.map((k, i) => { const T = k.quiet ? [] : linkText(k.l, by), num = k.quiet ? '' : S['l:' + linkKey(k.l)] === 'removed' ? '' : order[linkKey(k.l)] || ''; return { i, T, num, w: T.length ? Math.max(...T.map(t => tw(t[0], t[1], 1))) + 8 : 0, h: T.length * 14.5 + 3 }; }).filter(t => t.T.length || t.num);
   const spots = placeTags(tags, routes, [...Object.values(box).flatMap(b => [b.glyph, b.text]), ...zoneTags], frame);
   let lines = '', words = '';
   links.forEach((k, i) => {
@@ -261,7 +263,7 @@ function timeBlock({ R, title, hl = {}, seq = 0 }, W, unit) {
     if (r.marks.length) { s += text(x0, y - 1, r.marks.map(k => `${k.name} after ${fmt(k.at)}`).join(' · '), 12, { w: 700, c: '#15803d' }); y += 16; }
   }
   const gaps = [...new Set(rows.flatMap(r => r.untimed))], notes = ['Boxes show order, not length'];
-  if (R.rework.length) notes.push(`repeat work is included (${R.rework.map(l => show(l.a.rework)).join(', ')} sent back)`);
+  if (R.rework.length) notes.push(`repeat work is included (${R.rework.map(l => show(l.a.rework ?? l.a.p)).join(', ')} sent back)`);
   if (gaps.length) notes.push(`no time recorded for: ${gaps.join(', ')}`);
   for (const t of wrap(notes.map(t => t[0].toUpperCase() + t.slice(1)).join('. ') + '.', 11.8, W - 80)) { s += text(32, y + 8, t, 11.8, { c: MUTE }); y += 16; }
   return { svg: s, h: y + 12 };

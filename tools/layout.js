@@ -2,13 +2,14 @@
 // stores and knowledge stand next to whoever uses them. `at: column,row` on a node overrides its place.
 // `portrait` turns the picture on its side for a phone: the run goes down and its branches go across.
 // A map with a conductor (`orchestrator: true`, or any `runs` link) is a ring: conductor in the middle, steps clockwise in run order.
-const { FLOW, DATA } = require('./parse.js');
+const { FLOW, DATA, facts } = require('./parse.js');
 const { share, starts } = require('./time.js');
 const isFlow = l => FLOW.includes(l.type);
 const PASSIVE = ['store', 'knowledge', 'resource', 'pool'];
 
 // participants that only perform steps are drawn on their steps, not on their own
-const drawn = g => { const linked = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via])), does = new Set(g.nodes.map(n => n.a.by)); return g.nodes.filter(n => linked.has(n.id) || !does.has(n.id)); };
+// and what runs agents, or is their model, is told on the agents
+const drawn = g => { const f = facts(g), linked = new Set(g.links.flatMap(l => [l.from, l.to, l.a.via])), told = new Set(g.nodes.flatMap(n => [n.a.by, ...['runtime', 'model'].map(k => (f[n.id][k] || {}).id)])); return g.nodes.filter(n => linked.has(n.id) || !told.has(n.id)); };
 const hubOf = g => (g.nodes.find(n => n.a.orchestrator === 'true') || {}).id || (g.links.find(l => l.type === 'runs') || {}).from;
 
 function cells(g, opt = {}) {

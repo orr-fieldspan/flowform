@@ -6,7 +6,7 @@
 // - A person, an agent or a system does one thing after another, in file order.
 // - Where several arrows meet, the next step waits for all of them that are still on their way.
 // - A `back` line sends the run to a step it has already passed.
-const { FLOW, DATA, readTime, readShare, readCount, readMoney } = require('./parse.js');
+const { FLOW, DATA, facts, readTime, readShare, readCount, readMoney } = require('./parse.js');
 
 const PEOPLE = ['person', 'role', 'external'], QUIET = ['trigger', 'gate', 'end'], THINGS = ['store', 'knowledge', 'item', 'queue'];
 const WITHIN = ['calls', 'asks', ...DATA];
@@ -54,23 +54,24 @@ const performer = (by, n) => (n.a.by === 'nobody' ? NOBODY : n.a.by ? by[n.a.by]
 
 // A stretch of time: `wait` and `ct` are minutes on the clock, `work` is minutes of work, `n` is how often it happens in one run,
 // `after` lists the stretches that have to be over first.
-function stretches(by, drills) {
+function stretches(by, drills, known) {
   let id = 0;
   const cost = (x, m, o) => { const r = readMoney(m); if (!r.v) return; x.cost[r.currency] = (x.cost[r.currency] || 0) + (r.hourly ? r.v * x.work / 60 : r.v * o.times / o.batch); };
-  const many = a => Object.fromEntries(['times', 'people', 'batch'].map(k => [k, readCount(a[k]).v || 1]));
+  const many = a => { const o = Object.fromEntries(['times', 'people', 'batch'].map(k => [k, readCount(a[k]).v || 1])); return { ...o, turns: a.parallel ? Math.ceil(o.times / readCount(a.parallel).v) : o.times }; };
   const empty = more => ({ id: ++id, wait: 0, ct: 0, work: 0, inside: 0, estWait: false, estWork: false, cost: {}, ...more });
   // adds the times written in `a` to a stretch; a day of a person's work is 8 hours, a machine works around the clock
   const put = (x, a, who) => {
-    const c = readTime(a.ct), w = readTime(a.wait), o = many(a), ct = (c.v || 0) * o.times;
+    const c = readTime(a.ct), w = readTime(a.wait), o = many(a), ct = (c.v || 0) * o.turns;
     if (who === NOBODY) x.wait += ct;
-    else { x.ct += ct; x.work += (PEOPLE.includes(who.kind) ? (c.work || 0) * o.times : ct) * o.people / o.batch; }
-    x.wait += (w.v || 0) * o.times;
+    else { x.ct += ct; x.work += (PEOPLE.includes(who.kind) ? c.work || 0 : c.v || 0) * o.times * o.people / o.batch; }
+    x.wait += (w.v || 0) * o.turns;
     x.estWait ||= w.guess || !!w.range; x.estWork ||= c.guess || !!c.range;
     cost(x, a.cost, o);
     return x;
   };
-  // an hour of somebody's work costs what their own line says
-  const pay = (x, who) => { if (readMoney(who.a.cost).hourly) cost(x, who.a.cost); return x; };
+  // An hour of somebody's work costs what their own line says. An agent also costs what its model and its runtime cost.
+  const payers = who => { const f = known[who.id] || {}; return [who.a.cost, ...[f.model, f.runtime].map(t => t && t.id && by[t.id].a.cost)].filter(Boolean); };
+  const pay = (x, who) => { payers(who).filter(c => readMoney(c).hourly).forEach(c => cost(x, c)); return x; };
   // Time on an arrow is the sender's work and then the wait. The receiver does the work when the sender cannot (a gate, a
   // trigger, a store) or when `runs` says so.
   const senders = l => l.type !== 'runs' && ![...QUIET, ...THINGS].includes(by[l.from].kind);
@@ -79,18 +80,19 @@ function stretches(by, drills) {
     const who = performer(by, by[l.from]); return pay(put(x, l.type === 'money' && who.kind === 'external' ? { ...l.a, cost: undefined } : l.a, who), who);
   };
   const onNode = (n, l, more) => {
-    const x = empty({ at: n, ...more }), who = performer(by, n), child = n.a.drill && drills[n.a.drill];
+    const x = empty({ at: n, ...more }), who = performer(by, n), child = drills[(known[n.id] || {}).drill];
     if (n.kind === 'step' && n.a.status === 'absent') return x;
     put(x, n.a, who);
     if (l && !isData(l) && !senders(l)) put(x, { ...l.a, wait: undefined }, who);
     if (child) { // the map inside: its waiting always counts, its work unless this map states its own
       const o = many(n.a), e = child.expected, own = !!x.ct;
-      x.inside = e.wait * o.times; x.wait += x.inside; x.estWait ||= child.guessed; x.estWork ||= !own && child.guessed; x.rolled = !own;
-      if (!own) { x.ct = e.clock * o.times; x.work = e.work * o.times * o.people / o.batch; }
+      x.inside = e.wait * o.turns; x.wait += x.inside; x.estWait ||= child.guesses.wait; x.estWork ||= !own && child.guesses.work; x.rolled = !own;
+      if (!own) { x.ct = e.clock * o.turns; x.work = e.work * o.times * o.people / o.batch; }
       for (const k in e.cost) x.cost[k] = (x.cost[k] || 0) + e.cost[k] * o.times / o.batch;
     }
-    if (n.kind !== 'step') return x;
-    return readMoney(who.a.cost).hourly ? pay(x, who) : (cost(x, who.a.cost, many(n.a)), x);
+    // its own line is already in when the actor itself stands on the way
+    for (const c of payers(who).slice(who === n && n.a.cost ? 1 : 0)) cost(x, c, many(n.a));
+    return x;
   };
   // the whole extra round, written on the `back` line itself
   const onBack = (l, more) => { const who = performer(by, by[l.from]); return pay(put(empty({ l, ...more }), l.a, who), who); };
@@ -98,9 +100,9 @@ function stretches(by, drills) {
 }
 
 function walk(g, drills = {}) {
-  const w = wiring(g), { by, into, back, free, leads } = w, { empty, onArrow, onNode, onBack, senders } = stretches(by, drills);
+  const w = wiring(g), { by, into, back, free, leads } = w, { empty, onArrow, onNode, onBack, senders } = stretches(by, drills, facts(g));
   const reached = new Set(), seen = new Set(), ways = [], todo = [];
-  const odd = { again: [], astray: [], unsure: [] }, note = (list, l) => { if (!list.includes(l)) list.push(l); };
+  const odd = { again: [], astray: [], unsure: [], starts: null }, note = (list, l) => { if (!list.includes(l)) list.push(l); };
 
   // One run on its way. `tokens` is work that is about to arrive somewhere, `holds` are people with more to do once the branch
   // they sent off has come to rest, `first` is the first stretch at each node, `route` the choices made so far.
@@ -137,7 +139,9 @@ function walk(g, drills = {}) {
     const gate = n.kind === 'gate', out = gate ? free(n.id, s.used) : [], D = add(s, empty({ after: c.after, n: c.n, split: true }));
     c = { ...c, after: [D] }; s.route.push(D);
     due.forEach(b => { s.used.add(b.i); reached.add(b.i); if (!s.first.has(b.l.to)) note(odd.astray, b.l); });
-    const backs = due.filter(b => timed(b.l) || s.first.has(b.l.to)), said = backs.map(b => share(b.l.a.p ?? b.l.a.rework));
+    const backs = due.filter(b => timed(b.l) || s.first.has(b.l.to));
+    // "all of it, three rounds at most" gets through after the third round
+    const said = backs.map(b => { const p = share(b.l.a.p ?? b.l.a.rework); return p === 1 && b.l.a.max ? 1 - 1e-6 : p; });
     if (gate && !out.length && !backs.length) return rest(s, c.hold, c.after);
     const more = gate ? out.length > 0 : free(n.id, s.used).length > 0 || s.tokens.length > 0 || s.later.length > 0 || open(s).some(h => free(h.id, s.used).length > 0);
     // no share: all of it goes back when there is nowhere else to go, otherwise nobody knows how much
@@ -195,6 +199,8 @@ function walk(g, drills = {}) {
     kinds.forEach(ids => ids.slice(1).forEach(id => { seen.add(id); free(id).forEach(e => reached.add(e.i)); }));
     if (kinds.length < 2) { const c = copy(s); c.later.push([kinds[0][0]]); return enter(c, k + 1); }
     const p = kinds.map(ids => { const x = ids.map(id => free(id).map(e => share(e.l.a.p)).find(v => v != null)); return x.some(v => v == null) ? null : sum(x); }), left = Math.max(0, 1 - sum(p)) / (p.filter(x => x == null).length || 1);
+    // shares of the ways in that are missing or miss 100%
+    if (p.some(x => x == null) || Math.abs(sum(p) - 1) > .005) odd.starts = { ids: kinds.map(ids => ids[0]), known: p.every(x => x != null), sum: sum(p) };
     kinds.forEach(([id], i) => { const c = split(s, i, p[i], p[i] ?? left, { ...free(id)[0].l, label: '' }); c.later.push([id]); enter(c, k + 1); });
   };
   // steps with nothing before them start together

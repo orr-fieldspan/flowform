@@ -13,14 +13,54 @@ const FLOW = ['hand', 'event', 'wait', 'runs', 'calls', 'assigns', 'asks', 'esca
 const DATA = ['reads', 'writes'];
 
 // ---- keys ----
-const NUMBERS = ['ct', 'wait', 'times', 'people', 'batch', 'cost'];
-const SHOW = ['role', 'icon', 'image', 'tint', 'fg', 'initials', 'form', 'mark', 'at', 'scale', 'load', 'capacity'];
-// every key the tools read, by what it stands on. `flowform check` calls any other key an error, because nobody would see it.
+// Every key the tools read: what it stands on, and what it says. The parser, the checks and the table in SPEC.md share this one
+// list, and `flowform check` calls any other key an error, because nobody would see it.
+// actor: anyone or anything that takes part. agent: an agent or a supervisor. node: all of them, with steps, gates, ends, triggers.
+const ACTORS = ['person', 'role', 'agent', 'model', 'supervisor', 'system', 'store', 'knowledge', 'external', 'item', 'resource', 'queue', 'pool'], AGENTS = ['agent', 'supervisor'];
 const KEYS = {
-  zone: ['kind'],
-  node: [...NUMBERS, 'by', 'as', 'on', 'via', 'channel', 'review', 'limits', 'mode', 'status', 'holders', 'drill', 'orchestrator', 'api', 'source', 'step', ...SHOW],
-  link: [...NUMBERS, 'p', 'rework', 'max', 'review', 'via', 'channel', 'as', 'source', 'step', 'mark'],
+  // an agent is one job. What runs it and which model it uses are facts about it, so six agents can share both
+  goal: ['agent', 'what is true when its job is done'],
+  instructions: ['agent', 'the file or address where its instructions stand'],
+  runtime: ['agent', 'what runs it, such as Claude Code: the name, or the short name of a system line'],
+  model: ['agent system', 'the model it uses, such as Gemini 3 Pro: the name, or the short name of a model line. On a system it holds for every agent that system runs'],
+  limits: ['actor step', 'what it may not do alone'],
+  // who, where, how
+  by: ['step gate', 'who does it: the short name of an actor, or nobody'],
+  on: ['actor step', 'the zone it runs in'],
+  as: ['actor step arrow', 'whose login it uses'],
+  holders: ['role person', 'how many people fill the seat'],
+  review: ['node arrow', 'how the work is checked: rule, model or human'],
+  mode: ['system step gate model agent', 'how it decides: deterministic, reasoning or human'],
+  status: ['end step', 'on an end: done, dropped or aside. On a step: live, partial, experiment or absent'],
+  drill: ['actor step', 'a more detailed map of it, ./child.flow'],
+  orchestrator: ['actor', 'true: it conducts the others, and stands in the middle of the picture'],
+  via: ['arrow', 'who carries it: the short name of an actor'],
+  channel: ['step arrow', 'how it travels, such as email'],
+  api: ['system external', 'none: only a person or a screen robot can use it'],
+  form: ['external', 'system: it is software of somebody else'],
+  // numbers
+  ct: ['node arrow', 'time somebody or something works on it: 15m, 3h, 2d'],
+  wait: ['node arrow', 'time it lies there before that'],
+  p: ['arrow', 'share of the runs that take this arrow: 40%, 12/40 or unknown. On a back line, the share that is sent back'],
+  max: ['back', 'most rounds before the run goes on'],
+  times: ['node arrow', 'how often it is done in one run, such as 4 for four photos'],
+  parallel: ['node arrow', 'how many of these times run side by side'],
+  people: ['node arrow', 'how many people do it together'],
+  batch: ['node arrow', 'how many units are done in one go; work and cost are shared between them'],
+  cost: ['node arrow', 'what it costs each time, 0.30 USD, or 90 ILS/h for an hour of its work'],
+  source: ['zone node arrow', 'where a number or a fact comes from'],
+  // the picture
+  role: ['node', 'a few words under the name: what it does here'],
+  icon: ['node', 'badge: the name of an icon'], initials: ['node', 'badge: one to three letters'], image: ['node', 'badge: the address of a picture'], tint: ['node', 'badge colour'], fg: ['node', 'colour on the badge'],
+  at: ['node', 'place on the picture: column,row'], scale: ['node', 'size, 1 is normal'], mark: ['node', 'a milestone, shown with the time it is reached'],
+  load: ['resource', 'how much of it is in use'], capacity: ['resource', 'how much of it there is'],
+  kind: ['zone', 'local, cloud, vendor or customer'],
+  // older spellings, still read
+  rework: ['back', 'the same as p: on a back line'], step: ['step arrow', 'write review: instead'],
 };
+// The groups that something belongs to, for the first column above.
+const groups = x => (x.type ? (x.type === 'rework' ? ['arrow', 'back'] : ['arrow']) : !x.kind || !KINDS.includes(x.kind) ? ['zone'] : [x.kind, 'node', ...(ACTORS.includes(x.kind) ? ['actor'] : []), ...(AGENTS.includes(x.kind) ? ['agent'] : [])]);
+const fits = (key, x) => KEYS[key][0].split(' ').some(w => groups(x).includes(w));
 // keys that take one of a few words. `status` says how a way ends (end) or whether a step is really done (step).
 const VALUES = {
   state: ['as-is', 'proposed'], review: ['rule', 'model', 'human'], mode: ['deterministic', 'reasoning', 'human'], api: ['none'], form: ['system'], orchestrator: ['true'],
@@ -86,13 +126,7 @@ const readMoney = v => {
     return { v: +m[2], currency: c ? SIGN[c.toLowerCase()] || c.toUpperCase() : next.currency, hourly: h.test(t) || !!(next && next.hourly) };
   }, () => 'write an amount and a currency: 0.30 USD each time, or 90 ILS/h for an hour of work');
 };
-// "~400 bills a month" -> 400 a month, and how many that makes in a month
-const MONTH = { 'working day': 21, day: 30, week: 4.33, month: 1, quarter: 1 / 3, year: 1 / 12 };
-const readVolume = text => {
-  const m = String(text || '').match(/(\d[\d,]*(?:\.\d+)?)\s*(k\b)?\s*([^\d,.;:]{0,40}?)\b(?:an?|per|each|every)\s+(working day|day|week|month|quarter|year)\b/i), n = m && +m[1].replace(/,/g, '') * (m[2] ? 1000 : 1);
-  return n ? { n, per: m[4].toLowerCase(), month: n * MONTH[m[4].toLowerCase()] } : null;
-};
-const READ = { ct: v => { const r = readTime(v); return r.days ? { bad: 'days of the week belong on wait:' } : r; }, wait: readTime, p: readShare, rework: readShare, times: readCount, people: readCount, batch: readCount, max: readCount, holders: readCount, cost: readMoney };
+const READ = { ct: v => { const r = readTime(v); return r.days ? { bad: 'days of the week belong on wait:' } : r; }, wait: readTime, p: readShare, rework: readShare, times: readCount, parallel: readCount, people: readCount, batch: readCount, max: readCount, holders: readCount, cost: readMoney };
 
 // ---- lines ----
 // key: value pairs. A value is "quoted" or runs until the next key.
@@ -100,11 +134,11 @@ function attrs(s, raw, soft = e => { throw e; }) {
   const o = {};
   s = (s || '').trim();
   while (s) {
-    const k = s.match(/^([\w-]+):\s*/);
+    const k = s.match(/^([A-Za-z][\w.-]*):\s*/);
     if (!k) throw new Error(Object.keys(o).length && /"\s*$/.test(raw.slice(0, raw.lastIndexOf(s)))
-      ? `flowform: "${s.replace(/\s+[\w-]+:.*$/, '')}" stands outside the quotes; put all of the value inside them, in: ${raw.trim()}` : `flowform: cannot read "${s}" in: ${raw.trim()}`);
+      ? `flowform: "${s.replace(/\s+[A-Za-z][\w.-]*:.*$/, '')}" stands outside the quotes; put all of the value inside them, in: ${raw.trim()}` : `flowform: cannot read "${s}" in: ${raw.trim()}`);
     s = s.slice(k[0].length);
-    const v = s.match(/^"([^"]*)"\s*/) || s.match(/^(.*?)(?:\s+(?=[\w-]+:(?:\s|$))|$)/);
+    const v = s.match(/^"([^"]*)"\s*/) || s.match(/^(.*?)(?:\s+(?=[A-Za-z][\w.-]*:(?:\s|$))|$)/);
     if (!v[1].trim()) throw new Error(`flowform: "${k[1]}:" has no value (quote values that contain a colon) in: ${raw.trim()}`);
     if (Object.hasOwn(o, k[1])) soft(new Error(`flowform: "${k[1]}:" is written twice in: ${raw.trim()}`)); else o[k[1]] = v[1].trim();
     s = s.slice(v[0].length).trim();
@@ -151,6 +185,28 @@ function parse(text, errors) {
   return g;
 }
 
+// What holds for each node, its own line first: an agent stands where its runtime stands and takes its login and its model from
+// it, and a step takes everything from the actor that does it.
+// { translator: { who: 'translator', runtime: { id: 'claude_code', name: 'Claude Code' }, model: { name: 'Gemini 3 Pro' }, on: 'laptop', as: 'owner', limits, drill } }
+// A runtime or a model without a line of its own has a name and no id.
+const same = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+function facts(g) {
+  const by = Object.fromEntries(g.nodes.map(n => [n.id, n])), out = {}, work = {};
+  const named = (v, kinds) => { if (!v) return undefined; const n = by[v] || g.nodes.find(x => kinds.includes(x.kind) && same(x.name) === same(v)); return n ? { id: n.id, name: n.name } : { name: v }; };
+  for (const n of g.nodes) if (n.kind === 'step' && by[n.a.by]) (work[n.a.by] ??= []).push(n.id);
+  const pick = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+  const own = n => { const r = AGENTS.includes(n.kind) ? named(n.a.runtime, ['system']) : undefined, up = r && r.id ? by[r.id].a : {}; return pick({ who: n.id, runtime: r, model: named(n.a.model ?? up.model, ['model']), on: n.a.on ?? up.on, as: n.a.as ?? up.as, limits: n.a.limits, drill: n.a.drill, cost: n.a.cost }); };
+  for (const n of g.nodes) if (n.kind !== 'step') out[n.id] = own(n);
+  // the map of an agent that does one step is the map of that step
+  for (const n of g.nodes) if (n.kind === 'step') { const w = by[n.a.by], o = w ? out[w.id] : {}; out[n.id] = pick({ ...o, on: n.a.on ?? o.on, as: n.a.as ?? o.as, limits: n.a.limits ?? o.limits, drill: n.a.drill ?? (w && work[w.id].length < 2 ? o.drill : undefined) }); }
+  return out;
+}
+// Which agents share a runtime or a model: { runtime: [{ id, name, agents: ['lead', 'translator'] }], model: [...] }
+function shared(g, f = facts(g)) {
+  const list = k => { const out = {}; for (const n of g.nodes) if (AGENTS.includes(n.kind) && f[n.id][k]) { const t = f[n.id][k]; (out[t.id || same(t.name)] ??= { ...t, agents: [] }).agents.push(n.id); } return Object.values(out); };
+  return { runtime: list('runtime'), model: list('model') };
+}
+
 // Two arrows can join the same two things (two answers of one gate that lead to one step); the second one gets a number.
 const linkKey = l => `${l.from}|${l.type}|${l.to}${l.nth > 1 ? '|' + l.nth : ''}`;
-module.exports = { parse, attrs, uncomment, linkKey, guess, readTime, readShare, readCount, readMoney, readVolume, KINDS, VERBS, HEADERS, FLOW, DATA, KEYS, VALUES };
+module.exports = { parse, attrs, uncomment, linkKey, facts, shared, same, fits, guess, readTime, readShare, readCount, readMoney, KINDS, ACTORS, AGENTS, VERBS, HEADERS, FLOW, DATA, KEYS, VALUES };
