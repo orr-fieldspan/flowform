@@ -81,7 +81,8 @@ function streak(k, a, b, w, c) {
 }
 // The road where it goes over a tile: flat, because the tile is thicker than it. ports: [{ x, y, dx, w, st }], where it comes in or
 // goes out, seen from the middle of the tile. It passes the feet of whoever stands there.
-const strip = ports => ['', 'added'].map(st => { const here = ports.filter(p => (p.st || '') === st && !(p.dy > 0)); return here.length ? flatten(`<g stroke-linejoin="round" stroke-linecap="butt" stroke="var(--${st || 'strip'})"${st ? ' opacity=".3"' : ''}>${here.map(p => `<path d="M${n1(p.x)},${n1(p.y / LIE)}${p.dx ? `H0V0` : `V0H0`}" stroke-width="${n1(p.w)}"/>`).join('')}</g>`) : ''; }).join('');
+// Where words stand below them (through is not set) it is not drawn there.
+const strip = (ports, through) => ['', 'added'].map(st => { const here = ports.filter(p => (p.st || '') === st && (through || !(p.dy > 0))); return here.length ? flatten(`<g stroke-linejoin="round" stroke-linecap="butt" stroke="var(--${st || 'strip'})"${st ? ' opacity=".3"' : ''}>${here.map(p => `<path d="M${n1(p.x)},${n1(p.y / LIE)}${p.dx ? `H0V0` : `V0H0`}" stroke-width="${n1(p.w)}"/>`).join('')}</g>`) : ''; }).join('');
 function bridge({ x, y, w, under, st }, base) {
   const t = st === 'added' ? 'added' : base, half = under / 2 + 7, line = (v, col, more = '', to = half) => `<path d="M${n1(x - to)},${n1(y / LIE)}H${n1(x + to)}" stroke="var(--${col})" stroke-width="${n1(v)}"${more}/>`, down = v => ` transform="translate(0,${n1(v / LIE)})"`;
   return flatten(`<g stroke-linecap="butt">${line(w, 'shade', ` stroke-opacity=".5"${down(LIFT + 5)}`, under / 2 - 1)}${line(w, `${t}-side`, down(LIFT))}${line(w, t)}${line(w - 3, 'glow', ' stroke-opacity=".16"')}${line(w - 5, t)}</g>`);
@@ -132,16 +133,20 @@ function facts(l, asked) {
 }
 // way: a stretch of the road. Its name is what the work is there; behind a gate it is the answer. said: { work, wait }, what its tile
 // already says. calm: it stays as it was while others change. led: where a way that is gone went to; was: where this one went before.
-function linkText(l, z = 1, { st, what, risk, way, said = {}, calm, led, was } = {}) {
+// room: how long a line may be; low: the name in a low voice, because something else stands before it. Returns { head, meta }, two blocks
+// of lines, and word: how much room its longest word needs.
+function linkText(l, z = 1, { st, what, risk, way, said = {}, calm, led, was, room, low } = {}) {
   const big = 12.4, small = 11.8, look_ = LINE[look(l.type)].col, ink = calm && !what && !risk ? 'var(--mute)' : 'var(--ink)', name = ink !== 'var(--ink)' ? ink : st === 'removed' ? 'var(--removed)' : st === 'added' ? 'var(--added)' : !way && ['ask', 'data'].includes(look_) ? `var(--${look_})` : 'var(--ink)';
-  const fold = (t, size, w) => wrap(t, size * z, z > 1 ? Math.max(88, ...String(t).split(' ').map(q => Math.min(126, width(q, size * z, w) + 1))) : 108, w);
+  // rather a little too wide than a word in two pieces; what is new has a sign in front, which needs room as well
+  const fresh = st === 'added' && !low, sign = fresh && room ? 17 : 0, fold = (t, size, w) => { const least = (room || (z > 1 ? 88 : 108)) - (w === 700 && size === big ? sign : 0), most = room ? least + 14 : z > 1 ? 126 : 108; return wrap(t, size * z, Math.max(least, ...String(t).split(' ').map(q => Math.min(most, width(q, size * z, w) + 1))), w); };
   const line = (t, size, w, c, strike) => (t ? fold(t, size, w).map(s => ({ t: s, size: size * z, w, c, strike, h: 14.6 * z, width: width(s, size * z, w) })) : []), tag = (t, icon, more) => (t ? [{ pill: t, icon, more, h: 22 * z, width: pillW(t, z, icon) }] : []);
   const block = t => ({ t, w: Math.max(0, ...t.map(q => q.width + (q.mark ? 17 : 0))), h: t.reduce((s, q) => s + q.h, 0) });
   const answer = way && !way.card, { p, again, work, cost, wait } = facts(l, answer), rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)', by = l.a.channel && `by ${l.a.channel}`, label = way && way.card ? way.name : l.label;
   // behind a gate the answer and how often it is given belong together; what nobody knows yet is said under the picture
-  const odds = p === 'share unknown' && way ? '' : p, said_ = [label, by].filter(Boolean).join(', '), both = `${said_} · ${odds}`, one = answer && odds && said_ && fold(both, big, 700).length === 1, verb = line(one ? both : said_, big, 700, name, gone); if (answer && odds && !one) verb.push(...line(odds, big, 700, ink));
-  if (verb.length && st === 'added') verb[0].mark = st;
-  return { head: block(verb), meta: block([...(answer ? [] : line(odds, big, 700, gone ? dim : ink, gone)), ...line(again, small, 700, dim, gone), ...line(led ? `led to ${led}` : was && `led to ${was} before`, small, 500, dim), ...(said.work ? [] : [...line(work, small, 500, dim), ...line(cost, small, 500, dim)]), ...(said.wait ? [] : gone ? line(wait, small, 500, dim) : tag(wait, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...risky(risk).flatMap(t => line(t, small, 700, 'var(--lost)')), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
+  const odds = p === 'share unknown' && way ? '' : p, said_ = [label, by].filter(Boolean).join(', '), both = `${said_} · ${odds}`, one = answer && odds && said_ && fold(both, big, 700).length === 1, verb = low ? line(said_, small, 500, gone ? dim : 'var(--mute)', gone) : line(one ? both : said_, big, 700, name, gone); if (answer && odds && !one) verb.push(...line(odds, big, 700, ink));
+  if (verb.length && fresh) verb[0].mark = st;
+  const word = sign + Math.max(0, ...[...said_.split(' '), answer ? odds : ''].map(q => width(q, big * z, 700)));
+  return { word, head: block(verb), meta: block([...(answer ? [] : line(odds, big, 700, gone ? dim : ink, gone)), ...line(again, small, 700, dim, gone), ...line(led ? `led to ${led}` : was && `led to ${was} before`, small, 500, dim), ...(said.work ? [] : [...line(work, small, 500, dim), ...line(cost, small, 500, dim)]), ...(said.wait ? [] : gone ? line(wait, small, 500, dim) : tag(wait, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...risky(risk).flatMap(t => line(t, small, 700, 'var(--lost)')), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
 }
 // draws a block of such words; at: [x, y of its top, anchor]
 function put(k, b, at, z = 1) {

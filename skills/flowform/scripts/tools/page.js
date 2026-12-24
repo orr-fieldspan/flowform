@@ -36,7 +36,11 @@ function header(g, R, W, was, news) {
   y -= 28; let hx = EDGE;
   if (state || g.volume) y += 18;
   if (state) { const w = pillW(state[0]); s += pill(EDGE + w / 2, y - 6, state[0], { fill: `var(--${state[1]})`, ink: 'var(--card)', line: `var(--${state[1]})` }); hx += w + 10; }
-  if (g.volume) { const v = wrap(g.volume, 13, Math.max(260, x - hx + 20), 500, 2); v.forEach((t, i) => { s += text(hx, y + 8 + i * 17, t, 13, { c: mute }); }); y += (v.length - 1) * 17; }
+  if (g.volume) {
+    // on a phone it stands under the state when there is not enough room beside it
+    const slim = narrow(W), fits = !slim || wrap(g.volume, 13, W - EDGE - hx, 500, 3).length < 3; if (!fits) { hx = EDGE; y += 23; }
+    const v = wrap(g.volume, 13, slim ? W - EDGE - hx : Math.max(260, x - hx + 20), 500, fits ? 2 : 3); v.forEach((t, i) => { s += text(hx, y + 8 + i * 17, t, 13, { c: mute }); }); y += (v.length - 1) * 17;
+  }
   if (!beside && say.length) { let x = EDGE; y += 50; for (const q of say) { if (x > EDGE && x + q.w > W - EDGE + 4) { x = EDGE; y += 50; } s += figure(q, x, y); x += q.w + 28; } y += 14; }
   if (news && news.length) {
     // a line for everything with something to say; mere names stand side by side
@@ -97,7 +101,8 @@ function risks(g, nodes, S, name = id => byId(g.nodes)[id].name) {
 function legend(g, nodes, links, ctx, W, k, { said = 0 } = {}) {
   const { status: S, crew, known, way, by, R, rest, apart, place, opt } = ctx, items = [], roads = links.filter(q => q.road && !q.quiet);
   const news = ['added', 'changed'].filter(s => Object.values(S).includes(s)), some = n => cards(k, news.length ? [MARKED.same, MARKED[news[0]]] : ['#cc7a00', '#db3a8c'], 4, n, true, 10 + (n - 1) * 2, 10.5, .55);
-  if (roads.some(q => by[q.from].kind !== 'gate')) items.push([`the work: each step fills in a line${news.length ? `, ${news.map(s => ({ added: 'green when it is new', changed: 'blue when it changed' }[s])).join(', ')}` : ''}`, 26, some(1)]);
+  const mean = news.map(s => ({ added: 'green when it is new', changed: 'blue when it changed' }[s])).join(', '), whole = `the work: each step fills in a line${mean && `, ${mean}`}`, fits = 26 + width(whole, 12.2, 500) <= W - 2 * EDGE + 4;
+  if (roads.some(q => by[q.from].kind !== 'gate')) items.push(...(fits ? [whole] : ['the work: each step fills in a line', mean]).map(t => [t, 26, some(1)]));
   if (roads.some(q => rest(by[q.to]))) items.push(['work that waits: more cards, a longer wait', 36, some(3)]);
   if (apart.filter(t => t.fork).length && said < apart.length) items.push(['a split without a question: all at the same time', 44, crossing()]);
   if (roads.some(q => q.flow > .001 && q.flow < .9) && R.paths.every(p => p.share != null)) items.push([`the wider the road, the more ${many(g.unit || 'run')}`, 44, crossing(true)]);

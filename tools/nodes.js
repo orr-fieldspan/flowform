@@ -118,26 +118,29 @@ function takes(n, { opt, known, time }) {
 // several steps by their numbers: "step 3", "steps 2 and 3", "steps 1 to 5"
 function span(nos) {
   const all = [...new Set(nos)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })), v = all.map(q => parseInt(q, 10)), row = v.every((q, i) => !i || q - v[i - 1] <= 1);
-  return all.length < 2 ? `step ${all[0]}` : all.length > 2 && row ? `steps ${v[0]} to ${v.at(-1)}` : all.length > 6 ? `${all.length} steps` : `steps ${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
+  return all.length < 2 ? `step ${all[0]}` : all.length > 2 && row && v[0] !== v.at(-1) ? `steps ${v[0]} to ${v.at(-1)}` : all.length > 6 ? `${all.length} steps` : `steps ${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 }
 const runs = nos => (nos.length ? `runs ${span(nos)}` : 'runs the steps on this stage');
-// what is written under a piece; z enlarges the type, for phones
-function words(n, ctx, { room, big = 15, side = 'middle', lead } = {}) {
-  const { by, opt, z = 1, status: S } = ctx, a = n.a, p = a.by && by[a.by], cost = takes(n, ctx), rows = [], cut = [], free = FREE.includes(n.kind), st = S['n:' + n.id], gone = st === 'removed', space = room || (free ? 160 : INNER);
+// what is written under a piece; z enlarges the type, for phones. lead: it runs others. On a card that says what is used there: verb,
+// what is done with it, [words, colour], what: the words of its arrow, state: what became of that arrow, and again: another card has introduced it already
+function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, state, again } = {}) {
+  const { by, opt, z = 1 } = ctx, S = again ? { ['n:' + n.id]: ctx.status['n:' + n.id] } : ctx.status, a = again ? {} : n.a, p = a.by && by[a.by], cost = again ? { work: '', price: '', wait: '' } : takes(n, ctx), rows = [], cut = [], free = FREE.includes(n.kind), st = S['n:' + n.id], gone = (state || st) === 'removed', space = room || (free ? 160 : INNER);
   // in a picture of a change what stays as it was is told in a low voice, and only what one needs to follow the work
-  const calm = opt.status && !st, loud = calm || gone ? 'var(--mute)' : 'var(--ink)', was = S['o:' + n.id] || {}, blue = { c: 'var(--changed)', w: 700 }, risk = S['r:' + n.id] || {}, red = { c: 'var(--lost)', w: 700 };
+  const calm = opt.status && !(state || st), loud = calm || gone ? 'var(--mute)' : 'var(--ink)', was = S['o:' + n.id] || {}, blue = { c: 'var(--changed)', w: 700 }, risk = S['r:' + n.id] || {}, red = { c: 'var(--lost)', w: 700 };
   // a page of its own has a list on top that tells everything, so there a tile keeps to what one needs to see at this place
-  const brief = opt.status && !opt.bare, told = (S['d:' + n.id] || '').split('\n').filter(Boolean), full = !calm && (!brief || st === 'added'), shown = Object.keys(was).length || S['r:' + n.id];
+  const brief = opt.status && !opt.bare, told = (S['d:' + n.id] || '').split('\n').filter(Boolean), full = !calm && !again && (!brief || st === 'added'), shown = Object.keys(was).length || S['r:' + n.id];
   const line = (t, size, o = {}, most = 9) => { const mark = o.icon ? 16 * z : 0, all = t ? wrap(t, size * z, space - mark, o.w, most) : []; if (t && all.at(-1).endsWith('…') && !t.trim().endsWith('…')) cut.push(o.icon === 'shield' ? 'limits' : 'words'); for (const [i, s] of all.entries()) rows.push({ t: s, size: size * z, h: (size * .82 + 5.5) * z, w: width(s, size * z, o.w) + mark, mark, o: { ...o, icon: i ? null : o.icon } }); };
   const small = (t, o, most) => line(t, 12, { c: 'var(--mute)', ...o }, most), pills = [];
   // the old value follows the new one, in the same line where it fits
   const and = (t, o, old) => { const tail = old && `, was ${old}`, w = width(t, 12 * z, o.w) + width(tail || '', 12 * z, 700); if (tail && w <= space) rows.push({ t, size: 12 * z, h: 15.34 * z, w, o: { ...o, tail: [tail, blue.c] } }); else { small(t, o); if (old) small(`was ${old}`, blue, 3); } };
-  if (st) pills.push({ first: 1, t: STATUS[st][0], o: gone ? { icon: STATUS[st][1], fill: 'var(--card)', ink: 'var(--removed)' } : { icon: STATUS[st][1], fill: `var(--${st})`, ink: 'var(--card)', line: `var(--${st})` } });
-  line(n.name, big, { w: 700, c: gone ? 'var(--removed)' : loud, strike: gone }, 4);
+  if (st && !again) pills.push({ first: 1, t: STATUS[st][0], o: gone ? { icon: STATUS[st][1], fill: 'var(--card)', ink: 'var(--removed)' } : { icon: STATUS[st][1], fill: `var(--${st})`, ink: 'var(--card)', line: `var(--${st})` } });
+  const own = { w: 700, c: gone ? 'var(--removed)' : loud, strike: gone }, from = rows.length; line(`${verb ? verb[0] + ' ' : ''}${n.name}`, big, own, 4);
+  if (verb) { const r = rows[from]; r.o = { ...own, w: 600, c: gone || calm ? own.c : verb[1], tail: [r.t.slice(verb[0].length), own.c] }; r.t = verb[0]; }
+  if (what) small(what[0], { w: 600, ...what[1] }, 4);
   if (was.name) small(`was “${was.name}”`, blue, 3);
   if (p && !free) { small(p.name + (a.channel ? `, by ${a.channel}` : ''), { w: 600 }); if (was.who) small(`was ${was.who}`, blue, 2); }
   // the piece already says person or role; what it cannot say is how many, or that a system belongs to somebody else
-  const over = n.kind === 'end' && a.status === 'dropped' && ENDNAME.dropped, kind = n.kind === 'end' ? (over && !n.name.toLowerCase().includes(over.toLowerCase()) ? over : '') : n.kind === 'trigger' ? KIND.trigger : free || (n.kind === 'step' && p) || PEOPLE.includes(n.kind) ? '' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : KIND[n.kind];
+  const over = n.kind === 'end' && a.status === 'dropped' && ENDNAME.dropped, kind = n.kind === 'end' ? (over && !n.name.toLowerCase().includes(over.toLowerCase()) ? over : '') : n.kind === 'trigger' ? (ctx.way.segments.some(s => s.to === n.id) ? '' : KIND.trigger) : free || (n.kind === 'step' && p) || PEOPLE.includes(n.kind) ? '' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : verb ? '' : KIND[n.kind];
   small([lead ? runs(ctx.heads[n.id].on.map(i => ctx.at[i]).filter(Boolean)) : kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
   if (full) small(a.role || (a.goal && `Goal: ${a.goal}`), {}, brief ? 2 : 4);
   if (free && p) { small(`decided by ${p.name}`); if (was.who) small(`was ${was.who}`, blue, 2); }
@@ -148,12 +151,15 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead } = {}) {
   const says = { c: loud, w: 600 }, fits = t => width(t, 12 * z, 600) <= space, both = [cost.work, cost.price.replace(/^costs /, '')].join(' · '), [work, more] = fits(cost.work) ? [cost.work] : cost.work.split(/, (.*)/);
   if (cost.work && cost.price && !('work' in was) && !('price' in was) && fits(both)) small(both, says);
   else { if (more) small(`${work},`, says); if (work) and(more || work, says, was.work); if (cost.price) and(cost.price, says, was.price); }
+  // on a phone a card says who goes on at the same time, and for whom it waits
+  if (ctx.wide && !again) for (const t of ctx.apart.slice().reverse()) if (t.id === n.id) small(t.fork ? `goes to ${span(t.nos)} at the same time` : `waits for ${span(t.nos)}`, { c: loud, w: 600 });
   if (full || was.limits != null) small(ctx.known[n.id].limits, { icon: 'shield', c: 'var(--flow2)', ...(was.limits != null ? blue : {}) }, 5);
   if (was.limits) small(`was “${was.limits}”`, blue, 3);
   if (risk.limits) small(risk.limits, { ...red, icon: 'shield', strike: true }, 4);
-  // what it works with, as a quiet row of signs
-  const kit = lead || free || !full ? [] : gear(n, ctx).filter((q, i, all) => q.as !== 'tool' || all.findIndex(o => o.as === 'tool' && alike(o.sign, q.sign)) === i), step = 24 * z, per = Math.max(3, Math.floor((space + 4) / step)); for (let i = 0; i < kit.length; i += per) { const some = kit.slice(i, i + per); rows.push({ kit: some, h: (i ? 24 : 27) * z, w: some.length * step - 4 * z }); }
-  const rv = checked(n), low = { ink: 'var(--mute)' };
+  // what it works with, as a quiet row of signs; a wide card has room for their names
+  const named = room > 200 && !lead, kit = lead || free || !full ? [] : gear(n, ctx).filter((q, i, all) => named || q.as !== 'tool' || all.findIndex(o => o.as === 'tool' && alike(o.sign, q.sign)) === i).map(q => { const t = named ? wrap(q.name + (q.note ? ` (${q.note})` : ''), 11.6 * z, space - 24 * z, 500, 1)[0] : ''; return { ...q, t, w: 20 * z + (named ? 5 * z + width(t, 11.6 * z, 500) : 0) }; });
+  for (const q of kit) { const r = rows.at(-1), gap = (named ? 12 : 4) * z; if (r.kit && r.w + gap + q.w <= Math.max(space, 0) + .01) { r.w += gap + q.w; r.kit.push(q); } else rows.push({ kit: [q], h: (r.kit ? 24 : 27) * z, w: q.w }); }
+  const rv = again ? '' : checked(n), low = { ink: 'var(--mute)' };
   if (cost.wait && !(ctx.rest && ctx.rest(n))) { pills.push({ wait: `waits ${cost.wait}`, calm }); if (was.wait) pills.push({ say: `was ${days(was.wait)}` }); } // else it stands on the road, where the work waits
   else if (was.wait && !cost.wait) pills.push({ say: `no longer waits ${days(was.wait)}` });
   if (risk.review) pills.push({ t: REVIEW.human[0], o: { icon: REVIEW.human[1], ink: 'var(--lost)', strike: true } });
@@ -162,14 +168,14 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead } = {}) {
   if (a.mode === 'deterministic' && full) pills.push({ t: 'Fixed rules, no AI', o: low });
   const login = risk.as || (opt.security && !opt.status && ctx.known[n.id].as); if (login) pills.push({ t: `login of ${by[login] ? by[login].name : login}`, o: { icon: 'key', ...(risk.as ? { ink: 'var(--lost)' } : low) } });
   // pills share a row while they fit
-  const size = q => (q.say ? width(q.say, 12 * z, 700) : pillW(q.wait || q.t, z, q.wait || q.o.icon)), group = list => { const out = []; for (const q of list) { const r = out[out.length - 1], w = size(q); if (r && r.w + 5 + w <= INNER) { r.w += 5 + w; r.q.push(q); } else out.push({ w, q: [q], h: q.say ? 16.5 * z : 19 * z + 5 }); } return out; };
+  const size = q => (q.say ? width(q.say, 12 * z, 700) : pillW(q.wait || q.t, z, q.wait || q.o.icon)), group = list => { const out = []; for (const q of list) { const r = out[out.length - 1], w = size(q); if (r && r.w + 5 + w <= Math.max(INNER, room || 0)) { r.w += 5 + w; r.q.push(q); } else out.push({ w, q: [q], h: q.say ? 16.5 * z : 19 * z + 5 }); } return out; };
   const all = [...group(pills.filter(q => q.first)), ...rows, ...group(pills.filter(q => !q.first))];
   // x is their middle, or where they all begin or end
   return { cut, h: all.reduce((s, r) => s + r.h, 0) + (all.some(r => r.q && !r.q[0].first) ? 3 : 0), w: Math.max(0, ...all.map(r => r.w)), draw(k, x, y) {
     const from = r => (side === 'start' ? x : side === 'end' ? x - r.w : x - r.w / 2); let s = '', yy = y, low = 0;
     for (const r of all) {
       if (r.q) { if (!r.q[0].first && !low) { low = 1; yy += 4; } let l = from(r); for (const q of r.q) { const w = size(q), v = q.wait ? waits(k, q.wait, z) : q; s += q.say ? text(l, yy + (r.h < 18 * z ? 10.4 : 13.6) * z, q.say, n1(12 * z), blue) : pill(l + w / 2, n1(yy), v.t, { ...v.o, ...(q.calm ? { ink: 'var(--mute)' } : {}), z }); l += w + 5; } yy += r.h; continue; }
-      if (r.kit) { yy += r.h; let l = from(r) + 10 * z; for (const q of r.kit) { s += token(k, q, l, yy - 12.5 * z, 10 * z); l += 24 * z; } continue; }
+      if (r.kit) { yy += r.h; let l = from(r); for (const q of r.kit) { s += token(k, q, l + 10 * z, yy - 12.5 * z, 10 * z) + (q.t ? text(l + 25 * z, yy - 8.4 * z, q.t, n1(11.6 * z), { c: 'var(--mute)' }) : ''); l += q.w + (q.t ? 12 : 4) * z; } continue; }
       yy += r.h; const l = from(r), sign = r.mark || 0, t = side !== 'middle' ? text(side === 'end' ? x : l + sign, yy - 4.4 * z, r.t, n1(r.size), { ...r.o, a: side === 'end' ? 'end' : '' }) : text(x + sign / 2, yy - 4.4 * z, r.t, n1(r.size), { ...r.o, a: 'middle' });
       if (r.o.icon) s += glyph(r.o.icon, l + 6 * z, yy - 8.2 * z, 12.5 * z, r.o.strike ? r.o.c : 'var(--mute)');
       s += t;
@@ -225,13 +231,17 @@ const THINGS = ['store', 'knowledge', 'system', 'model', 'external', 'item', 're
 // A veil over a piece that stays as it was while others change: it steps back, and still nothing shows through it
 const veil = k => `url(#${k.keep('veil', i => `<filter id="${i}" color-interpolation-filters="sRGB"><feFlood flood-color="var(--card)" flood-opacity=".52"/><feComposite in2="SourceAlpha" operator="in" result="v"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="v"/></feMerge></filter>`)})`;
 
+// Who or what stands at a place, p, what a change did to it, st, its colour, tint, and stand(kind, a, x, y, s), which draws its piece
+function being(n, ctx) {
+  const p = (n.kind === 'step' && n.a.by && ctx.by[n.a.by]) || n, who = ctx.crew && ctx.crew[n.id], m = face(p, who), st = ctx.status['n:' + n.id], gone = st === 'removed';
+  const stand = (kind, a, x, y, s) => k => `<g class="ff-piece"${gone ? ' opacity=".38"' : ctx.opt.status && !st ? ` filter="${veil(k)}"` : ''} transform="translate(${n1(x)},${n1(y)})${s === 1 ? '' : ` scale(${n1(s * 100) / 100})`}">${piece(k, kind, m, a)}</g>`;
+  return { p, st, gone, stand, tint: gone ? 'var(--removed)' : ctx.opt.status ? (st ? `var(--${st})` : 'var(--same)') : p.kind === 'step' ? 'var(--ink)' : hue(p, who) };
+}
 // Geometry and drawing of one actor, still at the origin. A port is where lines may touch it: they come in from outside along
 // (dx, dy), a thin one goes `tuck` further so that no gap shows, and the way itself goes on by `deep`, below the tile or the sign.
 // At a question one that arrives ends a little earlier (`short`), so that it does not stick out behind the one that goes on.
 function actor(n, ctx) {
-  const p = n.kind === 'step' && n.a.by ? ctx.by[n.a.by] : n, who = ctx.crew && ctx.crew[n.id], m = face(p, who), st = ctx.status['n:' + n.id], gone = st === 'removed', z = ctx.z || 1;
-  const stand = (kind, a, x, y, s) => k => `<g class="ff-piece"${gone ? ' opacity=".38"' : ctx.opt.status && !st ? ` filter="${veil(k)}"` : ''} transform="translate(${x},${n1(y)})${s === 1 ? '' : ` scale(${n1(s * 100) / 100})`}">${piece(k, kind, m, a)}</g>`, sides = (x, y = 0) => [{ x, y, dx: 1, dy: 0 }, { x: -x, y, dx: -1, dy: 0 }];
-  const at = ctx.place && ctx.place[n.id], drill = !!ctx.known[n.id].drill, no = ctx.at && ctx.at[n.id], tint = gone ? 'var(--removed)' : ctx.opt.status ? (st ? `var(--${st})` : 'var(--same)') : p.kind === 'step' ? 'var(--ink)' : hue(p, who);
+  const { p, st, gone, stand, tint } = being(n, ctx), z = ctx.z || 1, sides = (x, y = 0) => [{ x, y, dx: 1, dy: 0 }, { x: -x, y, dx: -1, dy: 0 }], at = ctx.place && ctx.place[n.id], drill = !!ctx.known[n.id].drill, no = ctx.at && ctx.at[n.id];
   if (ctx.heads && ctx.heads[n.id]) return head(n, ctx, { p, st, stand, tint });
   if (FREE.includes(n.kind)) {
     // seat: where the words of a gate stand, above it (0), below (2) or on one side; on which side of an end the pile of what ended here lies
@@ -291,4 +301,4 @@ const glow = (beat, shape) => `<g class="anim" opacity="0"><animate attributeNam
 const badge = (x, y, st, r = 11) => `<g transform="translate(${n1(x)},${n1(y)}) scale(${+(r / 11).toFixed(3)})"><circle r="11" fill="var(--${st === 'risk' ? 'lost' : st})" stroke="var(--card)" stroke-width="2"/><path d="${STATUS[st][1]}" fill="none" stroke="var(--card)" stroke-width="2.6" stroke-linecap="round"/></g>`;
 // opens the map inside
 const plus = (x, y) => `<g class="ff-plus" transform="translate(${n1(x)},${n1(y)})"><circle r="11" fill="var(--drill)" stroke="var(--card)" stroke-width="2"/>${glyph('search', .3, .3, 11.5, 'var(--card)', 2.6)}</g>`;
-module.exports = { FREE, actor, figure, words, gear, token, takes, days, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS, MARKED, PEOPLE, checked, risky, often, span };
+module.exports = { FREE, SIGN, PILE, FEET, LIP, actor, being, reach, together, glow, figure, words, gear, token, takes, days, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS, MARKED, PEOPLE, checked, risky, often, span };

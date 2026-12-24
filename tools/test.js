@@ -144,10 +144,6 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
     const ff = require('./flowform.js'), svg = ff.render(parse(`person a "<b>A" tint: "#fff<x" initials: "<i" icon: constructor image: "x' onerror=alert(1)"\nperson b "B" tint: "red' onload='x"\na -> b "<script>"`));
     assert(!/<script|<b>|<i[ >&]|onerror|onload/.test(svg));
   },
-  'portrait turns the run downwards'() {
-    const { layout } = require('./layout.js'), g = parse('step a "A" at: 0,0\nstep b "B" at: 1,0\nstep c "C" at: 1,1\na -> b\nb -> c'), P = layout(g, { portrait: true }).P;
-    assert(P.b[1] > P.a[1] && P.b[0] === P.a[0] && P.c[1] === P.b[1] && P.c[0] > P.b[0]);
-  },
   'one program can run several agents, and one model can stand behind several'() {
     const { facts, shared } = require('./parse.js'), g = parse(`zone mac "Laptop" kind: local
 system cc "Claude Code" on: mac as: owner model: Claude Opus

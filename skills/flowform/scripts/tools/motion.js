@@ -195,7 +195,7 @@ function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 })
   // ---- data that is filed or fetched meanwhile: a small sheet ----
   const when = {}; for (const e of last) for (const [key, t] of e.data) if (legs[key] && DATA.includes(links[legs[key][0]].l.type)) (when[key] ??= []).push(mod(t - shift, loop));
   for (const key in when) for (const i of legs[key] || []) {
-    const r = routes[i], P = pen(); P.to(mid(links[i].from)); P.follow(r); P.to(mid(links[i].to));
+    const r = routes[i], P = pen(); if (!links[i].told) P.to(mid(links[i].from)); P.follow(r); if (!links[i].told) P.to(mid(links[i].to));
     const dur = Math.min(1.5, HOP(P.len)), T = [[0, 0]]; let end = -9; for (const t of when[key].sort((a, b) => a - b)) { if (t < end + .05 || t + dur > loop) continue; T.push([t, 0], [t + dur, 1], [t + dur, 0]); end = t + dur; }
     if (T.length < 2) continue; T.push([loop, 0]);
     out.push(`<g class="ff-parcel" opacity="0"><set attributeName="opacity" to="1" fill="freeze"/>${k.stamp('record', () => record(k), 0, 0)}<animateMotion dur="${t4(loop)}s" repeatCount="indefinite" calcMode="spline" keyTimes="${T.map((x, i) => (i === T.length - 1 ? 1 : t4(x[0] / loop))).join(';')}" keyPoints="${T.map(x => x[1]).join(';')}" keySplines="${T.slice(1).map((x, i) => (x[1] > T[i][1] ? '.4 0 .3 1' : '0 0 1 1')).join(';')}"><mpath href="#${k.keep('w' + P.d, i => `<path id="${i}" d="${P.d}"/>`)}"/></animateMotion></g>`);

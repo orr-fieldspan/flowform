@@ -102,14 +102,14 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
   const loops = [rounds(way, by, R), rounds(was ? old : null, by, was)], times = new Map(), onClock = (p, now) => { if (!times.has(p)) times.set(p, clock(p, loops[now || !was ? 0 : 1].map(o => ({ ...o })))); return times.get(p); };
   // ---- heading ----
   let s = text(EDGE, 32, name, 16, { w: 800 }), y = 58, wider = false; const guess = R.guessed || (was && was.guessed); let hx = EDGE + width(name, 16, 800) + 14;
-  if (guess) { const t = 'Includes estimates to confirm', w = pillW(t); s += pill(hx + w / 2, 18, t, { ink: mute }); hx += w + 14; }
-  const [from] = shown[0].now && !was && !wide ? shown[0].now.p.items : [], begin = from && by[from.from || from.to], ends = begin && shown[0].end, tale = ends && `from “${begin.name}” to “${ends.name}”`; if (tale && hx + width(tale, 13) < W - EDGE) s += text(hx - 4, 32, tale, 13, { c: mute });
+  if (guess) { const t = 'Includes estimates to confirm', w = pillW(t), below = hx + w > W - EDGE; if (below) y += 30; s += pill((below ? EDGE : hx) + w / 2, below ? 46 : 18, t, { ink: mute }); if (!below) hx += w + 14; }
   for (const t of was ? wrap(two ? shift(R, was, one) : 'The change does not touch the times.', 13, W - 2 * EDGE, 500) : []) { s += text(EDGE, y - 2, t, 13, { c: mute }); y += 18; }
   // ---- one way, one run ----
   // A step has the number and the colour that it has on the map. In a picture of a change the colour says what became of its time.
   const noOf = q => { const i = spot(q); return (i === q.from ? on[q.key] || at[i] : at[i] || on[q.key]) || ''; }, whoOf = q => crew[spot(q)] || crew[q.doer], become = (r, now) => (!was ? '' : !now && S['n:' + spot(r.q)] === 'removed' ? 'removed' : hl[r.id] || '');
   const colour = (q, st) => (was ? MARKED[st] || MARKED.same : by[q.doer] ? (by[q.doer].kind === 'step' ? '#4a5062' : hue(by[q.doer], whoOf(q))) : hue({ kind: q.kind }));
   const all = shown.flatMap(r => [r.now, r.was]).filter(Boolean).map(q => q.p), lost = p => p.end && p.end.status === 'dropped', total = p => (lost(p) ? 'after ' : '') + near(p.total, was ? [was.main.total, R.main.total] : []), said = p => (!p.work ? (p.wait ? 'all of it waiting' : '') : !(p.wait || beside(p)) || !(wide || was) ? '' : lost(p) ? `${labour(p.work)} of work` : beside(p) ? `${labour(p.work)} of work in all` : `${labour(p.work)} of it work`);
+  const [from] = shown[0].now && !was && !wide ? shown[0].now.p.items : [], begin = from && by[from.from || from.to], ends = begin && shown[0].end, tale = ends && `from “${begin.name}” to “${ends.name}”`; if (tale && hx + width(tale, 13) < W - EDGE - (slim ? width(total(shown[0].now.p), 16, 800) + 20 : 0)) s += text(hx - 4, 32, tale, 13, { c: mute });
   // a step that only some runs need is as long as its share of the time that it takes them
   const some = r => (!r.loop && r.q.times < .955 ? r.q.times : 1), takes = a => (a.again ? `+${fmt(a.v < 1 ? a.v : Math.round(a.v))}` : fmt(a.full / some(a.r)));
   const longest = Math.max(1e-9, ...all.map(p => p.total)), tail = slim ? 0 : Math.max(0, ...all.filter(p => p.total).map(p => 26 + width(total(p), 16, 800) + width(said(p), 12, 500)));

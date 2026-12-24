@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* usage:
   flowform render in.flow out.svg [--security] [--changes]   draw a map; --security shows whose login each actor uses, --changes marks what differs from its baseline:
-                  [--theme light|dark|auto] [--portrait]     auto follows the reader's screen; portrait runs downwards with larger type, for phones
+                  [--theme light|dark|auto] [--portrait]     auto follows the reader's screen; portrait draws one step under the other, for phones
                   [--still] [--no-font]                      without motion; without the typeface inside (30 KB)
   flowform check in.flow ... [--fix] [--json]                find mistakes and gaps, each with its line and what to write instead; - reads a map from standard input
                   --fix makes the repairs that leave no doubt; --json prints [{ file, line, level, text, fix }]

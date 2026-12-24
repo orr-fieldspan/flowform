@@ -311,6 +311,7 @@ The Flowform visual language ([docs/notation.html](docs/notation.html)) is the r
 - Numbers show run order. After a gate they split (4a, 4b) and resume where the ways meet.
 - Work that waits looks different from work that is done, on the road and in the time row, and says how long it waits.
 - Every picture has a title, a legend of the symbols it uses, and one time row per way through the gates, all of them on one scale.
+- On a narrow page, such as a phone, the road runs straight down with one step under the other, and a step says itself what it reads and writes and where work goes back to. Steps, numbers, signs and colours are the same as on a wide page.
 - Guessed numbers are marked, and a sum with a gap in it says so. Dropped work is shown.
 - A picture of a change keeps what was beside what is now. New, changed and gone each have a sign and not only a colour. What makes the process less safe comes first and is red: a sign-off or a limit that is gone, or a new use of a person's login.
 - Logins (`as:`) are hidden unless the reader asks for the security view. A picture of a change shows those that are new or changed.

@@ -1,7 +1,7 @@
 // Lines and the words on them. Lines run square on a 12 px lattice, like tracks: they keep clear of every piece, prefer
 // few bends, cross each other only when the way round is much longer, and never share a track. The road is the exception. Ways that
 // leave one gate together begin as one and part further on, and ways that meet at a step run into one before they get there.
-// Rectangles are [x0, y0, x1, y1]. A node is { hit: [rectangles], ports: [{ x, y, dx, dy, cost }] }; (dx, dy) points outwards.
+// Rectangles are [x0, y0, x1, y1], and one with something behind that may have a road close to it. A node is { hit: [rectangles], ports: [{ x, y, dx, dy, cost }] }; (dx, dy) points outwards.
 const U = 12, NEAR = 11, OUT = NEAR + .01, STEP = 10, BEND = 46, CROSS = 140, SHARE = 520, WALL = 900;
 const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
 const inside = (b, x, y, m = 0) => x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m;
@@ -50,15 +50,15 @@ function finish(raw, r = R, q = Q) {
   return { d: trail(c, { r, q }), pts: c, seg, len, s: c[0], e: c[c.length - 1], from: c[c.length - 2] };
 }
 
-// links: [{ from, to, rank, road, trunk, join, turn }]. Ways with the same `trunk` begin as one, and those with the same `join` end as
-// one. turn: 1 or -1 for a road that leaves on that side and comes back on it.
-// soft: rectangles worth avoiding, with an optional weight; closed: [{ b, has(id) }], areas for lines that start or end inside only.
+// links: [{ from, to, rank, road, trunk, join, turn, ends }]. Ways with the same `trunk` begin as one, and those with the same `join` end
+// as one. turn: 1 or -1 for a road that leaves on that side and comes back on it. ends: the sides it has to leave and to come in at.
+// soft: rectangles worth avoiding, with an optional weight; closed: [{ b, has(id, link) }], areas for lines that start or end inside only.
 // The road is laid first. settle(routes) then says what stands on it, as rectangles that all other lines keep away from.
 function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
   const X0 = Math.floor(frame[0] / U) * U, Y0 = Math.floor(frame[1] / U) * U, W = Math.ceil((frame[2] - X0) / U) + 1, H = Math.ceil((frame[3] - Y0) / U) + 1, N = W * H;
   const wall = new Uint8Array(N), tax = new Uint16Array(N), tight = new Uint8Array(N), hor = new Uint8Array(N), ver = new Uint8Array(N);
   const paint = (b, m, f) => { for (let y = Math.max(0, Math.ceil((b[1] - m - Y0) / U)); y <= Math.min(H - 1, Math.floor((b[3] + m - Y0) / U)); y++) for (let x = Math.max(0, Math.ceil((b[0] - m - X0) / U)); x <= Math.min(W - 1, Math.floor((b[2] + m - X0) / U)); x++) f(y * W + x); };
-  for (const id in nodes) for (const b of nodes[id].hit) { paint(b, NEAR, i => { wall[i] = 1; }); paint(b, 23, i => { tax[i] = Math.max(tax[i], 4); }); paint(b, 26, i => { tight[i] = 30; }); } // tight: a road would touch it
+  for (const id in nodes) for (const b of nodes[id].hit) { paint(b, NEAR, i => { wall[i] = 1; }); paint(b, 23, i => { tax[i] = Math.max(tax[i], 4); }); if (!b[4]) paint(b, 26, i => { tight[i] = 30; }); } // tight: a road would touch it
   for (const b of soft) paint(b, b[4] ? 0 : 3, i => { tax[i] += b[4] || 70; });
   for (let x = 0; x < W; x++) for (const y of [0, H - 1]) tax[y * W + x] += 8;
   for (let y = 0; y < H; y++) for (const x of [0, W - 1]) tax[y * W + x] += 8;
@@ -74,11 +74,11 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
     return x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x;
   };
   // what it costs to use a port, and which ones fit a road that turns round at the end of a row: on that side only
-  const toll = (l, p) => (p.cost || 0) + (l.road ? p.road || 0 : 0), fits = (l, p) => !l.turn || (p.dx === l.turn && !p.road);
+  const toll = (l, p) => (p.cost || 0) + (l.road ? p.road || 0 : 0), side = p => p.as || (p.dx ? (p.dx > 0 ? 'right' : 'left') : p.dy > 0 ? 'down' : 'top'), fits = (l, p, end) => (l.ends && l.ends[end] ? side(p) === l.ends[end] : !l.turn || (p.dx === l.turn && !p.road));
   const D = (dx, dy) => (dx > 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3), way = e => (e === 1 ? 0 : e === W ? 1 : e === -1 ? 2 : 3), busy = (id, k) => (used.get(key(id, k)) ? 300 : 0);
 
   // entering an area that is none of its business costs a line as much as a long way round
-  const shut = (l, v) => { for (const c of closed) if (!c.has(l.from) && !c.has(l.to)) paint(c.b, 0, i => { tax[i] += v; }); };
+  const shut = (l, v) => { for (const c of closed) if (!c.has(l.from, l) && !c.has(l.to, l)) paint(c.b, 0, i => { tax[i] += v; }); };
   // Where a line may leave the trunk: any cell of a line that already goes out of the same place, far enough from both its ends.
   // What the way up to there costs does not depend on who else is on the floor. They part early, so that every way has room for what
   // stands on it.
@@ -94,12 +94,12 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
   function find(l, kin, ahead, goal, meet) {
     const A = nodes[l.from].ports, B = nodes[l.to].ports, turn = l.road ? 70 : BEND, side = l.road ? 60 : 9; let gx0 = 1e9, gy0 = 1e9, gx1 = -1, gy1 = -1, best = null;
     const aim = c => { const x = c % W, y = (c / W) | 0; gx0 = Math.min(gx0, x); gx1 = Math.max(gx1, x); gy0 = Math.min(gy0, y); gy1 = Math.max(gy1, y); };
-    B.forEach((p, k) => { const c = fits(l, p) ? cell(p) : -1; if (c < 0) return; if (!goalAt[c]) goalAt[c] = goal.push({ c, to: [] }); goal[goalAt[c] - 1].to.push([D(-p.dx, -p.dy), toll(l, p) + (p.in || 0) + busy(l.to, k), k]); aim(c); });
+    B.forEach((p, k) => { const c = fits(l, p, 1) ? cell(p) : -1; if (c < 0) return; if (!goalAt[c]) goalAt[c] = goal.push({ c, to: [] }); goal[goalAt[c] - 1].to.push([D(-p.dx, -p.dy), toll(l, p) + (p.in || 0) + busy(l.to, k), k]); aim(c); });
     for (const r of ahead) for (let at = (r.skip || 0) + STAND; at < (r.stop ?? r.cells.length) - 1; at++) { const c = r.cells[at], q = way(r.cells[at + 1] - c); if (!meetAt[c]) meetAt[c] = meet.push({ c, r, at, q, on: way(c - r.cells[at - 1]) !== q }); aim(c); }
     for (let x = 0; x < W; x++) hx[x] = STEP * (x < gx0 ? gx0 - x : x > gx1 ? x - gx1 : 0); for (let y = 0; y < H; y++) hy[y] = STEP * (y < gy0 ? gy0 - y : y > gy1 ? y - gy1 : 0);
     const h = i => hx[i % W] + hy[(i / W) | 0];
     now++; open.clear();
-    A.forEach((p, k) => { const c = fits(l, p) ? cell(p) : -1; if (c < 0) return; const s = c * 4 + D(p.dx, p.dy), g = toll(l, p) + (p.out || 0) + busy(l.from, k) + (wall[c] ? 200 : 0); if (age[s] === now && G[s] <= g) return; age[s] = now; G[s] = g; from[s] = -1 - k; open.push(g + h(c), s); });
+    A.forEach((p, k) => { const c = fits(l, p, 0) ? cell(p) : -1; if (c < 0) return; const s = c * 4 + D(p.dx, p.dy), g = toll(l, p) + (p.out || 0) + busy(l.from, k) + (wall[c] ? 200 : 0); if (age[s] === now && G[s] <= g) return; age[s] = now; G[s] = g; from[s] = -1 - k; open.push(g + h(c), s); });
     const seeds = []; for (const r of kin) for (let at = (r.skip || 0) + FORK; at < (r.stop ?? r.cells.length) - 4; at++) {
       const c = r.cells[at], s = c * 4 + way(c - r.cells[at - 1]), g = stem(r, at);
       if (age[s] === now && G[s] <= g) continue; age[s] = now; G[s] = g; from[s] = -SEED - seeds.length; seeds.push({ r, at }); open.push(g + h(c), s);
@@ -209,7 +209,7 @@ function commons(routes) {
 // above it and the facts below. On a road the work itself stands as a card, or as a row of them (card: [w, h], its row: [w, h] is how
 // much longer that is), and the words stand under it; half: how far the road reaches to either side, across and along the page.
 // rise: how much taller the work is that comes by than the card that stands there. Early ones stand near the beginning, late ones near
-// the end, all others in the middle, and spare ones only where there is room.
+// the end, all others in the middle, and spare ones only where there is room. right: that side of a road that runs down is better.
 // all: every tag of the picture, for how wide the roads are; others: words that would read on in one line with those of a tag beside
 // them. Returns for each tag { card: [x, y of its foot], flat, head: [x, y of the top, anchor], meta: same, boxes, hit, over, left } with
 // nothing covering anything else; over: a line runs under the words, so they need a ground of their own; left: it is left out.
@@ -224,12 +224,12 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags, others =
     // words beside a road that runs down stand close to the work, and keep off its sign only when they reach as high
     const r = routes[t.i], w = Math.max(t.head.w, t.meta.w), h = t.head.h + t.meta.h, [v, u] = t.half || [0, 0], gap = Math.max(6, v + 6), [, sw, sh] = t.sign || [0, 0, 0], [rx, ry] = (t.card && t.card.row) || [0, 0], wide = Math.max(u, t.card ? t.card[0] / 2 : 0, t.card && h / 2 > ry / 2 + t.card[1] * .55 ? sw / 2 : 0); let best = null, run = 0;
     // an answer that has no room beside the work that waits behind it stands where its road still runs with others
-    const row = t.early && r.fork ? Math.max(0, ...all.filter(q => q.i === t.i && q.card && q.card.row[0]).map(q => q.card[0] + q.card.row[0])) : 0, tight = row && r.len - (r.under || 0) - r.fork < w + row + 24;
+    const row = t.early && !t.card && r.fork ? Math.max(0, ...all.filter(q => q.i === t.i && q.card && q.card.row[0]).map(q => q.card[0] + q.card.row[0])) : 0, tight = row && r.len - (r.under || 0) - r.fork < w + row + 24;
     for (const [x1, y1, x2, y2, L] of r.seg) {
       const flat = y1 === y2, before = run; run += L; if (L < 22) continue;
       // where several lines still run as one, words would belong to all of them; and nothing stands where a road runs under a tile
       const free = Math.max(tight ? 0 : r.fork || 0, r.tuck || 0), open = Math.max(0, before ? (flat ? 17 : 10) : r.tuck || 0), last = Math.min(r.len - (r.under || 0), (r.last ?? 1e9) - 10), lo = Math.max(0, free + (r.fork && !tight ? 9 : 0) - before) / L, hi = Math.min(1, (last - before) / L); if (lo > .96 || hi < .04) continue;
-      for (const g of t.late ? [.5, .58, .66, .74, .8, .86, .92, .97, .34] : t.early ? [.5, .42, .58, .34, .66, .26, .74, .2, .15, .1, .05, .85] : [.5, .42, .58, .34, .66, .26, .74, .15, .85]) {
+      for (const g of t.late ? [.5, .58, .66, .74, .8, .86, .92, .97, .34] : t.early ? [.5, .42, .58, .34, .66, .26, .74, .2, .15, .1, .05, .85, ...(t.right ? [.03, .075] : [])] : [.5, .42, .58, .34, .66, .26, .74, .15, .85]) {
         const f = lo + (hi - lo) * g, cx = x1 + (x2 - x1) * f, cy = y1 + (y2 - y1) * f, spots = [], end = before + L * f;
         // a row of cards is longer than one card, along the road
         const foot = t.card && (flat ? [cx, cy + 2] : [cx, cy + t.card[1] * .42]), deep = flat ? 0 : ry / 2, side = flat ? rx / 2 : 0, top = foot ? foot[1] - deep - t.card[1] - sh : 0, up = top - 5 - (t.rise || 0);
@@ -238,13 +238,15 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags, others =
         else if (flat) {
           const above = (q, dy) => [cx, cy - gap - q - dy, 'middle'], below = dy => [cx, cy + gap + dy, 'middle'];
           spots.push([above(t.head.h, 0), below(1), 0], [above(h, 0), [cx, cy - gap - t.meta.h, 'middle'], 7], [below(1), below(1 + t.head.h), 9]);
-        } else for (const [s, a, pen] of [[1, 'start', 3], [-1, 'end', 5]]) { const x = cx + s * (wide + 8), y = cy - h / 2; spots.push([[x, y, a], [x, y + t.head.h, a], pen]); }
+        } else for (const [s, a, pen] of [[1, 'start', 3], [-1, 'end', t.right ? 60 : 5]]) { const x = cx + s * (wide + 8), y = cy - h / 2; spots.push([[x, y, a], [x, y + t.head.h, a], pen]); }
+        // on a phone a sign that has no room there stands on the road itself, under the work
+        if (!flat && t.right && t.card && t.meta.w && t.meta.t.every(q => q.pill)) spots.push([t.head.w ? [cx + wide + 8, cy - t.head.h / 2, 'start'] : null, [cx, foot[1] + deep + 6, 'middle'], 24]);
         // where the last card of a row stands right before the tile
         const late = last - (flat ? side + (t.card || [0])[0] / 2 + 10 : y2 > y1 ? deep + (t.card || [0, 0])[1] * .42 + 12 : deep + (t.card || [0, 0])[1] * .58 + 10), place = t.early ? (end - free) * .2 : t.late ? Math.abs(late - end) * .09 : Math.abs(end - free - (last - free) * (t.card ? .62 : .5)) * .05;
         // the sign over the work may stand a little to one side of it, where the middle is taken
         const slim = t.card ? side + t.card[0] / 2 : 0, aside = Math.max(0, sw / 2 - slim); for (const [head, meta, pen, lean] of aside ? spots.flatMap(q => [0, -1, 1].map(o => [q[0], q[1], q[2] + (o ? 4 : 0), o * aside])) : spots.map(q => [...q, 0])) {
           const rect = (p, q) => (p && q.w ? [p[0] - (p[2] === 'middle' ? q.w / 2 : p[2] === 'end' ? q.w : 0), p[1], p[0] + (p[2] === 'middle' ? q.w / 2 : p[2] === 'end' ? 0 : q.w), p[1] + q.h] : null);
-          const words = [rect(head, t.head), rect(meta, t.meta)].filter(Boolean), work = foot ? [...(sw ? [[cx + lean - sw / 2, top, cx + lean + sw / 2, top + sh]] : []), [cx - slim, top + sh, cx + slim, foot[1] + deep + 2]] : [], boxes = [...words, ...work];
+          const under = !flat && meta && meta[2] === 'middle', words = [rect(head, t.head), !under && rect(meta, t.meta)].filter(Boolean), work = foot ? [...(under ? [rect(meta, t.meta)] : []), ...(sw ? [[cx + lean - sw / 2, top, cx + lean + sw / 2, top + sh]] : []), [cx - slim, top + sh, cx + slim, foot[1] + deep + 2]] : [], boxes = [...words, ...work];
           let c = pen + place + (t.early ? 0 : Math.abs(g - .5) * 8) - Math.min(L * (hi - lo), 160) * .05 + (flat && w > L * (hi - lo) - 10 ? (w - L * (hi - lo) + 10) * .5 : 0), over = 0, hit = 0, near = 0;
           for (const b of boxes) {
             for (const o of here.blocked) { hit += overlap(b, o, 2); near += overlap(b, o, 9); }

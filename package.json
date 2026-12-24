@@ -7,7 +7,7 @@
   "scripts": {
     "play": "node tools/cli.js play",
     "validate": "node tools/validate.js examples/*.yaml",
-    "unit": "node tools/test.js && node tools/test-picture.js && node tools/test-check.js && node tools/test-spec.js && node tools/test-play.js && node tools/test-mermaid.js",
+    "unit": "node tools/test.js && node tools/test-picture.js && node tools/test-phone.js && node tools/test-check.js && node tools/test-spec.js && node tools/test-play.js && node tools/test-mermaid.js",
     "check": "node tools/cli.js check examples/*.flow examples/*/*.flow",
     "render": "node tools/cli.js render examples/dubbing/head.flow out/dubbing.svg",
     "diff": "node tools/cli.js diff examples/dubbing/base.flow examples/dubbing/head.flow out/diff",
