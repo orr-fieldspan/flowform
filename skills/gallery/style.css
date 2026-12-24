@@ -52,7 +52,7 @@ body>header nav .go{background:var(--ink);color:var(--paper);text-decoration:non
 
 /* a call of their own */
 .make{background:var(--road);color:#f3f4f8;position:relative}:root[data-theme=dark] .make{background:#2a2d3a}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .make{background:#2a2d3a}}
-.make .band{padding-block:clamp(44px,6vw,84px)}.make h2{font-size:clamp(30px,4vw,48px)}.make h2+p{max-width:64ch;margin:12px 0 30px;color:#c9cede}
+.make .band{padding-block:clamp(44px,6vw,84px)}.make h2{font-size:clamp(30px,4vw,48px)}.make h2+p{max-width:64ch;margin:12px 0 30px;color:#c9cede}.make a{color:#fff}
 .ways{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:30px 36px}.ways>div{display:grid;grid-template-rows:auto 1fr auto;gap:8px}.make h3{font-size:19px;line-height:1.25}.ways p{color:#c9cede}.make .band>h3{margin:38px 0 10px}
 .copy{display:flex;align-items:center;gap:12px;min-height:52px;width:100%;text-align:left;border:0;border-radius:14px;background:#fff;color:#16171d;padding:11px 18px;position:relative}.copy code{font:600 14.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;flex:1}
 .copy::after{content:"Copy";font-weight:700;color:#4f46e5}.copy.done::after{content:"Copied";color:#15803d}.copy[data-from] code,.copy.say code{font:600 17px/1.4 "Hanken Grotesk",system-ui,sans-serif}.make :focus-visible{outline-color:#fff}

@@ -1,0 +1,25 @@
+name: Site
+# Puts the gallery of examples, with the live editor in it, on GitHub Pages, and renews it at every change on main.
+# It skips itself until the owner of the repository switches Pages on: Settings > Pages > Source: GitHub Actions.
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  site:
+    if: github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - id: pages
+        uses: actions/configure-pages@v6
+      - run: node skills/gallery/build.js site --site "$SITE" --repo "$REPO"
+        env: { SITE: "${{ steps.pages.outputs.base_url }}", REPO: "${{ github.server_url }}/${{ github.repository }}/blob/main" }
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v5
