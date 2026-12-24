@@ -21,7 +21,7 @@ const pair = () => !!(M && M.A.g.nodes.length && M.B.g.nodes.length && (S.before
 const linked = () => pair() && M.D.changes.length > 0 && (S.view === 'changes' || !!(S.pending || S.before));
 const old = () => S.view === 'before' && pair(), side = () => (old() ? M.A : M.B), cur = () => (old() ? was() : now());
 // the map as it was opened, and the map a suggestion is compared with, are there to be compared, not changed
-const locked = () => old() && (!S.before || !!S.pending), refuse = () => toast(S.pending ? 'Keep or discard the suggestion first' : 'This is the map as you opened it. Go to Now to change it');
+const locked = () => old() && (!S.before || !!S.pending || S.id === 'live'), refuse = () => toast(S.pending ? 'Keep or discard the suggestion first' : S.before ? `This is the version to compare with. Go to ${words()[2]} to change the map` : 'This is the map as you opened it. Go to Now to change it');
 const words = () => { const a = M.A.g.state, b = M.B.g.state; return S.pending ? ['Now', 'Changes', 'Suggested'] : S.before ? [a === 'as-is' || !a ? 'Today' : 'Before', 'Changes', b === 'proposed' || !b ? 'Proposed' : 'After'] : ['As opened', 'Changes', 'Now']; };
 // what cannot be read and what to look at, for the version on screen
 function look(v = old() ? 'before' : 'after') {
@@ -30,7 +30,7 @@ function look(v = old() ? 'before' : 'after') {
   return (M.seen[v] = { errors, notes: lv.g.nodes.length ? levels(lv).flatMap(l => safe(() => check(l).filter(x => x.level !== 'note').map(x => ({ ...x, file: l.file, inner: l !== lv && (l.g.title || l.file) })), [])) : [] });
 }
 const fileLevel = (lv, f) => (lv.file === f ? lv : Object.values(lv.inside).map(m => fileLevel(m, f)).find(Boolean));
-const levels = (lv, seen = new Set()) => (seen.has(lv.file) ? [] : (seen.add(lv.file), [lv, ...Object.values(lv.inside).flatMap(m => levels(m, seen))]));
+const levels = N.levels;
 
 // ---- finding things: a picture's node "manager/supplier" is node supplier in the map inside manager ----
 const last = path => path.split('/').pop(), inner = (lv, path) => path.split('/').slice(0, -1).reduce((l, id) => l && l.inside[id], lv);
@@ -102,13 +102,21 @@ function undo(again) {
 }
 // an example that is changed becomes the person's own map
 function mine() { if (S.own && S.id) return; S.own = true; S.id = 'm' + Date.now().toString(36); }
-function suggest(next, said) { S.back = S.view; S.cam = { ...stage.cam }; S.pending = next; S.said = said; S.sel = null; S.beat = null; S.file = null; S.view = 'after'; model(); }
+function suggest(next, said) { S.agent = false; S.back = S.view; S.cam = { ...stage.cam }; S.pending = next; S.said = said; S.sel = null; S.beat = null; S.file = null; S.view = 'after'; model(); }
 // one Undo after "Keep it" leads back to the map before the suggestion, not into the middle of it
 function decide(yes) {
-  cut(); const n = S.pending; if (!n) return; past = past.filter(x => !x.pending); S.pending = null; S.said = null; lastKey = '';
+  cut(); const n = S.pending; if (!n) return; past = past.filter(x => !x.pending); S.pending = null; S.said = null; lastKey = ''; if (S.agent) S.answer = yes ? 'kept' : 'discarded'; S.agent = false;
   if (yes) { mine(); past.push({ ...snap(), view: S.back || 'after' }); future = []; if (!S.before && !P.parse(has(S.start.files, S.start.main) || '', []).nodes.length && M.A.g.nodes.length) S.start = S.after; S.after = n; S.view = 'after'; } else S.view = S.back || 'after';
-  S.file = null; S.beat = null; refresh(); if (!yes && S.cam) stage.glide(S.cam);
+  S.file = null; S.beat = null; refresh(); if (!yes && S.cam) stage.glide(S.cam); if (live) live.answer(yes);
 }
+// Somebody else changed the map: an agent or an editor at work on the same files. Undo goes back to before that too.
+function follow({ after, before, pending }) {
+  const was = M.B; cut(); if (tour.on) tour.stop({ quiet: true }); if (run.on) run.stop(); past.push(snap()); future = []; lastKey = ''; if (after) S.after = after; if (before && S.before) S.before = before; if (pending !== undefined) S.pending = pending; S.beat = null;
+  const D = N.compare(was, load(now()).lv), to = {}; if (!D.changes.length) return refresh(); if (S.view === 'before') S.view = pair() ? 'changes' : 'after'; if (!S.pending) talk.show('');
+  const news = safe(() => Story.change(D), []), at = refresh().then(() => { const known = moved(); for (const c of D.changes) if (c.mark !== '−') to[c.at[0] === 'n' ? c.at.slice(2) : known[c.at.slice(2)] || c.at.slice(2)] = 1; const keys = Object.keys(to), nodes = keys.filter(k => !k.includes('|')), links = keys.filter(k => k.includes('|')); flash({ nodes, links }); stage.reveal(stage.gather([...nodes, ...links.flatMap(k => k.split('|').filter((_, i) => i % 2 === 0))]), { near: .5, far: 1, ms: 700 }); });
+  if (news.length) toast(news.length > 1 ? `${news.length} changes in the files: ${news.slice(0, 2).map(b => iso(b.name)).join(', ')}${news.length > 2 ? ' and more' : ''}` : `${iso(news[0].name)}: ${news[0].effect || (news[0].lines[0] || 'changed').replace(/^./, c => c.toLowerCase())}`); return at;
+}
+let glow = 0; function flash(what) { stage.mark(what); clearTimeout(glow); glow = setTimeout(marks, 2600); }
 function rebase() { past.push(snap()); future = []; mine(); S.start = S.after; S.before = null; S.view = 'after'; S.beat = null; refresh(); toast('Changes count from here on', 'Undo', undo); }
 const rename = t => { const m = now(), v = t.trim(); if (v === (M.B.g.title || '') || S.pending) return; if (old()) S.view = 'after'; edit(files => { files[m.main] = T.setHeader(files[m.main] || '', 'title', v); }, { key: 'title' }); };
 
@@ -251,31 +259,34 @@ $('#blank').addEventListener('click', e => {
 });
 
 // ---- small things ----
-async function copy(t, say) { try { await navigator.clipboard.writeText(t); toast(say); } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); const ok = document.execCommand && document.execCommand('copy'); a.remove(); toast(ok ? say : 'Copying is blocked here'); } }
+async function copy(t, say, on) { try { await navigator.clipboard.writeText(t); toast(say, '', null, on); } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); const ok = document.execCommand && document.execCommand('copy'); a.remove(); toast(ok ? say : 'Copying is blocked here', '', null, on); } }
 let bye = 0; const hideToast = () => { const e = $('#toast'); if (e.contains(document.activeElement)) { bye = setTimeout(hideToast, 1500); return; } e.classList.remove('up'); bye = setTimeout(() => { e.innerHTML = ''; }, 300); };
 // `on` puts the message over an open dialog, which would cover it otherwise
 function toast(t, act, fn, on) { const e = $('#toast'); (on || document.body).append(e); e.innerHTML = `<span>${esc(t)}</span>${act ? ` <button type="button">${esc(act)}</button>` : ''}`; if (act) $('button', e).onclick = () => { clearTimeout(bye); e.classList.remove('up'); e.innerHTML = ''; fn(); }; void e.offsetWidth; e.classList.add('up'); clearTimeout(bye); bye = setTimeout(hideToast, act ? 6000 : 2800); }
 
 // ---- the parts ----
-const app = { S, data, stage, N, T, P, Time, Story, R, get M() { return M; }, now, was, cur, side, pair, linked, locked, refuse, words, look, levels, fileLevel, locate, locateLink, pictureKey, prefix, changed, refresh, draw, edit, lines, undo, suggest, decide, rebase, rename, setView, cut, rolling, toggle, select, aside, marks, spotlight, panel, show, sheet, inset, blank, copy, toast, open, asText: m => maps.asText(m) };
-const panels = app.panels = createPanels(app), form = app.form = createForm(app), run = app.run = createRun(app), tour = app.tour = createTour(app), maps = app.maps = createMaps(app), talk = createTalk(app); app.ask = talk.ask;
+const app = { S, data, stage, N, T, P, Time, Story, R, get M() { return M; }, now, was, cur, side, pair, linked, locked, refuse, words, look, levels, fileLevel, locate, locateLink, pictureKey, prefix, changed, refresh, draw, head, edit, lines, undo, suggest, decide, follow, rebase, rename, setView, cut, rolling, toggle, select, aside, marks, spotlight, panel, show, sheet, inset, blank, copy, toast, open, asText: m => maps.asText(m) };
+const panels = app.panels = createPanels(app), form = app.form = createForm(app), run = app.run = createRun(app), tour = app.tour = createTour(app), maps = app.maps = createMaps(app), talk = app.talk = createTalk(app); app.ask = talk.ask; let live = null;
 
 // ---- opening a map, and keeping it ----
 const slim = m => m && { files: Object.fromEntries(Object.entries(m.files).map(([f, t]) => [f, T.squeeze(t)])), main: m.main };
 function open(d, { opened = [], view } = {}) {
   if (!wide() && !d.at && !d.start) d = { ...d, before: slim(d.before), after: slim(d.after) }; if (run) run.stop(); if (tour) tour.stop({ quiet: true }); cut();
-  const old = S.own && S.after ? M.B.g.title || 'Your map' : '', two = !!d.before; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, pending: null, said: null, opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
-  past = []; future = []; lastKey = ''; talk.show(''); const roll = two && !view && !calm(); S.view = view || (roll ? 'before' : 'after'); S.tab = two ? 'changes' : 'time'; if (d.own && !d.id) { S.own = false; mine(); } if (!wide()) sheet('low');
+  const old = S.own && S.after ? M.B.g.title || 'Your map' : '', two = !!d.before; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, pending: null, said: null, agent: false, answer: null, opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
+  past = []; future = []; lastKey = ''; talk.show(''); const roll = two && !view && !calm(); S.view = view || (roll ? 'before' : 'after'); S.tab = two ? 'changes' : 'time'; if (d.own && !d.id) { S.own = false; mine(); } if (live) live.sign(); if (!wide()) sheet('low');
   stage.still = true; mixed(STOP[S.view]); const up = refresh({ fit: 'fit', mix: STOP[S.view] }); if (old && !d.start) toast(`${iso(old)} is under Your maps`); if (roll) up.then(film); return up;
 }
 const state = () => ({ v: 2, id: S.id, own: S.own, title: S.title, before: S.before, start: S.start, after: S.after, pending: S.pending, said: S.said, view: S.view, opened: [...S.opened], tab: S.tab }); let saving = 0;
-function save() { clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }
+function save() { if (S.id === 'live') return live && live.save(); clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }
 function start(hot) {
-  let d = hot && hot.after ? hot : null; const hash = (location.hash.match(/^#flow=(.+)/) || [])[1];
+  if (data.live) { live = app.live = createLive(app); return begin(); } let d = hot && hot.after ? hot : null; const hash = (location.hash.match(/^#flow=(.+)/) || [])[1];
   if (hash) { try { maps.openText(decodeURIComponent(hash)); d = null; } catch { /* not a map */ } }
   if (!S.after && !d) { const s = maps.kept(maps.OLD), ex = s && data.examples.find(e => e.id === s.id); if (s && s.after && s.after.files && (s.own || s.pending || !ex || JSON.stringify(slim(ex.after)) !== JSON.stringify(slim(s.after)))) d = s; }
-  if (!S.after && d) { open({ ...d, start: d.start || d.after, own: d.own }, { opened: d.opened || [], view: d.view === 'before' && !d.before ? 'after' : d.view || 'after' }); if (d.pending) { suggest(d.pending, d.said); S.view = pair() ? 'changes' : 'after'; talk.offer(); refresh(); } S.tab = d.tab || S.tab; panel(); if (!hot) toast('Your last map is back', 'Open the example', () => maps.example()); }
+  if (!S.after && d) { open({ ...d, start: d.start || d.after, own: d.own }, { opened: d.opened || [], view: d.view === 'before' && !d.before ? 'after' : d.view || 'after' }); if (d.pending) { suggest(d.pending, d.said); S.view = pair() ? 'changes' : 'after'; talk.offer(); refresh(); } S.tab = d.tab || S.tab; panel(); if (!hot) toast('Your last map is back', data.start ? 'Open it as it was' : 'Open the example', () => (data.start ? open(data.start) : maps.example())); }
   if (!S.after) { if (data.start) open(data.start); else maps.example(); }
+  begin();
+}
+function begin() {
   sheet(S.sheet); talk.ask.start(); if (window.claude && window.claude.use) Promise.resolve().then(() => window.claude.use('downloads')).then(x => { maps.saver = x; }, () => {});
   SIDE.addEventListener('change', () => sheet(wide() ? 'low' : S.sheet)); addEventListener('resize', () => sheet(S.sheet));
   const vv = window.visualViewport; if (vv) vv.addEventListener('resize', () => { const up = innerHeight - vv.height > 90 && vv.scale < 1.05; app0.style.setProperty('--vh', up ? vv.height + 'px' : '100%'); sheet(S.sheet); });
@@ -283,5 +294,5 @@ function start(hot) {
 }
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(state);
 if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
-window.flowform = app;
+window.flowform = { ...createAgents(app, talk), app };
 })();

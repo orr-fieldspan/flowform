@@ -45,7 +45,7 @@ function createTalk(app) {
   box.addEventListener('click', e => {
     const o = pressed(e, 'o'); if (!o) return; const was = S.pending, said = S.said;
     if (o === 'ok') return show(''); if (o === 'again') return retry && retry();
-    show(''); app.decide(o === 'keep'); back(); if (o === 'keep') app.toast('Kept', 'Undo', app.undo); else app.toast('Discarded', 'Bring it back', () => propose(was, said && said.text, said && said.q));
+    show(''); app.decide(o === 'keep'); back(); if (app.live && app.live.asks) return; if (o === 'keep') app.toast('Kept', 'Undo', app.undo); else app.toast('Discarded', 'Bring it back', () => propose(was, said && said.text, said && said.q));
   });
 
   // ---- speaking instead of typing ----
@@ -56,5 +56,5 @@ function createTalk(app) {
     if (wired !== d) { wired = d; d.onPartial(({ text }) => { q.value = heard + text; grow(); }); d.onFinal(({ text }) => { heard += text.trim() + ' '; q.value = heard; grow(); }); d.onState(({ state }) => { const on = state === 'listening', t = on ? 'Stop listening' : 'Speak'; mic.classList.toggle('live', on); mic.setAttribute('aria-label', t); mic.title = t; }); }
     Promise.resolve(go).catch(e => { if (!e || e.code !== 'dismissed') mic.hidden = true; });
   };
-  return { ask, ideas, send, offer, show, get open() { return !box.hidden; } };
+  return { ask, ideas, send, offer, propose, show, get open() { return !box.hidden; } };
 }

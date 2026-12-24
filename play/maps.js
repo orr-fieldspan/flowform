@@ -1,6 +1,6 @@
 // Where maps come from and go to: the person's own maps, the examples, pasted text and files, copies and pictures.
 function createMaps(app) {
-  const { S, N, T, P, Story, data } = app, d = $('#menu'), KEY = 'flowform-maps', OLD = 'flowform-draft'; let saver = null, all = false;
+  const { S, N, T, P, Story, data } = app, d = $('#menu'), KEY = 'flowform-maps', OLD = 'flowform-draft' + (data.start ? '-' + data.start.id : ''); let saver = null, all = false;
   const kept = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return null; } };
 
   // ---- the person's own maps, on this device ----
@@ -27,11 +27,16 @@ function createMaps(app) {
       const own = mine().filter(m => m.id !== S.id), some = app.M.B.g.nodes.length;
       return `${head('Maps')}<div class="acts">${act('blank', 'new', 'New map')}${act('paste', 'open', 'Paste or open a map')}</div>
         <h3>This map</h3><label class="f"><span>Name</span><input id="named" dir="auto" value="${esc(app.M.B.g.title || '')}" placeholder="Pay a supplier bill" autocomplete="off"></label>
-        ${some ? `<div class="acts">${act('picture', 'save', 'Save the picture')}${act('copy', 'copy', 'Copy it as text')}${act('brief', 'copy', 'Copy a brief for your AI')}${act('help', 'key', 'How to read a map')}</div>` : `<div class="acts">${act('help', 'key', 'How to read a map')}</div>`}
+        ${some ? `<div class="acts">${act('picture', 'save', 'Save the picture')}${act('copy', 'copy', 'Copy it as text')}${act('agents', 'talk', 'Work with an AI agent')}${act('help', 'key', 'How to read a map')}</div>` : `<div class="acts">${act('help', 'key', 'How to read a map')}</div>`}
         ${own.length ? `<h3>Your maps on this device</h3><ul class="cards">${own.map(m => `<li><button type="button" data-mine="${esc(m.id)}"><strong>${bdi(m.title)}</strong><small>Changed ${ago(m.at)}</small></button><button type="button" class="ib" data-drop="${esc(m.id)}" aria-label="Delete ${esc(m.title)}" title="Delete">${icon('bin')}</button></li>`).join('')}</ul>` : ''}
-        <h3>Examples, all made up</h3>${data.examples.length > 7 ? `<label class="f"><span class="sr">Find an example</span><input id="find" type="search" placeholder="Find an example: invoices, clinic, returns" autocomplete="off"></label>` : ''}<div class="cards" id="cards">${cards()}</div>`;
+        ${data.examples.length ? `<h3>Examples, all made up</h3>${data.examples.length > 7 ? `<label class="f"><span class="sr">Find an example</span><input id="find" type="search" placeholder="Find an example: invoices, clinic, returns" autocomplete="off"></label>` : ''}<div class="cards" id="cards">${cards()}</div>` : ''}`;
     },
-    paste: () => `${head('Paste or open a map', true)}<p class="muted">Paste a map or a whole chat answer. Several maps are fine: a map of today and a proposal become before and after.</p><textarea class="big wide" id="paste" aria-label="The map as text" placeholder="title: Pay a supplier bill" spellcheck="false" autocapitalize="off"></textarea><div class="btns"><button type="button" class="btn main" data-a="take">Show the map</button><button type="button" class="btn" data-a="files">${icon('open')}Open files</button></div><input type="file" id="pick" multiple accept=".flow,.txt,.md,text/plain" hidden>`,
+    // three ways to an agent, by where it lives; whatever it suggests arrives as a change to keep or to discard
+    agents: () => { const way = (t, say, more) => `<section class="wayin"><h3>${t}</h3><p>${say}</p>${more}</section>`, two = (...b) => `<div class="btns">${b.join('')}</div>`, live = data.live && esc(data.live.main); return `${head('Work with an AI agent', true)}<p class="muted">Whatever an agent suggests is drawn on the map as a change. You keep it or discard it.</p>
+      ${way('In a chat', 'Any AI chat, on a phone too. Paste the brief, say what you want, then bring the whole answer back.', two(act('brief', 'copy', 'Copy the brief'), act('paste', 'open', 'Paste the answer')))}
+      ${way('In your browser', 'An agent that can use this page reads the map, checks it and suggests changes by itself.', two(act('tell', 'copy', 'Copy what to tell it')))}
+      ${way('In a project folder', live ? `This page is linked to <code>${live}</code>. Let Claude Code, Codex or Gemini CLI edit that file, and the map follows.` : 'Claude Code, Codex or Gemini CLI edit the file, and the map follows while they work.', live ? '' : `<pre><code>flowform play map.flow</code></pre>${two(act('cmd', 'copy', 'Copy the command'))}`)}`; },
+    paste: () => `${head('Paste or open a map', true)}<p class="muted">Paste a map or a whole chat answer. An answer about the map on the page becomes a suggestion; a map of today and a proposal become before and after.</p><textarea class="big wide" id="paste" aria-label="The map as text" placeholder="title: Pay a supplier bill" spellcheck="false" autocapitalize="off"></textarea><div class="btns"><button type="button" class="btn main" data-a="take">Show the map</button><button type="button" class="btn" data-a="files">${icon('open')}Open files</button></div><input type="file" id="pick" multiple accept=".flow,.txt,.md,text/plain" hidden>`,
     help() {
       const { art } = app.form, sign = m => mark(m), row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`, small = (kind, a = {}) => `<span style="display:block;width:52px">${art({ kind, a }).replace('class="gl"', 'class="gl" width="52" height="48"')}</span>`;
       return `${head('How to read a map', true)}<dl class="read">${row(small('role'), 'people')}${row(small('agent'), 'an AI agent: it decides, within limits')}${row(small('system'), 'software')}${row(small('store'), 'a place data lives')}${row(small('gate'), 'a decision: the work goes one way or the other')}${row(small('end'), 'where the work ends')}
@@ -41,11 +46,13 @@ function createMaps(app) {
   };
   function menu(page = 'home') { all = page === 'home' ? all : false; d.innerHTML = `<div class="dlg">${PAGES[page]()}</div>`; if (!d.open) d.showModal(); d.scrollTop = 0; if (page === 'paste' && wide()) $('#paste').focus(); }
   const DO = {
-    close: () => d.close(), home: () => menu(), paste: () => menu('paste'), help: () => menu('help'), files: () => $('#pick').click(), all: () => { all = true; $('#cards').innerHTML = cards(); },
+    close: () => d.close(), home: () => menu(), paste: () => menu('paste'), help: () => menu('help'), agents: () => menu('agents'), files: () => $('#pick').click(), all: () => { all = true; $('#cards').innerHTML = cards(); },
     take: () => { const t = $('#paste').value; if (t.trim()) { d.close(); openText(t); } else $('#paste').focus(); }, blank: () => { d.close(); fresh(); },
     copy: () => { d.close(); app.copy(bothText(), S.before || S.pending ? 'Both versions copied' : 'Map copied'); }, picture: () => { d.close(); picture(); },
     brief: () => { d.close(); app.copy(app.ask.prompt('Read the map above, then ask me what I want to change.', { now: app.now(), was: S.before && !S.pending ? S.before : null }), 'Copied. Paste it into your AI chat'); },
   };
+  DO.tell = () => { d.close(); app.copy(`The page "${document.title}" in my browser shows a process map. Run await flowform.help() in that page to see its functions. Read the map with flowform.read_map() and put your changes in front of me with flowform.propose_change(). I keep or discard them.`, 'Copied. Paste it to your agent'); };
+  DO.cmd = () => app.copy('flowform play map.flow', 'Copied', d);
   $('#menu-open').onclick = () => { all = false; menu(); };
   d.addEventListener('click', e => {
     if (e.target === d) return d.close(); const x = pressed(e, 'ex'), m = pressed(e, 'mine'), k = pressed(e, 'drop'), a = pressed(e, 'a');
@@ -65,7 +72,10 @@ function createMaps(app) {
   async function openFiles(F) { const files = {}; for (const f of F.slice(0, 40)) if (f.size < 400000) files[f.name] = await f.text(); const n = Object.keys(files); if (n.length) openText(n.length > 1 ? n.map(f => `${/\.flow$/.test(f) ? f : f.replace(/\.\w+$/, '') + '.flow'}\n\`\`\`\n${files[f]}\n\`\`\``).join('\n\n') : files[n[0]], n.length === 1 && /\.flow$/.test(n[0]) ? n[0] : ''); }
   function openText(t, name) {
     const u = T.unpack(t); if (name && Object.keys(u.files).length === 1) { u.files = { [name]: u.files[u.main] }; u.main = name; }
-    if (!Object.values(u.files).some(f => P.parse(f, []).nodes.length)) { app.toast('There is no map in this text'); if (!$('#paste') || !d.open) { menu('paste'); $('#paste').value = t; } return; }
+    const ids = Object.values(u.files).flatMap(f => P.parse(f, []).nodes.map(n => n.id)), here = new Set(N.levels(app.M ? app.M.B : { inside: {}, g: { nodes: [] } }).flatMap(l => l.g.nodes.map(n => n.id)));
+    if (!ids.length) { app.toast('There is no map in this text'); if (!$('#paste') || !d.open) { menu('paste'); $('#paste').value = t; } return; }
+    // an answer about the map on the page is a suggestion, not another map
+    if (!name && !u.before && !S.pending && here.size && ids.filter(id => here.has(id)).length >= ids.length / 2) { const { say, next } = app.ask.read(t, app.now()); if (!next) return app.toast('This is the map on the page'); app.talk.propose(next, say || 'Here is the map you pasted, compared with the one on the page.', 'Pasted from a chat'); return; }
     // each version gets its own files, so a change to one never reaches the other
     const part = f => ({ files: N.reach(u.files, f), main: f }), after = part(u.main), before = u.before && part(u.before), rest = Object.keys(u.files).filter(f => !(f in after.files) && !(before && f in before.files));
     app.open({ id: null, own: true, title: '', after, before }); const wrong = app.look('after').errors.length, inner = Object.keys(after.files).length - 1;

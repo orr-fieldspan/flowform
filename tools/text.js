@@ -56,6 +56,7 @@ function setAttr(raw, key, value) {
   if (was) return v ? raw.slice(0, was.start) + `${key}: ${v}` + raw.slice(was.end) : raw.slice(0, was.start).trimEnd() + raw.slice(was.end);
   return v ? raw.slice(0, s.end) + `  ${key}: ${v}` + (s.comment ? '  ' + s.comment : '') : raw;
 }
+const append = (raw, words) => { const s = scan(raw); return `${raw.slice(0, s.end)}  ${words}${s.comment ? '  ' + s.comment : ''}`; };
 const rebuild = (raw, change) => { const s = scan(raw), parts = s.parts.map(p => [...p]); change(parts, s); return parts.map(p => p[1]).join('') + s.comment; };
 const setName = (raw, name) => rebuild(raw, ps => { const p = ps.find(p => p[0] === 's'); if (p && tidy(name)) p[1] = `"${tidy(name)}"`; });
 const setKind = (raw, kind) => rebuild(raw, ps => { const p = ps.find(p => p[0].startsWith('k ')); if (p) p[1] = kind; });
@@ -205,6 +206,28 @@ function portion(v) {
   return m && +m[1] <= 100 ? +m[1] + '%' : null;
 }
 
+// ---- two people on one text ----
+// Lines that only one of them touched come from that one; what both added in one place is all kept. Where both changed the same
+// lines, `mine` stands and clash is true.
+function merge(base, mine, theirs) {
+  const [B, M, T] = [base, mine, theirs].map(t => t.split('\n')), out = []; let clash = false;
+  // where each line of the old text went: the longest run of lines that both texts share, in order
+  const went = X => {
+    const n = B.length, m = X.length, w = m + 1, len = new Uint32Array((n + 1) * w), to = Array(n).fill(-1);
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) len[i * w + j] = B[i] === X[j] ? len[(i + 1) * w + j + 1] + 1 : Math.max(len[(i + 1) * w + j], len[i * w + j + 1]);
+    for (let i = 0, j = 0; i < n && j < m;) if (B[i] === X[j]) to[i++] = j++; else if (len[(i + 1) * w + j] >= len[i * w + j + 1]) i++; else j++;
+    return to;
+  };
+  const a = went(M), b = went(T), is = (x, y) => x.length === y.length && x.every((l, i) => l === y[i]);
+  for (let i = 0, m = 0, t = 0; ;) {
+    let k = i; while (k < B.length && (a[k] < 0 || b[k] < 0)) k++;
+    const last = k >= B.length, was = B.slice(i, k), my = M.slice(m, last ? M.length : a[k]), his = T.slice(t, last ? T.length : b[k]);
+    if (is(my, was)) out.push(...his); else if (is(his, was) || is(my, his)) out.push(...my); else if (!was.length) out.push(...my, ...his.filter(l => !my.includes(l))); else { clash = true; out.push(...my); }
+    if (last) return { text: out.join('\n'), clash };
+    out.push(B[k]); i = k + 1; m = a[k] + 1; t = b[k] + 1;
+  }
+}
+
 // ---- maps in a pasted chat answer ----
 // Returns { files: { name: text }, main, before }. Works on plain .flow text, on ``` blocks, on several maps under each other
 // (each starts with its title:) and on text with talk around it. Without a baseline:, a map of today and a proposal still pair up.
@@ -250,4 +273,4 @@ function unpack(pasted) {
   return { files, main: (old && now) || tops[0] || names[0], before: old || null };
 }
 
-module.exports = { WHAT, KEYS, VALUES, scan, setAttr, setName, setKind, setVerb, setLabel, setEnd, setId, setHeader, squeeze, freshId, suggest, explain, faults, duration, portion, gershayim, unpack };
+module.exports = { WHAT, KEYS, VALUES, scan, setAttr, append, setName, setKind, setVerb, setLabel, setEnd, setId, setHeader, squeeze, freshId, suggest, explain, faults, duration, portion, gershayim, merge, unpack };

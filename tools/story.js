@@ -15,7 +15,7 @@ const iso = s => (/[\u0590-\u08ff]/.test(s) ? `\u2068${s}\u2069` : String(s ?? '
 // work adds up in hours: nobody works "3 days 15 h"
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : '');
 const effort = m => (m >= 90 ? `${Math.round(m / 60)} hours` : `${Math.round(m)} minutes`);
-const many = u => (/[a-z]$/i.test(u) ? u.replace(/([^aeiou])y$/i, '$1ie').replace(/(s|x|ch|sh)$/i, '$1e') + 's' : u); // only words in Latin letters get an s
+const many = u => (/[^s]s$/i.test(u) && !/(us|is|as)$/i.test(u) ? u : /[a-z]$/i.test(u) ? u.replace(/([^aeiou])y$/i, '$1ie').replace(/(s|x|ch|sh)$/i, '$1e') + 's' : u); // only words in Latin letters get an s, and only when they have none
 const often = p => { const n = Math.round(p * 10); return Math.abs(p * 10 - n) < .25 && n > 0 && n < 10 ? `${n} in 10` : p > .995 ? 'all' : `${+(p * 100).toFixed(p < .1 ? 1 : 0)}%`; };
 const of = (p, unit) => { const s = often(p); return s + (s.endsWith('%') ? ' of ' : ' ') + iso(many(unit)); };
 // "~400 bills a month" -> { n: 400, a: 400 } where `a` is how many that makes in a month

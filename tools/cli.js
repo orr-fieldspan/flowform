@@ -5,11 +5,19 @@
                   [--still] [--no-font]                      without motion; without the typeface inside (46 KB)
   flowform check in.flow ...                                 find gaps: shares that miss 100%, lost time, dead ends, child maps that disagree
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
+                [--json]                                     the changes as JSON instead, with file, line and the times of both; no outdir needed
+  flowform play in.flow [out.html]                           the live page, where a map is changed by hand, in text or by an agent. With out.html it is
+                                                             one file to open or send (only out.html: the editor with the examples). Without, it is
+                                                             served on this computer and linked to the files:
+                                                             whoever changes one, a person on the page or an agent in the folder, the other sees it
+                [--with before.flow] [--since main]          compare with another file, or with the same file in git
+                [--ask "Build this?"]                        wait until a person keeps or discards the change, then print the answer as JSON
+                [--open] [--port 4173]                       open the browser; use another port
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow) */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
 const { load, face } = require('./files.js'), { check } = require('./check.js'), { marks } = require('./diff.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
-const valued = ['notes', 'with', 'theme'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
+const valued = ['notes', 'with', 'theme', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
 const FONT = '<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">';
 
@@ -48,6 +56,20 @@ if (cmd === 'render' && a.length === 2) {
   const { book } = require('./book.js'), m = load(a[0]), w = value('with'), n = value('notes');
   const p = w && load(w);
   fs.writeFileSync(a[1], book({ main: m, proposed: p, changes: p && compare(m, p, { security: false }).svg, notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, draw: one, font: FONT }));
+} else if (cmd === 'play' && (a.length === 1 || a.length === 2)) {
+  const { write, serve } = require('./play.js'), opt = { before: value('with'), since: value('since') }, fail = e => { console.error(e.message.replace(/^(?!flowform: )/, 'flowform: ')); process.exit(2); };
+  if (/\.html?$/i.test(a[a.length - 1])) try { write(a.length > 1 ? a[0] : null, a[a.length - 1], opt); console.log(`Wrote ${a[a.length - 1]}`); } catch (e) { fail(e); }
+  else {
+    const ask = flag('ask') ? value('ask') || 'Keep this change?' : null, say = ask == null ? console.log : console.error; let s; // with --ask only the answer goes to the output
+    try { s = serve(a[0], { ...opt, ask, port: +value('port') || undefined, log: (t, more) => say(flag('json') ? JSON.stringify(more) : t) }); } catch (e) { fail(e); }
+    s.ready.then(url => {
+      say(`Live page: ${url}\n${ask == null ? `Linked to ${s.files.join(', ')}. Change a file and the map follows. Ctrl+C stops it.` : 'Waiting for a person to keep or discard the change.'}`);
+      if (flag('open')) { const [c, ...x] = { darwin: ['open'], win32: ['cmd', '/c', 'start', ''] }[process.platform] || ['xdg-open']; require('child_process').spawn(c, [...x, url], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); }
+    }, fail);
+    s.answer.then(r => { console.log(JSON.stringify(r)); process.exitCode = r.answer === 'kept' ? 0 : 1; });
+  }
+} else if (cmd === 'diff' && flag('json') && (a.length === 2 || a.length === 3)) {
+  const { versions } = require('./play.js'), [A, B] = a.map(f => versions(f).after), api = require('./api.js'); console.log(JSON.stringify({ ...api.changes(A, B), check: api.findings(B) }, null, 2));
 } else if (cmd === 'diff' && a.length === 3) {
   const A = load(a[0]), B = load(a[1]), out = a[2], d = compare(A, B);
   fs.mkdirSync(out, { recursive: true });

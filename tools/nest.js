@@ -33,11 +33,12 @@ function load(read, file, { errors, seen = [] } = {}) {
 }
 
 // ---- versions: { files: { name: text }, main } ----
-// the main file and every map inside it, and nothing else
-function reach(files, main) {
-  const out = {}, add = f => { if (f in out || !Object.hasOwn(files, f)) return; out[f] = files[f]; for (const n of parse(files[f], []).nodes) if (n.a.drill) add(join(dir(f), n.a.drill)); };
+// the main file and every map inside it, and nothing else; read(name) returns a text, or null when there is none
+function collect(read, main) {
+  const out = {}, add = f => { const text = f in out ? null : read(f); if (text == null) return; out[f] = text; for (const n of parse(text, []).nodes) if (n.a.drill) add(join(dir(f), n.a.drill)); };
   add(main); return out;
 }
+const reach = (files, main) => collect(f => (Object.hasOwn(files, f) ? files[f] : null), main);
 // Two versions as one set of files, the later one naming the earlier as its baseline. A file that both have under one name but
 // with other text gets a second name in the earlier version.
 function pack(after, before) {
@@ -53,6 +54,15 @@ function pack(after, before) {
   return { files, main: after.main, before: to[before.main] };
 }
 
+// ---- finding things ----
+// every map in a level, itself first, each file once
+const levels = (level, seen = new Set()) => (seen.has(level.file) ? [] : (seen.add(level.file), [level, ...Object.values(level.inside).flatMap(m => levels(m, seen))]));
+const last = path => path.split('/').pop();
+// "manager/supplier" is node supplier of the map inside manager: { level, x } or null. A link is found by its key, with the way to its map in front of both ids.
+function find(level, at) {
+  const link = at.includes('|'), lv = at.split('|')[0].split('/').slice(0, -1).reduce((l, id) => l && l.inside[id], level), bare = link ? at.split('|').map((x, i) => (i % 2 ? x : last(x))).join('|') : last(at);
+  const x = lv && (link ? lv.g.links.find(l => linkKey(l) === bare) : lv.g.nodes.find(n => n.id === bare)); return x ? { level: lv, x } : null;
+}
 // every node that has a map inside, as paths such as "manager" and "manager/supplier", outermost first
 function openable(level, pre = '') {
   return Object.entries(level.inside).filter(([, m]) => m.g.nodes.length).flatMap(([id, m]) => [pre + id, ...openable(m, pre + id + '/')]);
@@ -77,7 +87,7 @@ function compare(A, B) {
   }
   return { file: B.file, g: d.union, R: B.R, before: A.R, from: A, to: B, children: { ...A.children, ...B.children }, maps: B.maps, missing: B.missing, inside, status, changes };
 }
-const under = (pre, key) => (key.includes('|') ? key.split('|').map((x, i) => (i === 1 ? x : pre + x)).join('|') : pre + key);
+const under = (pre, key) => (key.includes('|') ? key.split('|').map((x, i) => (i % 2 ? x : pre + x)).join('|') : pre + key);
 // the nodes to open so that every change is in the picture
 const changedInside = level => [...new Set((level.changes || []).flatMap(c => c.at.slice(2).split('|')[0].split('/').slice(0, -1).map((_, i, p) => p.slice(0, i + 1).join('/'))))];
 
@@ -206,4 +216,4 @@ function summary(d, notes = []) {
   return time + (!d.changes.length ? '_No change to the process map._' : d.changes.length > 10 ? `${head}\n\n<details><summary>All changes</summary>\n\n${list}\n</details>` : `${head}\n\n${list}`) + found;
 }
 
-module.exports = { load, join, reach, pack, openable, compare, changedInside, open, draw, trace, summary, mins };
+module.exports = { load, join, collect, reach, pack, levels, find, openable, compare, changedInside, open, draw, trace, summary, mins };

@@ -60,7 +60,11 @@ function createEditor(root, T, on) {
   }
   return {
     lock(v) { if (ta.readOnly !== v) { ta.readOnly = v; offers(); } },
-    set(text) { if (ta.value === text) { paint(); return; } const a = ta.selectionStart; ta.value = text; ta.setSelectionRange(Math.min(a, text.length), Math.min(a, text.length)); paint(); offers(); },
+    // text from elsewhere: the caret stays with the words it stands in, whatever was put in or taken out before them
+    set(text) {
+      const was = ta.value; if (was === text) { paint(); return; } const n = Math.min(was.length, text.length); let i = 0, j = 0; while (i < n && was[i] === text[i]) i++; while (j < n - i && was[was.length - 1 - j] === text[text.length - 1 - j]) j++;
+      const to = pos => (pos <= i ? pos : pos >= was.length - j ? text.length - (was.length - pos) : Math.min(pos, text.length - j)), a = to(ta.selectionStart), b = to(ta.selectionEnd); ta.value = text; ta.setSelectionRange(a, b); paint(); offers();
+    },
     info(e, m = {}) { errors = e; marks = m; paint(); fault(); },
     go, paint, get text() { return ta.value; }, get active() { return document.activeElement === ta; }, blur: () => ta.blur(), focus: () => ta.focus(),
   };

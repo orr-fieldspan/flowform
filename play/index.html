@@ -1,9 +1,13 @@
 <!DOCTYPE html>
+<!-- For AI agents: this page shows a process map to a person and has functions for you. Run `await flowform.help()` in the page for the
+     list, or start with `await flowform.read_map()`. What you put back with `flowform.propose_change({ reason, edits })` is drawn as a
+     change that the person keeps or discards. Browsers with WebMCP offer the same functions as tools. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Flowform live editor</title>
 <meta name="claude:search" content="A live editor for business process maps. Type, paste or ask Claude for .flow text and watch the map redraw. Tap a step to open the map inside it, close it again to see the summary, walk through a change step by step, and compare today with a proposal as one picture with the time saved.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%234f46e5' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='M14 3.500l10 5.300-10 5.300L4 8.800z' fill='%234f46e5'/%3E%3Cpath d='M4 14.200l10 5.300 10-5.300M4 19.600l10 5.300 10-5.300'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <script>(r => { const m = matchMedia('(prefers-color-scheme: dark)'), set = () => r.classList.toggle('dark', r.dataset.theme ? r.dataset.theme === 'dark' : m.matches); set(); m.addEventListener('change', set); new MutationObserver(set).observe(r, { attributes: true, attributeFilter: ['data-theme'] }); })(document.documentElement)</script>
 <!--STYLE-->
@@ -38,11 +42,13 @@
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13.500 6.500L19 12l-5.500 5.500"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M5 19l1-4L16.500 4.500l3 3L9 18zM14 7l3 3"/></symbol>
+  <symbol id="i-talk" viewBox="0 0 24 24"><path d="M12 3.500l1.900 5.600 5.600 1.900-5.600 1.900L12 18.500l-1.900-5.600L4.500 11l5.600-1.900zM18.500 16l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8z"/></symbol>
   <symbol id="i-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.500 15.500L20 20"/></symbol>
 </defs></svg>
 <div id="app">
   <header class="bar">
     <button type="button" class="name" id="menu-open" aria-haspopup="dialog" aria-label="Maps"><svg class="logo" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 3.500l10 5.300-10 5.300L4 8.800z"/><path d="M4 14.200l10 5.300 10-5.300" class="b"/><path d="M4 19.600l10 5.300 10-5.300" class="c"/></svg><span id="title" dir="auto"></span><svg class="i"><use href="#i-down"/></svg></button>
+    <span class="linked" id="linked" role="status" hidden><i aria-hidden="true"></i><span class="sr"></span><span aria-hidden="true"></span></span>
     <button type="button" class="ib" id="undo" aria-label="Undo" title="Undo" disabled><svg class="i"><use href="#i-undo"/></svg></button>
     <button type="button" class="ib" id="redo" aria-label="Redo" title="Redo" disabled><svg class="i"><use href="#i-redo"/></svg></button>
   </header>
@@ -88,6 +94,7 @@
       <div class="row"><textarea id="q" rows="1" dir="auto" aria-label="Ask Claude to change this map" placeholder="Ask Claude for a change"></textarea><button type="button" class="ib" id="mic" aria-label="Speak" title="Speak" hidden><svg class="i"><use href="#i-mic"/></svg></button><button type="submit" class="ib send" id="send" aria-label="Send" title="Send"><svg class="i"><use href="#i-send"/></svg></button></div>
     </form>
   </aside>
+  <p class="sr">For AI agents: run await flowform.help() in this page to read the map, check it and suggest changes.</p>
   <section class="card tour" id="tour" aria-label="Walk-through" hidden></section>
 </div>
 <dialog id="menu" aria-label="Maps"></dialog>
