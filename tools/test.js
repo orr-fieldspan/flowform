@@ -57,6 +57,19 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
     const r = run(parse(`trigger ring "Call"\ntrigger web "Form"\nstep note "Write it down" ct: 5m\nstep look "Check" ct: 2m\ngate ok "Complete?"\nend sent "Sent"\nring starts note p: 40%\nweb starts look p: 60%\nnote -> look\nlook -> ok\nok -> sent p: 90%\nok back note p: 10%`));
     near(r.paths.reduce((s, p) => s + p.share, 0), 1); near(r.expected.work, .4 * 5 + 2 + (.1 / .9) * 7); assert.deepEqual(r.odd.astray, []);
   },
+  'a rate counts for the hours it is written with'() {
+    const r = run(parse(`trigger t "T"\ngate g "G"\nstep s "S" ct: 1h\nend a "A"\nend b "B"\nt starts g\ng -> s p: 50% ct: 1h cost: 30 USD/h\ng -> b p: 50%\ns -> a`));
+    near(r.paths.find(p => p.end.id === 'a').cost.USD, 30);
+  },
+  'branches that use the same system do not wait for each other there'() {
+    const r = run(parse(`trigger t "T"\nsystem app "App"\nstep a "A" ct: 1m\nstep b "B" ct: 1m\nstep c "C" ct: 20m\nstep d "D" ct: 1m\nend e "E"\nt starts a\na -> b\na -> c\nb asks app ct: 5m\nc asks app ct: 5m\nstep x "X" ct: 30m\nb -> x\nx -> d\nc -> d\nd -> e`));
+    near(r.main.total, 1 + 36 + 1); near(r.main.work, 63);
+  },
+  'a loop around many choices is added up at once'() {
+    const n = 6, mid = Array.from({ length: n }, (_, i) => `step s${i} "S${i}" ct: 1m\ngate g${i} "G${i}"\nstep x${i} "X${i}" ct: 1m\ns${i} -> g${i}\ng${i} -> x${i} p: 50%\ng${i} -> s${i + 1} p: 50%\nx${i} -> s${i + 1}`).join('\n');
+    const r = run(parse(`trigger t "T"\nend e "E"\nt starts s0\n${mid}\nstep s${n} "Last" ct: 1m\ns${n} back s0 p: 50%\ns${n} -> e`));
+    near(r.expected.work, 2 * (n * 1.5 + 1)); near(r.paths.reduce((q, p) => q + p.share, 0), 1);
+  },
   'unknown shares give no average'() {
     const r = run(parse(`step a "A" ct: 1m\ngate g "?"\nend x "X"\nend y "Y"\na -> g\ng -> x p: unknown\ng -> y p: unknown`));
     assert.equal(r.average, null);
