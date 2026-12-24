@@ -284,7 +284,7 @@ function start(hot) {
   if (hash) { try { maps.openText(decodeURIComponent(hash)); d = null; } catch { /* not a map */ } }
   if (!S.after && !d) { const s = maps.kept(maps.OLD), ex = s && data.examples.find(e => e.id === s.id); if (s && s.after && s.after.files && (s.own || s.pending || !ex || JSON.stringify(slim(ex.after)) !== JSON.stringify(slim(s.after)))) d = s; }
   if (!S.after && d) { open({ ...d, start: d.start || d.after, own: d.own }, { opened: d.opened || [], view: d.view === 'before' && !d.before ? 'after' : d.view || 'after' }); if (d.pending) { suggest(d.pending, d.said); S.view = pair() ? 'changes' : 'after'; talk.offer(); refresh(); } S.tab = { time: 'flow' }[d.tab] || d.tab || S.tab; panel(); if (!hot) toast('Your last map is back', data.start ? 'Open it as it was' : 'Open the example', () => (data.start ? open(data.start) : maps.example())); }
-  if (!S.after) { if (data.start) open(data.start); else maps.example(); }
+  if (!S.after) { if (data.start) open(data.start); else if (data.examples.length) maps.example(); else maps.fresh(); }
   begin();
 }
 function begin() {

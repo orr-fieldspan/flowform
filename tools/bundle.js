@@ -1,13 +1,15 @@
 // Puts the tools into a web page. engine() is one plain script that defines FF(name): FF('flowform').render(...), FF('nest').load(...).
 // page() is the live editor in play/ with everything inside one file.
 const fs = require('fs'), path = require('path'), { createHash } = require('crypto'), { LIGHT, DARK, css } = require('./theme.js'), { face } = require('./files.js');
-const root = path.join(__dirname, '..'), text = f => fs.readFileSync(path.join(root, f), 'utf8');
+// These tools are also copied into other projects, as a folder of another name. The parts of the page lie next to that folder or in it.
+const root = path.join(__dirname, '..'), find = f => [__dirname, root].map(d => path.join(d, f)).find(f => fs.existsSync(f));
+const text = f => { const p = find(f); if (!p) throw new Error(`flowform: the live page needs ${f}, which is not here; copy the folder play/ into the folder of cli.js`); return fs.readFileSync(p, 'utf8'); };
 const inScript = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'), inJson = o => JSON.stringify(o).replace(/</g, '\\u003c');
 
 function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'jobs', 'read', 'language']) {
   const src = {}, visit = n => {
     if (n in src) return;
-    src[n] = text(`tools/${n}.js`).replace(/^#!.*\n/, '');
+    src[n] = text(`${n}.js`).replace(/^#!.*\n/, '');
     for (const m of src[n].matchAll(/require\('([^']+)'\)/g)) {
       if (!m[1].startsWith('./')) throw new Error(`flowform: tools/${n}.js needs "${m[1]}", which a browser does not have`);
       visit(m[1].slice(2).replace(/\.js$/, ''));
@@ -27,13 +29,15 @@ function example(id, dir, after, before, more) {
   const N = require('./nest.js'), Story = require('./story.js'), e = { id, ...more, after: gather(path.join(root, 'examples', dir, after)), before: before ? gather(path.join(root, 'examples', dir, before)) : null };
   const [a, b] = [e.after, e.before].map(m => m && N.load(f => m.files[f], m.main)), h = Story.headline(a, b); return { ...e, now: h.now, was: h.was };
 }
+// the examples of this repository, or none where only the tools were copied to
 function examples() {
+  const at = f => path.join(root, 'examples', f); if (!['supplier-bills/today.flow', 'dubbing/head.flow', 'returns.flow'].every(f => fs.existsSync(at(f)))) return [];
   const list = [
     example('supplier-bills', 'supplier-bills', 'proposed.flow', 'today.flow', { title: 'Pay a supplier bill', industry: 'Bakery chain', summary: 'A bookkeeper types in 400 bills a month. An AI reader takes over the typing.' }),
     example('dubbing', 'dubbing', 'head.flow', 'base.flow', { title: 'Dub an episode', industry: 'Media', summary: 'An AI dubbing line gets a dashboard, so the owner reviews only flagged lines.' }),
     example('returns', '.', 'returns.flow', null, { title: 'Resolve a return', industry: 'Online shop', summary: 'A returns agent with a guard, a spending limit and a person to hand over to.' }),
   ];
-  const lib = path.join(root, 'examples/library.json');
+  const lib = at('library.json');
   if (fs.existsSync(lib)) for (const e of [].concat(JSON.parse(fs.readFileSync(lib, 'utf8')).examples || JSON.parse(fs.readFileSync(lib, 'utf8')))) {
     const f = e.files || {}; if (list.some(x => x.id === e.name)) continue;
     list.push(example(e.name, e.name, f.proposed || f.today, f.proposed && f.today, { title: e.title, industry: e.industry, summary: e.summary }));
@@ -49,7 +53,7 @@ const style = () => `${face()}\n:root{${lend(LIGHT)}}\n.dark{${lend(DARK)}}\n${t
 
 // start: a map to open with, { title, after, before }. live: { main, ask } when the page is served and linked to files (see play.js).
 function page({ title, start, live } = {}) {
-  const data = { version: JSON.parse(text('package.json')).version, examples: start || live ? [] : examples(), start: start ? { id: 'f' + createHash('sha256').update(JSON.stringify(start)).digest('hex').slice(0, 12), ...start } : null, live: live || null };
+  const data = { examples: start || live ? [] : examples(), start: start ? { id: 'f' + createHash('sha256').update(JSON.stringify(start)).digest('hex').slice(0, 12), ...start } : null, live: live || null };
   const put = { STYLE: () => `<style>\n${style()}\n</style>`, DATA: () => `<script type="application/json" id="data">${inJson(data)}</script>`, ENGINE: () => `<script id="engine">\n${inScript(engine())}</script>`, APP: () => PARTS.map(n => `<script>\n${inScript(text(`play/${n}.js`))}</script>`).join('\n') };
   const html = text('play/index.html').replace(/<!--(STYLE|DATA|ENGINE|APP)-->/g, (_, k) => put[k]()); return title ? html.replace(/<title>[^<]*/, () => `<title>${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}`) : html;
 }
