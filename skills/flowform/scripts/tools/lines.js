@@ -120,13 +120,14 @@ function crossing(uneven) {
 }
 
 // ---- the words that travel with a line: what it is, and under it the facts ----
+const atMost = max => `at most ${{ 1: 'once', 2: 'twice' }[max] || `${show(max)} times`}`;
 // What a line says besides its verb. On a line that goes back, the share is how often that happens. asked: it is the answer to a
 // question, which has a share like every other answer.
 function facts(l, asked) {
   const back = l.type === 'rework', odds = back ? l.a.p ?? l.a.rework : l.a.p, unknown = odds && share(odds) == null;
   return {
-    p: odds && (!back || asked) ? (unknown ? 'share unknown' : show(odds)) : '', again: !back ? '' : [!asked && (unknown ? 'how often is unknown' : odds && !String(l.label).includes(odds) && `${show(odds)} redone`), l.a.max && `at most ${{ 1: 'once', 2: 'twice' }[l.a.max] || `${show(l.a.max)} times`}`].filter(Boolean).join(', '),
-    work: effort(l.a).replace(' work', ''), cost: price(l.a), wait: l.a.wait ? `waits ${show(l.a.wait)}` : '',
+    p: odds && (!back || asked) ? (unknown ? 'share unknown' : show(odds)) : '', again: !back ? '' : [!asked && (unknown ? 'how often is unknown' : odds && !String(l.label).includes(odds) && `${show(odds)} redone`), l.a.max && atMost(l.a.max)].filter(Boolean).join(', '),
+    work: effort(l.a), cost: price(l.a), wait: l.a.wait ? `waits ${show(l.a.wait)}` : '',
   };
 }
 // way: a stretch of the road. Its name is what the work is there; behind a gate it is the answer. said: { work, wait }, what its tile
@@ -153,4 +154,4 @@ function put(k, b, at, z = 1) {
   }
   return s;
 }
-module.exports = { LINE, look, dress, track, road, streak, strip, crossings, broad, LIFT, TURN, LIE, gaps, sample, crossing, facts, linkText, put };
+module.exports = { LINE, look, dress, track, road, streak, strip, crossings, broad, LIFT, TURN, LIE, gaps, sample, crossing, facts, atMost, linkText, put };

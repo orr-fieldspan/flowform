@@ -33,7 +33,7 @@ const context = (g, opt) => {
   // they have several of them
   const time = byId(), said = {}, tell = (id, what, l) => { (time[id] ??= {})[what] = { ...l.a, ...by[id].a }; (said[linkKey(l)] ??= {})[what === 'act' ? 'work' : 'wait'] = true; };
   for (const id in way.at) {
-    const own = g.links.filter(l => l.a.ct && (l.type === 'runs' ? l.to : l.from) === id), into = way.segments.filter(s => s.to === id);
+    const own = g.links.filter(l => l.a.ct && l.type !== 'rework' && (l.type === 'runs' ? l.to : l.from) === id), into = way.segments.filter(s => s.to === id);
     if (!by[id].a.ct && own.length === 1) tell(id, 'act', own[0]); if (!by[id].a.wait && into.length === 1 && into[0].l.a.wait) tell(id, 'due', into[0].l);
   }
   // How long work waits at the end of a stretch of the way, in minutes and in words: { long, own, say }. Where several ways lead to a
