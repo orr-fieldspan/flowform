@@ -71,7 +71,7 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
   },
   'an editor can keep going past lines that cannot be read'() {
     const errors = [], g = parse('person a "A"\nrobot x "X"\na -> nobody "work"\nperson b "B" at: 2\nperson c "C"\na -> c "go"\nperson a "Again"', errors);
-    assert.deepEqual(g.nodes.map(n => [n.id, n.line]), [['a', 1], ['c', 5]]);
+    assert.deepEqual(g.nodes.map(n => [n.id, n.line]), [['a', 1], ['b', 4], ['c', 5]], 'a value that cannot be read is left out, and the line stays');
     assert.deepEqual(g.links.map(l => [l.to, l.line]), [['c', 6]]);
     assert.deepEqual(errors.map(e => e.line).sort(), [2, 3, 4, 7]);
     assert.throws(() => parse('person a "A"\nrobot x "X"'), /cannot read line/);

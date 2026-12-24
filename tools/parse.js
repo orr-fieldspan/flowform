@@ -1,4 +1,5 @@
 // Flowform text form: .flow -> { title, state, volume, unit, source, baseline, zones, nodes, links }
+const W = require('./words.js');
 const KINDS = ['person', 'role', 'agent', 'model', 'supervisor', 'system', 'store', 'knowledge', 'external', 'item', 'resource', 'queue', 'pool', 'trigger', 'step', 'gate', 'end'];
 // verb -> link type
 const VERBS = {
@@ -69,17 +70,18 @@ const VALUES = {
 
 // ---- values ----
 // Any number can end in ? (a guess by whoever drew the map), start with ~ (the source said "about") or be a range such as
-// 10m..15m, which counts as its middle. `bad` says how to write a value that cannot be read.
+// 10m..15m, which counts as its middle. `bad` says how to write a value that cannot be read, `to` is that value when it is clear.
 const guess = v => /\?\s*$/.test(v || '');
 const NUM = '\\d+(?:\\.\\d+)?', ONLY_NUM = new RegExp(`^${NUM}$`);
 function value(v, one, wrong) {
   const s = String(v ?? '').trim(), t = s.replace(/^~\s*/, '').replace(/\s*\?$/, '').trim(), out = { guess: guess(s) };
   if (/^unknown$/i.test(t)) return { ...out, unknown: true };
-  if (/\d,\d{1,2}(?!\d)/.test(t)) return { bad: `write ${t.replace(/(\d),(\d)/, '$1.$2')}, with a point` };
+  const no = hint => (/^\d/.test(hint) ? { bad: `write ${hint}`, to: s.replace(t, hint) } : { bad: hint }); // the value itself, or a sentence
+  if (/\d,\d{1,2}(?!\d)/.test(t)) return no(t.replace(/(\d),(\d)/, '$1.$2'));
   const parts = t.split(/\s*\.\.\s*/);
-  if (parts.length > 2) return { bad: wrong(t) };
+  if (parts.length > 2) return no(wrong(t));
   const b = one(parts[parts.length - 1]), a = parts.length < 2 ? b : one(parts[0], b);
-  if (!a || !b) return { bad: wrong(t) };
+  if (!a || !b) return no(wrong(t));
   if (parts.length < 2) return { ...out, ...b };
   if (a.v > b.v) return { bad: 'a range goes from the smaller to the larger' };
   return { ...out, ...b, v: (a.v + b.v) / 2, ...(b.work == null ? {} : { work: (a.work + b.work) / 2 }), range: [a.v, b.v] };
@@ -105,14 +107,16 @@ const slot = t => {
   return { v, work: v, days };
 };
 const readTime = v => value(v, (t, next) => slot(t) || span(t, next), t =>
-  ONLY_NUM.test(t) ? `add a unit: ${t}m, ${t}h or ${t}d` : /^p(t|\d)/i.test(t) ? 'write 2d, 3h, 15m or 40s' : /\d[a-z\s]*(-|–|to)\s*\d/i.test(t) ? `write a range with two points: ${t.replace(/\s*(-|–|to)\s*(?=\d)/i, '..')}`
+  ONLY_NUM.test(t) ? `add a unit: ${t}m, ${t}h or ${t}d` : /^p(t|\d)/i.test(t) ? iso(t) || 'write it as 2d, 3h 30m, 15m or 40s' : /\d[a-z\s]*(-|–|to)\s*\d/i.test(t) ? t.replace(/\s*(-|–|to)\s*(?=\d)/i, '..')
     : /^until/i.test(t) ? 'name days of the week: until tue, thu' : 'write it as 2d, 3h 30m, 15m or 40s');
+// PT1H30M -> 1h 30m
+const iso = t => { const m = t.match(/^p(?:(\d+)w)?(?:(\d+)d)?(?:t(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?)?$/i); return m && ['w', 'd', 'h', 'm', 's'].map((u, i) => m[i + 1] && m[i + 1] + u).filter(Boolean).join(' '); };
 // "40%", "12/40" or "unknown"
 const readShare = v => {
   const r = value(v, (t, next) => {
     const m = t.match(new RegExp(`^(${NUM})\\s*%$`)), f = t.match(/^(\d+)\s*\/\s*(\d+)$/), x = m ? m[1] / 100 : f && +f[2] ? f[1] / f[2] : next && ONLY_NUM.test(t) ? t / 100 : null;
     return x == null ? null : { v: x };
-  }, t => (/^0?\.\d+$/.test(t) || (ONLY_NUM.test(t) && t < 1 && t > 0) ? `write ${+(t * 100).toFixed(2)}%` : ONLY_NUM.test(t) ? `write ${t}%` : /\d\s*%?\s*(-|–|to)\s*\d/.test(t) ? `write a range with two points: ${t.replace(/\s*(-|–|to)\s*(?=\d)/, '..')}` : 'write a share such as 40%, 12/40 or unknown'));
+  }, t => (/^0?\.\d+$/.test(t) || (ONLY_NUM.test(t) && t < 1 && t > 0) ? `${+(t * 100).toFixed(2)}%` : ONLY_NUM.test(t) ? `${t}%` : /\d\s*%?\s*(-|–|to)\s*\d/.test(t) ? t.replace(/\s*(-|–|to)\s*(?=\d)/, '..') : 'write a share such as 40%, 12/40 or unknown'));
   return r.v > 1.00001 ? { bad: 'a share is at most 100%' } : r;
 };
 const readCount = v => { const r = value(v, t => (ONLY_NUM.test(t) ? { v: +t } : null), () => 'write a number such as 4, ~4 or 3..5'); return r.v === 0 ? { bad: 'write a number above 0' } : r; };
@@ -129,18 +133,26 @@ const readMoney = v => {
 const READ = { ct: v => { const r = readTime(v); return r.days ? { bad: 'days of the week belong on wait:' } : r; }, wait: readTime, p: readShare, rework: readShare, times: readCount, parallel: readCount, people: readCount, batch: readCount, max: readCount, holders: readCount, cost: readMoney };
 
 // ---- lines ----
+// An error about one line. `fix` is the edit that repairs it, `rest` says that the line is lost.
+const oops = (text, more) => Object.assign(new Error('flowform: ' + text), more);
+// an edit of `raw`, as long as the text to replace stands there once
+const edit = (raw, old, to) => (old && raw.indexOf(old) >= 0 && raw.indexOf(old) === raw.lastIndexOf(old) ? { old, new: to } : undefined);
 // key: value pairs. A value is "quoted" or runs until the next key.
 function attrs(s, raw, soft = e => { throw e; }) {
   const o = {};
   s = (s || '').trim();
   while (s) {
     const k = s.match(/^([A-Za-z][\w.-]*):\s*/);
-    if (!k) throw new Error(Object.keys(o).length && /"\s*$/.test(raw.slice(0, raw.lastIndexOf(s)))
-      ? `flowform: "${s.replace(/\s+[A-Za-z][\w.-]*:.*$/, '')}" stands outside the quotes; put all of the value inside them, in: ${raw.trim()}` : `flowform: cannot read "${s}" in: ${raw.trim()}`);
+    if (!k) throw oops(Object.keys(o).length && /"\s*$/.test(raw.slice(0, raw.lastIndexOf(s)))
+      ? `"${s.replace(/\s+[A-Za-z][\w.-]*:.*$/, '')}" stands outside the quotes; put all of the value inside them, in: ${raw.trim()}` : `cannot read "${s}" in: ${raw.trim()}`, { rest: true });
     s = s.slice(k[0].length);
-    const v = s.match(/^"([^"]*)"\s*/) || s.match(/^(.*?)(?:\s+(?=[A-Za-z][\w.-]*:(?:\s|$))|$)/);
-    if (!v[1].trim()) throw new Error(`flowform: "${k[1]}:" has no value (quote values that contain a colon) in: ${raw.trim()}`);
-    if (Object.hasOwn(o, k[1])) soft(new Error(`flowform: "${k[1]}:" is written twice in: ${raw.trim()}`)); else o[k[1]] = v[1].trim();
+    const next = s.match(/^([A-Za-z]\w*):(?:\s|$)/), v = s.match(/^"([^"]*)"\s*/) || (next && (Object.hasOwn(READ, next[1]) || ['by', 'on'].includes(next[1])) ? ['', ''] : s.match(/^(.*?)(?:\s+(?=[A-Za-z][\w.-]*:(?:\s|$))|$)/)); let t = v[1].trim();
+    if (!t) { soft(oops(`"${k[1]}:" has no value (quote values that contain a colon) in: ${raw.trim()}`)); s = s.slice(v[0].length).trim(); continue; }
+    if (!v[0].startsWith('"')) {
+      if (/[,;]$/.test(t)) { const to = t.replace(/[\s,;]+$/, ''); soft(oops(`"${k[1]}: ${t}" ends in a ${t.endsWith(',') ? 'comma' : 'semicolon'}; keys are separated by spaces`, { fix: edit(raw, `${k[0]}${t}`, `${k[1]}: ${to}`) })); t = to; }
+      const glued = t.match(/\s([A-Za-z]\w*):(?=[^\s/])/); if (glued && Object.hasOwn(KEYS, glued[1])) soft(oops(`"${glued[1]}:" needs a space after it; now it is part of ${k[1]}:, in: ${raw.trim()}`, { fix: edit(raw, `${glued[1]}:`, `${glued[1]}: `) }));
+    }
+    if (Object.hasOwn(o, k[1])) soft(oops(`"${k[1]}:" is written twice in: ${raw.trim()}`)); else o[k[1]] = t;
     s = s.slice(v[0].length).trim();
   }
   return o;
@@ -149,39 +161,74 @@ function attrs(s, raw, soft = e => { throw e; }) {
 // Drop a # comment, but not a # inside quotes or a colour such as #0f766e.
 const uncomment = line => line.replace(/^\s*#.*$/, '').replace(/^((?:[^"]|"[^"]*")*?)\s#(\s.*)?$/, '$1').trim();
 
-// Strict by default: the first thing it cannot read stops it. An editor passes an `errors` array instead; lines that
-// cannot be read are then skipped, a value that cannot be read is left out, and both are listed as { line, text }.
-// Every zone, node and link carries the `line` it came from.
+// Strict by default: something it cannot read stops it. An editor or `flowform check` passes an `errors` array instead; a line
+// that cannot be read is then skipped, a value that cannot be read is left out, and both are listed as { line, text, fix }.
+// fix is an edit of that line, when one repair stands out: { line, old, new }. Every zone, node and link carries its `line`.
+const verbs = Object.keys(VERBS), title = id => id.replace(/_+/g, ' ').replace(/^./, c => c.toUpperCase());
+const HEAD = /^(\w+):\s*(.+)$/, ZONE = /^zone\s+(\w+)\s+"([^"]+)"\s*(.*)$/, NODE = /^(\w+)\s+(\w+)\s+"([^"]+)"\s*(.*)$/, LINK = new RegExp(`^(\\w+)\\s+(${verbs.join('|')})\\s+(\\w+)\\s*(?:"([^"]*)")?\\s*(.*)$`);
+const PLACE = /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/;
+// Can this line be read, whatever its values are worth?
+const reads = s => { const n = s.match(NODE), m = s.match(ZONE) || (n && KINDS.includes(n[1]) && n) || s.match(LINK); if (!m) { const h = s.match(HEAD); return !!h && HEADERS.includes(h[1]); } try { attrs(m[m.length - 1], s, () => {}); return true; } catch { return false; } };
 function parse(text, errors) {
-  const g = { title: '', zones: [], nodes: [], links: [] };
-  const verbs = Object.keys(VERBS).join('|');
-  const fail = (line, e) => { const t = e.message.replace(/^flowform: /, ''); if (!errors) throw new Error(`flowform: line ${line}: ${t}`); errors.push({ line, text: t }); };
+  const g = { title: '', zones: [], nodes: [], links: [] }, rows = (text || '').split('\n'), found = [], lost = [];
+  const fail = (line, e) => found.push({ line, text: e.message.replace(/^flowform: /, ''), ...(e.fix ? { fix: { line, ...e.fix } } : {}) });
   const read = (raw, no) => {
-    const line = uncomment(raw), soft = e => { if (!errors) throw e; fail(no, e); };
+    const line = uncomment(raw), soft = e => fail(no, e);
     // numbers are read once here, so that a wrong one is found on the line it stands on and never counts as zero
-    const keys = s => { const a = attrs(s, raw, soft); for (const k in a) if (Object.hasOwn(READ, k)) { const r = READ[k](a[k]); if (r.bad) { soft(new Error(`flowform: "${k}: ${a[k]}" cannot be read; ${r.bad}`)); delete a[k]; } } return a; };
+    const keys = s => {
+      const a = attrs(s, raw, soft);
+      for (const k in a) if (Object.hasOwn(READ, k)) {
+        const r = READ[k](a[k]); if (!r.bad) continue;
+        const at = raw.match(new RegExp(`\\b${k}:\\s*"?${a[k].replace(/[^\w\s]/g, '\\$&')}"?`));
+        soft(oops(`"${k}: ${a[k]}" cannot be read; ${r.bad}`, { fix: r.to && at && edit(raw, at[0], `${k}: ${r.to}`) })); delete a[k];
+      }
+      return a;
+    };
     if (!line) return;
     let m;
-    if ((m = line.match(/^(\w+):\s*(.+)$/)) && HEADERS.includes(m[1])) { if (g[m[1]]) soft(new Error(`flowform: "${m[1]}:" is written twice`)); g[m[1]] = m[2].replace(/^"(.*)"$/, '$1'); return; }
-    if ((m = line.match(/^zone\s+(\w+)\s+"([^"]+)"\s*(.*)$/))) { g.zones.push({ id: m[1], name: m[2], ...attrs(m[3], raw, soft), line: no }); return; }
-    if ((m = line.match(/^(\w+)\s+(\w+)\s+"([^"]+)"\s*(.*)$/)) && KINDS.includes(m[1])) {
+    if ((m = line.match(HEAD)) && HEADERS.includes(m[1])) { if (g[m[1]]) soft(oops(`"${m[1]}:" is written twice`)); else g[m[1]] = m[2].replace(/^"(.*)"$/, '$1'); return; }
+    if ((m = line.match(ZONE))) { g.zones.push({ ...attrs(m[3], raw, soft), id: m[1], name: m[2], line: no }); return; }
+    if ((m = line.match(NODE)) && KINDS.includes(m[1])) {
       const a = keys(m[4]);
-      if (a.at && !(/^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(a.at) && a.at.split(',').every(v => Math.abs(v) <= 60))) throw new Error(`flowform: "at: ${a.at}" is not a place; write column,row such as at: 2,0`);
-      if (g.nodes.some(n => n.id === m[2])) throw new Error(`flowform: "${m[2]}" is declared twice`);
+      if (a.at && !(PLACE.test(a.at) && a.at.split(',').every(v => Math.abs(v) <= 60))) { soft(oops(`"at: ${a.at}" is not a place; write column,row such as at: 2,0`)); delete a.at; }
+      if (g.nodes.some(n => n.id === m[2])) throw oops(`"${m[2]}" is declared twice`);
       g.nodes.push({ id: m[2], kind: m[1], name: m[3], a, line: no }); return;
     }
-    if ((m = line.match(new RegExp(`^(\\w+)\\s+(${verbs})\\s+(\\w+)\\s*(?:"([^"]*)")?\\s*(.*)$`)))) {
+    if ((m = line.match(LINK))) {
       const l = { from: m[1], type: VERBS[m[2]], to: m[3], label: m[4] || '', a: keys(m[5]), line: no }, nth = g.links.filter(x => x.from === l.from && x.type === l.type && x.to === l.to).length + 1;
       g.links.push(nth > 1 ? { ...l, nth } : l);
       return;
     }
-    throw new Error('flowform: cannot read line: ' + raw.trim() + (/^\w+\s+[\w-]*-[\w-]*\s+"/.test(line) || /^[\w-]*\w-\w[\w-]*\s/.test(line) ? ' (a short name is letters, digits and _, without a hyphen)' : ''));
+    throw oops('cannot read line: ' + raw.trim(), { rest: true });
   };
-  (text || '').split('\n').forEach((raw, i) => { try { read(raw, i + 1); } catch (e) { fail(i + 1, e); } });
-  const ids = new Set(g.nodes.map(n => n.id));
-  const known = (id, what, line) => { if (!id || ids.has(id)) return true; fail(line, new Error(`flowform: ${what} names unknown actor "${id}"`)); return false; };
-  g.links = g.links.filter(l => [known(l.from, 'link', l.line), known(l.to, 'link', l.line), known(l.a.via, 'via:', l.line)].every(Boolean));
-  for (const n of g.nodes) if (n.a.by !== 'nobody' && !known(n.a.by, `by: on "${n.id}"`, n.line)) delete n.a.by;
+  rows.forEach((raw, i) => { try { read(raw, i + 1); } catch (e) { if (e.rest) lost.push([i + 1, raw, e]); else fail(i + 1, e); } });
+  // what to write instead of a line that cannot be read, now that all names are known
+  const ids = g.nodes.map(n => n.id), find = name => (g.nodes.find(n => same(n.name) === same(name)) || {}).id;
+  for (const [no, raw, e] of lost) {
+    const line = uncomment(raw), w = line.split(/\s+/), say = (t, fix) => fail(no, oops(`${e.message.replace(/^flowform: /, '')}${t}`, { fix })), out = { old: raw, new: '' };
+    const better = W.repair(line, { kinds: KINDS, verbs, keys: Object.keys(KEYS), reads, find });
+    if (/^(\/\/|--(?!>)|%%|<!--)/.test(line)) say('. A comment starts with #', { old: raw, new: '# ' + line.replace(/^(\/\/|--|%%|<!--)\s*/, '').replace(/\s*-->$/, '') });
+    else if (/^(```|~~~)/.test(line) || W.NEEDLESS.test(line)) say('. Leave this line out', out);
+    else if (better) say(`. Write: ${better}`, edit(raw, line, better));
+    else if ((line.match(/(-+>|=>|→)/g) || []).length > 1) say('. Write one arrow on each line');
+    else if (/-+>|=>|→/.test(line) && /[[({]/.test(line)) say('. Give each thing a line of its own first, such as: step draft "Draft it" by: writer, and join them by their short names: draft -> send');
+    else if (/^[\w ]+:\s/.test(line)) say(`. There is no ${line.split(':')[0]}: line; use ${W.list(HEADERS)}, or start it with # to keep it as a comment`, edit(raw, line, '# ' + line));
+    else if (/^\w+\s+[\w-]*-[\w-]*\s+"/.test(line) || /^[\w-]*\w-\w[\w-]*\s/.test(line)) say(' (a short name is letters, digits and _, without a hyphen)');
+    else if (/^[^\x00-\x7f]/.test(line) || /^\w+\s+[^\x00-\x7f"]/.test(line)) say(' (a short name is letters a to z, digits and _; the name in quotes can be in any language)');
+    else if (/^\w+\s+\w+\s+"/.test(line) && !KINDS.concat('zone').includes(w[0])) say(`. There is no kind "${w[0]}"; use ${W.list(KINDS)}`);
+    else if (/^\w+\s+[\w-]+\s+\w+/.test(line) && !verbs.includes(w[1]) && !KINDS.concat('zone').includes(w[0])) say(`. There is no verb "${w[1]}"; use ${W.list(verbs)}`);
+    else say('');
+  }
+  // a short name that no line declares: the full name of something, a slip, or a line is missing
+  const known = (id, what, at) => {
+    if (!id || ids.includes(id)) return true;
+    const n = find(id) || W.near(id, ids), row = rows[at.line - 1], once = (row.match(new RegExp(`(?<![\\w"])"?${id.replace(/[^\w\s]/g, '\\$&')}"?(?![\\w"])`, 'g')) || []);
+    fail(at.line, oops(`${what} names unknown actor "${id}"${n ? `; did you mean ${n}?` : /^\w+$/.test(id) ? `; add a line for it, such as: person ${id} "${title(id)}"` : ''}`, { fix: n && once.length === 1 ? { old: once[0], new: n } : undefined })); return false;
+  };
+  g.links = g.links.filter(l => [known(l.from, 'link', l), known(l.to, 'link', l), known(l.a.via, 'via:', l)].every(Boolean));
+  for (const n of g.nodes) if (n.a.by !== 'nobody' && !known(n.a.by, `by: on "${n.id}"`, n)) delete n.a.by;
+  found.sort((a, b) => a.line - b.line);
+  if (errors) errors.push(...found); else if (found.length) throw new Error(`flowform: line ${found[0].line}: ${found[0].text}`);
   return g;
 }
 

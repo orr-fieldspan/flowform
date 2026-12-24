@@ -1,0 +1,121 @@
+// The mistakes that people and AI models make, and what `flowform check` has to say about each. Every case is the good map below
+// with one thing changed: [what is wrong, text, what stands there instead, 'error' | 'warn' | 'note', words of the answer, the line after the repair].
+const assert = require('node:assert'), { parse } = require('./parse.js'), { run, fmt } = require('./time.js'), { check, mend } = require('./check.js');
+const GOOD = `title: Answer a request
+state: as-is
+zone office "Office" kind: local
+role clerk "Clerk" on: office
+system app "Claude Code" on: office model: Claude Opus
+agent reader "Mail reader" runtime: app goal: "every mail has a label" limits: "never answers"
+trigger mail "Mail comes in"
+step read "Read it" by: reader ct: 1m
+step answer "Answer it" by: clerk ct: 10m wait: 2h
+gate ok "Is that all?"
+end done "Answered" status: done
+end lost "No reply" status: dropped
+mail starts read
+read -> answer
+answer -> ok
+ok back answer "one more thing" p: 20%
+ok -> done "yes" p: 70%
+ok -> lost "silence" p: 10%
+`;
+const look = (text, more = {}) => { const errors = [], g = parse(text, errors); return check({ g, R: run(g, more.children), errors, text, ...more }, { icons: ['mail', 'robot'] }); };
+const WRONG = [
+  // ---- lines that cannot be read ----
+  ['an arrow from Mermaid', 'read -> answer', 'read --> answer', 'error', /Write: read -> answer/, 'read -> answer'],
+  ['an arrow with words from Mermaid', 'ok -> done "yes" p: 70%', 'ok -->|yes| done p: 70%', 'error', /Write: ok -> done "yes" p: 70%/, 'ok -> done "yes" p: 70%'],
+  ['a label from Graphviz', 'read -> answer', 'read -> answer [label="text"]', 'error', /Write: read -> answer "text"/, 'read -> answer "text"'],
+  ['words without quotes', 'read -> answer', 'read -> answer the text ct: 1m', 'error', /Write: read -> answer "the text" ct: 1m/, 'read -> answer "the text" ct: 1m'],
+  ['another word for a kind', 'step read', 'task read', 'error', /Write: step read "Read it"/, 'step read "Read it" by: reader ct: 1m'],
+  ['another word for a verb', 'read -> answer', 'read notifies answer', 'error', /Write: read -> answer/, 'read -> answer'],
+  ['names instead of short names', 'read -> answer', '"Read it" -> "Answer it"', 'error', /Write: read -> answer/, 'read -> answer'],
+  ['a hyphen in a short name', 'agent reader', 'agent mail-reader', 'error', /Write: agent mail_reader/],
+  ['no quotes around a name', 'trigger mail "Mail comes in"', 'trigger mail Mail comes in', 'error', /Write: trigger mail "Mail comes in"/, 'trigger mail "Mail comes in"'],
+  ['equal signs', 'by: reader ct: 1m', 'by=reader ct=1m', 'error', /by: reader ct: 1m/, 'step read "Read it" by: reader ct: 1m'],
+  ['a list in Markdown', 'read -> answer', '- read -> answer', 'error', /Write: read -> answer/, 'read -> answer'],
+  ['two arrows on one line', 'read -> answer', 'read -> answer -> ok', 'error', /one arrow on each line/],
+  ['a comment from another language', 'read -> answer', '// what comes next\nread -> answer', 'error', /starts with #/, '# what comes next'],
+  ['a fence from a chat', 'title: Answer', '```flow\ntitle: Answer', 'error', /Leave this line out/, ''],
+  ['another word for the title', 'title: Answer', 'name: Answer', 'error', /Write: title: Answer a request/, 'title: Answer a request'],
+  ['a line nobody needs', 'zone office', 'flowchart LR\nzone office', 'error', /Leave this line out/, ''],
+  ['words outside the quotes', 'by: clerk ct: 10m', 'by: clerk role: "got it" the same day ct: 10m', 'error', /stands outside the quotes/],
+  // ---- names ----
+  ['a name instead of a short name', 'by: reader', 'by: "Mail reader"', 'error', /did you mean reader\?/, 'step read "Read it" by: reader ct: 1m'],
+  ['a slip in a short name', 'by: clerk', 'by: clrek', 'error', /did you mean clerk\?/, 'step answer "Answer it" by: clerk ct: 10m wait: 2h'],
+  ['somebody nobody declared', 'by: clerk', 'by: accountant', 'error', /add a line for it, such as: person accountant "Accountant"/],
+  ['a slip in a zone', 'clerk "Clerk" on: office', 'clerk "Clerk" on: ofice', 'error', /did you mean office\?/, 'role clerk "Clerk" on: office'],
+  ['the same short name twice', 'step answer', 'step read "Again" by: clerk\nstep answer', 'error', /"read" is declared twice/],
+  // ---- keys and values ----
+  ['a key that does not exist', 'by: clerk ct: 10m', 'by: clerk duration: 10m', 'error', /no key duration:\. Did you mean ct:\?/, 'step answer "Answer it" by: clerk ct: 10m wait: 2h'],
+  ['guardrails', 'limits: "never answers"', 'guardrails: "never answers"', 'error', /Did you mean limits:\?/, 'agent reader "Mail reader" runtime: app goal: "every mail has a label" limits: "never answers"'],
+  ['tools in a list', 'runtime: app', 'runtime: app tools: "mail, search"', 'error', /Show each tool as an arrow/],
+  ['a key in the wrong place', 'by: reader ct: 1m', 'by: reader ct: 1m model: Gemini', 'error', /belongs on an agent or a system: write it on line 6, agent reader/],
+  ['a colon inside a value', 'by: clerk ct: 10m', 'by: clerk role: each day, early: mail first ct: 10m', 'error', /put them all in quotes/],
+  ['a value that does not exist', 'status: dropped', 'status: failed', 'error', /did you mean status: dropped\?/, 'end lost "No reply" status: dropped'],
+  ['a state that does not exist', 'state: as-is', 'state: today', 'error', /did you mean state: as-is\?/, 'state: as-is'],
+  ['an icon that does not exist', 'agent reader "Mail reader"', 'agent reader "Mail reader" icon: robots', 'error', /did you mean robot\?/, 'agent reader "Mail reader" icon: robot runtime: app goal: "every mail has a label" limits: "never answers"'],
+  ['a comma between keys', 'by: clerk ct: 10m', 'by: clerk, ct: 10m', 'error', /keys are separated by spaces/, 'step answer "Answer it" by: clerk ct: 10m wait: 2h'],
+  ['no space after a colon', 'by: clerk ct: 10m wait: 2h', 'by: clerk role: first ct:10m wait: 2h', 'error', /"ct:" needs a space/, 'step answer "Answer it" by: clerk role: first ct: 10m wait: 2h'],
+  ['a key with nothing behind it', 'by: clerk ct: 10m', 'by: ct: 10m', 'error', /"by:" has no value/],
+  ['a key twice', 'ct: 10m', 'ct: 10m ct: 20m', 'error', /written twice/],
+  // ---- numbers ----
+  ['a time without a unit', 'ct: 10m', 'ct: 10', 'error', /add a unit: 10m, 10h or 10d/],
+  ['a time in ISO 8601', 'ct: 10m', 'ct: PT1H30M', 'error', /write 1h 30m/, 'step answer "Answer it" by: clerk ct: 1h 30m wait: 2h'],
+  ['a range with a hyphen', 'wait: 2h', 'wait: 1-3h', 'error', /write 1\.\.3h/, 'step answer "Answer it" by: clerk ct: 10m wait: 1..3h'],
+  ['a decimal comma', 'wait: 2h', 'wait: 1,5h', 'error', /write 1\.5h/, 'step answer "Answer it" by: clerk ct: 10m wait: 1.5h'],
+  ['a share without a percent sign', 'p: 70%', 'p: 70', 'error', /write 70%/, 'ok -> done "yes" p: 70%'],
+  ['a share as a fraction', 'p: 70%', 'p: 0.7', 'error', /write 70%/, 'ok -> done "yes" p: 70%'],
+  ['a cost without a currency', 'ct: 10m', 'ct: 10m cost: 5', 'error', /an amount and a currency/],
+  ['a share in the words', '"yes" p: 70%', '"yes 70%"', 'warn', /write p: 70%/, 'ok -> done "yes 70%"  p: 70%'],
+  ['copies with nothing to do', 'by: reader ct: 1m', 'by: reader times: 6', 'warn', /no time or cost to count/],
+  ['copies of an agent as people', 'by: reader ct: 1m', 'by: reader ct: 1m people: 3', 'warn', /write times: 3 parallel: 3/, 'step read "Read it" by: reader ct: 1m times: 3 parallel: 3'],
+  ['one time in two places', 'answer -> ok', 'answer -> ok ct: 10m', 'warn', /both say ct: 10m, and both count/, 'answer -> ok'],
+  // ---- agents ----
+  ['an agent named after a program', 'agent reader "Mail reader"', 'agent reader "Claude Code"', 'warn', /named after a product.*write runtime: Claude Code/],
+  ['an agent named after a model', 'agent reader "Mail reader"', 'agent reader "Gemini 3 Pro"', 'warn', /named after a product.*write model: Gemini 3 Pro/],
+  ['a program declared as an agent', 'system app', 'agent app', 'error', /an agent is a job, so write system app "Claude Code"/, 'system app "Claude Code" on: office model: Claude Opus'],
+  ['a runtime that no line declares', 'runtime: app', 'runtime: claude_code', 'warn', /add: system claude_code "Claude Code"/, 'system claude_code "Claude Code"'],
+  ['an agent without limits', ' limits: "never answers"', '', 'warn', /has no limits:/],
+  ['an agent nobody knows the model of', ' model: Claude Opus\nagent reader "Mail reader" runtime: app', '\nagent reader "Mail reader"', 'note', /does not say what runs "Mail reader"/],
+  ['a script called an agent', 'agent reader', 'agent reader "Mail reader" mode: deterministic limits: x\nagent other', 'error', /is scripted, so it is a system/],
+  ['a checker with the same blind spots', 'mail starts read', 'agent second "Second reader" runtime: app limits: "reads only"\nsecond checks reader\nmail starts read', 'note', /both use Claude Opus, so they can make the same mistake/],
+  ['two spellings of one model', 'mail starts read', 'agent second "Second reader" model: Claude Opuss limits: "reads only"\nagent third "Third" model: Claude Opus limits: "x"\nsecond checks reader\nthird checks reader\nmail starts read', 'warn', /look like the same thing/],
+  // ---- choices and ways ----
+  ['shares that miss 100%', 'p: 70%', 'p: 60%', 'error', /shares add to 90%, not 100%/],
+  ['a way without a share', ' p: 10%', '', 'warn', /the others leave 10%, so write p: 10%/, 'ok -> lost "silence"  p: 10%'],
+  ['an unknown share with nothing left', 'p: 70%', 'p: 80%\nok -> read "who knows" p: unknown', 'error', /nothing is left for the way to "Read it"|shares add to/],
+  ['a loop with a plain arrow', 'ok back answer', 'ok -> answer', 'error', /To send work back write: ok back answer p: 20%/, 'ok back answer "one more thing" p: 20%'],
+  ['work that always goes back', 'mail starts read', 'read back read "again" p: 100%\nmail starts read', 'error', /none gets past it/],
+  ['a share on the only way out', 'read -> answer', 'read -> answer p: 30%', 'error', /the rest of the runs go nowhere/],
+  ['a choice without a gate', 'answer -> ok', 'answer -> ok p: 60%\nanswer -> lost p: 40%', 'error', /put a gate behind it/],
+  ['a way that ends nowhere', 'ok -> lost "silence" p: 10%', 'step file "File it" by: clerk ct: 1m\nok -> file "silence" p: 10%', 'warn', /can stop after "File it" without an end/],
+  ['something nothing leads to', 'mail starts read', 'step extra "Extra work" by: clerk ct: 5m\nmail starts read', 'error', /nothing leads to "Extra work"/],
+  ['time on an arrow nobody gets to', 'mail starts read', 'system crm "CRM"\nsystem mailer "Mailer"\nmailer -> crm ct: 5m\nmail starts read', 'error', /ct: 5m on the arrow from "Mailer" to "CRM" does not count/],
+  ['a gate with one way', 'mail starts read', 'gate lone "Alone?"\nlone -> read\nmail starts lone', 'error', /needs at least two ways out/],
+  ['an end in the middle of a run', 'answer -> ok', 'answer -> done\nanswer -> ok', 'warn', /ends at "Answered" and goes on at "Is that all\?" as well/],
+  ['a step nobody does', ' by: clerk ct', ' ct', 'error', /has no performer/],
+  ['somebody who takes no part', 'mail starts read', 'person boss "Owner"\nmail starts read', 'warn', /"Owner" takes no part/],
+  ['a person who is a group', 'role clerk "Clerk"', 'person clerk "Office team"', 'warn', /use role/, 'role clerk "Office team" on: office'],
+  ['an agent that runs a person', 'mail starts read', 'reader runs clerk "please"\nmail starts read', 'warn', /use assigns or asks/, 'reader assigns clerk "please"'],
+  ['three ways in without shares', 'mail starts read', 'trigger call "Phone rings"\ncall starts answer\nmail starts read', 'warn', /does not say how often each/],
+];
+const tests = {
+  'the good map has nothing to say about it'() { assert.deepEqual(look(GOOD), []); const g = parse(GOOD); assert.equal(fmt(run(g).main.total), '2h 44m', 'a fifth of the answers is given again, with the wait before it'); },
+  'every mistake is found, with its line and what to write'() {
+    const bad = [];
+    for (const [what, from, to, level, say, after] of WRONG) {
+      if (GOOD.split(from).length !== 2) { bad.push(`${what}: the test itself is wrong, "${from}" stands there ${GOOD.split(from).length - 1} times`); continue; }
+      const text = GOOD.replace(from, () => to), found = look(text), hit = found.find(x => x.level === level && say.test(x.text));
+      if (!hit) { bad.push(`${what}: not found among\n${found.map(x => `          ${x.level} ${x.line || ''}: ${x.text}`).join('\n') || '          nothing'}`); continue; }
+      if (level !== 'note' && !hit.line) bad.push(`${what}: no line`);
+      if (after === undefined) continue;
+      const row = hit.fix && mend(text, [hit]).split('\n')[hit.fix.after ?? hit.fix.line - 1];
+      if (row !== after) bad.push(`${what}: the repair gives ${JSON.stringify(row)}`);
+    }
+    assert(!bad.length, bad.length + ' cases\n       ' + bad.join('\n       '));
+  },
+};
+let failed = 0;
+for (const [n, f] of Object.entries(tests)) { try { f(); console.log('ok   ' + n); } catch (e) { failed++; console.log('FAIL ' + n + '\n     ' + e.message); } }
+process.exitCode = failed ? 1 : 0;
