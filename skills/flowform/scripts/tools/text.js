@@ -1,6 +1,6 @@
 // Working on .flow text itself, for editors and chats: colour it, suggest what comes next, change one value and leave the
 // rest of the line alone, say in plain words why a line cannot be read, and find the maps in a pasted chat answer.
-const { parse, facts, fits, KINDS, VERBS, HEADERS, KEYS, VALUES, AGENTS } = require('./parse.js');
+const { parse, facts, fits, KINDS, VERBS, HEADERS, KEYS, VALUES, AGENTS } = require('./parse.js'), { duration, portion } = require('./words.js');
 
 // a few words each, short enough for a button on a phone; the full meaning stands in language.js and parse.js
 const WHAT = {
@@ -159,6 +159,7 @@ function explain(raw, e, g = { nodes: [], zones: [] }, rows = [raw]) {
   const line = raw.trim(), body = raw.slice(0, commentAt(raw)).trim(), t = body.split(/\s+/), said = e.text.replace(`cannot read line: ${line}`, '').replace(` in: ${line}`, '').replace(/^[.\s]+/, ''), whole = to => ({ line: e.line, old: raw, new: to });
   let m;
   if ((body.match(/"/g) || []).length % 2) {
+    const two = raw.search(/""(?=[^\s"])|(?<=[^\s:"])""/); if (two >= 0) return { text: 'There is one quote too many.', fix: whole(raw.slice(0, two) + raw.slice(two + 1)) };
     const at = raw.lastIndexOf('"') + 1, key = raw.slice(at).search(/\s+[A-Za-z][\w.-]*:(\s|$)/), end = key < 0 ? raw.trimEnd().length : at + key;
     return { text: 'A quote is opened but not closed.', fix: whole(`${raw.slice(0, end).trimEnd()}"${raw.slice(end)}`) };
   }
@@ -174,8 +175,9 @@ function explain(raw, e, g = { nodes: [], zones: [] }, rows = [raw]) {
   if ((m = e.text.match(/^"([\w.-]+):" has no value/))) { const like = (oneOf(m[1], scan(raw).kind)[0] || { runtime: 'Claude Code', model: 'Claude Opus' }[m[1]] || '').replace(/\?$/, ''); return { text: `${m[1]}: needs a value after it${like ? `, such as ${m[1]}: ${like}` : ''}` }; }
   if (/^drill loop/.test(e.text)) return { text: 'This map opens itself. Point drill: at another file.' };
   if ((m = e.text.match(/^cannot read "(.*?)"(?= in: )/)) && !e.fix) return { text: /^"/.test(m[1]) ? 'There is a second text in quotes. Join the two.' : `This part has no key: ${m[1]}. Write pairs such as ct: 5m` };
+  if (e.fix && e.fix.old.includes('\n')) { const n = e.fix.old.split('\n').length - 1, top = (e.fix.new.match(/"([^"]+)"/) || [])[1]; return { text: `${n > 1 ? `These ${n} lines belong` : 'This line belongs'} to ${top ? `“${top}”` : 'the line'} above. All of it goes on one line.`, fix: e.fix }; }
   if (!/^cannot read (line|")/.test(e.text)) return { text: said.replace(/^[a-z]/, c => c.toUpperCase()), fix: e.fix };
-  if (e.fix) return { text: !e.fix.new ? 'This line is not needed here.' : (m = said.match(/^Write: (.*)$/)) ? `Write it as ${m[1]}` : said.replace(/^cannot read "[^]*?"\. Write: /, 'Write it as '), fix: e.fix };
+  if (e.fix) return { text: !e.fix.new ? 'This line is not needed here.' : (m = said.match(/^Write: (.*)$/)) ? `Write it as ${m[1]}` : said.replace(/^cannot read "[^]*?"\. (?=Write )/, '').replace(/^cannot read "[^]*?"\. Write: /, 'Write it as '), fix: e.fix };
   if (Object.hasOwn(VERBS, t[1] || '') && t.length < 3) return { text: `Say what comes next: ${t[0]} ${t[1]} something.` };
   if (!said && t.length > 1 && t.slice(1, 3).some(w => Object.hasOwn(VERBS, w))) return { text: 'A short name is letters, digits and _, without dots or dashes.' };
   // a sentence, or a lone word: it can stay as a note
@@ -195,27 +197,6 @@ function faults(text, errors, g) {
     if (id) asked[id] = e; out.push(e);
   }
   return out.map(e => { const { text: t, fix } = explain(L[e.line - 1] || '', e, g, L), n = held.get(e); return { ...e, text: n ? `${t}${/[.?!]$/.test(t) ? '' : '.'} ${n > 1 ? `${n} more lines wait` : 'One more line waits'} for it.` : t, fix }; });
-}
-
-// ---- what people type for a time or a share, the way the language writes it; null when it is neither ----
-const UNITS = [['w', /^(w|wks?|weeks?|שבוע|שבועות)$/], ['d', /^(d|days?|יום|ימים)$/], ['h', /^(h|hrs?|hours?|שעה|שעות)$/], ['m', /^(m|mins?|minutes?|דק|דקה|דקות)$/], ['s', /^(s|secs?|seconds?|שניה|שנייה|שניות)$/]];
-function duration(v) {
-  let s = String(v).toLowerCase().replace(/[?'\u05f3]/g, '').replace(/(\d),(\d)/g, '$1.$2').replace(/(\d)\s*½/g, '$1.5').replace(/½/g, '0.5').replace(/\b(\d+)\s*\/\s*(\d+)/g, (_, a, b) => +(a / b).toFixed(3))
-    .replace(/\bhalf an?\b|\bhalf\b|חצי/g, '0.5').replace(/\b(an?|one)\s+(?=[a-z])/g, '1 ').replace(/\band\b|,/g, ' ').trim();
-  if (!s) return '';
-  const out = []; let last = '';
-  for (let m; s; s = s.slice(m[0].length)) {
-    m = s.match(/^(\d+(?:\.\d+)?)\s*([a-z\u05d0-\u05ea]*)\.?\s*/); if (!m) return null;
-    const u = m[2] ? (UNITS.find(([, r]) => r.test(m[2])) || [])[0] : last === 'h' ? 'm' : last ? null : 'm'; if (!u) return null;
-    let n = +m[1], w = u; if (w === 'w') { n *= 7; w = 'd'; } if (w === 'd' && n % 1) { n *= 24; w = 'h'; } if (w === 'h' && n < 1) { n *= 60; w = 'm'; }
-    if (n) out.push(+n.toFixed(2) + w); last = u;
-  }
-  return out.join(' ');
-}
-function portion(v) {
-  const s = String(v).toLowerCase().replace(/\?/g, '').replace(',', '.').trim(), m = s.match(/^~?(\d+(?:\.\d+)?)\s*(%?)$/), k = s.match(/^(\d+)\s*(?:in|of|out of|\/)\s*(\d+)$/);
-  if (!s) return ''; if (/^(unknown|not known|\?)$/.test(s)) return 'unknown'; if (k && +k[2]) return +(k[1] / k[2] * 100).toFixed(1) + '%';
-  return m && +m[1] <= 100 ? +m[1] + '%' : null;
 }
 
 // ---- two people on one text ----
@@ -241,13 +222,16 @@ function merge(base, mine, theirs) {
 }
 
 // ---- maps in a pasted chat answer ----
+// `1. step look "Look it up"`, `agent: Checker`, `look: step "Look it up"`, `title = "x"`, `Look it up -> Decide`: other ways of writing a
+// line of a map, and the lines that only belong to one when such a line stands near, such as `by: dana` or `- web browser`
+const OTHER = new RegExp(`^\\s*(?:(?:[-*•]|\\d+[.)])\\s+)?(?:(?:trigger|step|gate|end|agent|person|store)\\s*:\\s*\\S|(?:${KINDS.join('|')}|zone)\\s+[\\w-]+\\s*(?:"|[={:])|[\\w-]+\\s*:\\s*(?:${KINDS.join('|')}|zone)\\s+"|(?:title|state|unit|volume|baseline)\\s*[:=]\\s*\\S)|[\\w"?)\\]]\\s*(?:-+>|=>|→)\\s*[\\w"[({]`, 'i'), NEAR = /^\s*(?:"?[\w-]+"?\s*[:=]|[-*•]\s|[{}[\]]+[,;]?\s*$)/;
 // Returns { files: { name: text }, main, before }. Works on plain .flow text, on ``` blocks, on several maps under each other
 // (each starts with its title:) and on text with talk around it. Without a baseline:, a map of today and a proposal still pair up.
 function unpack(pasted) {
   const text = String(pasted).replace(/\r\n?/g, '\n').replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ').replace(/^(\s*>)+ ?/gm, '').split('\n').map(gershayim).join('\n'), files = {}, lines = text.split('\n');
   const nameIn = s => (s || '').match(/([\w./-]+\.flow)\b/)?.[1].replace(/^\.?\//, '') || '', ids = new Set(lines.map(scan).filter(s => s.type === 'node').map(s => s.id));
   // "he calls her" reads like a line of the map; it is one only when the map knows him or her
-  const sure = l => { const s = scan(l); return s.type === 'link' ? s.verb === '->' || ids.has(s.from) || ids.has(s.to) : s.type !== 'none'; };
+  const sure = l => { const s = scan(l); return s.type === 'link' ? s.verb === '->' || ids.has(s.from) || ids.has(s.to) : s.type !== 'none' || OTHER.test(l); };
   const free = want => { let n = want, k = 2; while (files[n]) n = want.replace(/(\.flow)?$/, `${k++}.flow`); return n; };
   // one text may hold several maps
   const save = (name, body) => {
@@ -271,7 +255,7 @@ function unpack(pasted) {
     // no blocks: keep the paragraphs that are mostly map, and the lines of the map in the others
     let name = '', body = [], para = []; const flush = () => { if (body.some(sure)) save(name, body); body = []; name = ''; };
     const close = () => {
-      const good = para.filter(sure).length, said = para.filter(l => !/^\s*#/.test(l)).length;
+      const some = para.filter(sure).length, good = some && some + para.filter(l => !sure(l) && NEAR.test(l)).length, said = para.filter(l => !/^\s*#/.test(l)).length;
       for (const l of para) { const n = !sure(l) && l.length < 90 && nameIn(l); if (n) { flush(); name = n; } else if (good && (sure(l) || good * 2 >= said)) body.push(l); }
       if (good) body.push(''); para = [];
     };

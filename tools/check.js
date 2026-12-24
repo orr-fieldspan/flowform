@@ -283,9 +283,9 @@ function due(text, findings) {
   return (mend(text, early) === text ? all : early).filter(x => !x.fix.alone || (!one && (one = true)));
 }
 function mend(text, findings) {
-  const rows = text.split('\n'), more = []; let turned = false;
+  const rows = text.split('\n'), more = [], made = new Set(); let turned = false;
   for (const { fix: f } of findings) {
-    if (!f || (f.alone && turned)) continue;
+    const one = JSON.stringify(f); if (!f || (f.alone && turned) || made.has(one)) continue; made.add(one); // two mistakes can have one repair
     turned ||= !!f.alone;
     if (f.after == null && rows[f.line - 1] == null) continue; // part of a line above by now
     if (f.after != null) { if (!more.some(x => x.after === f.after && x.new === f.new)) more.push(f); }

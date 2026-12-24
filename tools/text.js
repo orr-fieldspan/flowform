@@ -159,6 +159,7 @@ function explain(raw, e, g = { nodes: [], zones: [] }, rows = [raw]) {
   const line = raw.trim(), body = raw.slice(0, commentAt(raw)).trim(), t = body.split(/\s+/), said = e.text.replace(`cannot read line: ${line}`, '').replace(` in: ${line}`, '').replace(/^[.\s]+/, ''), whole = to => ({ line: e.line, old: raw, new: to });
   let m;
   if ((body.match(/"/g) || []).length % 2) {
+    const two = raw.search(/""(?=[^\s"])|(?<=[^\s:"])""/); if (two >= 0) return { text: 'There is one quote too many.', fix: whole(raw.slice(0, two) + raw.slice(two + 1)) };
     const at = raw.lastIndexOf('"') + 1, key = raw.slice(at).search(/\s+[A-Za-z][\w.-]*:(\s|$)/), end = key < 0 ? raw.trimEnd().length : at + key;
     return { text: 'A quote is opened but not closed.', fix: whole(`${raw.slice(0, end).trimEnd()}"${raw.slice(end)}`) };
   }

@@ -1,7 +1,7 @@
 // What an agent can ask of a map, as data: what it says, what is wrong with it, what changed. The page hands these out as
 // functions and as WebMCP tools, and the command line prints them with --json, so an agent meets the same words everywhere.
 // A version is { files: { name: text }, main }.
-const N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), { check, mend } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), { using } = require('./words.js'), Read = require('./read.js'), Jobs = require('./jobs.js');
+const N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), { check, mend, due } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), { using } = require('./words.js'), Read = require('./read.js'), Jobs = require('./jobs.js');
 
 const load = m => { const errors = []; return { lv: N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors }), errors }; };
 const round = n => Math.round(n * 10) / 10, time = w => ({ minutes: round(w.total), work: round(w.work), waiting: round(w.wait) });
@@ -22,21 +22,16 @@ function gaps(m, { lv } = load(m)) {
   return lv.g.nodes.length ? N.levels(lv).flatMap(one) : [];
 }
 const findings = (m, loaded = load(m)) => [...unreadable(m, loaded), ...gaps(m, loaded)];
-// Every repair that the check offers, until none is left: one can bring up the next, and one that is `alone` is made by itself.
-// A line for a name that nothing has comes last, because the name may be in a line that cannot be read yet.
+// Every repair that the check offers, until none is left: one can bring up the next, and due() says which come first.
 // Returns the files as they are then, and what was repaired.
 function repair(m) {
   const files = { ...m.files }, made = new Map();
-  for (let i = 0; i < 99; i++) {
-    const all = findings({ ...m, files }).filter(x => x.fix), turn = list => {
-      let moved = false;
-      for (const f of new Set(list.map(x => x.file))) {
-        let one = false; const due = list.filter(x => x.file === f && (!x.fix.alone || (!one && (one = true)))), text = mend(files[f] || '', due); if (text === files[f]) continue;
-        files[f] = text; moved = true; for (const x of due) made.set(JSON.stringify([f, x.fix]), x);
-      }
-      return moved;
-    };
-    if (!turn(all.filter(x => x.fix.after == null)) && !turn(all)) break;
+  for (let i = 0, moved = true; moved && i < 99; i++) {
+    moved = false; const all = findings({ ...m, files });
+    for (const f of new Set(all.map(x => x.file))) {
+      const now = due(files[f] || '', all.filter(x => x.file === f)), text = mend(files[f] || '', now); if (text === files[f]) continue;
+      files[f] = text; moved = true; for (const x of now) made.set(JSON.stringify([f, x.fix]), x);
+    }
   }
   return { files, made: [...made.values()] };
 }
