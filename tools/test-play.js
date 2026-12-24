@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // usage: node tools/test-play.js    checks what stands behind the live page: the way of one piece of work, who does what, maps inside
 // maps, edits to the text, the page itself, its link to the files, and that odd and broken maps never stop it
-const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), vm = require('vm');
+const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), vm = require('vm'), { spawnSync } = require('child_process');
 const A = require('./api.js'), N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), Jobs = require('./jobs.js'), { team, shares } = require('./team.js'), { parse } = require('./parse.js');
 const map = (text, more = {}) => ({ files: { 'map.flow': text, ...more }, main: 'map.flow' }), level = (text, more) => A.load(map(text, more)).lv, folder = path.join(__dirname, '../examples');
 const example = (dir, main) => ({ main, files: Object.fromEntries(fs.readdirSync(path.join(folder, dir)).filter(f => f.endsWith('.flow')).map(f => [f, fs.readFileSync(path.join(folder, dir, f), 'utf8')])) });
@@ -188,6 +188,20 @@ const tests = {
     const D = N.compare(level(OUTER, { 'write.flow': INNER }), level(OUTER, { 'write.flow': next })), o = N.draw(D, { opened: new Set(['write']), motion: false });
     const ends = o.opened.g.links.filter(l => l.to === 'write/w' || l.from === 'write/fine').map(l => `${l.from} ${l.to}`); assert(ends.includes('mail write/w') && ends.includes('write/fine done'), 'the arrows from outside meet what is there now');
     assert.doesNotMatch(o.svg, /NaN|undefined/);
+  },
+  'an opened map calls programs and models by their names, wherever they are declared'() {
+    const deep = `title: Look twice\nunit: question\nagent reader "Second reader" runtime: cc model: gem limits: "only comments"\ntrigger t "Draft"\nstep again "Read it again" by: reader ct: 1m\nend good "Good"\nt -> again\nagain -> good "read draft"`;
+    const lv = level(OUTER, { 'write.flow': INNER.replace('by: writer ct: 3m', 'by: writer drill: ./deep.flow'), 'deep.flow': deep }), svg = N.draw(lv, { opened: N.openable(lv), motion: false }).svg;
+    assert.deepEqual(N.openable(lv), ['write', 'write/text']); assert.match(svg, /Second reader/); assert.match(svg, /Gemini/); assert.doesNotMatch(svg, />(gem|cc)</);
+  },
+  'a change inside a step is on the picture of a pull request, with that step open'() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), put = (d, f, t) => { fs.mkdirSync(path.join(dir, d), { recursive: true }); fs.writeFileSync(path.join(dir, d, f), t); }, cli = (...a) => spawnSync(process.execPath, [path.join(__dirname, 'cli.js'), ...a], { encoding: 'utf8' });
+    try {
+      for (const d of ['a', 'b']) put(d, 'map.flow', OUTER); put('a', 'write.flow', INNER); put('b', 'write.flow', INNER.replace('ct: 3m', 'ct: 1m'));
+      const r = cli('diff', path.join(dir, 'a/map.flow'), path.join(dir, 'b/map.flow'), path.join(dir, 'out')); assert.equal(r.status, 0, r.stderr); const out = f => fs.readFileSync(path.join(dir, 'out', f), 'utf8');
+      assert.match(out('summary.md'), /\*\*Changed\*\* Write the answer \u203a Write it: work 3m → 1m/); for (const f of ['diff.svg', 'before.svg', 'after.svg']) assert.match(out(f), /Order finder/, `${f} shows the step open`); assert.doesNotMatch(out('before.svg'), /was 3m/);
+      assert.equal(out('size-before.txt').split(' ')[0], out('size-after.txt').split(' ')[0], 'the pictures line up');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   },
   // ---- the text ----
   'one thing on a line changes and the rest of it stays'() {
