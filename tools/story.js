@@ -65,9 +65,10 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
     };
     out.push(s); return s;
   };
-  const spend = (s, x) => { s.ct += x.ct; s.est ||= x.est; s.turns = Math.max(s.turns, x.times); };
+  // a stop is aside when all its time runs while the run waits for something else
+  const chain = (s, x) => { s[x.meanwhile ? 'off' : 'on'] = true; }, spend = (s, x) => { s.ct += x.ct; s.est ||= x.est; s.turns = Math.max(s.turns, x.times); if (x.ct) chain(s, x); };
   for (const x of placed(way, by)) {
-    const l = x.link; if (!l) { const s = here[x.to] || stop(x.to); s.wait += x.wait; s.estWait ||= x.estWait; spend(s, x); s.start = Math.max(s.arrive, x.begin) + x.wait; s.leave = x.over; continue; }
+    const l = x.link; if (!l) { const s = here[x.to] || stop(x.to); s.wait += x.wait; s.estWait ||= x.estWait; if (x.wait) chain(s, x); spend(s, x); s.start = Math.max(s.arrive, x.begin) + x.wait; s.leave = x.over; continue; }
     const s = here[l.from] || stop(l.from), host = s.host || s;
     if (l.type === 'rework') { host.side.push({ key: under(pre, x.key), id: pre + l.from, name: l.label || by[l.to].name, who: x.who, words: '', ct: x.ct, wait: x.wait, n: x.times, p: share(l.a.p ?? l.a.rework) ?? x.times }); continue; }
     if (use(l)) { const key = under(pre, x.key), u = host.uses.find(u => u.key === key); if (u) u.ct += x.ct; spend(host, x); host.leave = Math.max(host.leave, x.over); continue; }
@@ -81,13 +82,13 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
     const met = here[x.to] && !here[x.to].host && !here[x.to].left ? here[x.to] : null, d = met || stop(x.to), at = x.mine ? x.begin + x.ct : x.begin, key = under(pre, x.key);
     if (!s.left || !s.gives) s.gives = l.label; if (!s.host && !d.meets.some(m => m.key === key)) { s.left = true; s.split++; d.meets.push({ key, from: s.id, name: s.name, words: l.label }); }
     if (!d.key || at > d.arrive) Object.assign(d, { key, from: s.id || pre + l.from, how: l.type, gets: l.label || (by[l.from].kind === 'trigger' ? by[l.from].name : ''), arrive: at, aside: x.meanwhile });
-    d.wait += x.wait; d.estWait ||= x.estWait; if (!x.mine) spend(d, x); d.start = d.arrive + d.wait; d.leave = Math.max(d.leave, x.over);
+    d.wait += x.wait; d.estWait ||= x.estWait; if (x.wait) chain(d, x); if (!x.mine) spend(d, x); d.start = d.arrive + d.wait; d.leave = Math.max(d.leave, x.over);
   }
   // a decision leaves the work as it was: the words after it are the answer
-  out.forEach((s, i) => { const f = s.from && out.slice(0, i).reverse().find(q => q.id === s.from), choice = f && f.kind === 'gate'; s.work = choice ? f.work : s.gets || (f ? f.work : s.name); s.answer = choice ? s.gets : ''; });
+  out.forEach((s, i) => { const f = s.from && out.slice(0, i).reverse().find(q => q.id === s.from), choice = f && f.kind === 'gate'; s.work = choice ? f.work : s.gets || (f ? f.work : s.name); s.answer = choice ? s.gets : ''; s.aside = s.off ? !s.on : !s.on && s.aside; });
   // the map inside an opened stop tells its part itself, on the clock of the map around it
   return out.flatMap(s => {
-    delete s.left; const m = level.inside[s.id.slice(pre.length)]; if (!m || !opened.has(s.id) || !m.g.nodes.length) return [s];
+    delete s.left; delete s.on; delete s.off; const m = level.inside[s.id.slice(pre.length)]; if (!m || !opened.has(s.id) || !m.g.nodes.length) return [s];
     const T = m.R.main.total, k = T ? (s.leave - s.arrive) / T : 0, on = t => s.arrive + t * k;
     const inner = journey(m, m.R.main, { opened, pre: s.id + '/', depth: depth + 1 }).map(q => ({ ...q, arrive: on(q.arrive), start: on(q.start), leave: on(q.leave), aside: q.aside || s.aside, pass: q.pass || (['trigger', 'end'].includes(q.kind) && !q.wait) }));
     return inner.length ? [{ ...s, opens: true }, ...inner] : [s];

@@ -22,7 +22,8 @@ function createRun(app) {
     const token = (r, i) => `<div class="token${i ? '' : ' low'}" style="--c:${r.c};--t:${r.ink};visibility:hidden"><i>${DOC}</i><span></span></div>`; over.innerHTML = runs.map((r, i) => [...r.all, ...r.moves].map(() => token(r, i)).join('')).join('');
     { let n = 0; const T = [...over.children]; for (const r of runs) { r.all = r.all.map(s => ({ ...s, el: T[n++], in: 0, need: 0, gone: false })); r.moves = r.moves.map(m => ({ ...m, el: T[n++], f: -1 })); r.moves.forEach(m => r.all[m.b].need++); } }
     const row = $$('.race>div', box), dial = row.map(e => [$('b', e), $('s i', e)]), ease = t => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2); let raf = 0, live = true, paused = false, clock = 0, last = 0, beat = null, done = false;
-    const spot = id => { const p = stage.spot(id); return p && [p[0], p[1] - 34]; }, home = s => (s.opens ? null : spot(s.id)) || s.pos || stage.spot(s.id);
+    // where the work of a place lies: beside the step while it waits, next to whoever works on it, and under an open map nowhere
+    const home = (s, how = 'work') => (s.opens ? null : stage.hand(s.id, how, s.kind === 'gate')) || s.pos || stage.spot(s.id);
     const along = (m, r, f) => { const p = m.key && stage.path(m.key), a = home(r.all[m.a]), b = home(r.all[m.b]); if (p) { const q = p.getPointAtLength(p.getTotalLength() * f); return [q.x, q.y]; } return a && b ? [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f] : b || a; };
     const put = (e, i, pos, label, wait) => {
       if (!pos) { if (e.style.visibility !== 'hidden') e.style.visibility = 'hidden'; return; } const W = stage.view().w, l = $('span', e), x = pos[0] * stage.cam.k + stage.cam.x + (i ? 9 : -9), y = pos[1] * stage.cam.k + stage.cam.y;
@@ -30,7 +31,7 @@ function createRun(app) {
     };
     const place = () => runs.forEach((r, i) => {
       r.at = null;
-      for (const s of r.all) { const here = !s.gone && s.in >= s.need && (s.need || s === r.all[0]), rest = here && clock < s.start - EPS && s.wait; s.pos = here ? home(s) : s.pos; put(s.el, i, here ? s.pos : null, !here || s.pass || done ? '' : rest ? `waits ${say(s.wait)}` : s.ct && clock < s.leave - EPS ? `${iso(s.who)}, ${say(s.ct)}` : '', rest); if (here) r.at = s.pos; }
+      for (const s of r.all) { const here = !s.gone && s.in >= s.need && (s.need || s === r.all[0]), rest = here && clock < s.start - EPS && s.wait; s.pos = here ? home(s, rest ? 'rest' : 'work') : s.pos; put(s.el, i, here ? s.pos : null, !here || s.pass || done ? '' : rest ? `waits ${say(s.wait)}` : s.ct && clock < s.leave - EPS ? `${iso(s.who)}, ${say(s.ct)}` : '', rest); if (here) r.at = s.pos; }
       // on its way, or there already and waiting for the others
       for (const m of r.moves) { const on = m.f >= 0 && (m.f < 1 || r.all[m.b].in < r.all[m.b].need), p = on ? (m.f < 1 ? along(m, r, ease(m.f)) : home(r.all[m.b])) : null; put(m.el, i, p, on && m.f >= 1 ? 'waits for the rest' : '', on && m.f >= 1); if (p && m.f < 1) r.at = p; }
     });
@@ -45,7 +46,7 @@ function createRun(app) {
       if (!beat) { beat = next(); if (!beat) return finish(); beat.p = 0; beat.t0 = clock; }
       beat.p = Math.min(1, beat.p + d / beat.dur); for (const [, m] of beat.due) m.f = beat.p; clock = beat.t0 + beat.dt * beat.p;
       if (beat.p >= 1) { for (const [r, m] of beat.due) r.all[m.b].in++; beat = null; }
-      show(); place(); const lead = runs[1].at || runs[0].at; if (lead && !stage.allIn) stage.follow(lead[0], lead[1], .06);
+      show(); place(); const lead = clock < runs[1].total - EPS ? runs[1].at || runs[0].at : runs[0].at || runs[1].at; if (lead && !stage.allIn) stage.follow(lead[0], lead[1], .06);
     };
     const finish = () => {
       cancelAnimationFrame(raf); live = false; done = true; clock = longest; for (const r of runs) { r.moves.forEach(m => { m.f = 1; }); r.all.forEach(s => { s.gone = s !== r.all[r.all.length - 1]; s.in = s.need; }); } show(); place();
