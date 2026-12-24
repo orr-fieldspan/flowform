@@ -36,7 +36,7 @@ If they only asked for the map, stop after today's map, the message and the page
 Other ways in:
 - **You are about to work in a process that has a map:** `node "$KIT" read map.flow --for <id>` prints your own brief: goal, limits, what reaches you, who gets the result. Stay inside the limits, and give a case that fits none of it to a person. Without `--for` you get the whole map in words.
 - **The work is done by AI agents,** or somebody says "Claude does all that": read `references/agents.md` first.
-- **There is a flowchart already,** in Mermaid: `node "$KIT" mermaid chart.mmd today.flow` makes a map of it. It says nothing about who, how long and how often, and often shows what should happen: hold it against the call, and ask for the rest. `mermaid today.flow` goes the other way, for a README or a wiki.
+- **There is a flowchart already,** in Mermaid: `node "$KIT" mermaid chart.mmd today.flow` makes a map of it. It says nothing about who, how long and how often, and often shows what should happen: hold it against the call, and ask for the rest. `mermaid today.flow chart.mmd` goes the other way, for a README, a wiki or another chat. Did somebody change that flowchart? Run the first command again: only what they changed goes into the map, and times, limits and their words stay.
 - **You need the answers as data:** add `--json` to any command. `look` leaves with code 1 while something is to fix.
 
 ## How to work

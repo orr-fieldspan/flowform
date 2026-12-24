@@ -4,6 +4,7 @@
 const fs = require('fs'), path = require('path');
 const { tool } = require('./where.js'), { read, isLink } = require('./read.js'), { gaps } = require('./story.js'), { asksHow } = require('./confirm.js');
 const { guess, share, volume, many, mins, fmt } = tool('time.js'), { mend } = tool('check.js'), { an } = require('./words.js');
+const { diff } = tool('diff.js'), { risks } = tool('page.js');
 
 const PEOPLE = ['person', 'role', 'external'];
 // words that admit a guess, in a comment behind a number that is not marked as one
@@ -167,6 +168,9 @@ function lint(file) {
       const olds = [...base.notes.map(n => n.text), ...base.g.nodes.flatMap(n => [n.a.role, (base.at[n.id] || {}).said]), ...base.g.links.map(l => (base.at[keyOf(l)] || {}).said)].filter(t => t && TRIED.test(t));
       const news = [...g.nodes.map(n => { const o = base.byId[n.id] || { a: {} }; return { key: n.id, text: [n.name !== o.name && n.name, n.a.role !== o.a.role && n.a.role, n.a.channel !== o.a.channel && n.a.channel].filter(Boolean).join(', ') }; })].filter(x => x.text), told_ = [...m.notes.map(n => n.text), ...news.map(x => x.text)].some(t => DIFFERENT.test(t));
       for (const [what, re] of told_ ? [] : Object.entries(MEANS)) { const o = olds.find(t => re.test(t)), n = o && news.find(x => re.test(x.text)); if (n) { say('look', n.key, `today's map says what they have tried: "${o.length > 130 ? `${o.slice(0, o.lastIndexOf(' ', 130))} ...` : o}" And here comes ${an(what)} again. Say what is different this time in a # note: right below this line, or propose something else; it is the first thing they will ask`); break; } }
+      // what the picture of the change marks as a risk: a sign-off or a limit that is gone, somebody else's login
+      const d = diff(base.g, g), S = d.status, told = s => risks(d.union, d.union.nodes, s), words = t => t.slice(0, t.lastIndexOf(' ('));
+      for (const t of told(S)) { const key = Object.keys(S).find(k => k.startsWith('r:') && told({ [k]: S[k] }).some(x => words(x) === words(t))); say('look', key.slice(2), `this makes the work less safe than today, and the picture of the change says so: ${t}. Put it back, or say in a # note: why it is not needed any more`); }
       const lost = base.g.nodes.filter(n => n.kind === 'end' && n.a.status === 'dropped' && !byId[n.id]);
       if (lost.length && base.R.paths.length > R.paths.length) say('look', 'title:', `today some work ends at "${lost[0].name}". The proposal has no such way out and one way fewer; show where those cases go now`);
     }
