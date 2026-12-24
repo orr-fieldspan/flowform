@@ -77,6 +77,24 @@ is('numbers shows what comes in, for one and for a month', /What it brings in\n 
 is('look asks why work gets lost', /"Hour stays empty" does not say why/.test(seen));
 is('the message asks what the author asks', /1\. How many do you try\?/.test(confirm(m)));
 
+// the call held against the map: numbers as people say them, who asks and who answers in every kind of transcript, and what left nothing on the map
+const { numbers, turns, missed, tell } = require(path.join(kit, 'call.js')), heard = t => numbers(t).map(n => `${n.kind} ${+n.of[0].toFixed(2)}`).join(', ');
+for (const [t, want] of Object.entries({
+  'an hour and a half, with the measuring': 'time 90', 'three quarters of an hour for the whole van': 'time 45', 'two or three days': 'time 2880', '10-15 minutes': 'time 10', 'two and a half hours': 'time 150', 'It takes a day.': 'time 1440',
+  'Forty a week, maybe': 'count 40', 'sixteen hundred litres': 'count 1600', 'a hundred and twenty euros': 'money 120', '£2,000 a month': 'money 2000', 'Thirty-five cancelled. I filled thirteen.': 'count 35, count 13',
+  'one in five': 'share 0.2', 'nine times out of ten': 'share 0.9', '13 of the 35': 'share 0.37', 'two thirds of them': 'share 0.67', 'half of them': 'share 0.5', 'forty percent': 'share 0.4', 'In a normal week two get fewer': 'count 2',
+  'at seven in the morning': '', 'half past eight': '', 'on 3 November 2026': '', 'the 25th': '', 'one of them': '', 'I have been here for four years': '', 'two weeks ago': '', 'I do those when I\'ve got a minute': '' })) is(`"${t}" is read as ${want || 'no number of the work'}, not as ${heard(t) || 'nothing'}`, heard(t) === want);
+const lines = [['Ann', 'How many are cancelled?'], ['Pia', 'Twelve a week. I count them on a Friday.'], ['Ann', 'And how many get filled?'], ['Pia', 'It is four on my list.'], ['Ann', 'Who goes first?'], ['Pia', 'A test coming up goes first.'], ['Ann', 'How long does one take you?'], ['Pia', 'Five minutes, and twenty minutes when I have to ring round.'],
+  ['Ann', 'Do they get a reminder?'], ['Pia', 'They did, by WhatsApp. It stopped when we got the new number, and nobody noticed.'], ['Ann', 'Lovely.'], ['Pia', 'Bye now.']], time = i => `00:00:${10 + i}`;
+const talks = { 'names in front': lines.map(l => l.join(': ')), 'names in bold': lines.map(([w, t]) => `**${w} (office):** ${t}\n`), 'times in front': lines.map(([w, t], i) => `[${time(i)}] ${w}: ${t}`), 'names on their own line': lines.map(([w, t], i) => `${w}  0:${10 + i}\n${t}\n`),
+  WebVTT: ['WEBVTT\n', ...lines.map(([w, t], i) => `${time(i)}.000 --> ${time(i)}.900\n<v ${w}>${t}</v>\n`)], SRT: lines.map(([w, t], i) => `${i + 1}\n${time(i)},000 --> ${time(i)},900\n${w}: ${t}\n`) };
+for (const [kind, l] of Object.entries(talks)) {
+  const t = l.join('\n'), r = missed([m], t), x = r.missed.map(a => `${a.kind} ${a.numbers.join()}`).join('; ');
+  is(`a call with ${kind}: it finds who asks, the answer that left nothing, the number and the program that are missing, and nothing else (${turns(t).host}; ${x}; ${r.programs.map(p => p.name)})`, turns(t).host === 'ann' && r.answers === 6 && x === 'number twenty minutes; answer ' && /It stopped when we got the new number/.test(r.missed[1].text) && r.missed[1].ask === 'Do they get a reminder?' && r.programs.map(p => p.name).join() === 'WhatsApp');
+}
+const strange = missed([{ ...m, text: m.text.replace('"four on my list"', '"five on my good list"') }], talks['names in front'].join('\n'));
+is('words in quotes that nobody said are pointed out', strange.quotes.length === 1 && strange.quotes[0].text === 'five on my good list' && !missed([m], talks.SRT.join('\n')).quotes.length && /nobody said it like that/.test(tell(strange, 'a', 'b')));
+
 // how an AI does its job: asked for today, wanted in a proposal, shown on the page, with a link only where the reader said where the files are
 const plain = (...a) => spawnSync(process.execPath, [path.join(root, 'tools', 'cli.js'), ...a], { encoding: 'utf8' }), ai = path.join(tmp, 'ai.flow'), said = 'tools: "mail (drafts only)" how: "Who wrote it? What do they want?" instructions: ./skills/reply/SKILL.md', mail = (...more) => { fs.writeFileSync(ai, ['title: Answer the mail', 'state: as-is', 'unit: mail', 'volume: ~300 mails a month', 'source: call (invented example)', `agent writer "Reply writer" goal: "a reply to send" limits: "never sends" ${more.join(' ')}`, 'role clerk "Clerk"', 'trigger in "New mail"', 'step draft "Draft a reply" by: writer', 'step send "Read and send" by: clerk ct: 2m wait: 1h how: "Would I say it like that?" # "two minutes" / "an hour"', 'end done "Answered" status: done', 'in starts draft', 'draft -> send "draft"', 'send -> done'].join('\n')); return findings(ai, plain).all.map(x => `${x.level} ${x.text}`).join('\n'); };
 is('a map that does not say how the AI does its job says that the message will ask', /^note the map does not say how "Reply writer" does its job.*confirm asks the client/m.test(mail()));
@@ -91,6 +109,8 @@ const project = path.join(tmp, 'project'), away = path.join(project, '.claude', 
 fs.cpSync(path.join(__dirname, 'flowform'), away, { recursive: true }); fs.writeFileSync(path.join(project, 'package.json'), '{ "type": "module" }'); fs.copyFileSync(small, path.join(project, 'process.flow'));
 // the folder of the skill, and nothing else, draws a map and makes the live page
 const kitJs = path.join(away, 'scripts', 'flowform.js'), one = go(kitJs, 'look', 'process.flow'), two = go(kitJs, 'play', 'process.flow', 'live.html');
+fs.writeFileSync(path.join(project, 'call.md'), talks['names in front'].join('\n')); const held = go(kitJs, 'missed', 'process.flow', 'call.md');
+is(`the skill holds a call against a map${why(held)}`, /line 10 +"Do they get a reminder\?"  They did, by WhatsApp\./.test(held.stdout) && JSON.parse(go(kitJs, 'missed', 'call.md', 'process.flow', '--json').stdout).missed.length === 2);
 is(`the skill works on its own in a project of modules${why(one) || why(two)}`, !one.status && made('process.svg') && !two.status && made('live.html') && fs.readFileSync(path.join(project, 'live.html'), 'utf8').includes('Fill a free hour'));
 // the template for pull requests, copied as README.md says, runs the command of its workflow, with an address where GitHub fills in its own
 fs.cpSync(path.join(root, 'tools'), path.join(project, '.flowform'), { recursive: true }); fs.writeFileSync(path.join(project, 'base.flow'), '');

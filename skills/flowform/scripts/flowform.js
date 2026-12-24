@@ -4,6 +4,8 @@
   look map.flow [proposed.flow]        check the map, add up its times, and save a picture (map.png) to open and look at; --fix repairs what leaves no doubt
   look page.html                       save a picture of the page as the client will open it
   story map.flow                       the way of one piece of work through the map, in words: hold it against the call, or read it to the client
+  missed today.flow call.md            what was said on the call and is nowhere on the map: answers, numbers, programs, line by line; --all with the small talk.
+                                       Takes notes as well, more than one call, and the proposal together with today's map
   confirm today.flow                   a draft of the message to the client: what to ask, our guesses, and what stands behind the rest
   numbers today.flow [proposed.flow]   time and work for one run, hours a month by person, today against the proposal
   book today.flow page.html [--with proposed.flow] [--notes notes.json]     the page to send: today, proposed, what changes
@@ -13,7 +15,7 @@
   read map.flow [--for id]             the map in words: who takes part, the steps, the ends; --for gives one of them, such as an agent, its own brief
   examples [words]                     finished maps of small businesses, by industry or kind of work; examples <name> prints one
 
-  Add --json to look, story, read, confirm, numbers or examples for the same answer as data.
+  Add --json to look, story, missed, read, confirm, numbers or examples for the same answer as data.
   language                             the whole language on one page: every kind, verb and key, with an example
   check, render, diff, model           the plain tools: check map.flow [--fix] (or - for a map from standard input) | render map.flow map.svg | diff old.flow new.flow folder | model map.flow */
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
@@ -21,6 +23,7 @@ const { TOOLS, library, tool } = require('./kit/where.js');
 const argv = process.argv.slice(2), cmd = argv.shift(), json = argv.includes('--json'), files = argv.filter(x => !x.startsWith('--'));
 const usage = code => { console.log(fs.readFileSync(__filename, 'utf8').match(/\/\* ([\s\S]*?) \*\//)[1]); process.exit(code); };
 const plain = (...a) => spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), ...a], { encoding: 'utf8' });
+const isMap = f => /\.(flow|ya?ml|json)$/i.test(f);
 const MARK = { fix: 'FIX ', look: 'look', note: 'note' };
 
 const findings = file => require('./kit/lint.js').findings(file, plain);
@@ -81,6 +84,10 @@ try {
   if (cmd === 'look' && files.length) process.exitCode = files.map(look).some(Boolean) ? 1 : 0;
   else if (cmd === 'confirm' && files.length === 1) { const { confirm, parts } = require('./kit/confirm.js'), m = require('./kit/read.js').read(files[0]); json ? data(parts(m)) : console.log(confirm(m)); }
   else if (cmd === 'story' && files.length === 1) { const t = require('./kit/story.js'), s = t.story(require('./kit/read.js').read(files[0])); json ? data(s) : console.log(t.text(s)); }
+  else if (cmd === 'missed' && files.some(isMap) && !files.every(isMap)) {
+    const c = require('./kit/call.js'), maps = files.filter(isMap), calls = files.filter(f => !isMap(f)), m = maps.map(f => require('./kit/read.js').read(f, { tolerant: true }));
+    const r = calls.map(f => ({ call: f, ...c.missed(m, fs.readFileSync(f, 'utf8')) })); json ? data(r.length > 1 ? r : r[0]) : console.log(r.map(x => c.tell(x, maps.join(' and '), x.call, argv.includes('--all'))).join('\n\n'));
+  }
   else if (cmd === 'numbers' && files.length && files.length < 3) { const n = require('./kit/numbers.js'), m = files.map(f => require('./kit/read.js').read(f)); json ? data(n.data(...m)) : console.log(n.table(...m)); }
   else if (cmd === 'examples') {
     const list = library(), words = files.join(' ').toLowerCase().split(/[\s,]+/).filter(Boolean), one = list.find(e => e.name === files[0]);

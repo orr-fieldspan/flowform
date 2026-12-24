@@ -1,0 +1,184 @@
+// Holds a map against the call, or the notes, that it was made from, and lists line by line
+// what was said and never got a place:
+//   answers   of which nothing is on the map: a rule, an exception or a trouble gets lost there without anybody noticing
+//   numbers   that stand neither on the map nor in a comment of it
+//   programs  that were named, and are nowhere on the map
+//   quotes    the other way round: words in quotes on the map that nobody said like that
+// It only lists. What belongs on the map is for whoever writes it to say.
+// Numbers are read in digits in any language, and in words in English: "an hour and a half", "one in five", "sixteen hundred".
+const { quotes } = require('./read.js'), { tool } = require('./where.js');
+
+const SMALL = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+// in minutes; "a day" may be a day of waiting or a day of work, so both fit
+const UNIT = { second: [1 / 60], sec: [1 / 60], minute: [1], min: [1], hour: [60], hr: [60], h: [60], day: [1440, 480], week: [10080, 7200, 2400], fortnight: [20160, 14400], month: [43200, 40320, 44640, 30240, 31680, 28800], year: [525600] };
+const unit = w => UNIT[w] || UNIT[(w || '').replace(/s$/, '')];
+const PART = { half: 1 / 2, third: 1 / 3, thirds: 1 / 3, quarter: 1 / 4, quarters: 1 / 4, fifth: 1 / 5, tenth: 1 / 10 };
+const MONEY = /^(euros?|pounds?|quid|dollars?|bucks|francs?|shekels?|kron[ae]r?|rupees?|rand|cents?|pence)$/, SIGN = /^[£$€₪¥]$/;
+const MONTHS = /^(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december)$/;
+const LASTS = /^(for|in|within|after|about|maybe|nearly|almost|another|than|least|takes?|took|lasts?|waits?|waited|loses?|lost|spend|only|roughly|say|under|over|it's|that's|is|was|be|to)$/;
+
+const cut = text => [...text.matchAll(/\d+(?:[.,]\d+)*|\p{L}+(?:['’]\p{L}+)*|[%£$€₪¥/]/gu)].map(m => ({ t: m[0].toLowerCase().replace(/’/g, "'"), at: m.index, end: m.index + m[0].length }));
+const digits = t => { const w = /^\d{1,3}([.,]\d{3})+$/.test(t) ? t.replace(/[.,]/g, '') : t.replace(',', '.'); return /^\d+(\.\d+)?$/.test(w) ? +w : null; };
+
+// Every number in a text: { kind: 'time' | 'share' | 'money' | 'count', of: [what it may stand for], from, to }
+function numbers(text) {
+  const k = cut(text), out = [], w = i => (k[i] ? k[i].t : ''), near = (a, b) => k[a] && k[b] && !/[.!?;:,]/.test(text.slice(k[a].end, k[b].at));
+  const add = (kind, of, i, to, more) => { out.push({ kind, of: [].concat(of), from: k[i].at, to: k[to - 1].end, ...more }); return to; };
+  // the number that starts here, in digits or in words: [value, next place]
+  const number = i => {
+    if (/^\d/.test(w(i))) { const v = digits(w(i)); return v == null ? null : w(i + 1) === 'k' && k[i + 1].at === k[i].end ? [v * 1000, i + 2] : [v, i + 1]; }
+    if (w(i) === 'half' && w(i + 1) === 'a' && w(i + 2) === 'dozen') return [6, i + 3];
+    let j = i, cur = null, sum = 0, last = '';
+    if (/^an?$/.test(w(i)) && /^(hundred|thousand|dozen|couple)$/.test(w(i + 1))) { cur = 1; j++; last = 'small'; }
+    for (; k[j] && (j === i || near(j - 1, j)); j++) {
+      const t = w(j), small = SMALL.indexOf(t), ten = TENS.indexOf(t);
+      if (small >= 0 && (!last || last === 'big' || (last === 'ten' && small > 0 && small < 10))) { cur = (cur || 0) + small; last = 'small'; }
+      else if (ten >= 0 && (!last || last === 'big')) { cur = (cur || 0) + 20 + ten * 10; last = 'ten'; }
+      else if (t === 'hundred' && cur != null && last !== 'big') { cur *= 100; last = 'big'; }
+      else if (t === 'thousand' && cur != null) { sum += cur * 1000; cur = 0; last = 'big'; }
+      else if (/^(dozen|couple)$/.test(t) && cur != null) { cur *= t === 'dozen' ? 12 : 2; last = 'end'; if (w(j + 1) === 'of' && unit(w(j + 2))) j++; }
+      else if (!(t === 'and' && last === 'big' && (SMALL.includes(w(j + 1)) || TENS.includes(w(j + 1))))) break;
+    }
+    return cur == null ? null : [sum + cur, j];
+  };
+  const tail = i => (w(i) === 'and' && w(i + 1) === 'a' && /^(half|quarter)$/.test(w(i + 2)) ? [PART[w(i + 2)], i + 3] : [0, i]); // an hour "and a half"
+  const plain = i => { while (/^(working|business|full|whole|solid|good|more|extra|other|straight|odd)$/.test(w(i)) || (/^(or|of)$/.test(w(i)) && unit(w(i + 1)))) i++; return i; };
+  const sentence = i => { const a = Math.max(...['.', '!', '?'].map(c => text.lastIndexOf(c, k[i].at))) + 1, b = text.slice(k[i].at).search(/[.!?]/); return text.slice(a, b < 0 ? undefined : k[i].at + b).toLowerCase(); };
+  let i = 0;
+  while (k[i]) {
+    // half an hour, three quarters of an hour
+    const h = w(i) === 'half' && /^an?$/.test(w(i + 1)) ? i + 2 : /^(an?|three)$/.test(w(i)) && /^quarters?$/.test(w(i + 1)) && w(i + 2) === 'of' && /^an?$/.test(w(i + 3)) ? i + 4 : 0;
+    if (h && unit(w(h))) { const f = h === i + 2 ? .5 : w(i) === 'three' ? .75 : .25; i = add('time', unit(w(h)).map(m => m * f), i, h + 1); continue; }
+    // half of them, two thirds of the calls
+    const many = /^(two|three)$/.test(w(i)) && PART[w(i + 1)] ? SMALL.indexOf(w(i)) : 0, part = many || (/^(an?|the|other)$/.test(w(i)) && PART[w(i + 1)]) ? i + 1 : w(i) === 'half' ? i : -1;
+    if (part >= 0 && (w(part + 1) === 'of' || (w(part) === 'half' && /^(the|them|my|our|your)$/.test(w(part + 1)))) && !/^(past|an?)$/.test(w(part + 2))) { i = add('share', PART[w(part)] * (many || 1), i, part + 1); continue; }
+    // an hour, a week: a stretch of time, unless it says how often ("forty a week")
+    if (/^(an?|another)$/.test(w(i)) && unit(w(i + 1)) && !/^(second|h|years?)$/.test(w(i + 1)) && !(w(i + 1) === 'minute' && /^(in|got|have|just|wait|me|for|this|hang)$/.test(w(i - 1)))) {
+      const [more, j] = tail(i + 2), often = i > 0 && w(i + 1) !== 'hour' && (!LASTS.test(w(i - 1)) || out.some(o => o.kind !== 'time' && o.to > k[i].at - 26));
+      if (!often || more) { i = add('time', unit(w(i + 1)).map(m => m * (1 + more)), i, j); continue; }
+    }
+    const n = number(i); if (!n) { i++; continue; }
+    let [v, j] = n, hi = null;
+    if (/^(nd|rd|st|th)$/.test(w(j)) && k[j].at === k[j - 1].end) { i = j + 1; continue; } // the 3rd
+    const more = tail(j); if (more[0]) { v += more[0]; j = more[1]; }
+    // one in five, nine times out of ten, 13 of the 35, 13/35
+    const o = w(j) === 'times' ? j + 1 : j, of = w(o) === 'out' && w(o + 1) === 'of' ? o + 2 : /^(of|in|\/)$/.test(w(o)) ? o + 1 : 0, b = of && number(/^(the|every)$/.test(w(of)) ? of + 1 : of);
+    if (b && b[0] > v && !(w(o) === 'in' && unit(w(b[1])))) { i = add('share', v / b[0], i, b[1], { pair: [v, b[0]] }); continue; }
+    // ten to fifteen, two or three
+    const to = /^(to|or|till)$/.test(w(j)) ? j + 1 : k[j] && k[j].at - k[j - 1].end === 1 && /[-–]/.test(text[k[j - 1].end]) ? j : 0, c = to && number(to);
+    if (c && c[0] > v) { hi = c[0]; j = c[1]; }
+    const both = hi == null ? [v] : [v, hi, (v + hi) / 2], u = plain(j), extra = tail(u + 1), len = unit(w(u)), after = w(extra[0] ? extra[1] : u + 1);
+    if (/^(%|percent)$/.test(w(j)) || (w(j) === 'per' && w(j + 1) === 'cent')) i = add('share', both.map(x => x / 100), i, w(j) === 'per' ? j + 2 : j + 1);
+    else if (len && w(u) !== 'second' && near(j - 1, u)) { // how long ago, how old, how many years in the trade: not times of the work
+      if (after === 'ago' || /^years?$/.test(w(u))) i = u + 1; else i = add('time', both.flatMap(x => len.map(m => m * (x + extra[0]))), i, extra[0] ? extra[1] : u + 1);
+    } else if (SIGN.test(w(i - 1)) || MONEY.test(w(u))) i = add('money', both, i, MONEY.test(w(u)) ? u + 1 : j);
+    else {
+      const clock = /^(o'clock|am|pm)$/.test(w(j)) || (v <= 24 && /^(at|by|until|till|before|after|from|past|to|around)$/.test(w(i - 1)) && (!near(j - 1, j) || /^(am|pm|a|p|in|on|at|and|or|to|till|when|then|so|sharp|latest|every)$/.test(w(j))));
+      const date = MONTHS.test(w(i - 1)) || MONTHS.test(w(j)) || (v >= 1900 && v < 2100 && Number.isInteger(v)) || /^\d{5,}$/.test(w(i));
+      const rate = /\b(a|per|each|every|one) (?:(?:normal|good|bad|busy|quiet|average|typical) )?(day|week|month|year)\b/.test(sentence(i)) || [0, 1, 2, 3].some(d => /^(an?|per|each|every)$/.test(w(u + d)) && /^(day|week|month|year|hour|morning|evening|night|time|run|round)$/.test(w(u + d + 1)));
+      if (clock || date || (v < 4 && hi == null && !rate && !/^\d/.test(w(i)))) i = j; else i = add('count', both, i, j, { rate });
+    }
+  }
+  return out;
+}
+
+// Who said what, line by line: "**Marit (sales):** ...", "Marit: ...", "[00:12] Marit: ...", "<v Marit>...", or a name with a time on a line of its own.
+// Whoever asks most of the questions leads the call. What they say in a question is a fact only once somebody agrees.
+function turns(text) {
+  const TIME = /\[?\(?\b\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?(?:\s?[ap]m)?\b\)?\]?/gi, NAME = "([\\p{L}][\\p{L}\\d.'’&-]*(?: [\\p{L}\\d(][\\p{L}\\d.'’&()-]*){0,4}?)", count = {}, all = [];
+  const TALK = new RegExp(`^\\*{0,2}${NAME}\\*{0,2}\\s*:\\*{0,2}(?:\\s+(.*))?$`, 'u'), ALONE = new RegExp(`^\\*{0,2}${NAME}\\*{0,2}[\\s,·-]*$`, 'u');
+  text.split('\n').forEach((raw, i, lines) => {
+    if (/^\s*(WEBVTT|NOTE\b.*|\d+)?\s*$/.test(raw) || /-->/.test(raw)) return;
+    const t = raw.replace(/^\s*(?:[-*>]\s+)?/, '').trim(), bare = t.replace(TIME, ' ').replace(/\s+/g, ' ').trim();
+    const v = t.match(/^<v ([^>]+)>(.*?)(?:<\/v>)?$/), m = v || bare.match(TALK) || (bare !== t ? bare.match(ALONE) : null), who = m && m[1].replace(/\s*\(.*$/, '').trim().toLowerCase();
+    if (who) count[who] = (count[who] || 0) + 1;
+    // on: only the rest of the line before it, as in a text with broken lines
+    all.push({ no: i + 1, who, sure: !!v || /^\*\*/.test(bare) || (m && m[1].split(' ').length < 4 && !/(^| )\p{Ll}/u.test(m[1].replace(/\s*\(.*$/, ''))), said: m ? (m[2] || '').trim() : bare, whole: bare, on: i > 0 && lines[i - 1].trim().length > 50 && !/^\s*([-*>#•]|\d+[.)])/.test(raw) });
+  });
+  const known = x => x.who && (count[x.who] > 1 || x.sure), named = all.filter(known).length > 2 && all.some(x => known(x) && count[x.who] > 1), talk = [], by = {}; let who = null;
+  for (const x of all) {
+    if (named && known(x)) { who = x.who; if (x.said) talk.push({ no: x.no, who, text: x.said }); }
+    else if (!named) talk.push({ no: x.no, who: '', text: x.whole, on: x.on });
+    else if (who != null) talk.push({ no: x.no, who, text: x.whole, on: true });
+  }
+  for (const x of talk) { const s = by[x.who] ??= { n: 0, q: 0 }; s.n++; if (/\?/.test(x.text)) s.q++; }
+  const [a, b] = Object.entries(by).filter(x => x[0]).sort((x, y) => y[1].q - x[1].q), host = a && a[1].q > 2 && a[1].q >= 1.5 * (b ? b[1].q : 0) ? a[0] : null;
+  return { talk, host };
+}
+
+const STOP = new Set('that this with have from they them then than what when where which while would could should about there their your yours just like well yeah really because very much more most some into over after before been were was are the and but for not you she her him his has had did does doing done going gone goes come comes came know knows think thinks said says tell tells told want wants need needs make makes made take takes took give gives gave look looks looking thing things something anything everything everybody somebody nobody anybody nothing always never only till until unless again first every still also even back here down onto upon being okay sorry please hello yes nice right maybe perhaps mean means sort kind quite little whole same other another such thank thanks'.split(' '));
+const RULE = /\b(nobody|no one|never|nowhere|no idea|forg[eo]t\w*|always|unless|except|until|till|only|first|supposed to|meant to|has to|have to|must\w*|by hand|in (his|her|my|their|our) head|can't|cannot|couldn't|doesn't|won't|isn't|without|instead|whoever|if|twice|wrong|again|late|lost|missing)\b/gi;
+const YES = /^\W*(yes|yeah|yep|yup|right|exactly|correct|true|sure|about|roughly|more or less|that's (it|right|about))\b/i;
+const words = t => t.toLowerCase().replace(/’/g, "'").match(/[\p{L}\d']+/gu) || [], flat = t => ` ${words(t).join(' ')} `, sentences = t => t.split(/(?<=[.!?…])\s+/);
+const stem = w => w.replace(/'(s|re|ve|ll|d|t|m)$/, '').replace(/(ing|ed|es|s)$/, ''), heavy = t => words(t).filter(w => (w.length > 3 || /[^\p{Script=Latin}\d']/u.test(w)) && !STOP.has(w)).map(stem);
+const spelled = w => /\d/.test(w) || SMALL.indexOf(w) > 3 || TENS.includes(w), close = (a, b) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * .021);
+
+// what one line of the map holds: its words, and its numbers by kind
+function holds(line) {
+  const h = { set: new Set(heavy(line)), flat: flat(line), said: quotes(line).filter(q => q.includes(' ') && (heavy(q).length || words(q).some(spelled))).map(flat), time: [], share: [], count: [], rate: [] }, U = { mo: UNIT.month, w: UNIT.week, d: UNIT.day, h: UNIT.hour, m: UNIT.minute, s: UNIT.second };
+  for (const n of numbers(line.replace(/\b(ct|wait|p|rework|times|people|batch|cost|mark|max)\s*:/g, ' '))) { h[n.kind === 'money' ? 'count' : n.kind].push(...n.of); if (n.pair) h.count.push(...n.pair); if (n.rate) h.rate.push(...n.of); }
+  for (const m of line.matchAll(/(\d+(?:\.\d+)?)\s?(mo|w|d|h|m|s)\b(?:\s?(\d+)\s?(h|m)\b)?/g)) h.time.push(...U[m[2]].map(u => m[1] * u + (m[3] ? m[3] * U[m[4]][0] : 0)));
+  return h;
+}
+const has = (h, n) => (n.kind === 'time' ? n.of.some(v => h.time.some(x => close(x, v))) : n.kind === 'share' && !(n.pair && n.pair.every(v => h.count.includes(v))) ? n.of.some(v => h.share.some(x => Math.abs(x - v) < .006 || Math.abs(1 - x - v) < .006)) : n.kind === 'share' || n.of.some(v => h.count.some(x => close(x, v))));
+// a number with enough of its sentence around it to know what it is about
+const around = (t, n) => { const a = Math.max(0, n.from - 60), b = Math.min(t.length, n.to + 50), end = t.lastIndexOf(' ', b); return t.slice(a ? t.indexOf(' ', a) + 1 : 0, b === t.length ? b : end > n.to ? end : b).replace(/\*\*/g, ''); };
+
+// maps: what kit/read.js gives, one or several (today and the proposal); text: the call
+function missed(maps, text) {
+  const files = maps.flatMap(function inner(m) { return [m, ...Object.values(m.maps || {}).flatMap(inner)]; }).filter((m, i, a) => a.findIndex(x => x.text === m.text) === i), { talk, host } = turns(text);
+  const lines = files.flatMap(m => m.text.split('\n').filter(l => l.trim() && !/^\s*(source|state|baseline):/.test(l)).map(holds));
+  // the call in pieces: a question, and some forty words of the answer at a time
+  const bits = []; let ask = '', bit = null;
+  for (const t of talk) {
+    if (host && t.who === host) { const s = sentences(t.text); ask = s.filter(x => /\?/.test(x)).pop() || s.pop(); bit = null; continue; }
+    if (!host && !t.on) bit = null;
+    for (const s of sentences(t.text)) { if (!bit || bit.n > 30) { bits.push(bit = { no: t.no, ask, text: '', n: 0, parts: [] }); ask = ''; } bit.text += (bit.text && ' ') + s; bit.n += words(s).length; bit.parts.push({ no: t.no, text: s }); }
+  }
+  const df = {}, out = [];
+  for (const b of bits) { b.set = [...new Set(heavy(b.text + (b.n < 9 ? ' ' + b.ask : '')))]; b.set.forEach(w => (df[w] = (df[w] || 0) + 1)); if (b.n < 9 && YES.test(b.text) && /\d|\w/.test(b.ask)) b.parts.unshift({ no: b.no, text: b.ask.replace(/\?\s*$/, '') }); }
+  const weight = l => l.reduce((a, w) => a + Math.log(1 + bits.length / df[w]), 0);
+  for (const b of bits) {
+    const ws = words(b.text), three = ws.slice(2).map((_, i) => ws.slice(i, i + 3)).filter(g => heavy(g.join(' ')).length || g.some(spelled)).map(g => ` ${g.join(' ')} `), enough = Math.min(7, .5 * weight(b.set));
+    // on the map: three words of it, a quote from it, how many there are in a week, or enough of its words in one line
+    const whole = flat(b.text), rates = numbers(b.text).filter(n => n.rate).flatMap(n => n.of), left = [];
+    const kept = lines.some(l => three.some(g => l.flat.includes(g)) || l.said.some(q => whole.includes(q)) || l.rate.some(x => rates.includes(x)) || (enough > 0 && weight(b.set.filter(w => l.set.has(w))) >= enough));
+    for (const p of b.parts) if (!/\?\s*$/.test(p.text)) for (const n of numbers(p.text)) {
+      // small numbers stand on every map: such a number is on this one only where the line quotes it, or speaks of the same thing
+      const here = lines.filter(l => has(l, n)), own = words(p.text.slice(Math.max(0, n.from - 24), n.to + 24)), twos = own.slice(1).map((w, i) => [own[i], w]).filter(g => g.some(spelled) || heavy(g.join(' ')).length).map(g => ` ${g.join(' ')} `);
+      if (n.kind === 'time' || (n.kind === 'count' && n.of.every(v => v < 20)) ? !here.some(l => twos.some(g => l.flat.includes(g)) || weight(b.set.filter(w => l.set.has(w))) >= Math.min(3, .5 * weight(b.set))) : !here.length) if (!left.some(x => x.no === p.no && x.number.toLowerCase() === p.text.slice(n.from, n.to).toLowerCase())) left.push({ no: p.no, number: p.text.slice(n.from, n.to), text: around(p.text, n) });
+    }
+    const rules = (b.text.match(RULE) || []).length;
+    if (kept || (b.set.length < 2 && !left.length && !rules)) left.forEach(n => out.push({ line: n.no, kind: 'number', text: n.text, numbers: [n.number], weight: 3 }));
+    else out.push({ line: b.no, kind: 'answer', ...(b.ask ? { ask: b.ask } : {}), text: b.text, numbers: left.map(n => n.number), weight: 2 * left.length + Math.min(rules, 4) + Math.min(b.set.length, 12) / 4 });
+  }
+  const { BRANDS } = tool('brands.js'), map = files.map(m => m.text).join('\n'), programs = [];
+  for (const name of new Set(Object.values(BRANDS).flatMap(b => b[1].split('|')).map(n => n.replace(/^=/, '')).filter(n => n.length > 2))) {
+    const re = new RegExp(`(?<=[\\p{L}\\d,] )${name.split(' ').map(w => `[${w[0].toUpperCase()}]${w.slice(1).replace(/[^\p{L}\d]/gu, '.')}`).join(' ')}(?![\\p{L}\\d])`, 'iu'), t = talk.find(x => { const y = x.text.match(re); return y && /\p{Lu}/u.test(y[0]); });
+    if (t && !new RegExp(`(?<![\\p{L}\\d])${name.replace(/[^\p{L}\d ]/gu, '.')}(?![\\p{L}\\d])`, 'iu').test(map)) programs.push({ line: t.no, name: t.text.match(re)[0] });
+  }
+  const said = flat(text), bags = talk.map(t => new Set(words(t.text))), like = q => { const l = words(q); return bags.some(b => l.filter(w => b.has(w)).length >= .85 * l.length); };
+  const quoted = files.flatMap(m => m.text.split('\n').flatMap((line, i) => { const c = line.replace(/^(?:"[^"]*"|[^"#])*/, ''); return c.startsWith('#') ? quotes(c).filter(q => words(q).length > 2).map(q => ({ map: m.file, line: i + 1, text: q })) : []; }));
+  const strange = quoted.filter(q => !q.text.split(/\.\.\.|…/).every(p => said.includes(flat(p)) || like(p))), left = out.filter(x => x.kind === 'answer').length;
+  // another call, or a map in another language: then every line would be on the list, and the list says nothing
+  const other = bits.length > 9 && left > .9 * bits.length && strange.length > .7 * quoted.length;
+  return { answers: bits.length, onTheMap: bits.length - left, ...(other ? { other } : {}), missed: out, programs: programs.filter(p => !programs.some(q => q !== p && q.name.toLowerCase().includes(p.name.toLowerCase()))), quotes: strange };
+}
+
+// The lists in words. Small talk weighs little and stays out unless `all` asks for it.
+const LEAST = 1.5, MOST = 60, short = (t, n) => { const s = t.replace(/\*\*/g, '').trim(); return s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n)) + ' ...'; };
+function tell(r, map, call, all) {
+  if (r.other) return `${map} held against ${call}: next to nothing in this text is on the map, and hardly a quote on the map is in this text. Is it the right call, and are both in the same language?`;
+  const least = r.missed.filter(x => x.weight >= LEAST).map(x => x.weight).sort((a, b) => b - a)[MOST - 1] || LEAST, heavy = r.missed.filter(x => all || x.weight >= least), rest = r.missed.length - heavy.length, no = n => `  line ${String(n).padEnd(5)}`;
+  const answers = heavy.filter(x => x.kind === 'answer'), numbers = heavy.filter(x => x.kind === 'number'), out = [];
+  if (answers.length) out.push('', `Said, and nothing of it is on the map or in a comment of it:`, ...answers.map(x => `${no(x.line)}${x.ask ? `"${short(x.ask, 90)}"  ` : ''}${short(x.text, 210)}`));
+  if (numbers.length) out.push('', 'Numbers that are missing on a map that has the rest of the answer:', ...numbers.map(x => `${no(x.line)}${x.numbers[0]}:  ${x.text}`));
+  if (rest) out.push('', `${rest} more ${rest === 1 ? 'looks' : 'look'} like small talk; --all prints ${rest === 1 ? 'it' : 'them'} too.`);
+  if (r.programs.length) out.push('', `Named, and nowhere on the map: ${r.programs.map(p => `${p.name} (line ${p.line})`).join(', ')}`);
+  if (r.quotes.length) out.push('', 'In quotes on the map, and nobody said it like that. Take the words from the call, or take the quotes off:', ...r.quotes.map(q => `  ${q.map} line ${q.line}  "${q.text}"`));
+  const head = `${map} held against ${call}: of ${r.answers} pieces of the answers, ${r.onTheMap} left something on the map`;
+  return out.length ? [head, ...out, '', 'Much of this is talk, or belongs to another process: leave that out. Look for a rule they decide by, an exception, something that stopped working, what happens when', 'somebody is away, who looks at the result, and give each of those a place: on the map, in the role: of its step, or in a comment as # note: or # ask:'].join('\n') : `${head}. Nothing got lost.`;
+}
+
+module.exports = { numbers, turns, missed, tell };
