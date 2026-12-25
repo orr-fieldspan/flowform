@@ -2,18 +2,20 @@
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const icon = (n, more = '') => `<svg class="i ${more}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : ''), has = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : null);
+const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : ''), low = s => (/^\p{Lu}(?!\p{Lu})/u.test(s) && document.documentElement.lang !== 'de' ? s[0].toLowerCase() + s.slice(1) : s), has = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : null);
 // The page speaks the language that its map is written in (`language: he`). tr`Follow one ${name}` is a sentence of the page with finished values in it
 // and spoken() a word of the tools; tools/tongue-xx.js has the words for both, and without them they stay English.
 const Tongue = FF('tongue'); let voice = null;
 const within = f => Tongue.speak(voice, f, true), tr = (s, ...v) => within(() => Tongue.tr(s, ...v)), spoken = t => within(() => Tongue.spoken(t));
-const est = () => within(Tongue.estimate), listed = l => within(() => Tongue.listed(l)), count = n => spoken(Math.round(n).toLocaleString('en')), leftward = () => within(Tongue.leftward);
+const est = () => within(Tongue.estimate), listed = l => within(() => Tongue.listed(l)), count = n => spoken(Math.round(n).toLocaleString('en')), leftward = () => within(Tongue.leftward), runs = () => within(Tongue.runs);
 // a part of the tools whose functions answer in the language of the page
 const tongued = part => Object.fromEntries(Object.entries(part).map(([k, f]) => [k, typeof f === 'function' ? (...a) => within(() => f(...a)) : f]));
+// a table of English words that is asked for its words in that language
+const lazy = table => new Proxy(table, { get: (t, k) => (typeof t[k] === 'string' ? tr(t[k]) : t[k]) });
 // what stands in the page from the start is put into that language once the map is known: [where, which attribute, its English]
 const STANDING = [];
 function settle(g) {
-  if (!STANDING.length) for (const e of $$('#app, #app *, #menu, #palette')) { for (const k of ['aria-label', 'title', 'placeholder']) if (e.hasAttribute(k)) STANDING.push([e, k, e.getAttribute(k)]); for (const t of e.childNodes) if (t.nodeType === 3 && /[a-z]{2}/i.test(t.nodeValue)) STANDING.push([t, '', t.nodeValue]); }
+  if (!STANDING.length) for (const e of $$('#app *:not(.agents), #menu, #palette')) { for (const k of ['aria-label', 'title', 'placeholder']) if (e.hasAttribute(k)) STANDING.push([e, k, e.getAttribute(k)]); for (const t of e.childNodes) if (t.nodeType === 3 && /\w/.test(t.nodeValue)) STANDING.push([t, '', t.nodeValue]); }
   const was = (Tongue.tongue(voice && voice.language) || {}).code || 'en', now = Tongue.tongue(g.language) || { code: 'en' }; voice = g; if (now.code === was) return false;
   for (const [e, k, en] of STANDING) k ? e.setAttribute(k, tr(en)) : (e.nodeValue = tr(en)); document.documentElement.lang = now.code; document.documentElement.dir = now.rtl ? 'rtl' : 'ltr'; return true;
 }

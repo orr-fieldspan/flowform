@@ -1,7 +1,7 @@
 // The live editor: one map, the version before it, and everything a person can do to them. This file holds what is on the
 // table and passes it round; the parts (panels, team, form, trip, run, tour, maps, talk) each get `app`.
 (() => {
-const data = JSON.parse($('#data').textContent), N = FF('nest'), T = FF('text'), P = FF('parse'), Time = FF('time'), Story = FF('story'), A = FF('api'), { linkKey } = P, STOP = { before: 0, changes: .5, after: 1 };
+const data = JSON.parse($('#data').textContent), N = FF('nest'), T = FF('text'), P = FF('parse'), Time = FF('time'), Story = tongued(FF('story')), A = FF('api'), { linkKey } = P, STOP = { before: 0, changes: .5, after: 1 };
 
 // ---- what is on the table ----
 // a version is { files: { name: text }, main }. `before` is the map to compare with; without one, the map as it was opened.
@@ -11,7 +11,7 @@ let M = null, past = [], future = [], lastKey = '', lastAt = 0;
 const now = () => S.pending || S.after, was = () => (S.pending ? S.after : S.before || S.start), safe = (f, or) => { try { return f(); } catch (e) { console.warn('flowform:', e.message); return or; } };
 const { load } = A;
 function model() {
-  const a = load(was()), b = load(now()), D = M && M.A === a.lv && M.B === b.lv ? M.D : N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '', gaps: '', kept: '', first: '', lost: '' }, seen = {}; let beats = null, ends = null;
+  const a = load(was()), b = load(now()), D = M && M.A === a.lv && M.B === b.lv ? M.D : N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '', gaps: '', kept: '', first: '', lost: '' }, seen = {}; let beats = null, ends = null; settle(b.lv.g);
   M = { A: a.lv, B: b.lv, D, errors: { before: a.errors, after: b.errors }, seen, h: { A: safe(() => Story.headline(a.lv), none), B: none }, get beats() { return (beats ??= pair() ? safe(() => Story.change(D), []) : []); }, get ends() { return (ends ??= pair() ? safe(() => Story.outcomes(b.lv, a.lv), []) : []); } };
   M.h.B = safe(() => Story.headline(b.lv, pair() ? a.lv : null), none);
 }
@@ -21,8 +21,8 @@ const pair = () => !!(M && M.A.g.nodes.length && M.B.g.nodes.length && (S.before
 const linked = () => pair() && M.D.changes.length > 0 && (S.view === 'changes' || !!(S.pending || S.before));
 const old = () => S.view === 'before' && pair(), side = () => (old() ? M.A : M.B), cur = () => (old() ? was() : now());
 // the map as it was opened, and the map a suggestion is compared with, are there to be compared, not changed
-const locked = () => old() && (!S.before || !!S.pending || S.id === 'live'), refuse = () => toast(S.pending ? 'Keep or discard the suggestion first' : S.before ? `This is the version to compare with. Go to ${words()[2]} to change the map` : 'This is the map as you opened it. Go to Now to change it');
-const words = () => { const a = M.A.g.state, b = M.B.g.state; return S.pending ? ['Now', 'Changes', 'Suggested'] : S.before ? [a === 'as-is' || !a ? 'Today' : 'Before', 'Changes', b === 'proposed' || !b ? 'Proposed' : 'After'] : ['As opened', 'Changes', 'Now']; };
+const locked = () => old() && (!S.before || !!S.pending || S.id === 'live'), refuse = () => toast(S.pending ? tr`Keep or discard the suggestion first` : S.before ? tr`This is the version to compare with. Go to ${words()[2]} to change the map` : tr`This is the map as you opened it. Go to Now to change it`);
+const words = () => { const a = M.A.g.state, b = M.B.g.state; return S.pending ? [tr`Now`, tr`Changes`, tr`Suggested`] : S.before ? [a === 'as-is' || !a ? tr`Today` : tr`Before`, tr`Changes`, b === 'proposed' || !b ? tr`Proposed` : tr`After`] : [tr`As opened`, tr`Changes`, tr`Now`]; };
 // what cannot be read and what to look at, for the version on screen
 function look(v = old() ? 'before' : 'after') {
   if (M.seen[v]) return M.seen[v]; const lv = v === 'before' ? M.A : M.B, m = v === 'before' ? was() : now(), on = { lv, errors: M.errors[v] }, inner = f => { const l = fileLevel(lv, f); return l && l !== lv ? l.g.title || f : ''; };
@@ -74,12 +74,12 @@ async function paint() {
   if (!empty) {
     turned = portrait(); const two = linked(), q = { doc: S.doc, now: two || !old() ? now() : was(), was: two ? was() : null, opened: [...S.opened], portrait: turned, legendW: 340 }, t = two ? o.mix ?? STOP[S.view] : 1, front = !two ? 'after' : t < .25 ? 'before' : t > .75 ? 'after' : 'both';
     // a very big map takes a while: the one before does not stay under the new name meanwhile
-    let said = false; const note = setTimeout(() => { said = true; if (o.fresh) stage.clear(); toast(o.fresh ? `Drawing ${side().g.nodes.filter(n => n.kind === 'step').length} steps` : 'Drawing'); clearTimeout(bye); }, 1500), drawn = () => { clearTimeout(note); if (said) hideToast(); said = false; };
+    let said = false; const note = setTimeout(() => { said = true; if (o.fresh) stage.clear(); toast(o.fresh ? tr`Drawing ${side().g.nodes.filter(n => n.kind === 'step').length} steps` : tr`Drawing`); clearTimeout(bye); }, 1500), drawn = () => { clearTimeout(note); if (said) hideToast(); said = false; };
     try {
       const got = await painter({ ...q, id: ++ticket, want: [front], first: front }, o.fresh ? 45000 : 12000); drawn(); if (!got.w) throw new Error('nothing to draw');
       if ($('#top').hidden) { $('#top').hidden = false; inset(); } S.legend = got.legend; stage.show(got, { ...o, mix: t }); if (!two) mixed(STOP[S.view]);
       if (two && !queued) { const more = await painter({ ...q, id: ++ticket, want: ['before', 'both', 'after'].filter(n => n !== front), first: front }); for (const n in more.layers) { if (queued) break; stage.extend({ ...more, layers: { [n]: more.layers[n] } }); await breath(); } }
-    } catch (e) { drawn(); if (e.message === 'slow') toast(o.fresh ? 'This map is too big for a picture here. Its steps, its team and its text still work' : 'This map is too big to redraw while you type'); else console.warn('flowform:', e.message); }
+    } catch (e) { drawn(); if (e.message === 'slow') toast(o.fresh ? tr`This map is too big for a picture here. Its steps, its team and its text still work` : tr`This map is too big to redraw while you type`); else console.warn('flowform:', e.message); }
   }
   busy = false; steps(); looked(); done.forEach(f => f()); if (queued) { busy = true; requestAnimationFrame(paint); }
 }
@@ -101,7 +101,7 @@ function commit(next, { key = '', ...o } = {}) {
 const edit = (fn, o) => { const m = cur(), files = { ...m.files }; fn(files); const F = Object.keys(files); if (F.length !== Object.keys(m.files).length || F.some(f => files[f] !== m.files[f])) commit({ files, main: m.main }, o); };
 const lines = (file, fn, o) => edit(files => { const L = (files[file] || '').split('\n'); fn(L); files[file] = L.join('\n'); }, o);
 function undo(again) {
-  cut(); if (S.pending && again !== true && !(past.length && past[past.length - 1].pending)) { talk.show(''); decide(false); return toast('Suggestion discarded'); }
+  cut(); if (S.pending && again !== true && !(past.length && past[past.length - 1].pending)) { talk.show(''); decide(false); return toast(tr`Suggestion discarded`); }
   const [from, to] = again === true ? [future, past] : [past, future]; if (!from.length) return; to.push(snap()); Object.assign(S, from.pop()); lastKey = ''; S.sel = null; S.beat = null; if (S.pending) talk.offer(); else talk.show(''); refresh();
 }
 // an example that is changed becomes the person's own map
@@ -118,30 +118,30 @@ function follow({ after, before, pending }) {
   const was = M.B; cut(); if (tour.on) tour.stop({ quiet: true }); if (run.on) run.stop(); past.push(snap()); future = []; lastKey = ''; if (after) S.after = after; if (before && S.before) S.before = before; if (pending !== undefined) S.pending = pending; S.beat = null;
   const D = N.compare(was, load(now()).lv), to = {}; if (!D.changes.length) return refresh(); if (S.view === 'before') S.view = pair() ? 'changes' : 'after'; if (!S.pending) talk.show('');
   const news = safe(() => Story.change(D), []), at = refresh().then(() => { const known = moved(); for (const c of D.changes) if (c.mark !== '−') to[c.at[0] === 'n' ? c.at.slice(2) : known[c.at.slice(2)] || c.at.slice(2)] = 1; const keys = Object.keys(to), nodes = keys.filter(k => !k.includes('|')), links = keys.filter(k => k.includes('|')); flash({ nodes, links }); stage.reveal(stage.gather([...nodes, ...links.flatMap(ends)]), { near: .5, far: 1, ms: 700 }); });
-  if (news.length) toast(news.length > 1 ? `${news.length} changes in the files: ${news.slice(0, 2).map(b => iso(b.name)).join(', ')}${news.length > 2 ? ' and more' : ''}` : `${iso(news[0].name)}: ${news[0].effect || (news[0].lines[0] || 'changed').replace(/^./, c => c.toLowerCase())}`); return at;
+  const names = news.slice(0, 2).map(b => iso(b.name)).join(', '); if (news.length) toast(news.length > 2 ? tr`${news.length} changes in the files: ${names} and more` : news.length > 1 ? tr`${news.length} changes in the files: ${names}` : `${iso(news[0].name)}: ${news[0].effect || low(news[0].lines[0] || tr`Changed`)}`); return at;
 }
 let glow = 0; function flash(what) { stage.mark(what); clearTimeout(glow); glow = setTimeout(marks, 2600); }
-function rebase() { past.push(snap()); future = []; mine(); S.start = S.after; S.before = null; S.view = 'after'; S.beat = null; refresh(); toast('Changes count from here on', 'Undo', undo); }
+function rebase() { past.push(snap()); future = []; mine(); S.start = S.after; S.before = null; S.view = 'after'; S.beat = null; refresh(); toast(tr`Changes count from here on`, tr`Undo`, undo); }
 const rename = t => { const m = now(), v = t.trim(); if (v === (M.B.g.title || '') || S.pending) return; if (old()) S.view = 'after'; edit(files => { files[m.main] = T.setHeader(files[m.main] || '', 'title', v); }, { key: 'title' }); };
 
 // ---- the top: name, versions, how long one run takes ----
 function head() {
-  const t = M.B.g.title || S.title || 'New map'; $('#title').textContent = t; $('#menu-open').setAttribute('aria-label', `${t}. Maps and examples`); $('#undo').disabled = !past.length && !S.pending; $('#redo').disabled = !future.length;
+  const t = M.B.g.title || S.title || tr`New map`; $('#title').textContent = t; $('#menu-open').setAttribute('aria-label', tr`${t}. Maps and examples`); $('#undo').disabled = !past.length && !S.pending; $('#redo').disabled = !future.length;
   const on = pair(), n = on ? M.beats.length : 0; $('#seg').hidden = !on;
   if (on) words().forEach((w, i) => { const b = $$('#seg button')[i], html = esc(w) + (i === 1 && n ? `<b>${n}</b>` : ''); if (b.innerHTML !== html) b.innerHTML = html; b.setAttribute('aria-pressed', ['before', 'changes', 'after'][i] === S.view); });
   const paths = N.openable(M.D); while (S.at && !S.opened.has(S.at)) S.at = S.at.split('/').slice(0, -1).join('/'); const spot = S.at && locate(S.at, M.D);
-  $('#levels').hidden = !paths.length; $('#levels').classList.toggle('all', !spot); $('#level').textContent = spot ? spot.n.name : 'Whole map'; $('#up').hidden = !S.opened.size; $('#down').hidden = paths.every(p => S.opened.has(p));
+  $('#levels').hidden = !paths.length; $('#levels').classList.toggle('all', !spot); $('#level').textContent = spot ? spot.n.name : tr`Whole map`; $('#up').hidden = !S.opened.size; $('#down').hidden = paths.every(p => S.opened.has(p));
   $('#tools').hidden = !side().g.nodes.length; $('#explain').hidden = !side().g.links.length; $('#explain span').textContent = trip.offer(); app0.style.setProperty('--rw', $('#tools').offsetWidth + 'px'); headline(); inset();
 }
 // "13 min → 3 min" stands still; the version on screen decides which of the two is dark, and what the line below says
 let headKey = '', headSub = '', told = 0;
 function headline(t = S.pos ?? STOP[S.view]) {
-  const el = $('#sum'), { A, B } = M.h, on = pair(), v = !on ? 'after' : t < .25 ? 'before' : t > .75 ? 'after' : 'changes', two = on && A.now && B.now && A.now !== B.now, one = B.now || A.now, d = B.better || 0, unit = M.B.g.unit || 'run';
-  el.hidden = !one; if (!one) { headKey = ''; return; } const est = (on ? B.guessed : M.B.R.guessed) ? '<span class="est">est.</span>' : '', key = [two, A.now, B.now, est].join('|');
-  if (key !== headKey) { headKey = key; headSub = ''; el.innerHTML = `<span class="big${(two ? A.now + B.now : one).length > 13 ? ' long' : ''}">${two ? `<span>${esc(A.now)}</span>${icon('arrow')}<span>${esc(B.now)}</span>` : `<span class="hot">${esc(one)}</span>`}${est}</span><span class="sub" dir="auto"></span>`; }
+  const el = $('#sum'), { A, B } = M.h, on = pair(), v = !on ? 'after' : t < .25 ? 'before' : t > .75 ? 'after' : 'changes', two = on && A.now && B.now && A.now !== B.now, one = B.now || A.now, d = B.better || 0, unit = iso(Story.unitOf(M.B.g));
+  el.hidden = !one; if (!one) { headKey = ''; return; } const est = (on ? B.guessed : M.B.R.guessed) ? `<span class="est">${tr`est.`}</span>` : '', key = [two, A.now, B.now, est].join('|');
+  if (key !== headKey) { headKey = key; headSub = ''; el.innerHTML = `<span class="big${(two ? A.now + B.now : one).length > 13 ? ' long' : ''}">${two ? `<span>${esc(A.now)}</span>${icon('arrow')}<span>${esc(B.now)}</span>` : `<span class="hot">${esc(one)}</span>`}${est}</span><span class="sub"></span>`; }
   if (two) { const [a, b] = $$('.big>span:not(.est)', el); a.classList.toggle('hot', v !== 'after'); b.classList.toggle('hot', v !== 'before'); }
-  const sub = v === 'before' ? A.about : v === 'after' ? B.about : B.first || (Story.even(M.A.R.main.total, M.B.R.main.total) ? `Same time per ${iso(unit)}` : `${Story.time(Math.abs(d))} ${d > 0 ? 'faster' : 'slower'} per ${iso(unit)}`), line = $('.sub', el); if (headSub !== sub) { headSub = sub; line.innerHTML = tied(sub); } line.classList.toggle('news', v === 'changes' && !!B.first);
-  const said = `${two ? `${words()[0]} ${A.now}, ${words()[2].toLowerCase()} ${B.now}` : one}, ${sub}${(v === 'before' ? A : B).gaps ? `. ${(v === 'before' ? A : B).gaps}` : ''}`; el.setAttribute('aria-label', `${said}. Show how the work flows`); clearTimeout(told); told = setTimeout(() => { if ($('#say').textContent !== said) $('#say').textContent = said; }, 1200);
+  const sub = v === 'before' ? A.about : v === 'after' ? B.about : B.first || (Story.even(M.A.R.main.total, M.B.R.main.total) ? tr`Same time per ${unit}` : d > 0 ? tr`${Story.time(d)} faster per ${unit}` : tr`${Story.time(-d)} slower per ${unit}`), line = $('.sub', el); if (headSub !== sub) { headSub = sub; line.innerHTML = tied(sub); } line.classList.toggle('news', v === 'changes' && !!B.first);
+  const said = `${two ? `${words()[0]} ${A.now}, ${low(words()[2])} ${B.now}` : one}, ${sub}${(v === 'before' ? A : B).gaps ? `. ${(v === 'before' ? A : B).gaps}` : ''}`; el.setAttribute('aria-label', tr`${said}. Show how the work flows`); clearTimeout(told); told = setTimeout(() => { if ($('#say').textContent !== said) $('#say').textContent = said; }, 1200);
 }
 function mixed(t) { if (!M) return; S.pos = linked() ? t : STOP[S.view]; $('#seg').style.setProperty('--t', S.pos); headline(S.pos); }
 $('#sum').onclick = () => { cut(); if (tour.on) tour.stop(); if (run.on) run.stop(); show('flow'); };
@@ -237,7 +237,7 @@ const looked = () => { const f = $('#fit'), on = !!stage.scene && !stage.allIn; 
 
 // ---- keyboard and screen readers ----
 function steps() {
-  const sc = stage.scene, lv = side(), html = !sc ? '' : Object.keys(sc.box).map(id => [id, locate(id, lv)]).filter(x => x[1]).map(([id, w]) => { const b = pair() && M.beats.find(b => b.id === id), up = w.pre && locate(w.pre.slice(0, -1), lv); return `<li><button type="button" data-node="${esc(id)}">${esc([w.n.name, form.KIND[w.n.kind].toLowerCase(), b && form.WAS[b.mark], b && b.effect, up && `inside ${up.n.name}`, w.lv.inside[w.n.id] && !S.opened.has(id) && 'has a map inside'].filter(Boolean).join(', '))}</button></li>`; }).join('');
+  const sc = stage.scene, lv = side(), html = !sc ? '' : Object.keys(sc.box).map(id => [id, locate(id, lv)]).filter(x => x[1]).map(([id, w]) => { const b = pair() && M.beats.find(b => b.id === id), up = w.pre && locate(w.pre.slice(0, -1), lv); return `<li><button type="button" data-node="${esc(id)}">${esc([w.n.name, low(spoken(form.KIND[w.n.kind])), b && low(marked(b.mark)), b && b.effect, up && tr`inside ${up.n.name}`, w.lv.inside[w.n.id] && !S.opened.has(id) && tr`has a map inside`].filter(Boolean).join(', '))}</button></li>`; }).join('');
   const el = $('#steps'); if (el.contains(document.activeElement)) { el.dataset.late = '1'; return; } if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
 $('#steps').addEventListener('focusin', e => { const id = e.target.dataset.node; if (id) { stage.mark({ nodes: [id] }); stage.reveal([id]); } });
@@ -253,17 +253,17 @@ $('#explain').onclick = () => { const v = S.view; cut(); if (v === 'changes') to
 // ---- an empty map asks how the work gets done ----
 function blank() {
   const el = $('#blank'), on = !!M && !side().g.nodes.length; el.hidden = !on; if (!on) { el.innerHTML = ''; return; } $('#top').hidden = !pair(); const can = talk.ask.on, key = String(can); if (el.dataset.key === key && el.innerHTML) return; el.dataset.key = key;
-  el.innerHTML = `<h2>How does the work get done?</h2><p>${can ? 'Tell Claude below, in your own words, who does what. Or start by hand.' : 'Name it, then add what starts the work, who does it and where it ends.'}</p><label class="f"><span>What is this process called?</span><input id="call" dir="auto" autocomplete="off" placeholder="Pay a supplier bill" value="${esc(M.B.g.title || '')}"></label><div class="btns" style="justify-content:center"><button type="button" class="btn main" data-b="seed">Give me a rough draft</button><button type="button" class="btn" data-b="first">${icon('plus')}First step</button></div>`;
+  el.innerHTML = `<h2>${tr`How does the work get done?`}</h2><p>${can ? tr`Tell Claude below, in your own words, who does what. Or start by hand.` : tr`Name it, then add what starts the work, who does it and where it ends.`}</p><label class="f"><span>${tr`What is this process called?`}</span><input id="call" dir="auto" autocomplete="off" placeholder="${tr`Pay a supplier bill`}" value="${esc(M.B.g.title || '')}"></label><div class="btns" style="justify-content:center"><button type="button" class="btn main" data-b="seed">${tr`Give me a rough draft`}</button><button type="button" class="btn" data-b="first">${icon('plus')}${tr`First step`}</button></div>`;
 }
 $('#blank').addEventListener('change', e => { if (e.target.id === 'call') rename(e.target.value); });
 $('#blank').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'call') e.target.blur(); });
 $('#blank').addEventListener('click', e => {
   const b = pressed(e, 'b'); if (b === 'first') return form.palette({}); if (b !== 'seed') return; const t = ($('#call') || {}).value;
-  edit(f => { f[now().main] = `title: ${(t || '').trim() || 'How we do it'}\nunit: case\n\nrole team "The team"\n\ntrigger ask "Somebody asks"\nstep look "Look at it"  by: team  ct: 10m?\ngate ok "Can we do it?"\nstep make "Do it"  by: team  ct: 1h?\nend done "Done"  status: done\nend no "Turned down"  status: aside\n\nask starts look\nlook -> ok "what they need"\nok -> make "yes"  p: 80%?\nok -> no "no"  p: 20%?\nmake -> done "finished work"\n`; }, { fit: 'fit' });
+  edit(f => { f[now().main] = `title: ${(t || '').trim() || tr`How we do it`}\n${M.B.g.language ? `language: ${M.B.g.language}\n` : ''}unit: ${tr`case`}\n\nrole team "${tr`The team`}"\n\ntrigger ask "${tr`Somebody asks`}"\nstep look "${tr`Look at it`}"  by: team  ct: 10m?\ngate ok "${tr`Can we do it?`}"\nstep make "${tr`Do it`}"  by: team  ct: 1h?\nend done "${tr`Done`}"  status: done\nend no "${tr`Turned down`}"  status: aside\n\nask starts look\nlook -> ok "${tr`what they need`}"\nok -> make "${tr`yes`}"  p: 80%?\nok -> no "${tr`no`}"  p: 20%?\nmake -> done "${tr`finished work`}"\n`; }, { fit: 'fit' });
 });
 
 // ---- small things ----
-async function copy(t, say, on) { try { await navigator.clipboard.writeText(t); toast(say, '', null, on); } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); const ok = document.execCommand && document.execCommand('copy'); a.remove(); toast(ok ? say : 'Copying is blocked here', '', null, on); } }
+async function copy(t, say, on) { try { await navigator.clipboard.writeText(t); toast(say, '', null, on); } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); const ok = document.execCommand && document.execCommand('copy'); a.remove(); toast(ok ? say : tr`Copying is blocked here`, '', null, on); } }
 let bye = 0; const hideToast = () => { const e = $('#toast'); if (e.contains(document.activeElement)) { bye = setTimeout(hideToast, 1500); return; } e.classList.remove('up'); bye = setTimeout(() => { e.innerHTML = ''; }, 300); };
 // `on` puts the message over an open dialog, which would cover it otherwise
 function toast(t, act, fn, on) { const e = $('#toast'); (on || document.body).append(e); e.innerHTML = `<span>${esc(t)}</span>${act ? ` <button type="button">${esc(act)}</button>` : ''}`; if (act) $('button', e).onclick = () => { clearTimeout(bye); e.classList.remove('up'); e.innerHTML = ''; fn(); }; void e.offsetWidth; e.classList.add('up'); clearTimeout(bye); bye = setTimeout(hideToast, act ? 6000 : 2800); }
@@ -276,9 +276,9 @@ const panels = app.panels = createPanels(app), how = app.how = createHow(app), f
 const slim = m => m && { files: Object.fromEntries(Object.entries(m.files).map(([f, t]) => [f, T.squeeze(t)])), main: m.main };
 function open(d, { opened = [], view } = {}) {
   if (!wide() && !d.at && !d.start) d = { ...d, before: slim(d.before), after: slim(d.after) }; if (run) run.stop(); if (tour) tour.stop({ quiet: true }); cut();
-  const old = S.own && S.after ? M.B.g.title || 'Your map' : ''; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, home: d.home || null, pending: null, said: null, agent: false, answer: null, comment: '', opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
+  const old = S.own && S.after ? M.B.g.title || tr`Your map` : ''; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, home: d.home || null, pending: null, said: null, agent: false, answer: null, comment: '', opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
   past = []; future = []; lastKey = ''; talk.show(''); S.view = view || 'after'; S.tab = 'flow'; trip.clear(); if (d.own && !d.id) { S.own = false; mine(); } if (live) live.sign(); if (!wide()) sheet('low');
-  stage.still = true; mixed(STOP[S.view]); const up = refresh({ fit: 'fit', mix: STOP[S.view], fresh: true }); if (old && !d.start) toast(`${iso(old)} is under Your maps`); if (!view && !calm()) { const me = reel; idle = true; up.then(() => setTimeout(() => { if (idle && rolling(me) && !S.sel && !S.pending && !$('#menu').open) trip.start({ first: true }); }, 1100)); } return up;
+  stage.still = true; mixed(STOP[S.view]); const up = refresh({ fit: 'fit', mix: STOP[S.view], fresh: true }); if (old && !d.start) toast(tr`${iso(old)} is under Your maps`); if (!view && !calm()) { const me = reel; idle = true; up.then(() => setTimeout(() => { if (idle && rolling(me) && !S.sel && !S.pending && !$('#menu').open) trip.start({ first: true }); }, 1100)); } return up;
 }
 const state = () => ({ v: 2, id: S.id, own: S.own, title: S.title, before: S.before, start: S.start, after: S.after, home: S.home, pending: S.pending, said: S.said, view: S.view, opened: [...S.opened], tab: S.tab }); let saving = 0;
 function save() { if (S.id === 'live') return live && live.save(); clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, home: S.home, view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }
@@ -294,7 +294,7 @@ function visit(last) {
 function start(hot) {
   if (data.live) { live = app.live = createLive(app); return begin(); } let d = hot && hot.after ? hot : null; if (!d) visit(maps.kept(maps.OLD)); addEventListener('hashchange', () => unfold(() => { visit(); lost(); }));
   if (!S.after && !d) { const s = maps.kept(maps.OLD), ex = s && data.examples.find(e => e.id === s.id); if (s && s.after && s.after.files && (s.own || s.pending || !ex || JSON.stringify(slim(ex.after)) !== JSON.stringify(slim(s.after)))) d = s; }
-  if (!S.after && d) { open({ ...d, start: d.start || d.after, own: d.own }, { opened: d.opened || [], view: d.view === 'before' && !d.before ? 'after' : d.view || 'after' }); if (d.pending) { suggest(d.pending, d.said); S.view = pair() ? 'changes' : 'after'; talk.offer(); refresh(); } S.tab = { time: 'flow' }[d.tab] || d.tab || S.tab; panel(); if (!hot) toast('Your last map is back', data.start ? 'Open it as it was' : 'Open the example', () => (data.start ? open(data.start) : maps.example(location.hash.slice(1)))); }
+  if (!S.after && d) { open({ ...d, start: d.start || d.after, own: d.own }, { opened: d.opened || [], view: d.view === 'before' && !d.before ? 'after' : d.view || 'after' }); if (d.pending) { suggest(d.pending, d.said); S.view = pair() ? 'changes' : 'after'; talk.offer(); refresh(); } S.tab = { time: 'flow' }[d.tab] || d.tab || S.tab; panel(); if (!hot) toast(tr`Your last map is back`, data.start ? tr`Open it as it was` : tr`Open the example`, () => (data.start ? open(data.start) : maps.example(location.hash.slice(1)))); }
   if (!S.after) { if (data.start) open(data.start); else if (data.examples.length) maps.example(); else maps.fresh(); }
   begin(); lost();
 }
