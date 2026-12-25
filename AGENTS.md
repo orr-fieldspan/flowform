@@ -8,7 +8,7 @@ Everything runs with plain Node.js 18 or newer: nothing to install, nothing goes
 
 | You are asked to | Do this |
 |---|---|
-| map how somebody works, from a call, notes, an SOP, or the instructions of other agents | follow [`skills/flowform/SKILL.md`](skills/flowform/SKILL.md). Its one script checks, draws and adds up |
+| map how somebody works, from a call, notes, an SOP, or the instructions of other agents | follow [`plugins/flowform/skills/flowform/SKILL.md`](plugins/flowform/skills/flowform/SKILL.md). Its one script checks, draws and adds up |
 | do a job in a process that has a map | `node tools/cli.js read map.flow --for <id>` prints your brief: goal, limits, what comes in, what you decide, who gets the result. `read map.flow` lists the ids |
 | understand a map, or answer questions about it | `node tools/cli.js read map.flow`, with `--json` for data |
 | write or repair a `.flow` file | `node tools/cli.js language` prints the whole language on one page, with an example. Then `node tools/cli.js check map.flow --json` until no error is left: each finding has its line and a ready-made edit, and `--fix` makes the safe ones |
@@ -16,7 +16,7 @@ Everything runs with plain Node.js 18 or newer: nothing to install, nothing goes
 | show what a change does to a process | `node tools/cli.js diff old.flow new.flow folder/` |
 | let people click through a map, or change it together with them | `node tools/cli.js play map.flow live.html` makes one file to open or send. Without `live.html` the page is served on this computer and linked to the file: they change one, you change the other. `--ask "Keep this?"` waits until a person decides, and prints the answer with what they wrote to you |
 | put that picture on every pull request of a repository | [`templates/pr-diff/`](templates/pr-diff) |
-| find a finished map to learn from | `node skills/flowform/scripts/flowform.js examples <trade or kind of work>`, or the list in [`examples/`](examples/README.md) |
+| find a finished map to learn from | `node plugins/flowform/skills/flowform/scripts/flowform.js examples <trade or kind of work>`, or the list in [`examples/`](examples/README.md) |
 | show somebody all of them | `npm run gallery`, then open `out/gallery/index.html` |
 | change this repository | the end of this page |
 
@@ -57,14 +57,15 @@ send -> sent
 | To change | Edit | Made from it |
 |---|---|---|
 | the language | `tools/parse.js` and `tools/language.js`, `SPEC.md`, `schema/`; tests keep them in step | the sheet in `docs/any-chat.md` |
-| the tools and the picture | `tools/` | `skills/flowform/scripts/tools/` |
-| what the tools add in another language | the file of the language, such as `tools/tongue-es.js`. A new language is a copy of one with other words, and a line in `tools/tongue.js`; `tools/test-tongue.js` says what is missing. A new sentence on the page or in the message goes through `tell()` and needs its words under `page` in every one of these files; one on the live page goes through `` tr`…` `` and needs them under `live`, and `node tools/phrases.js` says which are missing | `skills/flowform/scripts/tools/` |
-| the live page | `play/`; [`docs/live-editor.md`](docs/live-editor.md) says how it is built | `skills/flowform/scripts/play/` |
+| the tools and the picture | `tools/` | `scripts/tools/` of the skill |
+| what the tools add in another language | the file of the language, such as `tools/tongue-es.js`. A new language is a copy of one with other words, and a line in `tools/tongue.js`; `tools/test-tongue.js` says what is missing. A new sentence on the page or in the message goes through `tell()` and needs its words under `page` in every one of these files; one on the live page goes through `` tr`…` `` and needs them under `live`, and `node tools/phrases.js` says which are missing | `scripts/tools/` of the skill |
+| the live page | `play/`; [`docs/live-editor.md`](docs/live-editor.md) says how it is built | `scripts/play/` of the skill |
 | the notation sheet | `tools/notation.js` | `docs/notation.html`, `docs/img/read.svg`, `docs/img/signs.svg` |
-| the film on the front page | `skills/film.js`, and the call and map in `examples/dental-cancellations/` | `docs/img/call-to-map.svg` |
-| the skill | `skills/flowform/SKILL.md`, `references/`, `scripts/flowform.js`, `scripts/kit/` | the example in `docs/any-chat.md` |
-| an example | `examples/<name>/` and its entry in `examples/library.json` | `skills/flowform/scripts/library.json`, the tables in `examples/README.md` |
+| the film on the front page | `kit/film.js`, and the call and map in `examples/dental-cancellations/` | `docs/img/call-to-map.svg` |
+| the skill | `plugins/flowform/skills/flowform/`: `SKILL.md`, `references/`, `scripts/flowform.js`, `scripts/kit/` | the example in `docs/any-chat.md` |
+| an example | `examples/<name>/` and its entry in `examples/library.json` | `scripts/library/` of the skill, the tables in `examples/README.md` |
 
 - After a change to the skill, let an agent try it on a call it has never seen: [`evals/`](evals/README.md) holds six, with questions that pass or fail.
+- [`plugins/flowform/`](plugins/flowform) is what people install, and its README is what they read first. Keep it inside the rules of the places that list plugins: no file over 256 KB, nothing that has to be installed, nothing that leaves the computer. `npm test` checks what a script can check. Its two pictures are made by hand, with a browser: the icon from `kit/icon.svg`, the other one from the last moment of the film.
 - Keep the id of a thing when its name changes, so that a comparison shows one change and not two.
 - [CONTRIBUTING.md](CONTRIBUTING.md) says how changes are reviewed.

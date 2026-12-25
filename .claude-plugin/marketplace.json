@@ -5,8 +5,8 @@
   "plugins": [
     {
       "name": "flowform",
-      "source": "./",
-      "description": "From a client call to a process map: how it works today, what to ask, what to change, and one page to show it on."
+      "source": "./plugins/flowform",
+      "description": "Turn a client call, your notes or an SOP into a process map: how the work moves today, what to ask, what to change, and one page to show the client."
     }
   ]
 }

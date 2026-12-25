@@ -1,7 +1,7 @@
 # Does an agent still work well with the kit?
 
 `npm test` checks the scripts and the example maps. These six cases check what an agent makes of them: each one is a request with made-up
-material, and pass or fail questions about the result. Run them after a change to `skills/flowform/`.
+material, and pass or fail questions about the result. Run them after a change to the skill in `plugins/flowform/`.
 
 | Case | The request | What makes it hard |
 |---|---|---|
@@ -15,13 +15,13 @@ material, and pass or fail questions about the result. Run them after a change t
 [Claude Code](https://code.claude.com/docs/en/plugin-evals) runs them, from the folder of this repository:
 
 ```
-claude plugin eval . --case driving-school --ablation none --scaffold --allow-tools Write Edit Bash --no-publish --max-cost-usd 10
+npm run evals -- --case driving-school --ablation none
 ```
 
 - Each run is a whole session of an agent on your account. It costs money and can take most of an hour, so begin with one case.
 - Without `--ablation none`, the same request also runs without the kit, and the report shows the difference.
-- `--scaffold` puts the files of the case in place, and `Bash` lets the agent run the kit. On Linux that needs `bubblewrap` and `socat`.
-- Results land in `evals/results/`, which stays on your computer.
+- The command stands in `package.json`. It first puts the plugin and the cases in one folder, `out/plugin`, because the plugin that people install comes without them. Then it calls `claude plugin eval` on that folder, puts the files of the case in place, and lets the agent write files and run the kit. On Linux that needs `bubblewrap` and `socat`. It stops at 10 dollars.
+- Results land in `out/plugin/evals/results/`, which stays on your computer.
 
 **With another agent:** give it a folder with the content of `<case>/files/`, the skill, and the text of `prompt.md` below the second `---`. Then answer the
 questions in `<case>/graders/` yourself, or have an agent do it that has not seen the work.

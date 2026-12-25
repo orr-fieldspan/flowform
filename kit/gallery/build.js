@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* The library as a website: every invented business with its map, to search, open and copy from.
-   node skills/gallery/build.js [folder] [--repo https://github.com/you/repo/blob/main]     npm run gallery writes out/gallery
+   node kit/gallery/build.js [folder] [--repo https://github.com/you/repo/blob/main]     npm run gallery writes out/gallery
                                          [--site https://you.github.io/repo/]               where it will stand, for the preview of a link to it
-   node skills/gallery/build.js --check     only looks whether the library still holds what the page says about it (part of npm test)
+   node kit/gallery/build.js --check     only looks whether the library still holds what the page says about it (part of npm test)
    Open index.html in that folder, or put the folder on any web server. .github/workflows/site.yml puts it on GitHub Pages.
 
    index.html         the call of one business beside its map, then all of them
@@ -14,7 +14,7 @@
    llms.txt           where an AI agent finds the text of everything
    share.png          the preview of a link, only with --site */
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
-const root = path.join(__dirname, '..', '..'), kit = path.join(root, 'skills/flowform/scripts/kit'), tools = path.join(root, 'tools'), cli = path.join(tools, 'cli.js');
+const root = path.join(__dirname, '..', '..'), kit = path.join(root, 'plugins/flowform/skills/flowform/scripts/kit'), tools = path.join(root, 'tools'), cli = path.join(tools, 'cli.js');
 const ff = require(path.join(tools, 'flowform.js')), { load, face } = require(path.join(tools, 'files.js')), { LIGHT, DARK } = require(path.join(tools, 'theme.js'));
 const { read } = require(path.join(kit, 'read.js')), { dress } = require(path.join(kit, 'page.js')), { view } = require(path.join(kit, 'picture.js')), { checked } = require('../film.js');
 const argv = process.argv.slice(2).filter(x => x !== '--check'), value = (n, other) => { const i = argv.indexOf(n); return i < 0 ? other : argv.splice(i, 2)[1]; };

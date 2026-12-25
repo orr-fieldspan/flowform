@@ -3,7 +3,7 @@
   "version": "0.0.2",
   "description": "Open specification, schema and renderer for agentic business processes: people, AI agents, models, software and data working together.",
   "license": "Apache-2.0",
-  "bin": { "flowform": "tools/cli.js", "flowform-kit": "skills/flowform/scripts/flowform.js" },
+  "bin": { "flowform": "tools/cli.js", "flowform-kit": "plugins/flowform/skills/flowform/scripts/flowform.js" },
   "scripts": {
     "play": "node tools/cli.js play",
     "validate": "node tools/validate.js examples/*.yaml",
@@ -11,11 +11,12 @@
     "check": "node tools/cli.js check examples/*.flow examples/*/*.flow",
     "render": "node tools/cli.js render examples/dubbing/head.flow out/dubbing.svg",
     "diff": "node tools/cli.js diff examples/dubbing/base.flow examples/dubbing/head.flow out/diff",
-    "pack": "node skills/pack.js",
-    "gallery": "node skills/gallery/build.js",
-    "skill": "node skills/pack.js --check && node skills/gallery/build.js --check && node skills/test-language.js && node skills/test.js",
+    "pack": "node kit/pack.js",
+    "gallery": "node kit/gallery/build.js",
+    "evals": "node kit/pack.js --evals out/plugin && claude plugin eval out/plugin --scaffold --allow-tools Write Edit Bash --no-publish --max-cost-usd 10",
+    "skill": "node kit/pack.js --check && node kit/gallery/build.js --check && node kit/test-language.js && node kit/test.js",
     "test": "npm run unit && npm run validate && npm run check && mkdir -p out && npm run render && npm run diff && npm run skill"
   },
   "devDependencies": { "ajv": "8.17.1", "ajv-formats": "3.0.1", "js-yaml": "4.1.0" },
-  "files": ["AGENTS.md", "SPEC.md", "schema/", "tools/", "play/", "examples/", "templates/", "docs/", "skills/flowform/"]
+  "files": ["AGENTS.md", "SPEC.md", "schema/", "tools/", "play/", "examples/", "templates/", "docs/", "plugins/"]
 }

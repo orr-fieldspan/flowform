@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// usage: node skills/test-language.js    checks that the page for a client and the message come in the language of the map, with no English
+// usage: node kit/test-language.js    checks that the page for a client and the message come in the language of the map, with no English
 // left in them. The words stand under `page` in tools/tongue-*.js; the pictures have a test of their own, tools/test-tongue.js.
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
-const kit = path.join(__dirname, 'flowform', 'scripts', 'kit'), tools = path.join(__dirname, '..', 'tools'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), file = path.join(tmp, 'map.flow');
+const kit = path.join(__dirname, '../plugins/flowform/skills/flowform/scripts/kit'), tools = path.join(__dirname, '..', 'tools'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), file = path.join(tmp, 'map.flow');
 const { read } = require(path.join(kit, 'read.js')), { lint } = require(path.join(kit, 'lint.js')), { confirm, reply } = require(path.join(kit, 'confirm.js')), { table } = require(path.join(kit, 'numbers.js')), { dress } = require(path.join(kit, 'page.js')), { missed: held, tell } = require(path.join(kit, 'call.js')), { story, text } = require(path.join(kit, 'story.js'));
 const { LANGUAGES, missed, besides } = require(path.join(tools, 'tongue.js')), { WORDS } = require(path.join(tools, 'book.js')), { go } = require(path.join(tools, 'test-eyes.js'));
 

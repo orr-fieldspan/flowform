@@ -21,7 +21,7 @@
   mermaid chart.mmd today.flow         a map made of a Mermaid flowchart; mermaid today.flow prints the map as a flowchart
   check, render, diff, model           the plain tools: check map.flow [--fix] (or - for a map from standard input) | render map.flow map.svg | diff old.flow new.flow folder | model map.flow */
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
-const { TOOLS, library, tool } = require('./kit/where.js');
+const { TOOLS, library, example, tool } = require('./kit/where.js');
 const argv = process.argv.slice(2), cmd = argv.shift(), json = argv.includes('--json'), files = argv.filter(x => !x.startsWith('--'));
 const usage = code => { console.log(fs.readFileSync(__filename, 'utf8').match(/\/\* ([\s\S]*?) \*\//)[1]); process.exit(code); };
 const plain = (...a) => spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), ...a], { encoding: 'utf8' });
@@ -131,8 +131,8 @@ try {
   else if (cmd === 'numbers' && files.length && files.length < 3) { const n = require('./kit/numbers.js'), m = files.map(f => require('./kit/read.js').read(f)); json ? data(n.data(...m)) : console.log(n.table(...m)); }
   else if (cmd === 'examples') {
     const list = library(), words = files.join(' ').toLowerCase().split(/[\s,]+/).filter(Boolean), one = list.find(e => e.name === files[0]);
-    if (json) data(one || list.map(({ text, ...e }) => e));
-    else if (one) { console.log(`${one.title}  (${one.industry})\n${one.summary}`); Object.entries(one.text).forEach(([f, t]) => console.log(`\n===== ${f}\n${t.trim()}`)); }
+    if (json) data(one ? { ...one, text: example(one.name) } : list);
+    else if (one) { console.log(`${one.title}  (${one.industry})\n${one.summary}`); Object.entries(example(one.name)).forEach(([f, t]) => console.log(`\n===== ${f}\n${t.trim()}`)); }
     else {
       const score = e => words.filter(w => JSON.stringify([e.name, e.title, e.industry, e.summary, e.shape, e.words]).toLowerCase().includes(w.length > 3 ? w.replace(/(ing|es|s)$/, '') : w)).length;
       const hit = words.length ? list.filter(score).sort((x, y) => score(y) - score(x)) : list, w = Math.max(0, ...list.map(e => e.name.length)) + 2;

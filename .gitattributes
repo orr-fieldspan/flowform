@@ -1,5 +1,7 @@
 # copies made by "npm run pack"; review the originals in tools/ and examples/
-skills/flowform/scripts/tools/** linguist-generated
-skills/flowform/scripts/library.json linguist-generated
+plugins/flowform/LICENSE linguist-generated
+plugins/flowform/skills/flowform/scripts/tools/** linguist-generated
+plugins/flowform/skills/flowform/scripts/play/** linguist-generated
+plugins/flowform/skills/flowform/scripts/library/** linguist-generated
 docs/notation.html linguist-generated
 docs/img/*.svg linguist-generated

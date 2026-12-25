@@ -2,7 +2,7 @@
    itself and loads nothing. Its last picture is also what stands there when nothing may move: on paper, for a reader who asked for
    less motion, and in a program that draws an SVG without running it. pack.js writes it to docs/img/call-to-map.svg. */
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-const ff = require('../tools/flowform.js'), { load, face } = require('../tools/files.js'), { text, wrap, measure } = require('../tools/type.js'), { average, time } = require('./flowform/scripts/kit/numbers.js');
+const ff = require('../tools/flowform.js'), { load, face } = require('../tools/files.js'), { text, wrap, measure } = require('../tools/type.js'), { average, time } = require('../plugins/flowform/skills/flowform/scripts/kit/numbers.js');
 
 // Who says it, the words as they stand in the call, what they become, and what else appears with it. The way out of a question shows
 // as soon as it is spoken of, and the share on it when somebody has counted.
@@ -36,7 +36,7 @@ function film() {
   const long = SAID.map(([, words], i) => (i ? 1.5 : 2.6) + .17 * words.split(' ').length), start = long.map((_, i) => .2 + long.slice(0, i).reduce((a, b) => a + b, 0)), last = start.at(-1) + long.at(-1), T = n(last + 10.5);
   // everything on the map has its moment, and nothing else has one
   const told = SAID.flatMap(x => x.slice(2)), there = [...new Set([...scene.matchAll(/class="ff-(?:node" data-id|link" data-key)="([^"]+)"/g)].map(x => x[1]))], late = there.filter(x => !told.includes(x)), gone = told.filter(x => !there.includes(x.replace('share ', '')));
-  if (late.length || gone.length) throw new Error(`skills/film.js has to say when these appear: ${late.join(', ') || 'nothing more'}. These are not on the map: ${gone.join(', ') || 'none'}`);
+  if (late.length || gone.length) throw new Error(`kit/film.js has to say when these appear: ${late.join(', ') || 'nothing more'}. These are not on the map: ${gone.join(', ') || 'none'}`);
 
   const moves = [], still = [], rule = (sel, name, steps, ease = 'linear') => moves.push(`@keyframes ${name}{${steps.map(([t, css]) => `${[].concat(t).map(x => `${n(100 * x / T)}%`).join()}{${css}}`).join('')}}${sel}{animation:${name} ${T}s ${ease} infinite}`);
   const seen = (sel, name, from, to, rise = '') => rule(sel, name, [[[0, from], `opacity:0${rise && `;translate:0 ${rise}`}`], [[from + .45, to - .3], `opacity:1${rise && ';translate:0 0'}`], [[to, T].filter((t, i, a) => a.indexOf(t) === i), `opacity:0${rise && ';translate:0 0'}`]]);

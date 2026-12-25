@@ -1,0 +1,13 @@
+{
+  "name": "flowform",
+  "displayName": "Flowform",
+  "description": "Turn a client call, your notes or an SOP into a process map: how the work moves today, what to ask, what to change, and one page to show the client.",
+  "author": { "name": "Flowform", "url": "https://github.com/orr-fieldspan/flowform" },
+  "homepage": "https://github.com/orr-fieldspan/flowform",
+  "repository": "https://github.com/orr-fieldspan/flowform",
+  "documentationUrl": "https://github.com/orr-fieldspan/flowform/blob/main/docs/quickstart.md",
+  "supportUrl": "https://github.com/orr-fieldspan/flowform/issues",
+  "icon": "./.claude-plugin/icon.png",
+  "license": "Apache-2.0",
+  "keywords": ["process map", "workflow", "flowchart", "consulting", "discovery", "sop", "as-is", "to-be", "ai agents"]
+}

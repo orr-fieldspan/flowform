@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* Checks the kit itself: every example map is clean, every snippet in the instructions can be read, and the scripts run where others put them.
-   node skills/test.js */
+   node kit/test.js */
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
-const root = path.join(__dirname, '..'), kit = path.join(__dirname, 'flowform', 'scripts', 'kit');
+const root = path.join(__dirname, '..'), plugin = path.join(root, 'plugins/flowform'), skill = path.join(plugin, 'skills/flowform'), kit = path.join(skill, 'scripts/kit');
 const { repair, lint, findings } = require(path.join(kit, 'lint.js')), { parse } = require('../tools/parse.js');
 const { load } = require('../tools/files.js'), check = f => require('../tools/check.js').check(load(f, { tolerant: true })).filter(x => x.level !== 'note');
 const bad = [], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-'));
@@ -32,15 +32,33 @@ for (const e of list) {
 }
 
 // the head of the skill: some programs read it strictly, and leave out the whole skill when a value holds a colon and a space
-const head = Object.fromEntries(fs.readFileSync(path.join(__dirname, 'flowform', 'SKILL.md'), 'utf8').split(/^---$/m)[1].trim().split('\n').map(l => [l.split(':')[0], l.slice(l.indexOf(':') + 2)]));
+const head = Object.fromEntries(fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8').split(/^---$/m)[1].trim().split('\n').map(l => [l.split(':')[0], l.slice(l.indexOf(':') + 2)]));
 for (const [k, v] of Object.entries(head)) if (/: | #|^["'[{>|*&!%@`]/.test(v)) bad.push(`SKILL.md: strict readers cannot read ${k}: in its head; write it without ": " and " #", and start it with a word`);
 if (head.name !== 'flowform' || !head.description || head.description.length > 1024 || /[<>]/.test(head.description)) bad.push('SKILL.md: the head needs name: flowform and a description: of at most 1,024 characters without < or >');
 
+// the plugin: what the places that list plugins refuse, or hold back until a person has looked at it
+{
+  const no = t => bad.push(`plugins/flowform: ${t}`), walk = d => fs.readdirSync(path.join(plugin, d), { withFileTypes: true }).flatMap(x => (x.isDirectory() ? walk(path.posix.join(d, x.name)) : [path.posix.join(d, x.name)])), files = walk('.');
+  const json = f => JSON.parse(fs.readFileSync(f, 'utf8')), about = json(path.join(plugin, '.claude-plugin/plugin.json')), entry = json(path.join(root, '.claude-plugin/marketplace.json')).plugins[0];
+  if (files.length > 512) no(`${files.length} files are more than 512`);
+  if (new Set(files.map(f => f.toLowerCase())).size < files.length) no('two files differ only in capital letters');
+  for (const f of files) {
+    const s = fs.lstatSync(path.join(plugin, f));
+    if (!s.isFile()) no(`${f} is a link`); else if (/\.(png|jpe?g|gif|webp|woff2?|ttf|otf)$/.test(f)) { if (s.size > 2 << 20) no(`${f} is over 2 MB`); }
+    else { if (s.size > 256 << 10) no(`${f} is over 256 KB`); if (fs.readFileSync(path.join(plugin, f)).includes(0)) no(`${f} is neither text nor a picture`); }
+    if (/^(bin|node_modules)\/|^(package.*\.json|bun\.lockb?|\.npmrc|\.mcp\.json|CLAUDE\.md)$|[:*?"<>|\\]|[. ](\/|$)|\.DS_Store$/.test(f)) no(`${f} does not belong there: nothing to install, no program on the path, no name that Windows cannot hold`);
+  }
+  const words = fs.readFileSync(path.join(plugin, 'README.md'), 'utf8').replace(/^```[\s\S]*?^```$/gm, '').match(/[a-z]+/gi).length, icon = fs.readFileSync(path.join(plugin, about.icon)), side = [icon.readUInt32BE(16), icon.readUInt32BE(20)];
+  if (words < 40) no('its README needs 40 words'); if (side[0] !== side[1] || side[0] < 512 || side[0] > 2048) no(`the icon has to be a square of 512 to 2048 pixels, and is ${side.join(' x ')}`);
+  if (!/^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$/.test(about.name) || !about.description || !about.license || !about.author) no('plugin.json needs a name in small letters, a description, a license and an author');
+  if (entry.name !== about.name || entry.description !== about.description || path.join(root, entry.source) !== plugin) no('.claude-plugin/marketplace.json says something else than its plugin.json');
+}
+
 // the instructions: a whole map has to be clean, a snippet has to be readable
 let snippets = 0;
-const docs = ['SKILL.md', ...fs.readdirSync(path.join(__dirname, 'flowform', 'references')).map(f => 'references/' + f)];
+const docs = ['SKILL.md', ...fs.readdirSync(path.join(skill, 'references')).map(f => 'references/' + f)];
 for (const d of docs) {
-  const text = fs.readFileSync(path.join(__dirname, 'flowform', d), 'utf8');
+  const text = fs.readFileSync(path.join(skill, d), 'utf8');
   for (const [, body] of text.matchAll(/^```\n([\s\S]*?)^```$/gm)) {
     if (!/^\s*(step|gate|agent|zone|trigger|\w+ (->|reads|back))\b/m.test(body)) continue;
     snippets++;
@@ -56,9 +74,9 @@ for (const d of docs) {
   }
 }
 // the pages that lead people and agents to all this: no link into nowhere, and an example that is right
-const start = ['README.md', 'AGENTS.md', 'llms.txt', 'examples/README.md', ...fs.readdirSync(path.join(root, 'docs')).filter(f => f.endsWith('.md')).map(f => 'docs/' + f)];
+const start = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'llms.txt', 'examples/README.md', 'evals/README.md', 'plugins/flowform/README.md', ...fs.readdirSync(path.join(root, 'docs')).filter(f => f.endsWith('.md')).map(f => 'docs/' + f)];
 for (const f of start) for (const [, to] of fs.readFileSync(path.join(root, f), 'utf8').replace(/^(`{3,})[^\n]*\n[\s\S]*?^\1$/gm, '').matchAll(/\]\(([^)#\s]+)/g)) {
-  const own = to.replace(/^https:\/\/raw\.githubusercontent\.com\/orr-fieldspan\/flowform\/main\//, '/'), at = own.startsWith('/') ? path.join(root, own) : path.join(root, path.dirname(f), own);
+  const own = to.replace(/^https:\/\/(raw\.githubusercontent\.com\/orr-fieldspan\/flowform|github\.com\/orr-fieldspan\/flowform\/(blob|tree))\/main\//, '/'), at = own.startsWith('/') ? path.join(root, own) : path.join(root, path.dirname(f), own);
   if (!/^\w+:/.test(own) && !fs.existsSync(at)) bad.push(`${f} links to ${to}, which is not there`);
 }
 for (const [, body] of fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8').matchAll(/^```\n(title:[\s\S]*?)^```$/gm)) { const f = path.join(tmp, 'agents.flow'); fs.writeFileSync(f, body); for (const x of check(f)) bad.push(`AGENTS.md, its example: ${x.text}`); }
@@ -158,11 +176,11 @@ is('a verb that comes first goes between the two, and look --fix puts it there',
   const lose = p => x => x.replace('paint -> out', `gate q "Do they fetch it?"\nend gone "Never fetched" status: dropped role: nobody rings\npaint -> q "painted gate"\nq -> out "yes" p: the rest\nq -> gone "no" p: ${p}`).replace('p: the rest', p === '4/10' ? 'p: 6/10' : 'p: 9/10?'), less = (...q) => says(lose('4/10')(now), q.reduce((t, [x, y]) => t.replace(x, y), lose('1/10?')(next.replace('1d?', '5d'))));
   is('losses that shrink need a reason on the map', /1\/10\? get lost here instead of 4\/10, and everything before "Do they fetch it\?" is as it is today\./.test(less()) && ![less(['"Paint it" by: w', '"Paint it" by: w role: rings when it is dry']), less(['role: nobody rings', 'role: the office rings']), less(['wait: 5d', 'wait: 1d?']), less(['paint -> q', '# note: the workshop rings when it is dry now\npaint -> q'])].some(t => /get lost here instead/.test(t)));
   // the reply: what is different, the time they were told and the time it takes now, and no question twice
-  const { reply, news } = require(path.join(kit, 'confirm.js')), corrected = (fs.writeFileSync(a, now), fs.writeFileSync(b, fixed.replace('t starts price', '# ask: who picks the colour?\nt starts price')), news(read(a), read(b))), kitJs_ = path.join(__dirname, 'flowform', 'scripts', 'flowform.js'), back_ = (...f) => spawnSync(process.execPath, [kitJs_, 'confirm', ...f], { encoding: 'utf8' }).stdout, answer = back_(b, '--before', a);
+  const { reply, news } = require(path.join(kit, 'confirm.js')), corrected = (fs.writeFileSync(a, now), fs.writeFileSync(b, fixed.replace('t starts price', '# ask: who picks the colour?\nt starts price')), news(read(a), read(b))), kitJs_ = path.join(skill, 'scripts', 'flowform.js'), back_ = (...f) => spawnSync(process.execPath, [kitJs_, 'confirm', ...f], { encoding: 'utf8' }).stdout, answer = back_(b, '--before', a);
   is('the reply to a client who corrected the map says what that does to the time', corrected.times[0].before === '12d 2h' && corrected.times[0].now === '7d 2h' && /From the start until "Gate is back" it usually takes about 7 days now\. On the last picture it was about 12 days\./.test(answer) && /The time is the usual way, as at the top of the picture\.\n/.test(answer) && /One thing I still do not know\n1\. Who picks the colour\?/.test(answer) && /- Paint it: waiting 1w → 2d/.test(answer.split('----- For you')[1]) && /The time stays as it was: about 12 days/.test(back_(a, '--before', a)) && /Did their answers go into this file\?/.test(reply(read(a), read(a), { new: [], gone: [], changed: [] })) && JSON.parse(back_('--before', a, b, '--json')).times[0].now === '7d 2h');
   const two = ['paint -> out', 'gate q "On time?"\npaint -> q\nq -> out "yes" p: 2/3 # "two of three"\nq -> out "late" p: 1/3 wait: 5d # "five days"'], both = x => x.replace(...two);
   is('of two arrows to the same place each keeps its own time', !/ is new, and nobody|in today's map/.test(says(both(now), both(next).replace(/ #[^\n]*/g, ''))) && /wait: 6d on On time\? to Gate is back is 5d in today's map/.test(says(both(now), both(next).replace('wait: 5d', 'wait: 6d'))));
-  says(now, next); const look = (...f) => spawnSync(process.execPath, [path.join(__dirname, 'flowform', 'scripts', 'flowform.js'), 'look', ...f], { encoding: 'utf8' }).stdout, seen = look(b);
+  says(now, next); const look = (...f) => spawnSync(process.execPath, [path.join(skill, 'scripts', 'flowform.js'), 'look', ...f], { encoding: 'utf8' }).stdout, seen = look(b);
   fs.writeFileSync(b, now + 'back paint price "wrong colour" p: 1/10 # "one in ten"\n'); look(b, '--fix');
   is('look --fix turns the verb before the tools make another verb of the next word', /^paint back price "wrong colour" p: 1\/10 # "one in ten"$/m.test(fs.readFileSync(b, 'utf8'))); says(now, next);
   is('look lists in words what a proposal does differently', /Different from today's map\n    Changed  Price it: waiting 5d → 1d est\.\n    Is something here/.test(seen) && !/Different from today's map/.test(look(a)) && JSON.parse(look(b, '--json')).against_today.changed.length === 1);
@@ -207,7 +225,7 @@ is('a skill file becomes a link only with the address of its repository', !/<a h
 
 // Others copy these scripts into their own projects, and many of those say that every script in them is a module.
 const project = path.join(tmp, 'project'), away = path.join(project, '.claude', 'skills', 'flowform'), go = (...a) => spawnSync(process.execPath, a, { cwd: project, encoding: 'utf8' }), made = f => fs.existsSync(path.join(project, f)), why = r => (r.status || r.error ? `: ${String(r.stderr || r.error).trim().split('\n').slice(0, 5).join(' ')}` : '');
-fs.cpSync(path.join(__dirname, 'flowform'), away, { recursive: true }); fs.writeFileSync(path.join(project, 'package.json'), '{ "type": "module" }'); fs.copyFileSync(small, path.join(project, 'process.flow'));
+fs.cpSync(skill, away, { recursive: true }); fs.writeFileSync(path.join(project, 'package.json'), '{ "type": "module" }'); fs.copyFileSync(small, path.join(project, 'process.flow'));
 // the folder of the skill, and nothing else, draws a map and makes the live page
 const kitJs = path.join(away, 'scripts', 'flowform.js'), one = go(kitJs, 'look', 'process.flow'), two = go(kitJs, 'play', 'process.flow', 'live.html');
 fs.writeFileSync(path.join(project, 'call.md'), talks['names in front'].join('\n')); const held = go(kitJs, 'missed', 'process.flow', 'call.md');
