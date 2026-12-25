@@ -47,7 +47,7 @@ function createAgents(app, talk) {
       run(q) {
         const { after, before, error } = A.bring(q); if (error) return no(error); const bad = broken(after), worn = before ? broken(before) : [];
         if (bad.length || worn.length) return no(`${bad.length ? 'This map' : 'The earlier version'} cannot be read yet, so nothing was opened.`, { findings: bad.length ? bad : worn });
-        stop(); app.open({ id: null, own: true, title: '', after, before }); return { title: app.M.B.g.title, ...(app.pair() && A.changes(before, after)), findings: soft(after) };
+        stop(); app.open({ id: null, own: true, title: '', after, before }); return { title: app.M.B.g.title, ...(before && A.changes(before, after)), findings: soft(after) };
       } },
     { name: 'translate_map', input: obj({ language: { type: 'string', enum: FF('translate').ALL.map(l => l.code), description: 'The language to show the map in' }, words: { type: 'object', additionalProperties: { type: 'string' }, description: 'Each text as it stands on the map, to its translation. Leave it out first: the answer lists the texts and the rules' } }, ['language']), about: 'Shows the map and the page in another language, for a person who does not read this one. Only the words change: steps, times, shares and short names stay, so it is the same process, and the person can go back with one press. The answer has the texts that still need words; call it again with them. Where all are known already, the map is shown at once.',
       async run({ language, words }) {
