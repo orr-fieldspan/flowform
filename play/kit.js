@@ -6,8 +6,9 @@ const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : ''), uncap = s => (/^\p{
 // The page speaks the language that its map is written in (`language: he`). tr`Follow one ${name}` is a sentence of the page with finished values in it
 // and spoken() a word of the tools; tools/tongue-xx.js has the words for both, and without them they stay English.
 const Tongue = FF('tongue'); let voice = null;
+// Right to left: `ahead` is 1 where the next one is on the right and -1 where it is on the left.
 const within = f => Tongue.speak(voice, f, true), tr = (s, ...v) => within(() => Tongue.tr(s, ...v)), spoken = t => within(() => Tongue.spoken(t));
-const est = () => within(Tongue.estimate), listed = l => within(() => Tongue.listed(l)), count = n => spoken(Math.round(n).toLocaleString('en')), leftward = () => within(Tongue.leftward), runs = () => within(Tongue.runs);
+const est = () => within(Tongue.estimate), listed = l => within(() => Tongue.listed(l)), count = n => spoken(Math.round(n).toLocaleString('en')), leftward = () => within(Tongue.leftward), ahead = () => (leftward() ? -1 : 1), runs = () => within(Tongue.runs);
 // a part of the tools whose functions answer in the language of the page
 const tongued = part => Object.fromEntries(Object.entries(part).map(([k, f]) => [k, typeof f === 'function' ? (...a) => within(() => f(...a)) : f]));
 // a table of English words that is asked for its words in that language
@@ -31,6 +32,8 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SIGNS = { added: '+', removed: '−', changed: icon('pen') }, marked = m => ({ added: tr`New`, removed: tr`Gone`, changed: tr`Changed` })[m];
 const mark = m => `<span class="mk ${m}" aria-label="${marked(m)}">${SIGNS[m]}</span>`;
 // what makes a change less safe, such as a sign-off that is gone
+// Two times side by side: the class and the width that style.css needs to show long ones as large as fits
+const long = (l, most) => (l.join('').length > most ? ` long" style="--w:${(FF('type').measure(l.join(''), 10, 700) / 10).toFixed(1)}` : '');
 const risks = (list, most = 9) => (list.length ? `<ul class="risks">${list.slice(0, most).map(t => `<li><span class="mk bad" aria-label="${tr`Risk`}">!</span><span>${esc(cap(t))}</span></li>`).join('')}${list.length > most ? `<li><span></span><span>${tr`and ${list.length - most} more`}</span></li>` : ''}</ul>` : '');
 // how far a card is: a dash for each of its n parts, and one bar where so many dashes have no room
 const dashes = (n, i) => `<ol aria-hidden="true">${n > 24 ? `<li class="on" style="flex:${i + 1}"></li><li style="flex:${n - i - 1}"></li>` : Array.from({ length: n }, (_, k) => `<li${k <= i ? ' class="on"' : ''}></li>`).join('')}</ol>`;

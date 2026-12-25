@@ -75,12 +75,12 @@ function draw(o = {}) { queued = { ...queued, ...o }; const p = new Promise(ok =
 async function paint() {
   const o = queued || {}, done = waiting; queued = null; waiting = []; const empty = !side().g.nodes.length; blank(); if (empty) stage.clear();
   if (!empty) {
-    turned = portrait(); const two = linked(), q = { doc: S.doc, now: two || !old() ? now() : was(), was: two ? was() : null, opened: [...S.opened], portrait: turned, legendW: 340 }, t = two ? o.mix ?? STOP[S.view] : 1, front = !two ? 'after' : t < .25 ? 'before' : t > .75 ? 'after' : 'both';
+    turned = portrait(); const two = linked(), q = { doc: S.doc, now: two || !old() ? now() : was(), was: two ? was() : null, opened: [...S.opened], portrait: turned }, t = two ? o.mix ?? STOP[S.view] : 1, front = !two ? 'after' : t < .25 ? 'before' : t > .75 ? 'after' : 'both';
     // a very big map takes a while: the one before does not stay under the new name meanwhile
     let said = false; const note = setTimeout(() => { said = true; if (o.fresh) stage.clear(); toast(o.fresh ? tr`Drawing ${side().g.nodes.filter(n => n.kind === 'step').length} steps` : tr`Drawing`); clearTimeout(bye); }, 1500), drawn = () => { clearTimeout(note); if (said) hideToast(); said = false; };
     try {
       const got = await painter({ ...q, id: ++ticket, want: [front], first: front }, o.fresh ? 45000 : 12000); drawn(); if (!got.w) throw new Error('nothing to draw');
-      if ($('#top').hidden) { $('#top').hidden = false; inset(); } S.legend = got.legend; stage.show(got, { ...o, mix: t }); if (!two) mixed(STOP[S.view]);
+      if ($('#top').hidden) { $('#top').hidden = false; inset(); } stage.show(got, { ...o, mix: t }); if (!two) mixed(STOP[S.view]);
       if (two && !queued) { const more = await painter({ ...q, id: ++ticket, want: ['before', 'both', 'after'].filter(n => n !== front), first: front }); for (const n in more.layers) { if (queued) break; stage.extend({ ...more, layers: { [n]: more.layers[n] } }); await breath(); } }
     } catch (e) { drawn(); if (e.message === 'slow') toast(o.fresh ? tr`This map is too big for a picture here. Its steps, its team and its text still work` : tr`This map is too big to redraw while you type`); else console.warn('flowform:', e.message); }
   }
@@ -141,7 +141,7 @@ let headKey = '', headSub = '', told = 0;
 function headline(t = S.pos ?? STOP[S.view]) {
   const el = $('#sum'), { A, B } = M.h, on = pair(), v = !on ? 'after' : t < .25 ? 'before' : t > .75 ? 'after' : 'changes', two = on && A.now && B.now && A.now !== B.now, one = B.now || A.now, d = B.better || 0, unit = iso(Story.unitOf(M.B.g));
   el.hidden = !one; if (!one) { headKey = ''; return; } const est = (on ? B.guessed : M.B.R.guessed) ? `<span class="est">${tr`est.`}</span>` : '', key = [two, A.now, B.now, est].join('|');
-  if (key !== headKey) { headKey = key; headSub = ''; el.innerHTML = `<span class="big${(two ? A.now + B.now : one).length > 13 ? ' long' : ''}">${two ? `<span>${esc(A.now)}</span>${icon('arrow')}<span>${esc(B.now)}</span>` : `<span class="hot">${esc(one)}</span>`}${est}</span><span class="sub"></span>`; }
+  if (key !== headKey) { headKey = key; headSub = ''; el.innerHTML = `<span class="big${long(two ? [A.now, B.now] : [one], 13)}">${two ? `<span>${esc(A.now)}</span>${icon('arrow')}<span>${esc(B.now)}</span>` : `<span class="hot">${esc(one)}</span>`}${est}</span><span class="sub"></span>`; }
   if (two) { const [a, b] = $$('.big>span:not(.est)', el); a.classList.toggle('hot', v !== 'after'); b.classList.toggle('hot', v !== 'before'); }
   const sub = v === 'before' ? A.about : v === 'after' ? B.about : B.first || (Story.even(M.A.R.main.total, M.B.R.main.total) ? tr`Same time per ${unit}` : d > 0 ? tr`${Story.time(d)} faster per ${unit}` : tr`${Story.time(-d)} slower per ${unit}`), line = $('.sub', el); if (headSub !== sub) { headSub = sub; line.innerHTML = tied(sub); } line.classList.toggle('news', v === 'changes' && !!B.first);
   const said = `${two ? `${words()[0]} ${A.now}, ${uncap(words()[2])} ${B.now}` : one}, ${sub}${(v === 'before' ? A : B).gaps ? `. ${(v === 'before' ? A : B).gaps}` : ''}`; el.setAttribute('aria-label', tr`${said}. Show how the work flows`); clearTimeout(told); told = setTimeout(() => { if ($('#say').textContent !== said) $('#say').textContent = said; }, 1200);
@@ -163,7 +163,7 @@ let reel = 0; const rolling = me => me === reel;
 let idle = false; for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, () => { idle = false; }, { capture: true, passive: true });
 function cut() { if (trip.on) trip.stop({ quiet: true }); return ++reel; }
 { // the version switch is also a slider: drag it to fade from before to after
-  const seg = $('#seg'); let hold = null, dragged = false; const at = e => { const r = seg.getBoundingClientRect(), w = r.width / 3; return Math.max(0, Math.min(1, (e.clientX - r.left - w / 2) / (2 * w))); };
+  const seg = $('#seg'); let hold = null, dragged = false; const at = e => { const r = seg.getBoundingClientRect(), w = r.width / 3, t = Math.max(0, Math.min(1, (e.clientX - r.left - w / 2) / (2 * w))); return leftward() ? 1 - t : t; };
   seg.addEventListener('pointerdown', e => { if (!trip.on) cut(); hold = { x: e.clientX, id: e.pointerId, live: false }; dragged = false; });
   seg.addEventListener('pointermove', e => { if (!hold || hold.id !== e.pointerId) return; if (!hold.live && Math.abs(e.clientX - hold.x) > 6 && linked() && stage.layers && Object.keys(stage.layers).length > 1) { hold.live = true; seg.setPointerCapture(e.pointerId); } if (hold.live) stage.mix(at(e)); });
   const end = e => { if (!hold) return; const live = hold.live; hold = null; if (!live) return; dragged = true; setTimeout(() => { dragged = false; }, 60); const t = at(e); setView(t < .25 ? 'before' : t > .75 ? 'after' : 'changes', { ms: 260 }); };
@@ -214,7 +214,7 @@ function panel() {
 const show = tab => { cut(); if (S.sel) { S.sel = null; S.by = ''; marks(); } S.tab = tab; if (!wide() && S.sheet === 'low') sheet(tab === 'text' ? 'tall' : 'half'); panel(); save(); };
 const sideEl = $('#side'), app0 = $('#app'); let dragged = false;
 $('#tabs').addEventListener('click', e => { const t = pressed(e, 'tab'); if (!t || dragged) return; if (!wide() && S.sheet !== 'low' && !S.sel && S.tab === t) return sheet('low'); show(t); });
-$('#tabs').addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const B = $$('#tabs button'), i = (B.indexOf(document.activeElement) + d + B.length) % B.length; B[i].focus(); show(B[i].dataset.tab); });
+$('#tabs').addEventListener('keydown', e => { const d = ({ ArrowRight: 1, ArrowLeft: -1 }[e.key] || 0) * ahead(); if (!d) return; const B = $$('#tabs button'), i = (B.indexOf(document.activeElement) + d + B.length) % B.length; B[i].focus(); show(B[i].dataset.tab); });
 const tallOf = e => (e.hidden || !e.offsetParent ? 0 : e.offsetHeight), low = () => { const a = $('#ask'); return $('#grab').offsetHeight + tallOf($('#tabs')) + tallOf($('#offer')) + (a.hidden ? 10 : tallOf(a)); };
 const heights = () => { const h = app0.clientHeight - 50; return { low: Math.min(h * .8, low()), half: Math.round(h * .5), tall: Math.round(h * .72), full: h - 6 }; };
 function sheet(to) {
@@ -272,7 +272,7 @@ let bye = 0; const hideToast = () => { const e = $('#toast'); if (e.contains(doc
 function toast(t, act, fn, on) { const e = $('#toast'); (on || document.body).append(e); e.innerHTML = `<span>${esc(t)}</span>${act ? ` <button type="button">${esc(act)}</button>` : ''}`; if (act) $('button', e).onclick = () => { clearTimeout(bye); e.classList.remove('up'); e.innerHTML = ''; fn(); }; void e.offsetWidth; e.classList.add('up'); clearTimeout(bye); bye = setTimeout(hideToast, act ? 6000 : 2800); }
 
 // ---- the parts ----
-const app = { ENDS: { done: 'var(--p-added)', dropped: 'var(--bad)', aside: 'var(--mute)' }, S, data, stage, N, T, P, Time, Story, get M() { return M; }, now, was, cur, side, pair, risks: () => (pair() ? safe(() => N.risks(M.D), []) : []), linked, locked, refuse, words, shown, look, levels, fileLevel, locate, locateLink, pictureKey, moved, ends, prefix, changed, refresh, draw, head, edit, lines, undo, suggest, decide, follow, rebase, rename, setView, cut, rolling, toggle, select, aside, marks, spotlight, panel, show, sheet, inset, blank, copy, toast, open, asText: m => maps.asText(m) };
+const app = { ENDS: { done: 'var(--p-added)', dropped: 'var(--bad)', aside: 'var(--mute)' }, S, data, stage, N, T, P, Time, Story, get M() { return M; }, now, was, cur, side, pair, risks: () => (pair() ? safe(() => within(() => N.risks(M.D, Tongue.spoken)), []) : []), linked, locked, refuse, words, shown, look, levels, fileLevel, locate, locateLink, pictureKey, moved, ends, prefix, changed, refresh, draw, head, edit, lines, undo, suggest, decide, follow, rebase, rename, setView, cut, rolling, toggle, select, aside, marks, spotlight, panel, show, sheet, inset, blank, copy, toast, open, asText: m => maps.asText(m) };
 const panels = app.panels = createPanels(app), how = app.how = createHow(app), form = app.form = createForm(app), gaps = app.gaps = createGaps(app), flow = app.flow = createFlow(app), team = app.team = createTeam(app), trip = app.trip = createTrip(app), run = app.run = createRun(app), tour = app.tour = createTour(app), maps = app.maps = createMaps(app), talk = app.talk = createTalk(app); app.ask = talk.ask; let live = null;
 
 // ---- opening a map, and keeping it ----

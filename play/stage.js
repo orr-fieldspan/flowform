@@ -2,18 +2,21 @@
 // A scene is { w, h, z, box, boxes, frames, layers, loops }: up to three pictures drawn on the same places, called before, both and
 // after. mix 0 shows before, .5 shows both with the changes marked, 1 shows after. A scene with one layer ignores mix.
 // z: how much larger the cards on the road are drawn, for a phone.
+// mirror: a map in a language that is read from the right. Its pictures are drawn as ever, with their words turned round, and are shown in
+// a mirror. All places here are places on the screen, so what a picture says of its own places is turned once, where it comes in.
 
 // Runs in the worker, and on the page when there is no worker. `keep` is an object that lives as long as the caller.
 function pictures(FF, q, keep) {
   if (keep.doc !== q.doc) { keep.doc = q.doc; keep.cells = {}; }
   const N = FF('nest'), load = m => FF('api').load(m).lv;
-  const opt = { where: true, bare: true, minW: 0, theme: 'page', portrait: q.portrait, legendW: q.legendW, memory: keep.cells }, opened = new Set(q.opened), out = { layers: {}, boxes: {}, loops: {}, rects: {}, box: {}, z: q.portrait ? 1.2 : 1 };
+  const opt = { where: true, bare: true, mirror: true, minW: 0, theme: 'page', portrait: q.portrait, memory: keep.cells }, opened = new Set(q.opened), out = { layers: {}, boxes: {}, loops: {}, rects: {}, box: {}, z: q.portrait ? 1.2 : 1 };
   const B = load(q.now), A = q.was && load(q.was), D = !A ? A : keep.D && keep.D.from === A && keep.D.to === B ? keep.D : (keep.D = N.compare(A, B)), U = D && N.open(D, opened, opt);
+  const flip = (w, b) => b && [w - b[2], b[1], w - b[0], b[3]], turn = (w, b) => ({ ...b, cx: w - b.cx, ...Object.fromEntries(['glyph', 'text', 'all'].filter(k => b[k]).map(k => [k, flip(w, b[k])])), ...Object.fromEntries(['work', 'rest'].filter(k => b[k]).map(k => [k, [w - b[k][0], b[k][1]]])) });
   for (const name of q.want) {
-    const r = N.draw({ before: A, both: D, after: B }[name], { ...opt, opened, like: U, motion: name === 'both' ? false : undefined, uid: { before: 'a', both: 'b', after: 'c' }[name] + q.id + '_' }), p = r.report;
-    out.layers[name] = r.svg; out.rects[name] = r.rect; out.boxes[name] = p.box; out.loops[name] = p.loop; out.box = { ...p.box, ...out.box };
-    if (!out.w || name === q.first) Object.assign(out, { w: p.w, h: p.h, legend: p.legend });
-    out.frames = (U || r.opened).frames.map(({ id, x0, y0, x1, y1 }) => ({ id, x0, y0, x1, y1 }));
+    const r = N.draw({ before: A, both: D, after: B }[name], { ...opt, opened, like: U, motion: name === 'both' ? false : undefined, uid: { before: 'a', both: 'b', after: 'c' }[name] + q.id + '_' }), p = r.report, { w, mirror } = p, box = mirror ? Object.fromEntries(Object.entries(p.box).map(([id, b]) => [id, turn(w, b)])) : p.box;
+    out.layers[name] = r.svg; out.rects[name] = mirror ? flip(w, r.rect) : r.rect; out.boxes[name] = box; out.loops[name] = p.loop; out.box = { ...box, ...out.box };
+    if (!out.w || name === q.first) Object.assign(out, { w, h: p.h, mirror });
+    out.frames = (U || r.opened).frames.map(({ id, x0, y0, x1, y1 }) => (mirror ? { id, x0: w - x1, y0, x1: w - x0, y1 } : { id, x0, y0, x1, y1 }));
   }
   return out;
 }
@@ -52,12 +55,13 @@ function createStage(root, on = {}) {
   // A phone shows three steps of sixty, and the other fifty-seven would cost as much whenever something changes
   const ALIVE = '.ff-float,.ff-eye';
   const there = (svg, p, yes) => { p.away = p.e.away = !yes; p.e.style.display = yes ? '' : 'none'; svg.moves.piece(p.e, yes); };
+  const flip = sc => (sc.mirror ? x => sc.w - x : x => x); // from a place in the drawing to one on the screen, and back
   const room = { w: 0, h: 0 }, touches = (p, w, dx = 0, dy = 0) => p.x1 + dx > w[0] && p.x0 + dx < w[2] && p.y1 + dy > w[1] && p.y0 + dy < w[3];
   // The picture says itself where each of its pieces is. What stands in a hidden <g> is still worked out, robots hover in it and all; in a hidden <a> it is not
-  function stock(svg) {
-    svg.stock = []; svg.seen = null;
+  function stock(svg, sc) {
+    svg.stock = []; svg.seen = null; const X = flip(sc);
     for (const g of svg.querySelectorAll('[data-at]')) {
-      const [x0, y0, x1, y1] = g.dataset.at.split(' ').map(Number); if (!(x0 <= x1 && y0 <= y1)) continue; let e = g;
+      const [a, y0, b, y1] = g.dataset.at.split(' ').map(Number), [x0, x1] = [X(a), X(b)].sort((p, q) => p - q); if (!(a <= b && y0 <= y1)) continue; let e = g;
       if (g.localName === 'g') { e = document.createElementNS(g.namespaceURI, 'a'); for (const a of g.attributes) e.setAttribute(a.name, a.value); e.append(...g.childNodes); g.replaceWith(e); }
       svg.stock.push(e.stock = { e, away: false, x0, y0, x1, y1 });
     }
@@ -128,16 +132,16 @@ function createStage(root, on = {}) {
   const pick = (svg, cls) => new Map([...svg.querySelectorAll(cls)].map(e => [e.dataset.id || e.dataset.key, e]));
   const at = (s, id) => { const b = s.box[id]; if (b) return [b.cx, b.glyph[3]]; const f = s.frames.find(f => f.id === id); return f && [(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2]; };
   function build(sc) {
-    const wrap = document.createElement('div'), out = {}; Object.assign(wrap, { className: 'scene', w: sc.w, h: sc.h, pics: out });
+    const wrap = document.createElement('div'), out = {}; Object.assign(wrap, { className: `scene${sc.mirror ? ' mirror' : ''}`, w: sc.w, h: sc.h, pics: out });
     sc.box = Object.assign(Object.create(null), sc.box); // an id can be any word, "constructor" too
-    for (const n of NAMES) if (sc.layers[n]) addLayer(wrap, out, n, sc.layers[n]); return [wrap, out];
+    for (const n of NAMES) if (sc.layers[n]) addLayer(wrap, out, n, sc.layers[n], sc); return [wrap, out];
   }
-  function addLayer(wrap, out, name, text) {
+  function addLayer(wrap, out, name, text, sc) {
     const box = document.createElement('template'); box.innerHTML = text; const svg = box.content.querySelector('svg');
     // a map can come from anyone: what the renderer lets through is still checked here
     for (const e of svg.querySelectorAll('script,foreignObject,iframe,a')) e.remove();
     if (/[\s"'/]on[a-z]+\s*=/i.test(text)) for (const e of svg.querySelectorAll('*')) for (const a of [...e.attributes]) if (/^on/i.test(a.name)) e.removeAttribute(a.name);
-    stock(svg);
+    stock(svg, sc);
     for (const e of svg.children) if (!e.matches('defs,title,desc,style,.anim,.ff-node,.ff-tile,.ff-link,.ff-shared,.ff-frame,.ff-minus') && !e.querySelector('.ff-words')) e.classList.add('ff-loose'); // stages, zones and shadows
     // Copies of something that hovers would have to be worked out again for every frame: each gets a body of its own
     // What is only there to be copied is not laid out.
@@ -155,14 +159,14 @@ function createStage(root, on = {}) {
   // A line from end to end, as something to move along. One that takes a detour past a tool is drawn as two.
   function path(key) {
     const w = els && lead(els).ways[key]; if (!w) return null; if (w.joined) return w.joined; const P = w.parts.map(p => ({ p, n: p.getTotalLength() })), end = (q, f) => q.p.getPointAtLength(q.n * f), off = (a, b) => { const p = end(a, 1), q = end(b, 0); return Math.hypot(p.x - q.x, p.y - q.y); };
-    if (P.length === 2 && off(P[1], P[0]) < off(P[0], P[1])) P.reverse(); const all = P.reduce((s, q) => s + q.n, 0);
-    return (w.joined = { length: all, at: s => { let i = 0; while (i < P.length - 1 && s > P[i].n) s -= P[i++].n; const q = P[i].p.getPointAtLength(s); return [q.x, q.y]; } });
+    if (P.length === 2 && off(P[1], P[0]) < off(P[0], P[1])) P.reverse(); const all = P.reduce((s, q) => s + q.n, 0), X = flip(scene);
+    return (w.joined = { length: all, at: s => { let i = 0; while (i < P.length - 1 && s > P[i].n) s -= P[i++].n; const q = P[i].p.getPointAtLength(s); return [X(q.x), q.y]; } });
   }
   // layers that were still being drawn when the scene came up
   const extend = once(more => {
     if (!scene) return; const w = world.querySelector('.scene.now');
     // each goes where it belongs. A picture that is there stays where it is: moved, all in it would begin to move anew
-    const had = { ...els }; for (const n of NAMES) if (more.layers[n] && !had[n]) { addLayer(w, els, n, more.layers[n]); const above = NAMES.slice(NAMES.indexOf(n) + 1).find(x => had[x]); els[n].style.display = 'none'; if (above) w.insertBefore(els[n], had[above]); }
+    const had = { ...els }; for (const n of NAMES) if (more.layers[n] && !had[n]) { addLayer(w, els, n, more.layers[n], scene); const above = NAMES.slice(NAMES.indexOf(n) + 1).find(x => had[x]); els[n].style.display = 'none'; if (above) w.insertBefore(els[n], had[above]); }
     Object.assign(scene.boxes, more.boxes); Object.assign(scene.rects, more.rects); scene.box = { ...more.box, ...scene.box }; mix(t); mark();
     if (!touched && !flight) { const f = fitted(false); if (!isFit(f)) glide(f, 420); }
   });
@@ -193,11 +197,11 @@ function createStage(root, on = {}) {
   const leadName = (l = els) => (t < .25 && l.before ? 'before' : t > .75 && l.after ? 'after' : l.both ? 'both' : l.after ? 'after' : 'before'), lead = l => l[leadName(l)];
   // translate and scale, not transform: a card has its place in a transform of its own, and that one has to stay
   const go = (e, frames, o) => { if (e.tile) go(e.tile, frames, o); if (e.away) return; const a = e.animate(frames, { fill: 'backwards', easing: 'cubic-bezier(.22,.8,.24,1)', ...o }); gone.push(a); return a; };
-  const about = (e, p) => { for (const x of [e, e.tile]) if (x) x.style.transformOrigin = `${p[0]}px ${p[1]}px`; };
+  const about = (e, p, sc) => { for (const x of [e, e.tile]) if (x) x.style.transformOrigin = `${flip(sc)(p[0])}px ${p[1]}px`; }, by_ = (sc, dx, dy) => `${sc.mirror ? -dx : dx}px ${dy}px`; // so far on the screen, as the picture sees it
   const LINES = '.ff-link,.ff-shared,.ff-words,.ff-loose,:scope>.anim', IN = [{ opacity: 0 }, {}];
   // the first picture arrives in the order of the run
   function enter(svg) {
-    const rank = e => { const b = scene.box[e.dataset.id]; return b ? b.glyph[1] + b.cx * .4 : 0; }, nodes = [...svg.querySelectorAll('.ff-node')].sort((a, b) => rank(a) - rank(b)), gap = Math.min(45, 500 / nodes.length);
+    const rank = e => { const b = scene.box[e.dataset.id]; return b ? b.glyph[1] + flip(scene)(b.cx) * .4 : 0; }, nodes = [...svg.querySelectorAll('.ff-node')].sort((a, b) => rank(a) - rank(b)), gap = Math.min(45, 500 / nodes.length);
     nodes.forEach((e, i) => go(e, [{ opacity: 0, translate: '0 18px' }, { opacity: 1, translate: '0 0' }], { duration: 480, delay: i * gap }));
     svg.querySelectorAll(LINES + ',.ff-frame').forEach(e => go(e, IN, { duration: 420, delay: 260 + nodes.length * gap * .6 }));
   }
@@ -206,8 +210,8 @@ function createStage(root, on = {}) {
     for (const [id] of nodes) if (was.box[id]) { const a = at(was, id), b = at(next, id); delta[id] = [a[0] + shift[0] - b[0], a[1] + shift[1] - b[1]]; moved = Math.max(moved, Math.hypot(...delta[id])); }
     const parent = id => { const p = id.split('/').slice(0, -1).join('/'); return p && (was.box[p] || was.frames.some(f => f.id === p)) ? p : null; };
     const grow = (e, id) => {
-      const p = parent(id), b = at(next, id), a = p ? at(was, p) : null, d = a ? [a[0] + shift[0] - b[0], a[1] + shift[1] - b[1]] : [0, 12]; about(e, b);
-      go(e, [{ opacity: 0, translate: `${d[0]}px ${d[1]}px`, scale: a ? '.3' : '.8' }, { opacity: 1, translate: '0 0', scale: '1' }], { duration: ms });
+      const p = parent(id), b = at(next, id), a = p ? at(was, p) : null, d = a ? [a[0] + shift[0] - b[0], a[1] + shift[1] - b[1]] : [0, 12]; about(e, b, next);
+      go(e, [{ opacity: 0, translate: by_(next, ...d), scale: a ? '.3' : '.8' }, { opacity: 1, translate: '0 0', scale: '1' }], { duration: ms });
     };
     if (moved < 1 && next.frames.length === was.frames.length) {
       // nothing moved: only what is new fades in, so typing does not make the map blink
@@ -215,18 +219,18 @@ function createStage(root, on = {}) {
     }
     // what leaves the window for its new place is seen leaving
     for (const [id, e] of nodes) if (delta[id] && svg.seen) for (const x of [e, e.tile]) if (x && x.away && touches(x.stock, svg.seen, ...delta[id])) there(svg, x.stock, true);
-    for (const [id, e] of nodes) if (!delta[id]) grow(e, id); else if (Math.hypot(...delta[id]) > .5) go(e, [{ translate: `${delta[id][0]}px ${delta[id][1]}px` }, { translate: '0 0' }], { duration: ms });
+    for (const [id, e] of nodes) if (!delta[id]) grow(e, id); else if (Math.hypot(...delta[id]) > .5) go(e, [{ translate: by_(next, ...delta[id]) }, { translate: '0 0' }], { duration: ms });
     for (const e of svg.querySelectorAll('.ff-frame')) {
       const f = next.frames.find(f => f.id === e.dataset.id), g = was.frames.find(x => x.id === f.id), a = g ? [(g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2] : at(was, f.id), c = [(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2], s = g ? [(g.x1 - g.x0) / (f.x1 - f.x0), (g.y1 - g.y0) / (f.y1 - f.y0)] : [.12, .12];
-      if (!a) { go(e, IN, { duration: ms }); continue; } about(e, c);
-      go(e, [{ opacity: g ? 1 : 0, translate: `${a[0] + shift[0] - c[0]}px ${a[1] + shift[1] - c[1]}px`, scale: `${s[0]} ${s[1]}` }, { opacity: 1, translate: '0 0', scale: '1 1' }], { duration: ms });
+      if (!a) { go(e, IN, { duration: ms }); continue; } about(e, c, next);
+      go(e, [{ opacity: g ? 1 : 0, translate: by_(next, a[0] + shift[0] - c[0], a[1] + shift[1] - c[1]), scale: `${s[0]} ${s[1]}` }, { opacity: 1, translate: '0 0', scale: '1 1' }], { duration: ms });
     }
     svg.querySelectorAll(LINES).forEach(e => go(e, IN, { duration: ms * .55, delay: ms * .5 }));
     for (const [id, e] of before) {
       if (nodes.has(id)) { for (const x of [e, e.tile]) if (x) x.style.visibility = 'hidden'; continue; }
       // a closed step takes its inner steps back in
-      const p = id.split('/').slice(0, -1).map((_, i, x) => x.slice(0, i + 1).join('/')).find(p => next.box[p]), a = at(was, id), b = p && at(next, p); about(e, a);
-      go(e, [{ opacity: 1, translate: '0 0', scale: '1' }, { opacity: 0, translate: b ? `${b[0] - shift[0] - a[0]}px ${b[1] - shift[1] - a[1]}px` : '0 0', scale: b ? '.3' : '.8' }], { duration: ms * .6, fill: 'both' });
+      const p = id.split('/').slice(0, -1).map((_, i, x) => x.slice(0, i + 1).join('/')).find(p => next.box[p]), a = at(was, id), b = p && at(next, p); about(e, a, was);
+      go(e, [{ opacity: 1, translate: '0 0', scale: '1' }, { opacity: 0, translate: b ? by_(was, b[0] - shift[0] - a[0], b[1] - shift[1] - a[1]) : '0 0', scale: b ? '.3' : '.8' }], { duration: ms * .6, fill: 'both' });
     }
     oldSvg.querySelectorAll(LINES + ',.ff-frame').forEach(e => go(e, [{}, { opacity: 0 }], { duration: ms * .3, fill: 'both' }));
     const last = go(old, [{ opacity: 1 }, { opacity: 1 }], { duration: ms * .62 }); last.onfinish = () => away(old);
@@ -268,9 +272,9 @@ function createStage(root, on = {}) {
     if (best) return best;
     const node = Object.entries(boxes).filter(([, b]) => x > b.all[0] - 4 && x < b.all[2] + 4 && y > b.all[1] - 4 && y < b.all[3] + 4).map(([id, b]) => [Math.hypot(x - b.cx, y - (b.all[1] + b.all[3]) / 2), id]).sort((a, b) => a[0] - b[0])[0];
     if (node) return { type: 'node', id: node[1] };
-    const reach = (touch ? 18 : 9) / k; let link = null;
-    for (const e of svg.querySelectorAll('.ff-words')) if (!e.away) { const b = e.getBBox(); if (b.width && x > b.x - 4 && x < b.x + b.width + 4 && y > b.y - 4 && y < b.y + b.height + 4) return { type: 'link', key: e.dataset.key }; }
-    for (const key in svg.ways) { const { parts, half } = svg.ways[key], far = Math.max(reach, half); for (const p of parts) { if (p.parentNode.away) continue; const b = p.getBBox(); if (x < b.x - far || x > b.x + b.width + far || y < b.y - far || y > b.y + b.height + far) continue; for (let s = 0, n = p.getTotalLength(); s <= n; s += 9) { const q = p.getPointAtLength(s), d = Math.hypot(q.x - x, q.y - y); if (d < far && (!link || d < link.d - .01)) link = { d, type: 'link', key }; } } }
+    const reach = (touch ? 18 : 9) / k, X = flip(scene)(x); let link = null; // lines and words are asked for in the drawing itself
+    for (const e of svg.querySelectorAll('.ff-words')) if (!e.away) { const b = e.getBBox(); if (b.width && X > b.x - 4 && X < b.x + b.width + 4 && y > b.y - 4 && y < b.y + b.height + 4) return { type: 'link', key: e.dataset.key }; }
+    for (const key in svg.ways) { const { parts, half } = svg.ways[key], far = Math.max(reach, half); for (const p of parts) { if (p.parentNode.away) continue; const b = p.getBBox(); if (X < b.x - far || X > b.x + b.width + far || y < b.y - far || y > b.y + b.height + far) continue; for (let s = 0, n = p.getTotalLength(); s <= n; s += 9) { const q = p.getPointAtLength(s), d = Math.hypot(q.x - X, q.y - y); if (d < far && (!link || d < link.d - .01)) link = { d, type: 'link', key }; } } }
     if (link) return link;
     const f = scene.frames.filter(f => x > f.x0 && x < f.x1 && y > f.y0 && y < f.y1).sort((a, b) => b.id.length - a.id.length)[0]; return f ? { type: 'frame', id: f.id } : { type: 'none' };
   }
@@ -335,7 +339,7 @@ function createStage(root, on = {}) {
     show, extend, mix, rollTo, fit, gather, reveal, mark, by, pan, insets, follow, chase, glide, view, cam, under, world,
     path, spot: id => scene && at(scene, id),
     // where the work lies while it waits for a step (rest) and while somebody has it (work); beside a sign that has no tile
-    hand: (id, how = 'work', left) => { const b = scene && scene.box[id]; return b ? b[how] || [left ? b.glyph[0] - 8 : b.glyph[2] + 8, (b.glyph[1] + b.glyph[3]) / 2 + 4] : scene && at(scene, id); },
+    hand: (id, how = 'work', left) => { const b = scene && scene.box[id]; return b ? b[how] || [!!left !== !!scene.mirror ? b.glyph[0] - 8 : b.glyph[2] + 8, (b.glyph[1] + b.glyph[3]) / 2 + 4] : scene && at(scene, id); },
     // is all that is drawn in sight?
     get allIn() { if (!scene) return true; const v = view(), r = bounds(); return r[0] * cam.k + cam.x > v.x - 4 && r[1] * cam.k + cam.y > v.y - 4 && r[2] * cam.k + cam.x < v.x + v.w + 4 && r[3] * cam.k + cam.y < v.y + v.h + 4; },
     clear() { clear(); world.querySelectorAll('.scene').forEach(away); scene = els = null; }, quiet(v) { hush = v; motion(!v && !flight); },
