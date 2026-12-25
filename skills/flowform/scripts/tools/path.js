@@ -33,6 +33,7 @@ function staff(g, id) {
 //   stages: [{ id, on: [nodes] }]                              every conductor with two or more to conduct, and whom it conducts
 //   told: [arrows]                                             a conductor tells somebody to start who already has the work
 //   backs: [segments]                                          the ways on which work is sent back, as it is by then
+//   again: [arrows]                                            a step is sent back to itself, so there is no way to draw
 // }
 function path(g, R) {
   const by = byId(g.nodes), w = wiring(g), teams = conductors(g).map(id => ({ id, on: staff(g, id) })).filter(t => t.on.length > 1), stages = teams.filter(t => !teams.some(o => o !== t && o.on.includes(t.id) && !t.on.includes(o.id))), hubs = new Set(stages.map(t => t.id));
@@ -88,7 +89,7 @@ function path(g, R) {
     const into = segments.filter(s => s.to === l.from).sort((a, b) => b.flow - a.flow), key = linkKey(l);
     return { key, keys: [key], l, from: l.from, to: l.to, name: '', done: stops.filter(o => o.id === l.from || (into[0] && into[0].done.includes(o))), flow: Math.min(1, into.reduce((t, s) => t + s.flow, 0) || 1) * (share(l.a.p ?? l.a.rework) ?? .2), back: true };
   });
-  return { segments, at, on, stops, stages, told, backs };
+  return { segments, at, on, stops, stages, told, backs, again: g.links.filter(l => l.type === 'rework' && l.from === l.to) };
 }
 
 // The numbers. They climb in the order of a run. Where it splits, at a gate or because a step hands work to several at once, the

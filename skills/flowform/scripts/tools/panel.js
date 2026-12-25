@@ -27,7 +27,7 @@ function telling(q, n, ctx, room) {
   const says = ask && back ? '' : [l.label, l.a.channel && `by ${l.a.channel}`].filter(Boolean).join(', ');
   const w = words(o, { ...ctx, crew: byId() }, { room, big: 12.6, side: 'start', again, state: S['l:' + key] || (ask && S['w:' + key] ? 'changed' : ''), what: says && [says, gone ? { c: 'var(--removed)', strike: true } : {}], verb: [q.back ? 'back to' : q.on ? 'on to' : (DOES[l.type] || ['hands to', 'gets it from'])[q.by ? 1 : 0], ink] });
   // what leaves a question here is one of its answers, and that comes first
-  const t = linkText(says ? { ...l, label: '', a: { ...l.a, channel: '' } } : l, z, { st, what: S['w:' + key], risk: S['r:' + key], said: ctx.said[key], calm, room, ...(ask && back ? { way: {} } : { low: true }) }), first = ask && back ? t.head.h : 0, high = w.h + t.head.h + t.meta.h, tall = Math.max(high, SMALL), mid = Math.min(tall / 2, SMALL / 2 + 4), top = high < SMALL ? mid - high / 2 : 0;
+  const t = linkText(says ? { ...l, label: '', a: { ...l.a, channel: '' } } : l, z, { st, what: S['w:' + key], old: S['p:' + key], risk: S['r:' + key], said: ctx.said[key], calm, room, ...(ask && back ? { way: {} } : { low: true }) }), first = ask && back ? t.head.h : 0, high = w.h + t.head.h + t.meta.h, tall = Math.max(high, SMALL), mid = Math.min(tall / 2, SMALL / 2 + 4), top = high < SMALL ? mid - high / 2 : 0;
   // the picture: the number of a step that has a card of its own, else the thing itself
   const copies = AI.includes(p.kind) ? together(o.a) : 1, [pw, ph, pd] = FREE.includes(p.kind) ? [35, 60, 12] : reach(p, copies), s = Math.min((SMALL + 2) / (ph + pd), 46 / (2 * pw)), x = SAY + 23, wide = no ? 16 * z : pw * s;
   const art = k => (no ? bead(x, 0, no, tint, z * 1.1) : stand(p.kind, { ...p.a, copies, ...(p.kind === 'trigger' ? { sign: setsOff(p) } : {}) }, x, (ph - pd) / 2 * s, s)(k)) + (st ? badge(x - wide - 1, -15, st, 8) : '');
@@ -62,4 +62,4 @@ function panel(n, ctx) {
     },
     draw: k => (sheets ? `<g transform="translate(${-PILE[0]},${PILE[1]})">${pile(k, sheets, n.a.status)}</g>` : '') + body(k) + w.draw(k, say, ty) + (no ? bead(9 - left, -TOP + 8, no, tint, z) : '') };
 }
-module.exports = { hosts, panel };
+module.exports = { hosts, panel, DOES };

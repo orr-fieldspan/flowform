@@ -3,8 +3,8 @@
 // then. All else is small and thin: what they read, whom they ask, what is sent back. What surrounds the picture is in page.js, what
 // is on it in nodes.js and lines.js, and the way of the work in path.js.
 const { parse, plain, byId, linkKey, facts, DATA } = require('./parse.js'), { run, fmt, mins, guess, pct, many } = require('./time.js'), { path, conductors } = require('./path.js');
-const { layout: place, drawn, turns, U, RIM, BEND } = require('./layout.js'), { outline } = require('./outline.js'), { hosts, panel } = require('./panel.js'), { routeAll, commons, placeTags, finish } = require('./route.js');
-const { studio, n1, mix } = require('./solid.js'), { look, dress, track, road, streak, strip, crossings, broad, LIFT, LIE, gaps, linkText, put } = require('./lines.js'), { cards, PITCH } = require('./pieces.js');
+const { layout: place, drawn, turns, U, RIM, BEND } = require('./layout.js'), { outline } = require('./outline.js'), { hosts, panel, DOES } = require('./panel.js'), { routeAll, commons, placeTags, finish } = require('./route.js');
+const { studio, n1, mix } = require('./solid.js'), { look, dress, track, road, streak, strip, crossings, broad, LIFT, LIE, gaps, redone, linkText, put } = require('./lines.js'), { cards, PITCH } = require('./pieces.js');
 const { header, gist, legend, describe, ST } = require('./page.js'), { timeBlock } = require('./rows.js'), { cast } = require('./cast.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
 const { text, width, measure, wrap, esc } = require('./type.js'), { speak, spoken, tongue, rtl, back } = require('./tongue.js'), { FREE, actor, crew, hue, slab, stage, bead, beadW, plus, pill, pillW, takes, days, show, THINGS, MARKED } = require('./nodes.js'), { IC } = require('./icons.js'), { JOBS } = require('./hats.js'), brands = require('./brands.js'), theme = require('./theme.js');
 
@@ -45,6 +45,9 @@ const context = (g, opt) => {
   // Of several good ends, the one that the whole thing is for: where the money comes in, or else where the main way leads
   const goods = g.nodes.filter(n => n.kind === 'end' && (n.a.status || 'done') === 'done'), paid = goods.filter(n => n.a.income), aims = paid.length ? paid : [goods.find(n => R.main.end && R.main.end.id === n.id) || goods[0]], quiet = id => goods.some(n => n.id === id) && !aims.some(n => n.id === id);
   const team = crew(g, conductors(g)); if (opt.status) for (const id in team) if (team[id].hat) team[id] = { ...team[id], hat: { ...team[id].hat, c: MARKED[S['n:' + id]] || MARKED.same } }; // colour says what is new here, and not who is who
+  // what is done again at one step, which no road can show: { step: [[words, their look]] }
+  const redo = byId(), became = { added: ['new: ', { c: 'var(--added)', w: 700 }], removed: ['', { c: 'var(--removed)', strike: true }], changed: ['', { c: 'var(--changed)', w: 700 }] };
+  for (const l of g.links) if (l.type === 'rework' && l.from === l.to) { const [k, what] = ['l:', 'w:'].map(q => S[q + linkKey(l)]), [lead, look] = became[k] || ['', {}]; (redo[l.from] ??= []).push([`${lead}${redone(l)}${what ? `, ${what}` : ''}`, look]); }
   const doer = n => (n.kind === 'step' && by[n.a.by]) || n, link = Object.fromEntries(g.links.map(l => [linkKey(l), l]));
   // the colour of a stop: of whoever does it; in a picture of a change green for what is new
   const tint = o => { const l = o.key && link[o.key], n = by[o.id || (l.type === 'runs' ? l.to : l.from)], p = doer(n); return opt.status ? MARKED[S['n:' + n.id] || (o.key && S['l:' + o.key])] || MARKED.same : p.kind === 'step' ? '#4a5062' : hue(p, team[n.id]); };
@@ -58,7 +61,8 @@ const context = (g, opt) => {
     if (kind === 'gate') return []; const out = way.segments.filter(s => s.from === id && nth(s.to) > nth(id)), into = way.segments.filter(s => s.to === id && nth(s.from) && nth(s.from) < nth(id)), met = R.paths.map(p => into.filter(s => p.items.some(x => x.key === s.key))).reduce((a, b) => (b.length > a.length ? b : a), []);
     return [out.length > 1 && { id, fork: true, nos: out.map(s => way.at[s.to]), keys: out.map(s => s.key), say: `${all_(out.length)} at the same time` }, met.length > 1 && { id, nos: met.map(s => way.at[s.from]), keys: met.map(s => s.key), say: `waits for ${all_(met.length)}` }].filter(Boolean);
   });
-  return { g, by, opt, R, way, old, among, lines, apart, hold, quiet, at: way.at, on: way.on, heads, known, crew: team, unit: g.unit, time, said, tint, stops: Math.max(1, ...main.map(s => s.done.length)), place: places.size > 1 ? byId(g.nodes, n => g.zones.find(q => q.id === known[n.id].on)) : byId(), beside: n => THINGS.includes(n.kind) && !onway.has(n.id) && !way.at[n.id],
+  const was = opt.status && opt.before && plain(opt.before);
+  return { before: was && { by: byId(was.nodes), f: facts(was) }, g, by, opt, R, way, old, among, lines, apart, hold, quiet, at: way.at, on: way.on, heads, known, crew: team, unit: g.unit, time, redo, said, tint, stops: Math.max(1, ...main.map(s => s.done.length)), place: places.size > 1 ? byId(g.nodes, n => g.zones.find(q => q.id === known[n.id].on)) : byId(), beside: n => THINGS.includes(n.kind) && !onway.has(n.id) && !way.at[n.id],
     rest: n => (opt.status || !way.segments.some(s => s.to === n.id && by[s.from]) ? 0 : rest[n.id] || 0), sheets: n => (!opt.status && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? Math.max(1, Math.round(24 * ends[n.id].s)) : 0), z: opt.portrait ? 1.3 : 1, status: S, share: n => (n.kind === 'end' && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? `${pct(ends[n.id].s, R.digits)} of ${all}` : '') };
 };
 // Where the words of a gate stand: below it like those of every sign (2), above it when a way goes down from there (0), and beside it
@@ -77,10 +81,11 @@ function leaning(g, way, pos, by, turn, leans) {
 const SIZE = z => (z > 1 ? 1.5 : 1.36), line = m => (!m ? 1 : m <= 60 ? 2 : m <= 1440 ? 4 : 6);
 const called = (id, { at, by }) => (at[id] ? `step ${at[id]}` : by[id].name);
 function onRoad(s, ctx) {
-  const { by, z, status: S, said, on, lines, stops, way, unit } = ctx, gate = by[s.from].kind === 'gate', l = gate && s.first ? s.first : s.l, no = s.keys.map(k => on[k]).find(Boolean) || '', w = broad(s.flow), size = SIZE(z) * (s.back ? .82 : 1), due = ctx.hold(s), n = !due.own && way.segments.some(o => o.to === s.to && o.flow > s.flow) ? 1 : Math.min(ctx.few && ctx.few(s) ? 2 : 9, line(due.long)), long = n > 1 ? `waits ${due.say}` : '';
+  // what comes in has its name from here where the map gives it none, so that name is no news
+  const { by, z, status: S, said, on, lines, stops, way, unit } = ctx, gate = by[s.from].kind === 'gate', named = gate || s.back || !!s.name, l = gate && s.first ? s.first : s.l, no = s.keys.map(k => on[k]).find(Boolean) || '', w = broad(s.flow), size = SIZE(z) * (s.back ? .82 : 1), due = ctx.hold(s), n = !due.own && way.segments.some(o => o.to === s.to && o.flow > s.flow) ? 1 : Math.min(ctx.few && ctx.few(s) ? 2 : 9, line(due.long)), long = n > 1 ? `waits ${due.say}` : '';
   const work = { size, rise: 38 * (SIZE(z) - size), n, fills: lines(s), all: stops, half: [w * LIE / 2 + LIFT, w / 2], no, late: n > 1, sign: long && [long, pillW(long, z * 1.16, 'clock'), 26 * z], right: !!ctx.wide }, none = { t: [], w: 0, h: 0 };
   // on a phone there is room beside the road, and a card says itself what leaves it at its left
-  const narrow = ctx.across ? ctx.across(s.from, s.to) : 0, told = ctx.wide && (s.back || ((ctx.wide[s.from] || {}).on || []).includes(s.key)), t = told ? { head: none, meta: none } : linkText(l, z, { room: ctx.wide && (narrow || (ctx.wide[s.to] ? Math.min(250, ctx.wide[s.to].r - 60) : 180)), st: s.keys.map(k => S['l:' + k]).find(v => v === 'added'), what: s.keys.map(k => S['w:' + k]).filter(Boolean).join(', '), risk: s.keys.map(k => S['r:' + k]).find(Boolean), calm: ctx.opt.status && (s.back ? !S['l:' + s.key] : !way.fresh(s)), was: way.moved[s.key] && called(way.moved[s.key].to, ctx), way: s.back && !gate ? null : { card: !gate, name: s.name || (by[s.from].kind === 'trigger' ? `one ${unit || 'run'}` : '') }, said: { ...said[linkKey(l)], ...(due.own && n > 1 && l === s.l ? { wait: true } : {}) } });
+  const narrow = ctx.across ? ctx.across(s.from, s.to) : 0, told = ctx.wide && (s.back || ((ctx.wide[s.from] || {}).on || []).includes(s.key)), t = told ? { head: none, meta: none } : linkText(l, z, { room: ctx.wide && (narrow || (ctx.wide[s.to] ? Math.min(250, ctx.wide[s.to].r - 60) : 180)), st: named ? s.keys.map(k => S['l:' + k]).find(v => v === 'added') : undefined, what: s.keys.map(k => S['w:' + k]).filter(Boolean).join(', '), old: S['p:' + s.keys.find(k => S['w:' + k])], risk: s.keys.map(k => S['r:' + k]).find(Boolean), calm: ctx.opt.status && (s.back ? !S['l:' + s.key] : !named || !way.fresh(s)), was: way.moved[s.key] && called(way.moved[s.key].to, ctx), way: s.back && !gate ? null : { card: !gate, name: s.name || (by[s.from].kind === 'trigger' ? `one ${unit || 'run'}` : '') }, said: { ...said[linkKey(l)], ...(due.own && n > 1 && l === s.l ? { wait: true } : {}) } });
   // how much room a card or a row of them takes, across the page and along it
   const wide = [29 * size, 38 * size], card = Object.assign(no ? [wide[0] + 26 * z, wide[1] + 8 * z] : wide, { row: [(n - 1) * PITCH[0] * size, (n - 1) * PITCH[1] * size] });
   if (gate && !(ctx.wide && (s.back || ctx.wide[s.to]))) return [{ ...t, ...work, n: 0, card: null, sign: null, early: true, late: false }, { head: none, meta: none, ...work, card, spare: n < 2 }];
@@ -126,7 +131,7 @@ const layout = (g, opt = {}) => {
         return { w: Math.max(long(0) + 76, Math.min(136, w + 22) + (more ? long(0) + 14 : 0)) + (meets(l) ? 40 : 0) + (parts(l) ? 72 : 0), h: round ? h + 24 : more ? h + 54 + long(1) : Math.max(long(1) + 44, h + 30) };
       }
       const k = linkKey(l); if (mine.has(k)) return { w: 0, h: 0 };
-      const t = linkText(l, z, { st: ctx.status['l:' + k], what: ctx.status['w:' + k] }), w = wide(t); return { w: w ? Math.min(136, w + 30) : 60, h: t.head.h + t.meta.h + 26 };
+      const t = linkText(l, z, { st: ctx.status['l:' + k], what: ctx.status['w:' + k], old: ctx.status['p:' + k] }), w = wide(t); return { w: w ? Math.min(136, w + 30) : 60, h: t.head.h + t.meta.h + 26 };
     } });
 };
 
@@ -144,7 +149,7 @@ function floorOf(head, on) {
 }
 
 function render(g, opt = {}) {
-  g = plain(g);
+  if (g.before && !opt.before) opt = { ...opt, before: g.before }; g = plain(g); // before: in a picture of a change, the whole map as it was
   const ctx = context(g, opt), { by, R, way, status: S, z, known } = ctx, L = opt.layout || layout(g, opt), P = L.P, spot = byId(g.nodes.filter(n => P[n.id]), n => P[n.id]), slim = !!L.wide, turn = slim ? byId() : turns(g, way, spot, [60, 60]), lean = ctx.lean = slim ? byId(g.nodes, n => (L.wide[n.id] ? 0 : 1)) : leaning(g, way, spot, by, turn, opt.leans), all = drawn(g), nodes = slim ? all.filter(n => P[n.id]).sort((a, b) => P[a.id][1] - P[b.id][1]) : all.filter(n => P[n.id]), rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
   const k = opt.store || studio(`f${opt.uid ?? hash(JSON.stringify([g, S, P, way.at, way.on, opt.theme, opt.portrait, opt.bare, opt.motion, opt.security, rows.length]))}-`);
   ctx.tall = L.tall; if (slim) Object.assign(ctx, hosts(g, ctx), { wide: L.wide, across: L.across, round: L.round, seen: new Set(), few: s => !L.wide[s.to] }); // few: on a phone a road to the side is short
@@ -192,7 +197,7 @@ function render(g, opt = {}) {
   const mine = new Set([...way.segments, ...way.gone].flatMap(s => s.keys)), quiet = way.told.map(linkKey);
   // of what is gone between two who stay only the beginning is drawn
   const stub = l => S['n:' + l.from] !== 'removed' && S['n:' + l.to] !== 'removed';
-  for (const s of way.gone) if (art[s.from] && art[s.to] && s.from !== s.to) links.push({ l: s.l, key: s.keys.find(x => S['l:' + x] === 'removed') || s.key, from: s.from, to: s.to, st: 'removed', stub: stub(s), v: dress(s.l.type, 'removed', stub(s)), rank: 4, faint: true, flow: 0, short: slim && !stub(s) && exits(s).join() === 'down,left', way: slim && by[s.from].kind === 'gate' ? { name: '' } : undefined });
+  for (const s of way.gone) if (art[s.from] && art[s.to] && s.from !== s.to) links.push({ l: s.l, key: s.keys.find(x => S['l:' + x] === 'removed') || s.key, from: s.from, to: s.to, st: 'removed', went: true, stub: stub(s), v: dress(s.l.type, 'removed', stub(s)), rank: 4, faint: true, flow: 0, short: slim && !stub(s) && exits(s).join() === 'down,left', way: slim && by[s.from].kind === 'gate' ? { name: '' } : undefined });
   if (!slim) for (const l of g.links) {
     const key = linkKey(l); if (!art[l.from] || !art[l.to] || l.from === l.to || mine.has(key) || way.swapped.includes(key) || quiet.includes(key) || (l.type === 'rework' && S['l:' + key] !== 'removed')) continue;
     const st = S['l:' + key], off = st === 'removed' && stub(l), v = dress(l.type, st || (opt.status && 'same'), off), ends = l.type === 'reads' ? [l.to, l.from] : [l.from, l.to];
@@ -202,7 +207,9 @@ function render(g, opt = {}) {
   const edge = opt.portrait ? 18 : 12, frame = [edge, top + 2, W - edge, top + H - 4], inside = [4, frame[1], W - 4, frame[3]], none = { t: [], w: 0, h: 0 }, hits = [...Object.values(art).flatMap(a => a.hit), ...buttons];
   // the names of what stands on the road without a tile. Beside them the name of the work would read on in the same line
   const names = Object.keys(art).filter(id => !art[id].card && by[id].kind === 'gate').map(id => box[id].text);
-  const words = links.flatMap((q, i) => (q.quiet ? [{ i, head: none, meta: none, half: q.road ? [q.w * LIE / 2 + LIFT, q.w / 2] : null }] : q.road ? onRoad(q.s, ctx).map(t => ({ i, ...t })) : [{ i, ...linkText(q.l, z, { st: q.st, what: S['w:' + q.key], risk: S['r:' + q.key], said: ctx.said[q.key], calm: opt.status && !q.st, led: q.stub && called(q.to, ctx), way: q.way, room: q.short && 200 }) }])).filter(t => t.head.t.length || t.meta.t.length || t.card || t.half);
+  // of what is gone between two who stay a stump is left, with where it led to or what it did
+  const left = q => { const to = called(q.to, ctx), does = !q.went && DOES[q.l.type]; return !q.stub ? {} : does ? { did: [does[q.l.type === 'reads' ? 1 : 0], to] } : { led: to }; };
+  const words = links.flatMap((q, i) => (q.quiet ? [{ i, head: none, meta: none, half: q.road ? [q.w * LIE / 2 + LIFT, q.w / 2] : null }] : q.road ? onRoad(q.s, ctx).map(t => ({ i, ...t })) : [{ i, ...linkText(q.l, z, { st: q.st, what: S['w:' + q.key], old: S['p:' + q.key], risk: S['r:' + q.key], said: ctx.said[q.key], calm: opt.status && !q.st, ...left(q), way: q.way, room: q.short && 200 }) }])).filter(t => t.head.t.length || t.meta.t.length || t.card || t.half);
   // Lines may not touch the work. Its name may still move to its other side, so they only try to keep off it
   const own = words.filter(t => t.half), rest = words.filter(t => !t.half), firm = s => s.boxes.map((b, i) => (i >= s.boxes.length - s.firm ? b : [...b, 34]));
   const routes = routeAll(links, art, frame, [...buttons, ...soft], [...(opt.frames || []).map(f => ({ b: [f.x0 + dx - 4, f.y0 + top - 4, f.x1 + dx + 4, f.y1 + top + 8], has: id => id.startsWith(f.id + '/') })), ...(slim ? [{ b: [0, top, L.margin + dx - 4, top + H], has: (id, l) => !l.s || ((l.s.back || l.ends[1] === 'left') && !L.inner[l.key]) }, ...L.shut.map(([key, x0, y0, x1, y1]) => ({ b: [x0 + dx, y0 + top, x1 + dx, y1 + top], has: (id, l) => l.key !== key }))] : [])], laid => placeTags(own, laid, hits, inside, rims, own, names).flatMap(firm));
@@ -288,7 +295,9 @@ function render(g, opt = {}) {
     const b = id && box[id].all, { o } = q; body += id ? `<g class="ff-node" data-id="${id}" data-name="${esc(o.name)}" data-kind="${o.kind}"><g transform="translate(${x},${n1(y)})">${picture(k, 0)}</g><rect class="ff-hit" x="${n1(b[0] - 2)}" y="${n1(b[1] - 2)}" width="${n1(b[2] - b[0] + 4)}" height="${n1(b[3] - b[1] + 4)}" rx="16" fill="none" pointer-events="all"/></g>` : `<g class="ff-echo" data-id="${o.id}" transform="translate(${x},${n1(y)})">${picture(k, 0)}</g>`;
     said += `<g class="ff-words" data-key="${esc(q.key)}"><g transform="translate(${x},${n1(y)})">${say(k, 0)}</g></g>`;
   }
-  const w = Math.ceil(W), id = `ff${opt.store ? `${opt.uid}-` : k.id}`, report = { w, ink, crossings: routes.reduce((s, q) => s + (q.hits ? 1 : 0), 0), bridges: over.length, covered: words.filter(t => spots.get(t).hit > 0).map(t => links[t.i].key), over: words.filter(t => spots.get(t).over).map(t => links[t.i].key), cut: nodes.filter(n => art[n.id].cut.length).map(n => [n.id, [...new Set(art[n.id].cut)]]), box, loop: M ? M.loop : 0 };
+  const w = Math.ceil(W), id = `ff${opt.store ? `${opt.uid}-` : k.id}`, report = { w, ink, crossings: routes.reduce((s, q) => s + (q.hits ? 1 : 0), 0), bridges: over.length, covered: words.filter(t => spots.get(t).hit > 0).map(t => links[t.i].key), over: words.filter(t => spots.get(t).over).map(t => links[t.i].key), cut: nodes.filter(n => art[n.id].cut.length).map(n => [n.id, [...new Set(art[n.id].cut)]]), box, loop: M ? M.loop : 0,
+    // for a page that puts something on the picture: where the words and the work of every way stand, and everything that is taken
+    said: words.reduce((o, t) => { const s = spots.get(t); if (!s.left) (o[links[t.i].key] ??= []).push(bounds(s.boxes)); return o; }, {}), full: [...hits, ...boxes, ...links.flatMap((q, i) => (q.road ? (routes[i].own || routes[i]).seg.map(([x1, y1, x2, y2]) => [Math.min(x1, x2) - q.w / 2, Math.min(y1, y2) - q.w / 2, Math.max(x1, x2) + q.w / 2, Math.max(y1, y2) + q.w / 2]) : []))] };
   const own_ = tongue(g.language), said_ = own_ && own_.code !== 'en' ? ` lang="${own_.code}"` : '', open = h => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="ff ${id}" role="img" aria-labelledby="${id}t" aria-describedby="${id}d"${said_}><title id="${id}t">${esc(spoken(g.title || 'Process map'))}</title><desc id="${id}d">${esc(describe(g, all, ctx))}</desc><style>${opt.theme === 'page' ? '' : theme.css(opt.theme || 'light', '.' + id)}${STYLE}${M ? moving('.' + id) : ''}</style>`;
   const others = slim && L.line != null ? text(L.margin + dx + 4, top + L.line, 'Also involved', n1(15 * z), { w: 700 }) : '';
   const scene = `${ground}${lines}${roads}${signs}${others}${tiles}${inner}${M ? `<g class="anim" aria-hidden="true">${M.parcels}</g>` : ''}${body}<g pointer-events="none">${said}</g>`;
@@ -304,7 +313,7 @@ function render(g, opt = {}) {
   let y = top + H, foot = ''; const zoom = big === 1 ? '' : ` scale(${big})`, add = t => { foot += `<g transform="translate(0,${n1(y)})${zoom}">${t.svg}</g>`; y += t.h * big; };
   add(legend(g, all, links, ctx, page, k, { said: slim ? 9 : asides.length }));
   times(page).forEach(add);
-  if (!opt.status) add(cast(k, all, ctx, page));
+  if (!opt.status || ctx.before) add(cast(k, all, ctx, page));
   if (g.source) { const t = wrap('Source: ' + g.source, 12, page - 64, 500, 3); add({ svg: t.map((s, i) => text(32, 8 + i * 16, s, 12, { c: 'var(--mute)' })).join(''), h: 6 + t.length * 16 }); }
   const h = Math.ceil(y + 8), floor = `<rect width="${w}" height="${h}" fill="${k.linear([[0, 'var(--floor)'], [.55, 'var(--floor2)'], [1, 'var(--floor3)']], 0, 0, .8, 1)}"/><rect width="${w}" height="${h}" fill="${k.radial([[0, 'var(--glow)', .95], [1, 'var(--glow)', 0]], .4, .22, .6)}"/>`;
   if (opt.report) Object.assign(opt.report, report, { h, map: Math.round(top + H) }); // how far down the map goes, before what is told below it

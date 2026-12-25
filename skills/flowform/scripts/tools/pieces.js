@@ -93,7 +93,11 @@ function agent(k, m) {
 // copies of one agent that work side by side wear the same hat
 const agents = (k, m, n) => (n > 1 ? [[-25, -7], [25, -7]].slice(0, n - 1).map(([x, y]) => k.stamp(`copy${m && m.hat ? m.hat.job + m.hat.c : ''}`, () => agent(k, { hat: m && m.hat }), x, y, .8)).join('') : '') + agent(k, m);
 // a mark on a white coin
-const coin = (k, m, x, y, r = 11) => `<g transform="translate(${n1(x)},${n1(y)})"><circle cx=".8" cy="1.8" r="${r}" fill="#1b1f36" fill-opacity=".22"/><circle r="${r}" fill="#fff" stroke="#d9deea" stroke-width="${n1(r / 11)}"/>${emblem(k, { ...m, c: m.d ? m.c : m.c || C.agent[1] }, 0, 0, r * (m.d ? 1.24 : m.image ? 1.2 : 1.12), '#ffffff')}</g>`;
+// m.turn: it is the second, or the third, with this mark. Theirs lies on a dark coin, and on one in the colour of the mark.
+function coin(k, m, x, y, r = 11) {
+  const c = m.d ? m.c : m.c || C.agent[1], [ground, rim, ink] = !m.turn ? ['#ffffff', '#d9deea', c] : m.turn % 2 ? ['#1b1f36', '#aab2cf', c] : [legible(c, '#ffffff', 3), '#ffffff', '#ffffff'];
+  return `<g transform="translate(${n1(x)},${n1(y)})"><circle cx=".8" cy="1.8" r="${r}" fill="#1b1f36" fill-opacity=".22"/><circle r="${r}" fill="${ground}" stroke="${rim}" stroke-width="${n1(r / 11)}"/>${emblem(k, { ...m, c: ink }, 0, 0, r * (m.d ? 1.24 : m.image ? 1.2 : 1.12), ground)}</g>`;
+}
 
 function person(k, m, r = C.person, badge) {
   const b = `M-26,-1V-10C-26,-27 -16,-36.5 0,-36.5S26,-27 26,-10V-1A26,${n1(26 * Q)} 0 0 1 -26,-1Z`;

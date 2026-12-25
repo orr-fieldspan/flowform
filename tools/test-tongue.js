@@ -43,6 +43,7 @@ gat -> dro "ні" p: 20%
 gat -> asi "може" p: 10%
 tre -> don "зроблено"
 tre back one "знову" p: 10%
+two back two "ще раз" p: 5%
 bot reads sto
 two writes sto`, HEAD + `agent bob "Боб" orchestrator: true
 external ext "Зовні"
@@ -86,6 +87,10 @@ const SAID = [
   ['up to 12.5%', { es: 'hasta el 12,5%', de: 'bis zu 12,5 %', he: 'עד 12.5%' }], ['1200 USD an hour', { es: '1200 USD por hora', de: '1.200 USD pro Stunde', fr: '1 200 USD de l’heure' }], ['for 30% of заявки', { es: 'en el 30% de заявки', de: 'bei 30 % der заявки', nl: 'bij 30% van de заявки' }],
   ['waits until sun, thu', { es: 'espera hasta dom, jue', de: 'wartet bis So, Do', he: 'המתנה עד יום א׳, יום ה׳' }], ['On average 3d 12h before, 2h after', { de: 'Im Schnitt 3 Tage 12 Std. vorher, 2 Std. nachher', he: 'בממוצע 3 ימים ו־12 שעות לפני, שעתיים אחרי' }], ['after 3d 12h', { de: 'nach 3 Tagen 12 Std.', fr: 'après 3 jours 12 h' }],
   ['new number,', { es: 'dato nuevo,', de: 'neue Zahl,' }], ['new number, new step', { es: 'dato nuevo, nuevo: paso' }], ['4 × unknown work', { es: '4 × trabajo por saber', de: '4 × unbekannte Arbeitszeit' }],
+  ['10m–15m est. work', { es: '10–15 min est. de trabajo', de: '10–15 Min. gesch. Arbeit' }], ['2–4 est. × 2h work', { es: '2–4 est. × 2 h de trabajo', he: 'עבודה 2-4 בהערכה × שעתיים' }],
+  ['until Tue or Thu is 2d 2h on average', { es: 'hasta mar, jue son 2 días 2 h en promedio', de: 'bis Di, Do sind es im Schnitt 2 Tage 2 Std.' }],
+  ['15% est. and 10% est. go back to step 3', { es: '15% est. y 10% est. vuelven al paso 3', de: '15 % gesch. und 10 % gesch. gehen zurück zu Schritt 3', he: '15% בהערכה ו־10% בהערכה חוזרים לשלב 3' }],
+  ['Agents and programs without a time are left out', { de: 'Agenten und Programme ohne Zeit sind nicht mitgezählt', nl: 'Agents en programma’s zonder tijd tellen niet mee' }],
   ['no time yet for “А”.', { de: 'noch ohne Zeit: „А“.', fr: 'encore sans durée : « А ».' }], ['now human sign-off, was checked by AI', { de: 'jetzt Mensch gibt frei, vorher von KI geprüft', es: 'ahora aprobación humana, antes revisado por IA' }],
 ];
 

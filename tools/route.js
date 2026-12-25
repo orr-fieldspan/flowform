@@ -234,7 +234,11 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags, others =
         // a row of cards is longer than one card, along the road
         const foot = t.card && (flat ? [cx, cy + 2] : [cx, cy + t.card[1] * .42]), deep = flat ? 0 : ry / 2, side = flat ? rx / 2 : 0, top = foot ? foot[1] - deep - t.card[1] - sh : 0, up = top - 5 - (t.rise || 0);
         if (!w) spots.push([null, null, 0]);
-        else if (flat && t.card) spots.push([[cx, cy + gap, 'middle'], [cx, cy + gap + t.head.h, 'middle'], 0], [[cx, up - h, 'middle'], [cx, up - t.meta.h, 'middle'], 6], [[cx, up - t.head.h, 'middle'], [cx, cy + gap, 'middle'], 5]);
+        else if (flat && t.card) {
+          // near the edge of the page the words stand a little to one side of the work, rather than far from where they belong
+          const fit = Math.max(frame[0] + 10 + w / 2, Math.min(frame[2] - 10 - w / 2, cx)), m = Math.abs(fit - cx) < w * .3 ? fit : cx;
+          spots.push([[m, cy + gap, 'middle'], [m, cy + gap + t.head.h, 'middle'], 0], [[m, up - h, 'middle'], [m, up - t.meta.h, 'middle'], 6], [[m, up - t.head.h, 'middle'], [m, cy + gap, 'middle'], 5]);
+        }
         else if (flat) {
           const above = (q, dy) => [cx, cy - gap - q - dy, 'middle'], below = dy => [cx, cy + gap + dy, 'middle'];
           spots.push([above(t.head.h, 0), below(1), 0], [above(h, 0), [cx, cy - gap - t.meta.h, 'middle'], 7], [below(1), below(1 + t.head.h), 9]);

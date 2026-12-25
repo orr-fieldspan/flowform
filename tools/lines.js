@@ -2,7 +2,7 @@
 // instructions are blue and data is brown. Every other difference is one of shape, so that it survives a grey printer and eyes that
 // see no colour.
 const { share } = require('./time.js'), { n1, mix } = require('./solid.js'), { trail } = require('./route.js');
-const { text, width, measure, wrap } = require('./type.js'), { spoken, rtl, back } = require('./tongue.js'), { pill, pillW, show, effort, price, hatch, badge, risky, REVIEW } = require('./nodes.js');
+const { text, width, measure, wrap } = require('./type.js'), { spoken, kept, rtl, back } = require('./tongue.js'), { pill, pillW, show, effort, price, hatch, badge, risky, REVIEW } = require('./nodes.js');
 
 const LINE = {
   way: { name: 'the way of the work', col: 'flow', w: 3.4, head: 1, flow: 1 },
@@ -83,9 +83,10 @@ function streak(k, a, b, w, c) {
 // goes out, seen from the middle of the tile. It passes the feet of whoever stands there.
 // Where words stand below them (through is not set) it is not drawn there.
 const strip = (ports, through) => ['', 'added'].map(st => { const here = ports.filter(p => (p.st || '') === st && (through || !(p.dy > 0))); return here.length ? flatten(`<g stroke-linejoin="round" stroke-linecap="butt" stroke="var(--${st || 'strip'})"${st ? ' opacity=".3"' : ''}>${here.map(p => `<path d="M${n1(p.x)},${n1(p.y / LIE)}${p.dx ? `H0V0` : `V0H0`}" stroke-width="${n1(p.w)}"/>`).join('')}</g>`) : ''; }).join('');
+// The lower one stops short of the upper one at both sides, as on a map of an underground railway: so nobody turns off there
 function bridge({ x, y, w, under, st }, base) {
   const t = st === 'added' ? 'added' : base, half = under / 2 + 7, line = (v, col, more = '', to = half) => `<path d="M${n1(x - to)},${n1(y / LIE)}H${n1(x + to)}" stroke="var(--${col})" stroke-width="${n1(v)}"${more}/>`, down = v => ` transform="translate(0,${n1(v / LIE)})"`;
-  return flatten(`<g stroke-linecap="butt">${line(w, 'shade', ` stroke-opacity=".5"${down(LIFT + 5)}`, under / 2 - 1)}${line(w, `${t}-side`, down(LIFT))}${line(w, t)}${line(w - 3, 'glow', ' stroke-opacity=".16"')}${line(w - 5, t)}</g>`);
+  return flatten(`<g stroke-linecap="butt">${line(w + 10 + LIFT, 'bed', down(LIFT / 2), under / 2 + .5)}${line(w, 'shade', ` stroke-opacity=".16"${down(LIFT + 5)}`, under / 2 + .5)}${line(w, `${t}-side`, down(LIFT))}${line(w, t)}${line(w - 3, 'glow', ' stroke-opacity=".16"')}${line(w - 5, t)}</g>`);
 }
 // { a, b, x, y } for every place where road a, across the page, meets road b, up or down the page, and both go on
 function crossings(routes, list) {
@@ -121,6 +122,7 @@ function crossing(uneven) {
 }
 
 // ---- the words that travel with a line: what it is, and under it the facts ----
+const STRONG = { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' }; // a wait, or a person who signs: nobody should miss it
 const atMost = max => `at most ${{ 1: 'once', 2: 'twice' }[max] || `${show(max)} times`}`;
 // What a line says besides its verb. On a line that goes back, the share is how often that happens. asked: it is the answer to a
 // question, which has a share like every other answer.
@@ -131,32 +133,39 @@ function facts(l, asked) {
     work: effort(l.a), cost: price(l.a), wait: l.a.wait ? `waits ${show(l.a.wait)}` : '',
   };
 }
+// A step that is sent back to itself has no road for that, so its tile says it: "the tests fail, 5% redone, at most twice"
+function redone(l) {
+  const { p, again, work, cost, wait } = facts(l, true), known = share(l.a.p ?? l.a.rework) != null;
+  return [l.label, known ? `${p} redone` : 'done again', p && !known && 'how often is unknown', again, (work || wait) && `each round: ${work || wait}`, cost, work && wait].filter(Boolean).join(', ');
+}
 // way: a stretch of the road. Its name is what the work is there; behind a gate it is the answer. said: { work, wait }, what its tile
-// already says. calm: it stays as it was while others change. led: where a way that is gone went to; was: where this one went before.
-// room: how long a line may be; low: the name in a low voice, because something else stands before it. Returns { head, meta }, two blocks
+// already says. what: what changed, and old: the part of it that is about the share, which stands right beside the new one. calm: it
+// stays as it was while others change. led: where a way that is gone went to; did: what a line that is gone did, as [verb, name]; was:
+// where this one went before. A way back with a time of its own takes that long in each round, all in all. room: how long a line may be; low: the name in a low voice, because something else stands before it. Returns { head, meta }, two blocks
 // of lines, and word: how much room its longest word needs.
-function linkText(l, z = 1, { st, what, risk, way, said = {}, calm, led, was, room, low } = {}) {
+function linkText(l, z = 1, { st, what = '', old = '', risk, way, said = {}, calm, led, did, was, room, low } = {}) {
   const big = 12.4, small = 11.8, look_ = LINE[look(l.type)].col, ink = calm && !what && !risk ? 'var(--mute)' : 'var(--ink)', name = ink !== 'var(--ink)' ? ink : st === 'removed' ? 'var(--removed)' : st === 'added' ? 'var(--added)' : !way && ['ask', 'data'].includes(look_) ? `var(--${look_})` : 'var(--ink)';
   // rather a little too wide than a word in two pieces; what is new has a sign in front, which needs room as well
   const fresh = st === 'added' && !low, sign = fresh && room ? 17 : 0, fold = (t, size, w) => { const least = (room || (z > 1 ? 88 : 108)) - (w === 700 && size === big ? sign : 0), most = room ? least + 14 : z > 1 ? 126 : 108; return wrap(t, size * z, Math.max(least, ...String(spoken(t)).split(' ').map(q => Math.min(most, measure(q, size * z, w) + 1))), w); };
   const line = (t, size, w, c, strike) => (t ? fold(t, size, w).map(s => ({ t: s, size: size * z, w, c, strike, h: 14.6 * z, width: width(s, size * z, w) })) : []), tag = (t, icon, more) => (t ? [{ pill: t, icon, more, h: 22 * z, width: pillW(t, z, icon) }] : []);
   const block = t => ({ t, w: Math.max(0, ...t.map(q => q.width + (q.mark ? 17 : 0))), h: t.reduce((s, q) => s + q.h, 0) });
   const answer = way && !way.card, { p, again, work, cost, wait } = facts(l, answer), rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)', by = l.a.channel && `by ${l.a.channel}`, label = way && way.card ? way.name : l.label;
-  // behind a gate the answer and how often it is given belong together; what nobody knows yet is said under the picture
-  const odds = p === 'share unknown' && way ? '' : p, said_ = [label, by].filter(Boolean).join(', '), both = `${said_} · ${odds}`, one = answer && odds && said_ && fold(both, big, 700).length === 1, verb = low ? line(said_, small, 500, gone ? dim : 'var(--mute)', gone) : line(one ? both : said_, big, 700, name, gone); if (answer && odds && !one) verb.push(...line(odds, big, 700, ink));
+  // behind a gate the answer and how often it is given belong together; ?% is a share that nobody knows yet
+  const odds = p === 'share unknown' && way ? '?%' : p, said_ = [label, by].filter(Boolean).join(', '), both = `${said_} · ${odds}`, one = answer && odds && said_ && fold(both, big, 700).length === 1, verb = low ? line(said_, small, 500, gone ? dim : 'var(--mute)', gone) : line(one ? both : said_, big, 700, name, gone); if (answer && odds && !one) verb.push(...line(odds, big, 700, ink));
   if (verb.length && fresh) verb[0].mark = st;
+  const round = l.type === 'rework' && !gone && ((work && !said.work) || (wait && !said.wait)) ? 'each round:' : '';
   const word = sign + Math.max(0, ...[...spoken(said_).split(' '), answer ? spoken(odds) : ''].map(q => measure(q, big * z, 700)));
-  return { word, head: block(verb), meta: block([...(answer ? [] : line(odds, big, 700, gone ? dim : ink, gone)), ...line(again, small, 700, dim, gone), ...line(led ? `led to ${led}` : was && `led to ${was} before`, small, 500, dim), ...(said.work ? [] : [...line(work, small, 500, dim), ...line(cost, small, 500, dim)]), ...(said.wait ? [] : gone ? line(wait, small, 500, dim) : tag(wait, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...risky(risk).flatMap(t => line(t, small, 700, 'var(--lost)')), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
+  return { word, head: block(verb), meta: block([...(answer ? [] : line(odds, big, 700, gone ? dim : ink, gone)), ...line(again, small, 700, dim, gone), ...line(old, small, 700, 'var(--changed)'), ...line(led ? `led to ${led}` : was && `led to ${was} before`, small, 500, dim), ...line(did && kept(did.map(spoken).join(' ')), small, 500, dim, true), ...line(round, small, 500, dim), ...(said.work ? [] : [...line(work, small, 500, dim), ...line(cost, small, 500, dim)]), ...(said.wait ? [] : gone ? line(wait, small, 500, dim) : tag(wait, 'clock', calm || st || what ? {} : STRONG)), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? STRONG : {}), ...risky(risk).flatMap(t => line(t, small, 700, 'var(--lost)')), ...line(old ? what.slice(old.length + 2) : what, small, 700, `var(--${st || 'changed'})`)]) };
 }
 // draws a block of such words; at: [x, y of its top, anchor]
 function put(k, b, at, z = 1) {
   if (!at) return ''; let y = at[1], s = '';
   for (const q of b.t) {
     const w = q.width + (q.mark ? 17 : 0), l = at[2] === 'middle' ? at[0] - w / 2 : at[2] === 'end' ? at[0] - w : at[0];
-    if (q.pill) s += pill(l + q.width / 2, y + 2 * z, q.pill, { icon: q.icon, z, ...(q.icon === 'clock' ? { line: 'var(--wait)', over: hatch(k) } : {}), ...q.more });
+    if (q.pill) s += pill(l + q.width / 2, y + 2 * z, q.pill, { icon: q.icon, z, ...(q.icon === 'clock' && !q.more.fill ? { line: 'var(--wait)', over: hatch(k) } : {}), ...q.more });
     else s += (q.mark ? badge(l + 6.5, y + 7.4 * z, q.mark, 6.5) : '') + text(q.mark ? l + 17 : at[0], y + 11.5 * z, q.t, n1(q.size), { w: q.w, c: q.c, a: q.mark || at[2] === 'start' ? '' : at[2], strike: q.strike });
     y += q.h;
   }
   return s;
 }
-module.exports = { LINE, look, dress, track, road, streak, strip, crossings, broad, LIFT, TURN, LIE, gaps, sample, crossing, facts, atMost, linkText, put };
+module.exports = { LINE, look, dress, track, road, streak, strip, crossings, broad, LIFT, TURN, LIE, gaps, sample, crossing, facts, atMost, redone, linkText, put };
