@@ -2,7 +2,7 @@
 // instructions are blue and data is brown. Every other difference is one of shape, so that it survives a grey printer and eyes that
 // see no colour.
 const { share } = require('./time.js'), { n1, mix } = require('./solid.js'), { trail } = require('./route.js');
-const { text, width, measure, wrap } = require('./type.js'), { spoken, kept, rtl, back } = require('./tongue.js'), { pill, pillW, show, effort, price, hatch, badge, risky, REVIEW } = require('./nodes.js');
+const { text, width, measure, wrap } = require('./type.js'), { spoken, kept, rtl, back } = require('./tongue.js'), { pill, pillW, show, pause, effort, price, hatch, badge, risky, REVIEW } = require('./nodes.js');
 
 const LINE = {
   way: { name: 'the way of the work', col: 'flow', w: 3.4, head: 1, flow: 1 },
@@ -130,7 +130,7 @@ function facts(l, asked) {
   const back = l.type === 'rework', odds = back ? l.a.p ?? l.a.rework : l.a.p, unknown = odds && share(odds) == null;
   return {
     p: odds && (!back || asked) ? (unknown ? 'share unknown' : show(odds)) : '', again: !back ? '' : [!asked && (unknown ? 'how often is unknown' : odds && !String(l.label).includes(odds) && `${show(odds)} redone`), l.a.max && atMost(l.a.max)].filter(Boolean).join(', '),
-    work: effort(l.a), cost: price(l.a), wait: l.a.wait ? `waits ${show(l.a.wait)}` : '',
+    work: effort(l.a), cost: price(l.a), wait: l.a.wait ? pause(l.a.wait) : '',
   };
 }
 // A step that is sent back to itself has no road for that, so its tile says it: "the tests fail, 5% redone, at most twice"

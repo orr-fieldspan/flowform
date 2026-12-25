@@ -2,7 +2,7 @@
 // usage: node tools/test-picture.js    checks what a picture says: who does what, how the work moves, what a change brings
 const assert = require('assert'), fs = require('fs'), path = require('path'), os = require('os');
 const { linkKey } = require('./parse.js'), { run } = require('./time.js'), { marks } = require('./diff.js'), { LIGHT, DARK, flat } = require('./theme.js'), { crew } = require('./nodes.js'), { path: road } = require('./path.js'), N = require('./nest.js'), ff = require('./flowform.js');
-const { root, example, map, draw, change, real, words, all, groups, node, stretch, attr, shapes, has, before, spread, sound, MAIL, chain, go } = require('./test-eyes.js');
+const { root, example, map, draw, change, real, words, all, groups, node, stretch, attr, shapes, has, before, placed, spread, sound, MAIL, chain, go } = require('./test-eyes.js');
 
 const tests = {
   // ---- who does it ----
@@ -105,13 +105,22 @@ const tests = {
     for (const portrait of [false, true]) has(tile(draw(again, { portrait }).svg), ['the tests fail, 30% est. redone, at most 3 times']);
     has(words(draw(again).svg).join(' '), ['15% est. go back to step 2, as often as it takes and 30% est. to step 2, at most 3 times']); assert(!tile(draw(MAIL()).svg).includes('redone'));
     const now = change(MAIL(), again).svg, gone = change(again, MAIL()).svg, less = change(again, again.replace(' max: 3', '')).svg;
-    has(all(now), ['a second round of step 2']); has(tile(now), ['new: the tests fail']); has(all(gone), ['the second round of step 2']); assert(shapes(gone, node(gone, 'draft')).join('').includes('line-through') || node(gone, 'draft').includes('line-through'), 'struck out'); has(tile(less), ['no limit any more']);
+    has(all(now), ['A second round of step 2']); has(tile(now), ['new: the tests fail']); has(all(gone), ['The second round of step 2']); assert(shapes(gone, node(gone, 'draft')).join('').includes('line-through') || node(gone, 'draft').includes('line-through'), 'struck out'); has(tile(less), ['no limit any more']);
   },
   'below the rows it says what until a day means, and what has no time'() {
     const t = m => words(draw(m).svg).join(' '); has(t(MAIL().replace('wait: 1h', 'wait: until thu')), ['until Thu is 3d 12h on average']); has(t(MAIL().replace('wait: 1h', 'wait: until tue, thu')), ['until Tue or Thu is 2d 2h on average']); has(t(MAIL().replace(' ct: 1m', '')), ['Agents without a time are left out']); assert(!t(MAIL()).includes('left out'));
   },
   'a number with a gap in it says so, on top as well'() {
     const { svg } = draw(`unit: car\nrole me "Me"\ntrigger t "Car"\nstep a "Look" by: me ct: 5m\nstep b "Mend" by: me\nend e "Done"\nt starts a\na -> b\nb -> e`); has(all(svg), ['5m+', 'one step has no time yet', 'No time yet for Mend']);
+    // what the map calls unknown is a gap too: a wait makes the way longer and not the work, and a cost makes the sum higher
+    const some = more => draw(`unit: car\nrole me "Me"\ntrigger t "Car"\nstep a "Look" by: me ct: 5m wait: 1h\nstep b "Mend" by: me ct: 3m ${more}\nend e "Done"\nt starts a\na -> b\nb -> e`).svg, late = some('wait: unknown'), all_ = words(late);
+    has(all(late), ['1h 8m+', 'from start to finish, one wait is unknown', 'wait unknown', 'Nobody knows how long the work waits before Mend']); assert(all_.includes('8m') && !all_.includes('8m+'), 'the work is known');
+    assert(!all(some('wait: 2h')).includes('+')); has(all(some('cost: unknown').replace(/ct: 5m/, 'ct: 5m')), ['cost unknown']); has(all(draw(MAIL().replace('by: sorter ct: 1m', 'by: sorter ct: 1m cost: 2 USD').replace('ct: 2m wait: 1h', 'ct: 2m wait: 1h cost: unknown')).svg), ['2 USD+']);
+  },
+  'days of the week are said as people say them'() {
+    const says = w => all(draw(MAIL().replace('wait: 1h', `wait: until ${w}`)).svg);
+    for (const [w, t] of [['tue, thu', 'waits until Tue, Thu'], ['mon, tue, wed, thu, sat', 'waits until Mon–Thu, Sat'], ['mon, tue, wed, thu, fri', 'waits until a workday'], ['sun, mon, tue, wed, thu', 'waits until a workday'], ['sat, sun, mon', 'waits until Sat–Mon']]) has(says(w), [t]);
+    has(says('mon, tue, wed, thu, sat'), ['until Mon–Thu or Sat is']); has(says('mon, tue, wed, thu, fri'), ['until a workday is']);
   },
 
   'only an agent that has no time is said to be left out, also where two ways meet'() {
@@ -169,6 +178,25 @@ const tests = {
   },
   'a program whose name has a comma in it stands in quotes in the legend'() {
     has(all(draw(MAIL().replace('"Claude Code"', '"Claude Code, one long chat"')).svg), ['“Claude Code, one long chat” does 2 jobs']); has(all(draw(MAIL()).svg), ['Claude Code does 2 jobs']);
+  },
+  'a number that is new says that there was none, and work that an agent takes over says how much it was'() {
+    const none = MAIL().replace(' wait: 1h', ''), tile = (a, b) => { const { svg } = change(a, b); return { top: all(svg).split('New mail')[0], tile: words(node(svg, 'send')).join(' ') }; }, both = (a, b, l) => { const r = tile(a, b); for (const k of ['top', 'tile']) has(r[k], l); };
+    both(none, MAIL(), ['waits 1h', 'no wait before']); both(MAIL(), none, ['no longer waits 1h']); both(MAIL(), MAIL().replace('wait: 1h', 'wait: 1h cost: 3 EUR'), ['costs 3 EUR', 'no cost before']); both(MAIL(), MAIL().replace('wait: 1h', 'wait: unknown'), ['wait unknown', 'was 1h']);
+    both(MAIL(), MAIL().replace('by: clerk ct: 2m', 'by: writer'), ['was Clerk', 'was 2m work']); both(MAIL().replace('by: clerk ct: 2m', 'by: clerk ct: 2m? times: 3'), MAIL().replace('by: clerk ct: 2m', 'by: writer'), ['was 3 × 2m work']);
+  },
+  'what several steps have in common is said of all of them at once'() {
+    const now = MAIL('\nrole boss "Noa"').replace('system desk "Claude Code"', 'system desk "Claude Code" as: boss'), t = all(change(MAIL('\nrole boss "Noa"'), now).svg); has(t, ['Steps 1 and 2 | use the login of Noa']);
+  },
+  'long names stay on their card, and a login is called by the first part of its name when all of it has no room'() {
+    const m = (name, as = '') => `role me "Me"\nrole boss "${name}"\nsystem desk "Claude Code"${as}\nagent bot "Reader of all the requests that come in" runtime: desk\ntrigger t "Mail"\nstep a "Read it from the first word to the last" by: bot ct: 1m..15m cost: 1200.50 EUR wait: until mon, tue, wed, thu, sat\nstep b "Answer" by: me ct: 2m\nend e "Done"\nt starts a\na -> b\nb -> e`;
+    for (const [name, says] of [['Noa', 'login of Noa'], ['Noa, owner of the bakery and its shop', 'login of Noa'], ['Customer service department of the shop', 'login of Customer service department of the shop']]) for (const portrait of [false, true]) {
+      const { svg } = change(m(name), m(name, ' as: boss'), { portrait }), tile = node(svg, 'a'), [, x, w] = tile.match(/class="ff-hit" x="([-\d.]+)" y="[-\d.]+" width="([\d.]+)"/).map(Number);
+      has(words(tile).join(' '), [portrait ? `login of ${name}` : says]); for (const q of placed(tile)) assert(q.l >= x - .5 && q.r <= x + w + .5, `“${q.t}” stands on its card`);
+    }
+  },
+  'the sign of a wait ends before the number of the step that the work waits for'() {
+    const at = placed(draw(MAIL().replace('by: writer ct: 2m', 'by: writer ct: 2m wait: until mon, tue, wed, thu, sat')).svg), sign = at.find(q => q.t === 'waits until Mon–Thu, Sat'), no = at.find(q => q.t === '2');
+    assert(sign.l < no.l && Math.abs(sign.y - no.y) < 60, 'both stand over the road'); assert(sign.r + 12 < no.l, `the sign ends at ${sign.r}, and the number begins at ${no.l}`);
   },
   'what is gone is crossed out where it stood'() {
     const { svg } = change('supplier-bills/today', 'supplier-bills/proposed'); has(all(svg), ['Forgotten in a mailbox', 'does not happen any more', 'did not exist']); assert.match(svg, /line-through[^>]*>Forgotten/); before(all(svg), 'New', 'Gone');

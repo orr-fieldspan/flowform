@@ -31,13 +31,14 @@ function read(m) {
     return pick({ id: n.id, kind: n.kind, name: n.name, by: n.a.by, role: n.a.role, ...some(n.a, NUMBERS), mode: n.a.mode, limits: n.a.limits, way: points(n.a.how), links: items(n.a.instructions).map(address), status: n.a.status, inside: F[n.id].drill, insideTakes: inner && n.kind === 'step' ? spent({ ...inner.expected, total: inner.expected.clock + inner.expected.wait }) : null, next: g.links.filter(l => l.from === n.id).map(l => arrow(l)) });
   });
   const ends = g.nodes.filter(n => n.kind === 'end').map(n => { const ps = R.paths.filter(p => p.end && p.end.id === n.id), most = ps.length && ps.reduce((a, b) => (b.mass > a.mass ? b : a)); return pick({ id: n.id, name: n.name, status: endsAs(n), share: ps.length && ps.every(p => p.share != null) ? +ps.reduce((s, p) => s + p.share, 0).toFixed(4) : null, ...(most ? spent(most) : { never: true }) }); });
-  const gaps = new Set(R.paths.flatMap(p => p.untimed));
+  const whose = k => { const names = new Set(R.paths.flatMap(p => p[k])); return g.nodes.filter(n => names.has(n.name)).map(n => n.id); };
   return pick({
     title: g.title, state: g.state, unit: g.unit, units: g.units, volume: g.volume, language: g.language, source: g.source, baseline: g.baseline, file: m.file,
     run: R.main.total || R.main.end ? { ...spent(R.main), end: R.main.end && R.main.end.id } : null, average: R.average ? spent(R.average) : null,
-    // what all runs of a day, a week or a month add up to, and whose work has no time on the map
+    // what all runs of a day, a week or a month add up to; whose work has no time on the map; and what the map calls unknown, the wait
+    // before a step or the cost of one: with any of them a total is the least that it can be
     all: R.load && sums(R.load).length ? pick({ per: R.load.per, runs: R.load.n, people: +R.load.staff.toFixed(2), cost: money(R.load.cost) && R.load.cost, income: money(R.load.income) && R.load.income }) : null,
-    noTime: g.nodes.filter(n => gaps.has(n.name)).map(n => n.id),
+    noTime: whose('untimed'), unknownWait: whose('unwaited'), unknownCost: whose('unpriced'),
     agents: acts.filter(n => AGENTS.includes(n.kind)).map(who), people: acts.filter(n => ['person', 'role'].includes(n.kind)).map(who),
     others: acts.filter(n => !AGENTS.includes(n.kind) && !['person', 'role'].includes(n.kind) && !(used.includes(n.id) && !does(n.id).length && !g.links.some(l => [l.from, l.to].includes(n.id)))).map(who),
     shared: pick({ runtime: S.runtime, model: S.model }), data: carried(g, F).map(d => pick({ kinds: d.data, from: d.from.id, to: d.to.id, leaves: d.out && place(d.out), reaches: d.into && place(d.into), channel: d.link.a.channel })), steps, ends,
@@ -47,7 +48,7 @@ function read(m) {
 // ---- in words ----
 const minutes = t => `${fmt(t.total)}${t.work && t.wait ? `, of which ${labour(t.work)} is work and ${fmt(t.wait)} is waiting` : t.wait ? ' of waiting' : ' of work'}${t.cost || t.income ? `, and it ${[t.cost && `costs ${money(t.cost)}`, t.income && `brings in ${money(t.income)}`].filter(Boolean).join(' and ')}` : ''}`;
 const every = o => byId([...(o.agents || []), ...(o.people || []), ...(o.others || []), ...(o.steps || []), ...(o.ends || [])]);
-const spell = a => [a.mode === 'deterministic' && 'by a fixed rule', a.ct && `${a.ct} of work`, a.times && `${a.times} times`, a.parallel && `${a.parallel} at once`, a.people && `${a.people} people together`, a.batch && `for ${a.batch} in one go`, a.wait && `after a wait of ${a.wait}`, a.cost && `costs ${a.cost}`, a.income && `brings in ${a.income}`, a.channel && `by ${a.channel}`, a.review && `checked by a ${a.review}`].filter(Boolean).join(', ');
+const spell = a => [a.mode === 'deterministic' && 'by a fixed rule', a.ct && (a.ct === 'unknown' ? 'work time unknown' : `${a.ct} of work`), a.times && `${a.times} times`, a.parallel && `${a.parallel} at once`, a.people && `${a.people} people together`, a.batch && `for ${a.batch} in one go`, a.wait && `after a wait of ${a.wait === 'unknown' ? 'unknown length' : a.wait}`, a.cost && (a.cost === 'unknown' ? 'cost unknown' : `costs ${a.cost}`), a.income && `brings in ${a.income}`, a.channel && `by ${a.channel}`, a.review && `checked by a ${a.review}`].filter(Boolean).join(', ');
 // the words on an arrow are the work itself, out of a gate the answer, and on any other arrow a remark
 const goes = (x, all, from = {}) => { const n = all[x.to] || {}, gate = from.kind === 'gate' && x.words, work = x.how === HOW.hand && x.words && !gate, extra = [x.share && (x.share === 'unknown' ? 'nobody knows how often' : `${x.share} of the time`), x.max && `${x.max} rounds at most`, spell(x)].filter(Boolean).join(', '); return `${gate ? `${x.words}: ${x.back ? 'back to' : x.how === HOW.hand ? 'on to' : x.how}` : work ? `hands on "${x.words}" to` : x.how} ${x.to}${n.name ? ` "${n.name}"` : ''}${n.status && n.kind === undefined ? ` (end: ${n.status})` : ''}${x.words && !gate && !work ? `: ${x.words}` : ''}${extra ? ` (${extra})` : ''}`; };
 const setup = a => [a.runtime && `runs on ${a.runtime}`, a.model && `uses ${a.model}`, a.on && `in ${a.on}`, a.as && `with the login of ${a.as}`].filter(Boolean).join(', ');
@@ -57,7 +58,10 @@ const manner = a => [a.uses && `can use: ${using(a.uses).join(', ')}`, a.way && 
 function tell(o) {
   const all = every(o), out = [`${o.title || 'A process'}${STATE[o.state] ? `, ${STATE[o.state]}` : ''}.${o.unit ? ` One run is one ${o.unit}.` : ''}${o.volume ? ` ${o.volume}.` : ''}`];
   if (o.run) out.push(`One run takes ${minutes(o.run)}${(o.ends || []).length > 1 && o.run.end ? ` when it ends at "${all[o.run.end].name}"` : ''}.${o.all ? ` A ${o.all.per} adds up to ${list(sums({ ...o.all, staff: o.all.people }), 'and')}.` : ''}`);
-  if (o.noTime) out.push(`No time on the map for ${list(o.noTime.map(id => `${id} "${all[id].name}"`), 'and')}, so the totals leave that work out.`);
+  const named = ids => list(ids.map(id => `${id} "${all[id].name}"`), 'and');
+  if (o.noTime) out.push(`No time on the map for ${named(o.noTime)}, so the totals leave that work out.`);
+  if (o.unknownWait) out.push(`Nobody knows how long the work waits before ${named(o.unknownWait)}, so it takes longer than the totals say.`);
+  if (o.unknownCost) out.push(`Nobody knows what ${named(o.unknownCost)} costs, so a run costs more than the total says.`);
   const block = (name, rows) => rows && rows.length && out.push('', name, ...rows);
   const line = a => [`- ${a.id} "${a.name}"${a.kind === 'agent' || a.kind === 'role' ? '' : ` (${a.kind})`}`, a.role, a.goal && `goal: ${a.goal}`, a.limits && `limits: ${a.limits}`, setup(a), ...manner(a),  a.data && `${a.data} data`, a.does && `does: ${a.does.join(', ')}`, a.checkedBy && `checked by ${a.checkedBy.join(', ')}`, a.inside && `more in ${a.inside}`].filter(Boolean).join('; ');
   // arrows of an actor that belong to no step stand under it
