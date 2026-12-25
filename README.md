@@ -4,6 +4,10 @@
 
 **Are you an AI agent?** Start with [AGENTS.md](AGENTS.md). **Do you map how clients work?** The [quickstart](docs/quickstart.md) takes you from a call to a map and a proposal.
 
+![A film of 35 seconds. The manager of a dental practice says on a call: "Most of them get filled." Then the receptionist tells how a cancelled appointment is filled again, and with every line a part of the map appears: the phone, the paper waiting list, the ringing round, what only the receptionist knows, the rebooking. At the end 37% of the chairs are filled and 63% stay empty: it was 13 of 35. Below the map stand 6 questions to send, a proposal with its numbers and a page to show the client](docs/img/call-to-map.svg)
+
+The call is invented. [Do the same with one of yours](#map-a-process-with-your-ai-agent): your AI agent needs one skill for it, and adding that takes a minute.
+
 OpenAPI describes what an API is. Flowform describes what an agentic business process is: who does the work, how it flows, what each agent may do on its own, how we know it works, and what it costs. It sits above MCP, A2A and OpenTelemetry and points at them; it never redefines them.
 
 The same file is a shared language between everyone with a stake in a process: the vendor who builds the agent, the operator who runs it, the consultant who improves it, the staff who work beside it, the auditor who checks it, and the customer it serves. Every change reaches all of them as a before/after process picture, reviewed like a pull request.
@@ -18,6 +22,18 @@ Follow the paper: it is one piece of work, from the moment it comes in until it 
 ![A map of three steps. A mail comes in at the gold button. Step 1: an AI agent, the mail sorter, sorts it in 5 seconds. Step 2: another agent, the reply writer, drafts a reply in 40 seconds. The draft waits for 1 hour. Step 3: a person, the clerk, reads it and sends it, 2 minutes of work, and sends 15% of the drafts back because the answer is wrong. It ends at a green sign: answered](docs/img/read.svg)
 
 [The notation on one page](docs/notation.html) goes on from here in eleven more stops, each a small map with its text. Open the file in a browser. For a quick look there is [every sign in one picture](docs/img/signs.svg).
+
+## Map a process with your AI agent
+Give your agent the transcript of a call, and get back a map the client recognises, the questions that stay open, and a proposal with its numbers.
+
+| You work in | Install it once |
+|---|---|
+| Claude, in the browser or on the desktop | **Plugins** > **Add marketplace** > `orr-fieldspan/flowform` > **Install** |
+| Claude Code | `/plugin install flowform --marketplace orr-fieldspan/flowform` |
+| Codex, Cursor, Gemini CLI and some 70 other agents | `npx skills add orr-fieldspan/flowform` |
+| Any other chat | paste [this text](docs/any-chat.md) |
+
+Then say: *"Map how they do it today"*, and add the transcript or your notes. The [quickstart](docs/quickstart.md) goes from the first call to the proposal. The map, the page and the message can be in your client's language: Spanish, German, French, Portuguese, Italian, Dutch and Hebrew so far.
 
 ## What is in this repository
 
@@ -56,18 +72,6 @@ The live page follows one piece of work from step to step, opens the maps inside
 Do you have a Mermaid flowchart, for example from ChatGPT? Paste it into the page. It becomes a map, and the page asks what the flowchart leaves out: who does each step, how often a decision goes each way, and how long a step takes. In a shell, `node tools/cli.js mermaid chart.mmd map.flow` makes the map, and `mermaid map.flow` turns a map into a flowchart. When a chat has changed that flowchart, paste it again: the page shows the change as a before/after, and everything a flowchart has no room for stays in your map.
 
 [More about the live page](docs/live-editor.md), also for agents that want to ask a person: `play process.flow --since main --ask "Build this?"` shows the change, waits for the answer and prints it.
-
-## Map a process with your AI agent
-Give your agent the transcript of a call, and get back a map the client recognises, the questions that stay open, and a proposal with its numbers.
-
-| You work in | Install it once |
-|---|---|
-| Claude, in the browser or on the desktop | **Plugins** > **Add marketplace** > `orr-fieldspan/flowform` > **Install** |
-| Claude Code | `/plugin install flowform --marketplace orr-fieldspan/flowform` |
-| Codex, Cursor, Gemini CLI and some 70 other agents | `npx skills add orr-fieldspan/flowform` |
-| Any other chat | paste [this text](docs/any-chat.md) |
-
-Then say: *"Map how they do it today"*, and add the transcript or your notes. The [quickstart](docs/quickstart.md) goes from the first call to the proposal. The map, the page and the message can be in your client's language: Spanish, German, French, Portuguese, Italian, Dutch and Hebrew so far.
 
 ## Agents first
 On a Flowform map an agent is a job, not a product. "Claude Code" can do six jobs in one process, and "Gemini" can be the model of six agents. Each job gets its own line, with its own goal and limits, and the picture shows what they share:

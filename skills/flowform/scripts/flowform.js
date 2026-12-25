@@ -105,7 +105,18 @@ function notes(file, today, next) {
   return bad;
 }
 
+// Two maps, today's first, and for the live page the proposal. That is easily typed the other way round, and then every number that
+// a client sees points the wrong way.
+function inOrder() {
+  const at = argv.indexOf('--with'), other = at < 0 ? null : argv[at + 1], two = cmd === 'play' ? [other, files[0]] : cmd === 'book' ? [files[0], other] : ['numbers', 'diff'].includes(cmd) ? files : [];
+  const [old, next] = two, planned = f => /^\s*state:\s*proposed\b/m.test(fs.readFileSync(f, 'utf8'));
+  if (![old, next].every(f => f && /\.flow$/i.test(f) && fs.existsSync(f)) || !planned(old) || planned(next)) return;
+  for (const l of [argv, files]) { const i = l.indexOf(old), j = l.indexOf(next); [l[i], l[j]] = [l[j], l[i]]; }
+  console.error(`${old} is the proposal and ${next} is today, so they are compared in that order.`);
+}
+
 try {
+  inOrder();
   if (cmd === 'look' && files.length) process.exitCode = files.map(look).some(Boolean) ? 1 : 0;
   else if (cmd === 'confirm' && files.length === (argv.includes('--before') ? 2 : 1)) {
     const { confirm, reply, parts, news } = require('./kit/confirm.js'), { read } = require('./kit/read.js'), old = argv.includes('--before') && argv[argv.indexOf('--before') + 1], m = read(files.find(f => f !== old) || files[0]);

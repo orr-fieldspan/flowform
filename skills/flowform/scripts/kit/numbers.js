@@ -84,7 +84,7 @@ function data(today, next) {
 // Today against the proposal as rows: [heading] or [name, today, proposed]. The names are set in by two for each level
 function sheet(today, next) {
   const A = average(today), v = volume(today.g.volume, today.g.unit), B = next && average(next), w = next && (volume(next.g.volume, next.g.unit) || v), [unit, units] = kinds(today.g), two = [A, B].filter(Boolean), open = ['unknown', 'not known', 'nobody knows'].map(t => tell(t));
-  const rows = [['', tell('Today'), ...(B ? [tell('Proposed')] : [])]], head = t => rows.push([t]), row = (n, f) => rows.push([n, f(A, v), ...(B ? [f(B, w)] : [])]), est = (s, yes) => s + (yes && !open.includes(s) ? estimate() : ''), mean = '  ' + tell('one {}, on average', unit), monthly = '  ' + tell('a month'); let twice = false;
+  const rows = [['', tell(!B && today.g.state === 'proposed' ? 'Proposed' : 'Today'), ...(B ? [tell('Proposed')] : [])]], head = t => rows.push([t]), row = (n, f) => rows.push([n, f(A, v), ...(B ? [f(B, w)] : [])]), est = (s, yes) => s + (yes && !open.includes(s) ? estimate() : ''), mean = '  ' + tell('one {}, on average', unit), monthly = '  ' + tell('a month'); let twice = false;
   const month = (x, vol) => x && x.map(y => y * vol.month), hand = x => (x == null ? tell('unknown') : spoken(x < .01 ? '0m' : labour(x))), at = (a, id) => a.ends.find(e => e.id === id), none = a => !a.each.length && a.unworked.length;
   // the same end on both sides, today's first; an end that is called something else in the proposal shows both names
   const ends = [...new Map(two.flatMap(a => a.ends.map(e => [e.id, e]))).values()].map(e => at(A, e.id) || e);
