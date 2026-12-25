@@ -2,7 +2,7 @@
 // usage: node tools/test-phone.js    checks what a phone shows: one step under the other, and every card says what it uses
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const N = require('./nest.js');
-const { root, draw, change, real, words, all, node, stretch, groups, has, spread, MAIL, chain, go } = require('./test-eyes.js');
+const { root, draw, change, real, words, all, node, stretch, groups, has, placed, spread, MAIL, chain, go } = require('./test-eyes.js');
 const dirs = fs.readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name), there = f => fs.existsSync(path.join(root, f + '.flow'));
 const maps = [...dirs.flatMap(d => fs.readdirSync(path.join(root, d)).filter(f => f.endsWith('.flow')).map(f => `${d}/${f.slice(0, -5)}`)), 'returns'], pairs = dirs.flatMap(d => [['today', 'proposed'], ['base', 'head'], ['today', 'newsletter']].map(p => p.map(f => `${d}/${f}`))).filter(p => p.every(there));
 const phone = (m, opt) => draw(m, { portrait: true, ...opt }), on = (r, id) => r.box[id].cx, top = (r, id) => r.box[id].all[1], foot = (r, id) => r.box[id].all[3];
@@ -15,6 +15,25 @@ const versions = (a, b, opened, files) => {
   const A = N.load(read, name(a)), B = N.load(read, name(b)), D = N.compare(A, B), opt = { bare: true, minW: 0, portrait: true, motion: false, memory: {} }, open = new Set(opened ? N.openable(D) : []), like = N.open(D, open, opt); return [A, D, B].map(v => N.draw(v, { ...opt, opened: open, like }));
 };
 const inside = (outer, inner) => { const f = { 'out.flow': outer, 'in.flow': inner }; return N.load(n => f[n] ?? null, 'out.flow'); }, opened = (level, opt) => N.draw(level, { opened: N.openable(level), portrait: true, motion: false, ...opt });
+// a lead with two agents, who do a step each. start: who gets the mail first
+const LEAD = (more = '', start = 'mail starts sort') => `title: Answer the mail
+agent lead "Mail lead" goal: "every mail has an answer" limits: "never sends"
+agent sorter "Mail sorter" limits: "never answers"
+agent writer "Reply writer" limits: "never sends"
+role clerk "Clerk"
+trigger mail "New mail"
+step sort "Sort it" by: sorter ct: 1m
+step draft "Draft a reply" by: writer ct: 2m
+step send "Read and send" by: clerk ct: 2m wait: 1h
+end sent "Answered" status: done
+lead runs sort
+lead runs draft
+${start}
+sort -> draft "sorted mail"
+draft -> send "draft"
+send -> sent${more}`;
+// how far down the page the stage of the lead begins and ends
+const stage = svg => { const y = [...groups(svg, 'class="ff-stage" data-id="lead"')[0].match(/ d="([^"]*)"/)[1].matchAll(/,(-?[\d.]+)/g)].map(m => +m[1]).filter(v => v > 20); return [Math.min(...y), Math.max(...y)]; };
 const IN = 'agent a "Reader" runtime: Claude Code\ntrigger got "Page"\nstep read "Read a page" by: a ct: 1m\nstep note "Note it" by: a ct: 1m\nend done "Notes"\ngot starts read\nread -> note "facts"\nnote -> done "notes"';
 
 const tests = {
@@ -57,6 +76,24 @@ const tests = {
   'a conductor stands above whoever it conducts, and all of them on one stage'() {
     const { svg, report: r } = phone(`agent lead "Lead" runtime: Claude Code\nagent a "Finder" runtime: Claude Code\ntrigger t "Monday"\nstep x "Find it" by: a ct: 5m\nstep y "Write it" by: a ct: 5m\nend e "Filed"\nt starts lead\nlead runs x "which"\nx -> lead "found"\nlead runs y "outline"\ny -> lead "text"\nlead -> e "report"`); assert(top(r, 'lead') < top(r, 'x') && top(r, 'x') < top(r, 'y')); assert(groups(svg, 'ff-stage').length || svg.includes('ff-stage')); assert.equal(faults(r), ''); has(all(svg), ['Lead', 'Find it', 'Write it']);
   },
+  'a lead that sets off the work itself stands on the road'() {
+    const { svg, report: r } = phone('title: A small team\nagent lead "Lead" limits: "never sends"\nagent a "Sorter" limits: "never sends"\nagent b "Writer" limits: "never sends"\nstore past "Past answers"\nlead runs a "mails"\nlead runs b "labels"\nlead reads past "how we said it"'); assert.equal(faults(r), ''); assert.equal(on(r, 'lead'), on(r, 'a')); assert(foot(r, 'lead') < top(r, 'a')); has(all(svg), ['mails', 'labels', 'reads', 'Past answers', 'how we said it']);
+  },
+  'the work goes past its lead, who says below its name what it reads, writes and asks'() {
+    const { svg, report: r } = phone(LEAD('\nstore past "Past answers"\nstore log "Log"\nlead reads past "how we said it"\nlead writes log "who did what"\nlead asks clerk "which tone"', 'mail starts lead')); assert.equal(faults(r), ''); assert(!groups(svg, 'class="ff-tile" data-id="clerk"').length, 'whoever is only asked is told there and has no card'); assert.equal(new Set(['mail', 'sort', 'draft', 'send', 'sent'].map(id => on(r, id))).size, 1, 'one road'); assert(on(r, 'lead') > on(r, 'sort') + 60);
+    for (const [k, list] of [['lead|reads|past', ['reads', 'Past answers', 'how we said it']], ['lead|writes|log', ['writes to', 'Log', 'who did what']], ['lead|asks|clerk', ['asks', 'Clerk', 'which tone']]]) { const t = stretch(svg, k), y = +t.match(/.*<g transform="translate\([-\d.]+,([-\d.]+)\)">/s)[1]; has(all(t), list); assert(y > top(r, 'lead') && y < top(r, 'sort'), `${k} is told right below the lead`); }
+  },
+  'the work stands before the stage and not beside what its lead says'() {
+    for (const start of ['mail starts lead', 'mail starts sort']) { const { svg } = phone(LEAD('\nstore past "Past answers"\nlead reads past "how we said it"', start)), [from] = stage(svg), at = placed(svg).find(p => p.t === 'one run'); assert(at.y < from, `${start}: the work stands at ${at.y}, the stage begins at ${from}`); }
+  },
+  'a lead that does not begin stands beside the road, and whoever hands the work back to it says so'() {
+    const { svg, report: r } = phone(LEAD().replace('draft -> send "draft"', 'draft -> lead "draft"').replace(/^(step send|end sent|send -> sent|role clerk).*$/gm, '')); assert.equal(faults(r), ''); assert(on(r, 'lead') > on(r, 'sort') + 60 && on(r, 'sort') === on(r, 'draft')); has(all(svg), ['hands to Mail lead']); assert.equal(words(svg).filter(t => /every mail has an answer/.test(t)).length, 1, 'the goal is said once');
+  },
+  'a question between two steps that a lead runs stands between them, on the same stage'() {
+    const { svg, report: r } = phone(LEAD('\ngate kind "What does it say?"\nend no "No answer" status: aside').replace('sort -> draft "sorted mail"', 'sort -> kind "sorted mail"\nkind -> draft "a question" p: 60%\nkind -> draft "a complaint" p: 20% wait: 2h\nkind -> no "only thanks" p: 20%')), [from, till] = stage(svg); assert.equal(faults(r), '');
+    assert(top(r, 'kind') > foot(r, 'sort') && foot(r, 'kind') < top(r, 'draft'), 'in the order of the work'); assert.equal(new Set(['sort', 'kind', 'draft', 'send'].map(id => on(r, id))).size, 1, 'one road'); assert(top(r, 'lead') > from && foot(r, 'draft') < till && top(r, 'send') > till, 'the stage ends where the lead has nobody any more');
+    has(all(stretch(svg, 'kind|hand|draft')), ['a question', '60%']); has(all(stretch(svg, 'kind|hand|draft|2')), ['a complaint', '20%', 'waits 2h']); has(all(node(svg, 'lead')), ['runs steps 1 and 2']);
+  },
   // ---- a change ----
   'today, what changes and the proposal stand on the same places, and none of the three has anything in its way'() {
     for (const [a, b] of pairs) {
@@ -92,6 +129,16 @@ const tests = {
     for (const m of maps) { const [slim, wide] = [true, false].map(p => rows(p, m)); assert.deepEqual(slim, wide); has(slim.join(' '), ['13m of it work', '10m of work']); }
   },
   'a long map is drawn in a moment'() { const t = Date.now(), { report } = phone(chain(150)); assert(Date.now() - t < 5000); assert.equal(faults(report), ''); assert.equal(report.w, 540); },
+  'a lead with any number of agents, however the work goes between them: nothing in the way, and nobody without a number'() {
+    let seed = 7; const rnd = n => (seed = (seed * 48271) % 2147483647) % n, does = ['Sort it', 'Write the draft', 'Check the facts', 'Plan the week', 'Find the supplier'];
+    for (let k = 0; k < 40; k++) {
+      const n = 2 + rnd(4), hub = !rnd(3), asks = rnd(2) ? rnd(n - 1) : -1, ids = Array.from({ length: n }, (_, i) => `s${i}`), t = ['title: A team', 'agent lead "Team lead" goal: "all of it is answered" limits: "never sends"', 'role owner "Owner"', 'store past "Old answers"', 'trigger t "A mail comes in"', 'end e "Sent" status: done', 'step out "Read and send" by: owner ct: 3m wait: 5h', ...ids.flatMap((s, i) => [`agent a${i} "Agent ${i}" limits: "never sends"`, `step ${s} "${does[i]}" by: a${i}${rnd(3) ? ` ct: ${1 + rnd(9)}m` : ''}`]), ...(asks < 0 ? [] : ['gate g "What does it say?"', 'end no "No answer" status: aside'])];
+      const go = (a, b, w) => (asks >= 0 && a === ids[asks] ? [`${a} -> g "${w}"`, `g -> ${b} "a question" p: 80%`, 'g -> no "only thanks" p: 20%'] : [`${a} -> ${b} "${w}"`]);
+      if (hub) t.push('t starts lead', ...ids.flatMap((s, i) => [`lead runs ${s} "paper ${i}"`, ...go(s, 'lead', `paper ${i + 1}`)]), 'lead -> out "the answer"'); else t.push(rnd(2) ? 't starts lead' : 't starts s0', ...ids.map(s => `lead runs ${s}`), ...ids.flatMap((s, i) => go(s, ids[i + 1] || 'out', `paper ${i + 1}`)));
+      t.push('out -> e "answer"', ...['lead reads past "how we answered"', 'lead asks owner "which tone"', `s${rnd(n)} reads past`, `out back s${rnd(n)} "wrong tone" p: 10%`].filter(() => rnd(2)));
+      for (const portrait of [true, false]) { const { svg, report: r } = draw(t.join('\n'), { portrait }); assert.equal(faults(portrait ? r : { ...r, bridges: Math.max(0, r.bridges - 1) }), '', `${portrait ? 'on a phone' : 'wide'}:\n${t.join('\n')}`); ids.forEach((s, i) => assert.equal((node(svg, s).match(/ data-no="([^"]*)"/) || [])[1], String(i + 1), `${s} in\n${t.join('\n')}`)); has(all(node(svg, 'lead')), [`runs steps 1 ${n > 2 ? 'to' : 'and'} ${n}`]); }
+    }
+  },
   'maps of any shape can be drawn: nobody stands on anybody, and nobody is left out'() {
     let seed = 11; const rnd = n => (seed = (seed * 48271) % 2147483647) % n;
     for (let k = 0; k < 60; k++) {

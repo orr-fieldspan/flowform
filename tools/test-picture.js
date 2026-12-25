@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 // usage: node tools/test-picture.js    checks what a picture says: who does what, how the work moves, what a change brings
 const assert = require('assert'), fs = require('fs'), path = require('path'), os = require('os');
-const { linkKey } = require('./parse.js'), { run } = require('./time.js'), { marks } = require('./diff.js'), { LIGHT, DARK, flat } = require('./theme.js'), { crew } = require('./nodes.js'), { path: road } = require('./path.js'), N = require('./nest.js'), ff = require('./flowform.js');
+const { linkKey } = require('./parse.js'), { run, against } = require('./time.js'), { shift, called } = require('./rows.js'), { roomy } = require('./room.js'), { marks } = require('./diff.js'), { LIGHT, DARK, flat } = require('./theme.js'), { crew } = require('./nodes.js'), { path: road } = require('./path.js'), N = require('./nest.js'), ff = require('./flowform.js');
 const { root, example, map, draw, change, real, words, all, groups, node, stretch, attr, shapes, has, before, placed, spread, sound, MAIL, chain, go } = require('./test-eyes.js');
+
+// a map in which two answers lead to the same step
+const TWO = MAIL('\ngate kind "What is it?"\nend left "No answer" status: aside').replace('sort -> draft "sorted mail"', 'sort -> kind "sorted mail"\nkind -> draft "a question" p: 55%\nkind -> draft "a complaint" p: 35% wait: 2h\nkind -> left "only thanks" p: 10%');
+// everything in a picture that lies on something else, and words that had to be cut
+const slips = r => [r.crossings || '', ...r.covered, ...r.over, ...r.cut.flat(2)].filter(Boolean).join(' ');
 
 const tests = {
   // ---- who does it ----
@@ -84,6 +89,30 @@ const tests = {
     assert.deepEqual(['sort', 'draft', 'send'].map(id => attr(node(svg, id), 'no')), ['1', '2', '3']); assert(top('lead') < Math.min(top('sort'), top('draft')), 'above them');
   },
 
+  'whoever a lead runs has a number, also without an arrow of its own, and the lead says which steps it runs'() {
+    const { svg, report } = draw('title: A small team\nagent lead "Lead" limits: "never sends"\nagent a "Sorter" limits: "never sends"\nagent b "Writer" limits: "never sends"\nlead runs a "mails"\nlead runs b "labels"'); assert.deepEqual(['a', 'b', 'lead'].map(id => attr(node(svg, id), 'no')), ['1', '2', undefined]); has(all(node(svg, 'lead')), ['runs steps 1 and 2']); assert.equal(slips(report), '');
+  },
+  'a question between two steps that a lead runs stands on its stage, and is nobody that it runs'() {
+    const t = TWO + '\nagent lead "Mail lead" goal: "every mail has an answer" limits: "never sends"\nlead runs sort\nlead runs draft', { g, R } = map(t); assert.deepEqual(road(g, R).stages, [{ id: 'lead', on: ['sort', 'kind', 'draft'] }]);
+    for (const [more, on] of [['lead asks clerk "which tone"', false], ['system crm "Customer list"\nlead calls crm "who is it?"', false], ['agent judge "Judge" limits: "only reads"\nlead asks judge "is it polite?"', true], ['external expert "Expert"\nlead asks expert "is it true?"\nexpert -> lead "yes or no"', true]]) { const { g, R } = map(`${t}\n${more}`); assert.equal(road(g, R).stages[0].on.length > 3, on, `${more}: ${on ? 'works for the lead' : 'only helps, and stands beside the stage'}`); }
+    const { svg, report } = draw(t); has(all(node(svg, 'lead')), ['runs steps 1 and 2']); assert.equal(slips(report), ''); assert(report.box.sort.cx < report.box.kind.cx && report.box.kind.cx < report.box.draft.cx, 'in the order of the work');
+  },
+
+  // ---- two arrows between the same places ----
+  'two answers that lead to the same step are one road, as wide as both of them, and each keeps its words'() {
+    const { svg, report, g, R } = draw(TWO), way = road(g, R), [one] = way.roads.filter(r => r.twins), drawn = k => groups(svg, `class="ff-link" data-key="${k}"`).join(''); assert.equal(way.roads.length, way.segments.length - 1); assert.deepEqual(one.keys, ['kind|hand|draft', 'kind|hand|draft|2']); assert.equal(Math.round(one.flow * 100), 90);
+    assert.equal(all(stretch(svg, 'kind|hand|draft')), 'a question · 55%'); assert.equal(all(stretch(svg, 'kind|hand|draft|2')), 'a complaint · 35% | waits 2h'); assert.equal(slips(report), '');
+    assert(/stroke="(?!none)/.test(drawn('kind|hand|draft')) && !/stroke="(?!none)/.test(drawn('kind|hand|draft|2')) && drawn('kind|hand|draft|2').includes(' d="M'), 'drawn once, and both have a line to point at');
+  },
+  'whoever hands over twice has a number at each, and what is sent back for two reasons goes back on one road'() {
+    const { svg, report } = draw('title: Two things\nrole a "Ann"\nrole b "Ben"\ntrigger t "Monday"\nend e "Done"\nt starts a\na -> b "the list" ct: 5m\na -> b "the keys" ct: 2m\nb -> e "a clean room" ct: 1h'); assert.deepEqual(['a|hand|b', 'a|hand|b|2'].map(k => all(stretch(svg, k))), ['1 | the list | 5m work', '2 | the keys | 2m work']); assert.equal(slips(report), '');
+    const back = draw(MAIL('\nsend back draft "a wrong date" p: 5% ct: 10m')); has(all(stretch(back.svg, 'send|rework|draft')), ['wrong answer', '15% est. redone']); has(all(stretch(back.svg, 'send|rework|draft|2')), ['a wrong date', '5% redone', '10m work']); assert.equal(slips(back.report), '');
+  },
+  'of two answers on one road a change marks the one that it touches'() {
+    const less = TWO.replace(/kind -> draft "a complaint".*\n/, '').replace('p: 55%', 'p: 90%'), told = (a, b) => { const { svg, report } = change(a, b); assert.equal(slips(report), ''); return ['kind|hand|draft', 'kind|hand|draft|2'].map(k => stretch(svg, k)); };
+    const [kept, gone] = told(TWO, less), [stays, fresh] = told(less, TWO); has(all(kept), ['a question · 90%', 'was 55%']); assert.match(gone, /line-through[^>]*>a complaint/); assert(!kept.includes('line-through')); has(all(stays), ['a question · 55%', 'was 90%']); assert(fresh.includes('a complaint') && !fresh.includes('line-through') && fresh.includes('var(--added)'));
+  },
+
   // ---- how long, and what it costs ----
   'the time rows and the tiles say the same'() {
     const { svg, R } = draw('newsletter/newsletter'), t = all(svg), row = t.slice(t.indexOf('Time for one issue'), t.indexOf('Hatched is waiting')); assert.equal(ff.fmt(R.main.total), '3h 49m'); assert.equal(words(svg).filter(w => w === '3h 49m').length, 2, 'on top and at the end of the row');
@@ -136,6 +165,14 @@ const tests = {
     has(t, ['human sign-off is gone', 'limit gone: “never deletes a mail”', 'waits 10m, was 1h']); assert(svg.match(/<desc[^>]*>([^<]*)/)[1].includes('Risk: limit gone')); has(all(node(svg, 'sort')), ['never deletes a mail']); assert(stretch(svg, 'draft|hand|send').includes('var(--lost)'));
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')); fs.writeFileSync(path.join(dir, 'a.flow'), MAIL()); fs.writeFileSync(path.join(dir, 'b.flow'), now); require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'cli.js'), 'diff', 'a.flow', 'b.flow', 'out'], { cwd: dir });
     const md = fs.readFileSync(path.join(dir, 'out/summary.md'), 'utf8'); before(md, '**Risk:** limit gone', '**Changed**'); before(fs.readFileSync(path.join(dir, 'out/diff.html'), 'utf8'), '<b class="risk">Risk</b>', '<b class="changed">Changed</b>');
+  },
+  'a change compares like with like, also when another way is the most common one now'() {
+    const t = (p, w) => `role a "Ann"\nrole b "Ben"\ntrigger t "Mail"\nstep x "Read it" by: a ct: 5m\ngate g "Hard?"\nstep easy "Answer it" by: a ct: 5m\nstep hard "Ask Ben" by: b ct: 10m wait: ${w}\nend e "Answered" status: done\nt -> x\nx -> g\ng -> easy "simple" p: ${100 - p}%\ng -> hard "hard one" p: ${p}%\neasy -> e\nhard -> e`;
+    const [A, B] = [map(t(30, '8d')).R, map(t(70, '2d')).R], was = against(A, B), { svg } = change(t(30, '8d'), t(70, '2d')); assert.deepEqual([A.main.total, B.main.total, was.main.total], [10, 2895, 11535], 'ten minutes before are another way, so the two days do not stand beside them'); assert.equal(shift(B, was, 'mail'), 'On average 2d 10h before, 1d 10h after. The main reason: “Ask Ben” waits 2d, was 8d.');
+    has(words(svg).slice(0, 8).join(' '), ['2d 10h → 1d 10h on average, waiting included', '8d → 2d', 'for 70% of runs, was 30%']);
+  },
+  'a way is called by what sets it off when that is what tells it from the others'() {
+    const { svg, R } = draw(MAIL('\ntrigger call "Phone call"\ncall starts draft')); assert.deepEqual([...called(R).values()], [['New mail'], ['Phone call']]); const t = all(svg); before(t.slice(t.indexOf('Time for one run')), 'New mail', 'Phone call'); assert(!/\bother\b/.test(t.slice(t.indexOf('Time for one run'))));
   },
   'a change keeps the old beside the new, and what stays is pale'() {
     const { svg } = change('newsletter/today', 'newsletter/newsletter'), t = all(svg); has(t, ['4h 12m', '3h 49m', '15m, was 45m', 'Before', 'After', /The main reasons?: “Read and approve” takes 15m, was 45m/]);
@@ -221,8 +258,21 @@ const tests = {
   'an end that is gone stands near the question that led to it'() {
     const { report } = change('bug-reports/today', 'bug-reports/proposed'), [x, y] = ['cx', 'all'].map(k => [report.box.unheard, report.box.gets].map(b => (k === 'cx' ? b.cx : b.all[1]))); assert(Math.abs(x[0] - x[1]) < 40 && Math.abs(y[0] - y[1]) < 260, `${x} ${y}`);
   },
-  'no road runs over anybody, and nothing is hidden'() {
-    for (const n of ['newsletter/newsletter', 'supplier-bills/today', 'supplier-bills/proposed', 'dubbing/head', 'hotel-groups/today', 'solar-installs/proposed', 'returns']) { const { report } = draw(n); assert.equal(report.crossings, 0, n); assert.deepEqual(report.covered, [], n); }
+  'in no example a road runs over anybody, and nothing lies on anything: today, the proposal, and what changes'() {
+    // the two that are left: a line to a store that passes the edge of a sheet
+    const known = ['auction-catalogue/today: write|hand|read', 'optician-glasses, the change: order|writes|labsite'], found = [], look = (n, { report: r }) => { const f = [r.crossings || '', ...r.covered, ...r.over].filter(Boolean).join(' '); if (f && !known.includes(`${n}: ${f}`)) found.push(`${n}: ${f}`); };
+    for (const { name } of fs.readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory())) { const files = fs.readdirSync(path.join(root, name)).filter(f => f.endsWith('.flow')).map(f => f.slice(0, -5)); for (const f of files) look(`${name}/${f}`, draw(`${name}/${f}`)); for (const [a, b] of [['today', 'proposed'], ['base', 'head'], ['today', 'newsletter']]) if (files.includes(a) && files.includes(b)) look(`${name}, the change`, change(`${name}/${a}`, `${name}/${b}`)); }
+    assert.deepEqual(found, []);
+  },
+  'a picture is tried before it is drawn, and drawn as it was tried'() {
+    const num = /-?\d+(\.\d+)?/g, same = (a, b) => { const [x, y] = [a, b].map(t => t.match(num)); return a.replace(num, '') === b.replace(num, '') && x.every((v, i) => Math.abs(v - y[i]) < .11); };
+    for (const [n, opt] of [['renovation-extras/today', {}], ['plant-shop-inbox/today', { bare: true, minW: 0 }], ['charity-funder-reports/today', { portrait: true }], ['summer-camp/today', { portrait: true, bare: true, minW: 0 }]]) { const { g, R, children } = example(n), o = { motion: false, children, ribbons: [{ R }], ...opt }, L = ff.layout(g, { children, run: R, ...opt }); assert(L.laid, `${n} was tried`); const again = { ...L, laid: undefined }; assert(same(ff.render(g, { ...o, layout: L }), ff.render(g, { ...o, layout: again })), n); }
+  },
+  'more room is made where words need it: along their road, no more than it takes, and not for ever'() {
+    // one road whose words need so much more room down the page; every place is a width, a height and what was asked for
+    const world = (need, work = 10) => { const seen = []; return { seen, L: roomy({ size: 5, ways: ['x', 'y'], build: ({ longer }) => { const [x, y] = ['x', 'y'].map(k => longer.reduce((t, l) => t + l[k], 0)); seen.push([x, y]); return { W: 100 + x, H: 100 + y, x, y }; }, look: L => ({ work, bad: L.y >= need ? [] : [{ from: 'a', to: 'b', key: 'a|hand|b', keys: ['a|hand|b'], last: false, long: false, down: true }] }) }) }; };
+    assert.deepEqual((({ L, seen }) => [L.x, L.y, seen.length])(world(0)), [0, 0, 1], 'nothing in the way, nothing done'); assert.deepEqual((({ L }) => [L.x, L.y])(world(20)), [0, 24]); assert.deepEqual((({ L }) => [L.x, L.y])(world(60)), [0, 72], 'half of the last leap was enough'); assert.deepEqual((({ L }) => [L.x, L.y])(world(1e9)), [0, 0], 'what does not help is not kept');
+    assert(world(1e9, 6e5).seen.length < world(1e9).seen.length, 'a crowded map is not looked at for ever');
   },
   'words at the right edge get a wider page, and none stands outside it'() {
     for (const n of ['newsletter/newsletter', 'charity-funder-reports/today', 'supplier-bills/today', 'renovation-extras/today', 'renovation-extras/proposed']) { const { svg, report } = draw(n), [l, a, r, b] = spread(svg); assert(l >= 14, `${n}: “${a}”`); assert(report.w - r >= 14, `${n}: “${b}”`); }

@@ -348,6 +348,12 @@ const tests = {
     assert.deepEqual([[43200, 43201], [240, 239], [240, 230], [10, 10.4], [10, 11]].map(p => Story.even(...p)), [true, true, false, true, false]);
     const two = month.replace('end no "Told no" status: dropped', 'end no "Told no" status: dropped\nend lost "Lost" status: dropped').replace('p: 40%', 'p: 30%\nok -> lost "gone" p: 10%'); assert.equal(h(two, none).kept, 'Never finished: 40% of orders → none');
   },
+  'the page compares the way that most of them take now with the same way before, not with another one'() {
+    // today two in ten are out of stock and wait for three days, tomorrow eight in ten for one
+    const t = (p, wait) => ORDER.replace(/^pack back .*\n/m, '').replace('end no "Told no" status: dropped', `step buy "Buy it" by: clerk ct: 5m wait: ${wait}`).replace('ok -> no "no" p: 20%', `ok -> buy "no" p: ${p}%\nbuy -> pack "what was missing"`).replace('p: 80%', `p: ${100 - p}%`), a = level(t(20, '3d')), b = level(t(80, '1d'));
+    const h = Story.headline(b, a); assert.deepEqual([h.was, h.now], ['3 days 1 h', '1 day 1 h']); const { before, after } = A.changes(map(t(20, '3d')), map(t(80, '1d'))); assert.deepEqual([before, after].map(x => x.one_run.minutes), [4400, 1520]);
+    assert.equal(N.compare(a, b).before.main.end.id, 'sent'); assert.equal(a.R.main.total, 75, 'the way that most of them took is another one');
+  },
   'where 100 of them end, before and after, adds up to 100'() {
     const flat = ORDER.replace(/^pack back .*\n/m, ''), at = (a, b) => Story.outcomes(level(b), level(a)), p = (yes, no) => flat.replace('p: 80%', `p: ${yes}`).replace('p: 20%', `p: ${no}`), sum = (l, k) => l.reduce((s, x) => s + x[k], 0);
     assert.deepEqual(at(flat, p('90%', '10%')).map(x => [x.id, x.status, x.before, x.after, x.mark]), [['sent', 'done', 80, 90, ''], ['no', 'dropped', 20, 10, '']]);

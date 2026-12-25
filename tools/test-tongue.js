@@ -94,6 +94,9 @@ const SAID = [
   ['waits until Mon–Thu, Sat', { es: 'espera hasta lun–jue, sáb', de: 'wartet bis Mo–Do, Sa', he: 'המתנה עד יום ב׳–יום ה׳, שבת' }], ['no longer waits until a workday', { es: 'ya no espera hasta un día laborable', de: 'wartet nicht mehr bis zum nächsten Werktag', fr: 'n’attend plus jusqu’à un jour ouvré' }],
   ['Step 3 now writes to “А”', { es: 'El paso 3 anota ahora en “А”', de: 'Schritt 3 schreibt jetzt in „А“', fr: 'L’étape 3 inscrit maintenant dans « А »', he: 'שלב 3 רושם עכשיו ב״А״' }], ['use the login of А', { es: 'usan el acceso de А', de: 'nutzen den Zugang von А', nl: 'gebruiken de toegang van А' }],
   ['from start to finish, 2 waits are unknown', { es: 'de principio a fin, 2 esperas por saber', de: 'von Anfang bis Ende, 2 Wartezeiten unbekannt', he: 'מההתחלה ועד הסוף, 2 המתנות לא ידועות' }], ['1200.50 USD+', { es: '1200,50 USD+', de: '1.200,50 USD+' }],
+  ['“А” waits 2d on average, was 8d', { es: '“А” espera 2 días en promedio, antes 8 días', de: '„А“ wartet im Schnitt 2 Tage, vorher 8 Tage', fr: '« А » attend 2 jours en moyenne, avant 8 jours', he: 'ב״А״ המתנה של יומיים בממוצע, קודם 8 ימים' }],
+  ['“А” now happens at the same time as other work and no longer adds 2h', { de: '„А“ läuft jetzt gleichzeitig mit anderer Arbeit, vorher 2 Std. zusätzlich', nl: '“А” gebeurt nu tegelijk met ander werk en kost geen 2 uur extra meer' }],
+  ['runs steps 5b.1 and 5b.2', { es: 'dirige los pasos 5b.1 y 5b.2', fr: 'dirige les étapes 5b.1 et 5b.2' }], ['no limits', { de: 'keine Grenzen', it: 'senza limiti' }], ['limits unknown', { pt: 'limites desconhecidos', he: 'הגבלות לא ידועות' }],
   ['no time yet for “А”.', { de: 'noch ohne Zeit: „А“.', fr: 'encore sans durée : « А ».' }], ['now human sign-off, was checked by AI', { de: 'jetzt Mensch gibt frei, vorher von KI geprüft', es: 'ahora aprobación humana, antes revisado por IA' }],
 ];
 

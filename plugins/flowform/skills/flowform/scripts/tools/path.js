@@ -5,7 +5,7 @@
 // on the way without a step is one too, as long as they do one thing there; if they do several, each of their arrows is a stop.
 // An arrow of the way says what the work is by then. Behind a gate it says the answer, and the work is what it was before.
 // A conductor does not touch the work. It has others do things, so the work goes from one of them to the next, and past the conductor.
-const { linkKey, byId } = require('./parse.js'), { wiring, starts, timed, share, isFlow, isData, WITHIN, QUIET } = require('./walk.js');
+const { linkKey, byId, AGENTS } = require('./parse.js'), { wiring, starts, timed, share, isFlow, isData, WITHIN, QUIET } = require('./walk.js');
 
 const PASSED = ['hand', 'wait', 'escalate', 'money'], IN_CHARGE = ['runs', 'assigns', 'calls', 'asks'], THINGS = ['store', 'knowledge', 'trigger', 'end'];
 // everybody who runs others, and who is said to
@@ -14,7 +14,9 @@ const conductors = g => { const runs = new Set(g.links.filter(l => l.type === 'r
 // Whom a conductor has do something, in order: everybody it starts and stays in charge of, everybody who reports back to it, and
 // whoever the work passes in between, from one of them to the next or back to it.
 function staff(g, id) {
-  const by = byId(g.nodes), links = g.links.filter(l => isFlow(l) && l.from !== l.to), calls = links.filter(l => l.from === id), charge = calls.filter(l => IN_CHARGE.includes(l.type)).map(l => l.to);
+  const by = byId(g.nodes), links = g.links.filter(l => isFlow(l) && l.from !== l.to), calls = links.filter(l => l.from === id);
+  // a person who is asked something, or a program that is used, only helps, unless the work goes on from there
+  const helps = l => WITHIN.includes(l.type) && !AGENTS.includes(by[l.to].kind) && !links.some(o => o.from === l.to), charge = calls.filter(l => IN_CHARGE.includes(l.type) && !helps(l)).map(l => l.to);
   const out = x => links.filter(l => l.from === x && l.to !== id).map(l => l.to), spread = (begin, next) => { const all = new Set(begin); for (const x of all) for (const y of next(x)) all.add(y); return all; };
   // who hands it the work in the first place, or hands work to somebody it is in charge of, is its client and not its staff
   const mine = x => x === id || charge.includes(x), client = spread(starts(g).filter(x => !mine(x)), x => out(x).filter(y => !mine(y)));

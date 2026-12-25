@@ -126,6 +126,10 @@ const WRONG = [
   ['one agent with many jobs', 'mail starts read', 'step a "Sort it" by: reader\nstep b "Label it" by: reader\nmail starts a\na -> b\nb -> read', 'note', /"Mail reader" does 3 steps here: read, a and b/],
   ['an agent that checks its own work', 'read -> answer', 'step look "Check the label" by: reader ct: 1m\nread -> look\nlook -> answer', 'warn', /"Mail reader" checks its own work/],
   ['a check with the same model', 'read -> answer', 'agent second "Label checker" model: claude opus limits: "x"\nstep look "Check the label" by: second ct: 1m\nread -> look\nlook -> answer', 'note', /both use Claude Opus|both use claude opus/],
+  ['a lead that runs an agent and not its step', 'mail starts read', 'agent lead "Mail lead" runtime: app limits: "never answers"\nlead runs reader\nlead runs answer\nmail starts read', 'warn', /puts "Mail reader" on the map twice, because what "Mail reader" does here is "Read it"; write: lead runs read/, /^lead runs read$/m],
+  ['a lead that runs an agent with two steps', 'read -> answer', 'agent lead "Mail lead" runtime: app limits: "never answers"\nstep look "Look it up" by: reader ct: 1m\nlead runs reader\nread -> look\nlook -> answer', 'warn', /does here is "Read it" and "Look it up"; write: lead runs read and lead runs look/, 'lead runs read\nlead runs look'],
+  ['an agent that reads instead of its step', 'mail starts read', 'store past "Past mails"\nreader  reads past "how we said it"\nmail starts read', 'warn', /puts "Mail reader" on the map twice.*write: read reads past/, 'read reads past "how we said it"'],
+  ['an arrow for an agent beside the one for its step', 'mail starts read', 'store past "Past mails"\nreader reads past\nread reads past\nmail starts read', 'warn', /the arrow to the step is there already, so leave this one out/],
   // ---- choices and ways ----
   ['shares that miss 100%', 'p: 70%', 'p: 60%', 'error', /shares add to 90%, not 100%/],
   ['a way without a share', ' p: 10%', '', 'warn', /the others leave 10%, so write p: 10%/, 'ok -> lost "silence"  p: 10%'],
@@ -309,6 +313,14 @@ Send the money -> Money is back` };
     const rule = GOOD.replace('"Answer it" by: clerk ct: 10m', '"Answer mails older than 30 days" by: clerk ct: unknown').replace('"yes"', '"within 5 days"'); assert(!look(rule).some(x => /in its words|no time on the map/.test(x.text)), 'a rule is no time that passes, and unknown is an answer');
     assert.deepEqual(look(two), [], 'shares on several ways in'); assert.deepEqual(look(copies), [], 'copies whose cost stands on the model');
   },
+  'who has a place of their own on the map keeps their arrows'() {
+    const twice = more => look(GOOD.replace('mail starts read', more + '\nmail starts read')).filter(x => /puts "Mail reader" on the map twice/.test(x.text)).length, book = 'store past "Past mails"\n';
+    assert.equal(twice(book + 'reader reads past'), 1); assert.equal(twice(book + 'reader reads past\nclerk asks reader "what is this?"'), 0, 'the clerk asks for more than the step'); assert.equal(twice(book + 'reader reads past\nreader -> clerk "a mail in another language"'), 0, 'the reader hands something on as well');
+    assert.equal(twice(book + 'step note "Note it" by: reader ct: 1m\nmail starts note\nreader reads past'), 0, 'nobody can tell which of the two steps it is for');
+  },
+  'a tool that is called like a start is still a tool'() {
+    const { facts } = require('./parse.js'), g = parse(GOOD.replace('tools: none', 'tools: "mail (read only), Claude Code"')), { all } = facts(g).reader.uses; assert.deepEqual(all.map(t => [t.name, t.id, t.note]), [['mail', undefined, 'read only'], ['Claude Code', 'app', undefined]]);
+  },
   'it says where data goes, and asks when the map does not'() {
     const { carried } = require('./parse.js'), notes = text => look(text).map(x => x.text).join('\n');
     const text = GOOD.replace('zone office "Office" kind: local', 'zone office "Office" kind: local region: EU\nzone lab "Lab abroad" kind: vendor region: Turkey\nzone far "Google cloud" kind: vendor region: US\nmodel big "Gemini" on: far\nexternal maker "Lab" on: lab\nstore files "Files" on: office data: health, personal')
@@ -331,6 +343,7 @@ Send the money -> Money is back` };
     assert.equal(Math.round(o.run.total), 164); assert.match(words, /One run takes 2h 44m, of which 14m is work and 2h 30m is waiting/); assert.match(words, /hands on "labelled mail" to answer "Answer it"/); assert.match(words, /one more thing: back to answer "Answer it" \(20% of the time\)/);
     assert.match(mine.text, /^You are "Mail reader".*\nYour goal: every mail has a label\.\nYour limits: never answers\.\nYour setup: runs on Claude Code, uses Claude Opus, in Office\./s); assert.match(mine.text, /then hands on "labelled mail" to answer "Answer it", done by Clerk/);
     assert.match(mine.text, /After you\n- Clerk sees it in answer "Answer it"\n- when a case fits none of this, stop and give it to a person$/); assert.match(brief(o, 'clerk').text, /What you decide\n- ok "Is that all\?": answer "one more thing", "yes" or "silence"/); assert.deepEqual(brief(o, 'clerk').decides[0].answers, ['one more thing', 'yes', 'silence']);
+    fs.writeFileSync(file, GOOD.replace('wait: 2h', 'wait: until tue, thu')); assert.match(tell(read(load(file))), /10m of work, after waiting until Tue, Thu/);
     fs.writeFileSync(file, GOOD.replace('by: clerk ct', 'by: reader ct') + 'reader escalates clerk "an angry mail"\n'); const alone = brief(read(load(file)), 'reader'); assert.match(alone.text, /no person sees it before done "Answered"/); assert.match(alone.text, /stop and give it to clerk "Clerk"/); assert.deepEqual([alone.endsUnseen, alone.whenStuck], [['done', 'lost'], ['clerk']]);
     assert.match(brief(o, 'clerk').text, /if silence: on to lost "No reply"/); assert.throws(() => brief(o, 'boss'), /use reader or clerk/);
   },
