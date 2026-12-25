@@ -368,6 +368,18 @@ const tests = {
     assert.deepEqual([[43200, 43201], [240, 239], [240, 230], [10, 10.4], [10, 11]].map(p => Story.even(...p)), [true, true, false, true, false]);
     const two = month.replace('end no "Told no" status: dropped', 'end no "Told no" status: dropped\nend lost "Lost" status: dropped').replace('p: 40%', 'p: 30%\nok -> lost "gone" p: 10%'); assert.equal(h(two, none).kept, 'Never finished: 40% of orders → none');
   },
+  'whose work it is: what people save adds up with the times on the page'() {
+    const at = f => A.load(example('newsletter', f)).lv, a = at('today.flow'), b = at('newsletter.flow'), r = lv => { const h = Story.hands(lv); return [Math.round(h.all), Math.round(h.people)]; };
+    assert.deepEqual([r(a), r(b)], [[72, 45], [49, 15]]); assert.equal(Story.headline(b, a).gain, 'Frees 30 min of people\'s work per issue'); assert.deepEqual([a, b].map(lv => A.times(lv).one_run.work_by_people), [45, 15]);
+    // a map inside counts with the part of it that people do, and what goes on meanwhile takes no time of its own
+    const inner = 'title: Pack\nrole clerk "Clerk"\nagent box "Box finder"\nstep find "Find a box" by: box ct: 3m\nstep fill "Fill it" by: clerk ct: 6m\nfind -> fill "box"', deep = level(ORDER.replace('step pack "Pack it" by: clerk ct: 10m wait: 1h', 'step pack "Pack it" by: clerk drill: ./in.flow'), { 'in.flow': inner }), h = Story.hands(deep); assert.equal(Math.round(h.all - h.people), 3);
+    const side = level(ORDER + '\nagent bot "Bot"\nstep note "Write it down" by: bot ct: 2m\nread -> note "order"\nnote -> sent "note"\n'); assert.equal(Story.hands(side).all, Story.hands(level(ORDER)).all); assert.equal(Story.hands(side).people, Story.hands(side).all);
+  },
+  'with several ways the hours that a change frees are an average, and say so'() {
+    const flat = ORDER.replace(/^pack back .*\n/m, ''), more = flat.replace('ct: 5m', 'ct: 9m'), one = ORDER.replace(/^ok -> no .*\n/m, '').replace(' p: 80%', '').replace(/^end no .*\n/m, ''), gain = (x, y) => Story.headline(level(y), level(x)).gain;
+    assert.match(gain(more, flat), /^Frees 4 min of people's work per order on average$/); assert.match(gain(flat, more), /^Takes 4 min more of people's work per order on average$/); assert.doesNotMatch(gain(one.replace('ct: 5m', 'ct: 9m'), one), /average/);
+    for (const { code } of Tongue.LANGUAGES) if (code !== 'en') speak(code, () => assert.doesNotMatch(gain(more, flat), /Frees|people/, code));
+  },
   'somebody without limits is said to have none, and limits that nobody knows are not said to be there'() {
     const v = more => level(`agent checker "Fact checker" ${more}\nstep check "Check every fact" by: checker ct: 2m\nend ok "Done"\ncheck -> ok`), told = (a, b) => Story.change(N.compare(v(a), v(b))).flatMap(t => t.lines);
     assert.deepEqual(['none', ' Unknown ', 'never pays'].map(t => Story.bounds(t)), ['No limits', 'Limits unknown', 'Limits: never pays']); assert.deepEqual(['de', 'he'].map(c => speak(c, () => Story.bounds('none'))), ['Keine Grenzen', 'בלי הגבלות']);

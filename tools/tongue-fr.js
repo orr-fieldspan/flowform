@@ -418,6 +418,9 @@ module.exports = {
     'back to {}': 'revient à {}',
     'This is a still copy. Open the file in an up-to-date browser to follow the work and to change it.': 'Ceci est une copie figée. Ouvrez le fichier dans un navigateur à jour pour suivre le travail et le modifier.',
     'This page cannot run here. Open it in an up-to-date browser to see its maps.': 'Cette page ne peut pas fonctionner ici. Ouvrez-la dans un navigateur à jour pour voir ses cartes.',
-    'The picture is ready': 'L’image est prête',
+    'The picture is ready': 'L’image est prête', '{} by people': '{} par des personnes', 'all by people': 'tout par des personnes', 'none by people': 'sans travail humain',
+    'by people': 'par des personnes', 'by AI': 'par l’IA', 'by software': 'par des logiciels', 'by others': 'par d’autres',
+    "Frees {} of people's work per {} on average": 'Libère en moyenne {} de travail humain par {}',
+    "Takes {} more of people's work per {} on average": 'Demande en moyenne {} de travail humain en plus par {}',
   },
 };

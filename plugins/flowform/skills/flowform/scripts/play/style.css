@@ -287,8 +287,8 @@ h3 small{font-weight:600;color:var(--mute);margin-inline-start:8px}
 .w{background:repeating-linear-gradient(135deg,var(--mute) 0 1.5px,transparent 1.5px 6px)!important;opacity:.75}
 .barrow small{color:var(--mute)}
 .barrow small{grid-column:1/-1}
-.keyline{display:flex;gap:16px;color:var(--mute);font-size:13px;margin-top:8px}
-.keyline i{display:inline-block;width:18px;height:10px;border-radius:3px;margin-inline-end:6px;background:var(--mute)}
+.keyline{display:flex;flex-wrap:wrap;gap:2px 16px;color:var(--mute);font-size:13px;margin-top:8px}
+.keyline i{display:inline-block;width:18px;height:10px;border-radius:3px;margin-inline-end:6px;background:var(--c,var(--mute))}
 .no{font-size:13px;font-weight:750;min-width:28px;text-align:center;border-radius:11px;line-height:22px;background:var(--soft);justify-self:center;padding:0 5px}
 .tm{text-align:end;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}.tm small{display:block;font-weight:500}
 

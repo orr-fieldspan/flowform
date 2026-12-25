@@ -393,6 +393,8 @@ module.exports = {
     'This is still missing. Type it here, or ask any AI chat.': 'Ainda falta isto. Escreva aqui ou pergunte a qualquer chat de IA.', 'An agent suggests': 'Um agente sugere', 'back to {}': 'volta para {}',
     'This is a still copy. Open the file in an up-to-date browser to follow the work and to change it.': 'Esta é uma cópia parada. Abra o arquivo em um navegador atualizado para seguir o trabalho e mudá-lo.',
     'This page cannot run here. Open it in an up-to-date browser to see its maps.': 'Esta página não funciona aqui. Abra em um navegador atualizado para ver os mapas.',
-    'The picture is ready': 'A imagem está pronta',
+    'The picture is ready': 'A imagem está pronta', '{} by people': '{} de pessoas', 'all by people': 'tudo de pessoas', 'none by people': 'nada de pessoas', 'by people': 'de pessoas', 'by AI': 'de IA',
+    'by software': 'de software', 'by others': 'de outros', "Frees {} of people's work per {} on average": 'Libera em média {} de trabalho humano por {}',
+    "Takes {} more of people's work per {} on average": 'Exige em média {} a mais de trabalho humano por {}',
   },
 };

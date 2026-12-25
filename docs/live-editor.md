@@ -27,7 +27,7 @@ A **Mermaid flowchart** becomes a map when you paste it. `node tools/cli.js merm
 It also works the other way round: **Copy it as a Mermaid flowchart**, let any chat or any flowchart tool change it, and paste it again. The page shows what is different, and you keep it or not. Only the difference goes into your map. The tools and limits of your agents, the times, and all else that a flowchart has no room for stay as they are. In a shell, `mermaid map.flow chart.mmd` and then `mermaid chart.mmd map.flow` do the same.
 
 ## For people
-- **Follow one piece of work.** Step by step from start to end: what it is by then, who has it, how long it takes, where it waits and where it goes back.
+- **Follow one piece of work.** Step by step from start to end: what it is by then, who has it, how long it takes, how much of that is people's work, where it waits and where it goes back.
 - **Open a step.** A step with a map inside opens in its place, and closes again to one line.
 - **See how an agent does its job.** Every step shows what the agent goes through, what it can use, such as a web browser or your mail, and a link to its skill.
 - **Start from a flowchart.** ChatGPT, Claude and many tools draw a process as a Mermaid flowchart. Paste one, and the page asks what it leaves out: who does each step, how often a decision goes each way, and how long a step takes. Pick the answers from a list. A share or a time you type there counts as a guess until you take the `?` away.
@@ -75,7 +75,7 @@ It waits until the person keeps or discards the change, prints one line of JSON 
 | `check_map({ files, edits, repair })` | Every mistake with its line. `repair: true` also returns the repaired text |
 | `list_changes()` | What the change brings in one line (`headline`), how many of 100 end where before and after (`where_100_end`, once the map says how often each way is taken), then what differs between the two versions: in words, as keys with their value before and after, and with the file and line. `risks` says what makes the change less safe |
 | `propose_change({ reason, edits })` | Shows your version to the person, who keeps or discards it. `read_map()` tells you which, and what they wrote to you about it |
-| `open_map({ files, before })` | Opens another map. `before` is the earlier version: its text, or the name of its file in `files` |
+| `open_map({ files, before })` | Opens another map. `before` is the earlier version: its text, or the name of its file in `files`. The answer then says what differs, like `list_changes()` |
 | `translate_map({ language, words })` | Shows the map and the page in another language. Without `words` it lists the texts that need them |
 | `show_on_map({ step, view })` | Points the person to a step |
 

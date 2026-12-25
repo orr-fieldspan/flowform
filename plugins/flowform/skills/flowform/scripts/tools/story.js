@@ -184,11 +184,15 @@ function itinerary(level, way, opt) {
 }
 
 // ---- who spends how long ----
-// minutes of people's work in one average run, the maps inside included; where nobody knows the shares, in one run on the main way
+// minutes of people's work in these stretches of a way, the maps inside included: all of it, or with 'ct' how long the run takes for it
+const byPeople = (level, items, k = 'work') => items.reduce((t, x) => { const m = x.rolled && level.inside[x.to]; return t + (m ? (m.R.expected.work ? x[k] * people(m) / m.R.expected.work : 0) : HUMAN.includes(x.kind) ? x[k] : 0); }, 0);
+// the same in one average run; where nobody knows the shares, in one run on the main way
 function people(level) {
-  const ways = level.R.weighed === false ? [level.R.main] : level.R.paths, part = ways.reduce((s, p) => s + p.mass * p.steps.reduce((t, x) => { const m = x.rolled && level.inside[x.to]; return t + (m ? (m.R.expected.work ? x.work * people(m) / m.R.expected.work : 0) : HUMAN.includes(x.kind) ? x.work : 0); }, 0), 0);
+  const ways = level.R.weighed === false ? [level.R.main] : level.R.paths, part = ways.reduce((s, p) => s + p.mass * byPeople(level, p.steps), 0);
   return part / (ways.reduce((s, p) => s + p.mass, 0) || 1);
 }
+// The time that a way is worked on: { all, people }, in minutes. What goes on meanwhile takes none of its own.
+function hands(level, way = level.R.main) { const on = way.items.filter(x => !x.meanwhile && x.ct), all = on.reduce((s, x) => s + x.ct, 0); return { all, people: Math.min(all, byPeople(level, on, 'ct')) }; }
 // { id: minutes } that a participant works in one run it has a part in, and that a step takes each time it is done
 function minutes(level) {
   const by = byId(level.g), out = index(), add = (o, id, m) => { if (id) o[id] = (o[id] || 0) + m; };
@@ -256,7 +260,8 @@ function headline(level, before) {
     const x = open(before), y = open(level), only = (p, q) => Object.keys(p).filter(i => !Object.hasOwn(q, i)), low = only(x, y).length > 0, high = only(y, x).length > 0, bound = t => (low !== high ? (low === (d > 0) ? tr`at least ${t}` : tr`up to ${t}`) : circa(v, t));
     if (Math.abs(d) > .5 && !(low && high)) {
       const t = bound((v ? effort : labour)(Math.abs(on))), more = foreign() ? t : t.replace(/(\w+)$/, 'more $1'); // "about 38 more hours": in English only, the other languages say it in the sentence
-      hours = d < 0 ? '' : v ? tr`Frees ${t} a month` : tr`Frees ${t}`; out.gain = d > 0 ? (v ? tr`Frees ${t} of people's work a month` : tr`Frees ${t} of people's work per ${iso(unit)}`) : v ? tr`Takes ${more} of people's work a month` : tr`Takes ${t} more of people's work per ${iso(unit)}`; out.month = v ? { n: v.month, before: plus(effort(a * v.month), Object.keys(x).length), after: plus(effort(b * v.month), Object.keys(y).length) } : null; out.odd = quoted(only(x, y).map(i => x[i])); }
+      hours = d < 0 ? '' : v ? tr`Frees ${t} a month` : tr`Frees ${t}`; const mean = !v && [before.R, R].some(r => r.weighed !== false && r.paths.length > 1); // over all ways, while the numbers on top are those of the usual one
+      out.gain = d > 0 ? (v ? tr`Frees ${t} of people's work a month` : mean ? tr`Frees ${t} of people's work per ${iso(unit)} on average` : tr`Frees ${t} of people's work per ${iso(unit)}`) : v ? tr`Takes ${more} of people's work a month` : mean ? tr`Takes ${t} more of people's work per ${iso(unit)} on average` : tr`Takes ${t} more of people's work per ${iso(unit)}`; out.month = v ? { n: v.month, before: plus(effort(a * v.month), Object.keys(x).length), after: plus(effort(b * v.month), Object.keys(y).length) } : null; out.odd = quoted(only(x, y).map(i => x[i])); }
   }
   // work that no longer gets lost comes before hours that are freed: it is often why there is more to do
   if (before) {
@@ -481,4 +486,4 @@ const FOUND = [
 ];
 const found = t => { for (const [re, say] of FOUND) { const m = t.match(re); if (m) return say(...m.slice(1).map(w => (w[0] === '"' ? w : iso(w)))); } return cap(t); };
 
-module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, bounds, beside, toolNote, inOne, waits, works, least, gaps, slack, lies, lacks, dropped, outcomes, chapters, even, found };
+module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, many, people, byPeople, hands, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, bounds, beside, toolNote, inOne, waits, works, least, gaps, slack, lies, lacks, dropped, outcomes, chapters, even, found };

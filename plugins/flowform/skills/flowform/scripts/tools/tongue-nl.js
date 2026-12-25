@@ -398,6 +398,8 @@ module.exports = {
     'This is still missing. Type it here, or ask any AI chat.': 'Dit ontbreekt nog. Typ het hier of vraag het aan een AI-chat.', 'An agent suggests': 'Een agent stelt voor', 'back to {}': 'terug naar {}',
     'This is a still copy. Open the file in an up-to-date browser to follow the work and to change it.': 'Dit is een stilstaande kopie. Open het bestand in een actuele browser om het werk te volgen en te wijzigen.',
     'This page cannot run here. Open it in an up-to-date browser to see its maps.': 'Deze pagina werkt hier niet. Open de pagina in een actuele browser om de kaarten te zien.',
-    'The picture is ready': 'De afbeelding is klaar',
+    'The picture is ready': 'De afbeelding is klaar', '{} by people': '{} door mensen', 'all by people': 'alles door mensen', 'none by people': 'niets door mensen', 'by people': 'door mensen',
+    'by AI': 'door AI', 'by software': 'door software', 'by others': 'door anderen', "Frees {} of people's work per {} on average": 'Bespaart gemiddeld {} mensenwerk per {}',
+    "Takes {} more of people's work per {} on average": 'Kost gemiddeld {} meer mensenwerk per {}',
   },
 };

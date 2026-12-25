@@ -14,7 +14,7 @@ function load({ files, main }) {
 const round = n => Math.round(n * 10) / 10, time = w => ({ minutes: round(w.total), work: round(w.work), waiting: round(w.wait) });
 
 // how long one run takes, and the ways it can go
-const times = lv => ({ unit: lv.g.unit || 'run', one_run: { ...time(lv.R.main), estimated: !!lv.R.guessed, ...(lv.R.main.untimed && lv.R.main.untimed.length && { no_time_yet: lv.R.main.untimed }) }, dropped: Story.dropped(lv).share == null ? null : round(Story.dropped(lv).share * 100) / 100, ways: lv.R.paths.map(w => ({ ends: w.end ? w.end.name : null, share: w.share == null ? null : round(w.share * 100) / 100, minutes: round(w.total) })) });
+const times = lv => ({ unit: lv.g.unit || 'run', one_run: { ...time(lv.R.main), work_by_people: round(Story.byPeople(lv, lv.R.main.steps)), estimated: !!lv.R.guessed, ...(lv.R.main.untimed && lv.R.main.untimed.length && { no_time_yet: lv.R.main.untimed }) }, dropped: Story.dropped(lv).share == null ? null : round(Story.dropped(lv).share * 100) / 100, ways: lv.R.paths.map(w => ({ ends: w.end ? w.end.name : null, share: w.share == null ? null : round(w.share * 100) / 100, minutes: round(w.total) })) });
 
 // What is wrong with a version and what to look at: { level, file, line, text, fix }. A fix is an edit to the file as in check.js:
 // { line, old, new } replaces old by new in that line, { after: line, new } puts in a new line. mend(text, list) makes them.

@@ -362,5 +362,7 @@ module.exports = {
     'This is still missing. Type it here, or ask any AI chat.': 'זה עוד חסר. אפשר לכתוב כאן או לשאול כל צ׳אט AI.', 'An agent suggests': 'סוכן מציע', 'back to {}': 'חזרה אל {}',
     'This is a still copy. Open the file in an up-to-date browser to follow the work and to change it.': 'זה עותק קבוע. כדי לעקוב אחרי העבודה ולשנות אותה צריך לפתוח את הקובץ בדפדפן מעודכן.',
     'This page cannot run here. Open it in an up-to-date browser to see its maps.': 'הדף הזה לא יכול לפעול כאן. כדי לראות את המפות צריך לפתוח אותו בדפדפן מעודכן.', 'The picture is ready': 'התמונה מוכנה',
+    '{} by people': '{} של אנשים', 'all by people': 'הכול של אנשים', 'none by people': 'בלי עבודת אנשים', 'by people': 'של אנשים', 'by AI': 'של AI', 'by software': 'של תוכנה', 'by others': 'של אחרים',
+    "Frees {} of people's work per {} on average": 'חוסך בממוצע {} של עבודת אנשים לכל {}', "Takes {} more of people's work per {} on average": 'דורש בממוצע עוד {} של עבודת אנשים לכל {}',
   },
 };
