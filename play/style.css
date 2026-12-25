@@ -270,6 +270,10 @@ h3 small{font-weight:600;color:var(--mute);margin-inline-start:8px}
 .crew li+li{border-top:1px solid var(--hair)}
 .crew li button{display:grid;grid-template-columns:48px 1fr auto;gap:0 10px;width:100%;padding-block:8px;padding-inline:10px 14px;text-align:start;align-items:center;min-height:60px;border-radius:0}
 .crew .face .gl{width:50px;height:46px}
+/* a lead and those it gives work to */
+.crew :is(.boss,.under){position:relative}.crew li+li.under{border-top-color:transparent}.crew .under>button{padding-inline-start:calc(10px + 30px*var(--deep))}
+.crew .under::before,.crew .boss::after,.crew .goes>button::after{content:"";position:absolute;pointer-events:none;inset-inline-start:calc(4px + 30px*var(--deep));border-inline-start:2px solid var(--field)}
+.crew .under::before{top:-1px;height:calc(50% + 1px);width:10px;border-block-end:2px solid var(--field);border-end-start-radius:9px}.crew .goes>button::after{top:50%;bottom:-1px;margin-top:-9px}.crew .boss::after{top:calc(50% + 25px);bottom:-1px;inset-inline-start:calc(34px + 30px*var(--deep))}
 .crew .nm{min-width:0;overflow-wrap:anywhere}.crew .nm strong{display:flex;gap:8px;font-weight:700;line-height:1.25}
 .crew .gone .nm strong{text-decoration:line-through;color:var(--mute)}
 .coin{display:block;width:30px;height:31px;flex:none;overflow:visible}.coin.tool{display:grid;place-items:center;color:var(--mute)}.coin.tool .i{width:22px;height:22px}.coin.none{display:grid;place-items:center;width:28px;height:28px;margin:1px;border-radius:50%;border:1.5px dashed var(--field);color:var(--mute);font-weight:800;font-size:14px}

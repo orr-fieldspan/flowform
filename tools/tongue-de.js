@@ -411,8 +411,10 @@ module.exports = {
     'This is still missing. Type it here, or ask any AI chat.': 'Das fehlt noch. Hier eintippen oder einen KI-Chat fragen.', 'An agent suggests': 'Ein Agent schlägt vor', 'back to {}': 'zurück zu {}',
     'This is a still copy. Open the file in an up-to-date browser to follow the work and to change it.': 'Das ist eine unbewegte Kopie. Öffnen Sie die Datei in einem aktuellen Browser, um der Arbeit zu folgen und sie zu ändern.',
     'This page cannot run here. Open it in an up-to-date browser to see its maps.': 'Diese Seite läuft hier nicht. Öffnen Sie sie in einem aktuellen Browser, um die Karten zu sehen.',
-    'The picture is ready': 'Das Bild ist fertig', '{} by people': '{} von Menschen', 'all by people': 'alles von Menschen', 'none by people': 'ganz ohne Menschen', 'by people': 'von Menschen',
-    'by AI': 'von KI', 'by software': 'von Software', 'by others': 'von anderen', "Frees {} of people's work per {} on average": 'Spart im Schnitt {} Arbeit von Menschen pro {}',
-    "Takes {} more of people's work per {} on average": 'Kostet im Schnitt {} mehr Arbeit von Menschen pro {}',
+    'The picture is ready': 'Das Bild ist fertig', '{} by people': '{} von Menschen', 'none by people': 'ganz ohne Menschen', 'by people': 'von Menschen', 'by AI': 'von KI', 'by software': 'von Software',
+    'by others': 'von anderen', "Frees {} of people's work per {} on average": 'Spart im Schnitt {} Arbeit von Menschen pro {}',
+    "Takes {} more of people's work per {} on average": 'Kostet im Schnitt {} mehr Arbeit von Menschen pro {}', 'gives work to {} at the same time': 'gibt gleichzeitig Arbeit an {}',
+    'gets work from {}': 'bekommt Arbeit von {}', '{} gives work to {}.': '{} gibt Arbeit an {}.', '{} gives work to the other {}.': '{} gibt Arbeit an die anderen {}.',
+    '{} gives work to {} of them.': '{} gibt {} von ihnen Arbeit.', '{} of work by people': '{} Arbeit von Menschen', 'Who works with it': 'Wer damit arbeitet',
   },
 };

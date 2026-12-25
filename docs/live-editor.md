@@ -32,7 +32,7 @@ It also works the other way round: **Copy it as a Mermaid flowchart**, let any c
 - **See how an agent does its job.** Every step shows what the agent goes through, what it can use, such as a web browser or your mail, and a link to its skill.
 - **Start from a flowchart.** ChatGPT, Claude and many tools draw a process as a Mermaid flowchart. Paste one, and the page asks what it leaves out: who does each step, how often a decision goes each way, and how long a step takes. Pick the answers from a list. A share or a time you type there counts as a guess until you take the `?` away.
 - **Compare.** Today, the changes and the proposal are one picture. **What changes** walks through them: a card for everybody whose work changes, one for what the new way needs, and one with where 100 of them end, before and after. Smaller changes are in the list. **Race them** sends one piece of work through both versions. A change to an agent shows as a change to its job: each new or dropped tool, question or skill has its own mark. What makes a change less safe, such as a limit or a sign-off that is gone, stands on top, also when an agent asks you to say yes.
-- **See the team.** Every agent is a job. The page shows which jobs share a program or a model, and who can use what: who has a browser, who reads the mail, who works only with what it is given. A box called "Claude Code" becomes its separate jobs with one press.
+- **See the team.** Every agent is a job. A lead stands above those it gives work to. The page shows which jobs share a program or a model, and who can use what: who has a browser, who reads the mail, who works only with what it is given. A box called "Claude Code" becomes its separate jobs with one press.
 - **Change it.** Tap a step to edit it or to add what comes next, or write the text. **Fix all** makes every repair the check offers, also for a map that somebody pasted in the manner of YAML, JSON or plain lines. Everything can be undone.
 - **In the client's own language.** With `language: he` at the top of a map the whole page speaks Hebrew, and page and map run from right to left. Spanish, German, French, Portuguese, Italian and Dutch work the same way. Times can be typed as people say them, such as "eine halbe Stunde" or "שעתיים". What an agent gets stays in English.
 - **For somebody who does not read that language.** The globe on top turns the map over like a card and shows it in another one. The next part says how.
@@ -101,7 +101,7 @@ The page draws with the same code as `flowform render`, so a map looks the same 
 | What a map leaves open, asked one by one | `play/gaps.js` |
 | Mermaid flowcharts, in both directions | `tools/mermaid.js` |
 | A changed flowchart, back into its map | `tools/redraw.js` |
-| Who shares a program, a model or a tool; one box into several jobs | `tools/team.js`, `tools/jobs.js` |
+| Who shares a program, a model or a tool, who gives work to whom; one box into several jobs | `tools/team.js`, `tools/jobs.js` |
 | The answers for agents | `tools/api.js` |
 | All of it in one file; the link to the files | `tools/bundle.js`, `tools/play.js` |
 | A whole map in an address | `tools/link.js` |

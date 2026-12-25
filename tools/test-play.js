@@ -368,6 +368,16 @@ const tests = {
     assert.deepEqual([[43200, 43201], [240, 239], [240, 230], [10, 10.4], [10, 11]].map(p => Story.even(...p)), [true, true, false, true, false]);
     const two = month.replace('end no "Told no" status: dropped', 'end no "Told no" status: dropped\nend lost "Lost" status: dropped').replace('p: 40%', 'p: 30%\nok -> lost "gone" p: 10%'); assert.equal(h(two, none).kept, 'Never finished: 40% of orders → none');
   },
+  'a lead and those it gives work to are told apart from who only comes next'() {
+    const files = Object.fromEntries(['proposed.flow', 'today.flow'].map(f => [f, example('trip-plans', f).files[f]])), at = main => A.load({ main, files }).lv, now = at('proposed.flow'), who = l => Object.fromEntries(team(l).map(t => [t.at, t]));
+    const T = who(now); assert.deepEqual(T.lead.crew, ['routes', 'beds', 'days', 'checker']); assert.deepEqual(['routes', 'beds', 'days', 'checker', 'lead', 'adviser'].map(k => T[k].boss), ['lead', 'lead', 'lead', 'lead', undefined, undefined]); assert.deepEqual(T.routes.crew, []);
+    const D = N.compare(at('today.flow'), now), both = who(D); assert.deepEqual(both.lead.crew, T.lead.crew);
+    const stops = Story.journey(now, now.R.main), tells = id => Story.tell(stops.find(s => s.id === id), 'trip');
+    assert.ok(tells('split').includes('Gives work to Route finder, Bed finder and Day planner at the same time')); assert.ok(!tells('split').some(l => /^Goes on in/.test(l))); assert.ok(tells('join').includes('Gives work to Trip checker')); assert.ok(!['brief', 'fly', 'check', 'read'].some(id => tells(id).some(l => /Gives work/.test(l))));
+    // three arrows with the same words are one line, and two files of one name say where they stand
+    const beats = Story.change(D), of = id => beats.find(b => b.id === id).lines; assert.equal(of('split').filter(l => l === 'Does: brief → brief, towns').length, 1); assert.ok(of('sleep').includes('Follows the instructions drafts/agents/bed-finder.md, not the instructions setup/agents/bed-finder.md')); assert.ok(of('check').includes('Follows the instructions trip-checker.md'));
+    const F = l => facts(l.g).beds, shown = Story.beside(F(now), F(at('today.flow')), 'links').map(([l, m]) => [l.name, m]); assert.deepEqual(shown, [['setup/agents/bed-finder.md', 'removed'], ['drafts/agents/bed-finder.md', 'added']]); assert.equal(F(now).links[0].name, 'bed-finder.md');
+  },
   'whose work it is: what people save adds up with the times on the page'() {
     const at = f => A.load(example('newsletter', f)).lv, a = at('today.flow'), b = at('newsletter.flow'), r = lv => { const h = Story.hands(lv); return [Math.round(h.all), Math.round(h.people)]; };
     assert.deepEqual([r(a), r(b)], [[72, 45], [49, 15]]); assert.equal(Story.headline(b, a).gain, 'Frees 30 min of people\'s work per issue'); assert.deepEqual([a, b].map(lv => A.times(lv).one_run.work_by_people), [45, 15]);

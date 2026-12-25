@@ -26,7 +26,7 @@ const often = p => { const o = odds(p); return o === 'half' ? tr`half` : o === '
 const of = (p, unit) => { const o = odds(p), u = iso(many(unit)); return o === 'half' ? tr`half the ${u}` : o === 'all' ? tr`all ${u}` : o ? tr`${o[0]} in ${o[1]} ${u}` : partly(p, unit); };
 const list = l => listed(l.map(t => String(t ?? '')));
 
-const HUMAN = ['person', 'role'], THINGS = ['store', 'knowledge', 'item', 'queue'], byId = g => index(g.nodes);
+const HUMAN = ['person', 'role'], THINGS = ['store', 'knowledge', 'item', 'queue'], LEADS = ['runs', 'assigns'], byId = g => index(g.nodes);
 const under = (pre, key) => (key.includes('|') ? key.split('|').map((x, i) => (i % 2 ? x : pre + x)).join('|') : pre + key), keyIn = (pre, l) => { const [a, t, b, nth] = linkKey(l).split('|'); return `${pre}${a}|${t}|${pre}${b}${nth ? '|' + nth : ''}`; };
 
 // ---- one piece of work, from start to end ----
@@ -59,6 +59,8 @@ function placed(way, by) { const met = new Set(); return way.items.map(x => { co
 //   leads                    [{ id, name }] whom a conductor has do something. It is met once, before the first of them. From then on
 //                            the work goes from one of them to the next, and only what the conductor needs in between is told:
 //   led                      { id, name, ct, wait, est }
+//   helpers                  [{ id, name }] whoever gets work from here and does it for the one who has this stop: a lead that keeps its
+//                            own steps, and those it `runs` or `assigns`
 //   aside                    it goes on beside the longest way, so it does not hold the run up
 //   depth, opens             how many maps it lies inside; the map in it is open, and its stops follow
 //   pass                     the start or the end of such an inner map, where nothing happens
@@ -120,6 +122,8 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
     // told to start by a conductor, but the work itself comes from somebody else
     const m = told.has(s.key) && s.meets.find(m => !told.has(m.key)); if (m) { Object.assign(s, { key: m.key, from: m.from, gets: m.words || s.gets }); s.meets = s.meets.filter(m => !told.has(m.key)); }
   }
+  const bare = s => s.id.slice(pre.length), given = (s, d) => g.links.some(l => LEADS.includes(l.type) && [s.doer, bare(s)].includes(l.from) && [d.doer, bare(d)].includes(l.to));
+  for (const s of stops) s.helpers = s.leads ? [] : [...new Map(stops.filter(d => d.doer !== s.doer && d.meets.some(m => m.from === s.id) && given(s, d)).map(d => [d.doer, { id: d.id, name: d.who }])).values()];
   // the map inside an opened stop tells its part itself, on the clock of the map around it
   return stops.flatMap(s => {
     delete s.left; delete s.on; delete s.off; const m = level.inside[s.id.slice(pre.length)]; if (!m || !opened.has(s.id) || !m.g.nodes.length) return [s];
@@ -158,7 +162,7 @@ const SENDS = {
 const about = (m, est) => circa(est, time(m)), used = u => `${SENDS[u.how] ? SENDS[u.how](iso(u.name)) : `${u.how} ${iso(u.name)}`}${u.words ? `: ${iso(u.words)}` : ''}`;
 // one stop in short sentences
 function tell(s, unit = runs()[0]) {
-  const out = [], n = Math.round(s.turns * 10) / 10;
+  const out = [], n = Math.round(s.turns * 10) / 10, help = (s.helpers || []).map(x => iso(x.name)), once = s.split > 1 && s.split === help.length;
   if (s.meets.length > 1) out.push(tr`Starts when everything is in: ${list(s.meets.map(m => iso(m.words || m.name)))}`);
   if (s.leads) out.push(tr`Directs ${list(s.leads.map(x => iso(x.name)))}`);
   if (s.led) out.push(tr`${iso(s.led.name)} needs ${about(s.led.ct + s.led.wait, s.led.est)} before that`);
@@ -169,7 +173,8 @@ function tell(s, unit = runs()[0]) {
   out.push(...s.side.map(x => `${x.p < 1 ? tr`Only for ${often(x.p)}: ${iso(x.name)}` : tr`Only for some: ${iso(x.name)}`}${x.ct + x.wait ? `, ${time((x.ct + x.wait) / x.n)}` : ''}${x.then ? `, ${tr`then back to ${iso(x.then)}`}` : ''}`));
   out.push(...s.back.map(b => `${b.p == null ? tr`Some ${iso(many(unit))} go back to ${iso(b.name)}` : odds(b.p)[0] === 1 || (!odds(b.p) && hundredth(b.p) === '1%') ? tr`${cap(circa(b.guess, often(b.p)))} goes back to ${iso(b.name)}` : tr`${cap(circa(b.guess, often(b.p)))} go back to ${iso(b.name)}`}${b.words ? `: ${iso(b.words)}` : ''}${b.ct || b.wait ? `, ${tr`${time(b.ct + b.wait)} more each time`}` : ''}`));
   if (n > 1 && !s.back.length && s.ct) out.push(tr`${n} rounds on average`);
-  if (s.split > 1 && ['step', 'trigger'].includes(s.kind)) out.push(tr`Goes on in ${s.split} places at the same time`);
+  if (help.length) out.push(cap(once ? tr`gives work to ${list(help)} at the same time` : tr`gives work to ${list(help)}`));
+  if (s.split > 1 && !once && ['step', 'trigger'].includes(s.kind)) out.push(tr`Goes on in ${s.split} places at the same time`);
   return out;
 }
 // The whole way in words, one line for each stop, with the numbers of the picture: for an agent, a screen reader, a message
@@ -329,7 +334,7 @@ function manner(a, b) {
     else { if (plus.length) out.push(asks(plus) ? tr`Now also asks: ${one(plus)}` : tr`Now also: ${one(plus)}`); if (minus.length) out.push(asks(minus) ? tr`No longer asks: ${one(minus)}` : tr`No longer: ${one(minus)}`); if (!plus.length && !minus.length) out.push(tr`Goes through it in another order`); }
   }
   if (a.instructions !== b.instructions) {
-    const x = items(a.instructions), y = items(b.instructions), plus = y.filter(t => !x.includes(t)), minus = x.filter(t => !y.includes(t)), what = l => { const all = list(l.map(t => iso(address(t).name))); return !l.every(t => address(t).skill) ? tr`the instructions ${all}` : l.length > 1 ? tr`the skills ${all}` : tr`the skill ${all}`; };
+    const x = items(a.instructions), y = items(b.instructions), plus = y.filter(t => !x.includes(t)), minus = x.filter(t => !y.includes(t)), called = t => { const p = address(t), rest = plus.includes(t) ? minus : plus; return rest.some(q => address(q).name === p.name) ? p.file || p.href || p.name : p.name; }, what = l => { const all = list(l.map(t => iso(called(t)))); return !l.every(t => address(t).skill) ? tr`the instructions ${all}` : l.length > 1 ? tr`the skills ${all}` : tr`the skill ${all}`; };
     if (plus.length) out.push(minus.length ? tr`Follows ${what(plus)}, not ${what(minus)}` : tr`Follows ${what(plus)}`); else if (minus.length) out.push(tr`No longer follows ${what(minus)}`);
   }
   return out;
@@ -345,7 +350,8 @@ function beside(now, was, k) {
   const y = of(now), x = was && (k === 'links' || (k === 'uses' ? now.uses : y.length)) ? of(was) : [], none = !!was && (k === 'uses' ? !!was.uses && was.uses.said === 'none' : k === 'links' && said(was)), old = x.map(key), cur = y.map(key);
   const out = y.map(e => [e, (old.length || none) && !old.includes(key(e)) ? 'added' : '']);
   old.forEach((q, i) => { if (cur.includes(q)) return; let at = out.length; while (at && !(old.indexOf(key(out[at - 1][0])) > -1 && old.indexOf(key(out[at - 1][0])) < i)) at--; out.splice(at, 0, [x[i], 'removed']); });
-  return out;
+  // a file that moved keeps its name, so both say where they stand
+  return k !== 'links' ? out : out.map(([l, m]) => [m && out.some(([o, s]) => s && s !== m && o.name === l.name) ? { ...l, name: l.file || l.href } : l, m]);
 }
 
 // What somebody may not do alone, as a sentence. "none" and "unknown" are answers too.
@@ -438,7 +444,7 @@ function change(D, pre = '', inside = []) {
   for (const n of D.g.nodes) twice(beats[n.id] || beats[tasks(n.id)[0]], n.id); for (const { l, k } of L) twice(Object.values(beats).find(t => t.links.includes(keyIn(pre, l))), k);
   // the answers of a decision that is new, each with how often it comes, once the map says so for all of them
   const answers = id => { const l = by[id].kind === 'gate' ? D.g.links.filter(l => l.from === id && (hop(l) || l.type === 'rework') && status['l:' + linkKey(l)] !== 'removed') : [], said = l.map(l => counts(back(l), unit)); return l.length && said.every(Boolean) ? l.map((l, i) => `${cap(iso(l.label || by[l.to].name))}: ${said[i]}`) : null; };
-  const out = [], line = (say, l) => { l = l.filter(Boolean); return l.length ? [say(l.join('; '))] : []; }, work = `${spoken('Work')}: `, called = id => a[id] && b[id] && tr`Was called ${iso(a[id].name)}`;
+  const out = [], line = (say, l) => { l = [...new Set(l.filter(Boolean))]; return l.length ? [say(l.join('; '))] : []; }, work = `${spoken('Work')}: `, called = id => a[id] && b[id] && tr`Was called ${iso(a[id].name)}`;
   const place = id => { const i = seq.indexOf(id); return i < 0 ? 1e9 : i; }, seq = order(A, B), rank = id => (hidden.has(id) ? Math.min(...tasks(id).map(place)) - .5 : place(id));
   for (const id of [...new Set([...seq, ...Object.keys(beats)])].sort((x, y) => rank(x) - rank(y))) {
     const t = beats[id], n = by[id];
@@ -449,7 +455,7 @@ function change(D, pre = '', inside = []) {
       else {
         t.lines.push(...(hidden.has(id) ? [] : fresh(id, intro)), ...own, ...line(x => tr`Now: ${x}`, now), ...line(x => tr`No longer: ${x}`, gone), ...line(x => tr`Now gets: ${x}`, more1), ...line(x => tr`No longer gets: ${x}`, lost), ...more);
         if (ma[id] && Math.abs((mb[id] || 0) - ma[id]) > ma[id] * .1) t.effect = tr`${time(ma[id])} → ${mb[id] ? time(mb[id]) : tr`no time given`}`; else if (!ma[id] && mb[id]) t.effect = tr`${time(mb[id])} of work`;
-        if (t.effect) t.lines = t.lines.filter(l => !l.startsWith(work));
+        t.lines = [...new Set(t.lines)].filter(l => !t.effect || !l.startsWith(work));
         // a new name, or an answer that comes a little more or less often, is a change in passing
         t.minor = !t.effect && !t.risk && t.lines.every(l => odds.includes(l) || l === called(id));
       }
