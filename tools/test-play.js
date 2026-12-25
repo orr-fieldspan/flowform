@@ -326,6 +326,16 @@ const tests = {
     assert.equal(gain(open(month), quick.replace(' ct: 2m', '')), '', 'nobody can say when each version lacks another time');
     const m = Story.headline(level(open(slow)), level(month)).month; assert.match(m.before, /^\d+ hours$/); assert.match(m.after, /^\d+\+ hours$/);
   },
+  'work that no longer gets lost comes before the hours that a change frees'() {
+    const month = ORDER.replace(/^pack back .*\n/m, '').replace('unit: order', 'unit: order\nvolume: 100 orders a month').replace('p: 80%', 'p: 60%').replace('p: 20%', 'p: 40%'), some = month.replace('p: 60%', 'p: 90%?').replace('p: 40%', 'p: 10%?'), none = month.replace(/^(end no|ok -> no) .*\n/gm, '').replace('p: 60%', 'p: 100%'), few = month.replace('p: 60%', 'p: 62%').replace('p: 40%', 'p: 38%').replace('ct: 5m', 'ct: 2m'), open = month.replace(/ p: [46]0%/g, '');
+    const h = (a, b) => Story.headline(level(b), level(a));
+    assert.equal(Story.headline(level(month)).lost, '40% of orders end as “Told no”'); assert.equal(Story.headline(level(open)).lost, 'Nobody knows how many end as “Told no”'); assert.equal(Story.headline(level(none)).lost, '');
+    const x = h(month, some); assert.deepEqual([x.first, x.kept], Array(2).fill('“Told no”: 40% of orders → about 10%')); assert.match(x.gain, /^Takes about \d+ more hours/, 'more gets done, so there is more to do');
+    assert.equal(h(month, none).first, '“Told no”: 40% of orders → none'); assert.equal(h(none, month).first, '“Told no”: none → 40% of orders'); assert.equal(h(open, none).kept, '“Told no”: nobody knows how often → none');
+    const y = h(month, few); assert.equal(y.first, y.gain, 'two points are not the news'); assert.equal(y.kept, '“Told no”: 40% of orders → 38%'); assert.equal(h(month, month).first, '');
+    assert.deepEqual([month, none, open].map(t => A.times(level(t)).dropped), [.4, 0, null]);
+    const two = month.replace('end no "Told no" status: dropped', 'end no "Told no" status: dropped\nend lost "Lost" status: dropped').replace('p: 40%', 'p: 30%\nok -> lost "gone" p: 10%'); assert.equal(h(two, none).kept, 'Never finished: 40% of orders → none');
+  },
   'two shares side by side are in one kind of number'() {
     const said = (a, b) => Story.change(N.compare(level(ORDER.replace('p: 80%', `p: ${a}`)), level(ORDER.replace('p: 80%', `p: ${b}`)))).flatMap(x => x.lines);
     assert.deepEqual([['75%', '~70%'], ['80%', '82%?'], ['80%', '80%?'], ['80%?', '~80%'], ['80%', '~80%'], ['80%', 'unknown']].map(x => said(...x)), [['Yes: 75% → about 70% of orders'], ['Yes: 80% → about 82% of orders'], ['Yes: 8 in 10 orders, now an estimate'], ['Yes: 8 in 10 orders, no longer an estimate'], ['Yes: 8 in 10 → about 8 in 10 orders'], ['Yes: 8 in 10 orders → nobody knows how often']]);

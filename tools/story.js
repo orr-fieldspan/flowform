@@ -17,8 +17,8 @@ const iso = s => (/[\u0590-\u08ff]/.test(s) ? `\u2068${s}\u2069` : String(s ?? '
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : ''), rough = v => guess(v) || /^\s*~/.test(v); // "~75%" and "75%?" are both said as "about"
 const many = u => (/[^s]s$/i.test(u) && !/(us|is|as)$/i.test(u) ? u : /[a-z]$/i.test(u) ? u.replace(/([^aeiou])y$/i, '$1ie').replace(/(s|x|ch|sh)$/i, '$1e') + 's' : u); // only words in Latin letters get an s, and only when they have none
 const percent = p => `${+(p * 100).toFixed(p < .1 ? 1 : 0)}%`;
-const often = p => { const n = Math.round(p * 10), k = Math.round(p * 8); return Math.abs(p * 10 - n) < .25 && n > 0 && n < 10 ? `${n} in 10` : k % 2 && Math.abs(p * 8 - k) < .01 ? `${k} in 8` : p > .995 ? 'all' : percent(p); };
-const counted = (s, unit) => s + (s.endsWith('%') ? ' of ' : ' ') + iso(many(unit)), of = (p, unit) => counted(often(p), unit);
+const often = p => { const n = Math.round(p * 10), k = Math.round(p * 8); return Math.abs(p * 10 - n) < .25 && n > 0 && n < 10 ? (n === 5 ? 'half' : `${n} in 10`) : k % 2 && Math.abs(p * 8 - k) < .01 ? `${k} in 8` : p > .995 ? 'all' : percent(p); };
+const counted = (s, unit) => s + (s.endsWith('%') ? ' of ' : s === 'half' ? ' the ' : ' ') + iso(many(unit)), of = (p, unit) => counted(often(p), unit);
 const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] || '');
 
 const HUMAN = ['person', 'role'], THINGS = ['store', 'knowledge', 'item', 'queue'], byId = g => index(g.nodes);
@@ -193,7 +193,8 @@ function minutes(level) {
 
 // The message on top: how long one run takes, for how many of them, and what that makes in a month.
 // While a step has no time yet, a sum is the least that it can be, and says so: "3 h 49 min+"
-const quoted = names => list(names.map(n => `“${iso(n)}”`)), least = way => (way.total ? time(way.total) + (way.untimed && way.untimed.length ? '+' : '') : ''), gaps = way => (way.untimed && way.untimed.length ? `Plus the time for ${quoted(way.untimed)}, which is not on the map yet` : '');
+const quoted = names => list(names.map(n => `“${iso(n)}”`)); // names of the map in a sentence
+const least = way => (way.total ? time(way.total) + (way.untimed && way.untimed.length ? '+' : '') : ''), gaps = way => (way.untimed && way.untimed.length ? `Plus the time for ${quoted(way.untimed)}, which is not on the map yet` : '');
 const lacks = (way, s) => !s.ct && !s.ctText && s.kind === 'step' && !!way.untimed && way.untimed.includes(s.name);
 // The people's steps without a time on any way, { id: name }. A step that lacks it in both versions counts for nothing between them; one that lacks
 // it in only one of them makes that sum too small, so what is won or lost is "at least" or "up to", and with both kinds nobody can say.
@@ -202,9 +203,25 @@ function open(level) {
   for (const p of level.R.paths) if (p.share !== 0) { for (const n of p.untimed || []) out[id(n)] = n; for (const x of p.steps) if (x.rolled && level.inside[x.to]) for (const [i, n] of Object.entries(open(level.inside[x.to]))) out[`${x.to}/${i}`] = n; }
   return out;
 }
+// How much of the work just stops on the way, and at which ends: { share, names, about }. The share is null while the map does not say how often.
+function dropped(level) {
+  const ways = level.R.paths.filter(p => p.end && p.end.status === 'dropped' && p.share !== 0);
+  return { share: level.R.finishes == null ? null : ways.length ? 1 - level.R.finishes : 0, names: [...new Set(ways.map(p => p.end.name))], about: ways.some(p => p.branches.some(b => rough(b.a && b.a.p))) };
+}
+// "55% of requests end as “Nobody rings them”"
+function lost(level, unit) {
+  const { share: s, names, about } = dropped(level); if (!names.length || (s != null && s < .005)) return '';
+  const as = names.length < 3 ? names.map(n => `“${iso(n)}”`).join(' or ') : 'dropped, never finished'; return s == null ? `Nobody knows how many end as ${as}` : cap(`${about ? 'about ' : ''}${percent(s)} of ${iso(many(unit))} end as ${as}`);
+}
+// What a change does about it: "“Nobody rings them”: 55% of requests → none". With several such ends in play they share one name.
+function rescued(level, before, unit) {
+  const [a, b] = [before, level].map(dropped), names = [...new Set([...a.names, ...b.names])]; if (a.share === b.share || (a.share != null && b.share != null && Math.abs(a.share - b.share) < .005)) return { text: '', points: 0 };
+  const how = x => (x.share == null ? 'nobody knows how often' : x.share ? (x.about ? 'about ' : '') + percent(x.share) : 'none'), first = x => (x.share ? `${how(x)} of ${iso(many(unit))}` : how(x)), one = names.length === 1;
+  return { text: `${one ? quoted(names) : 'Never finished'}: ${a.share ? `${first(a)} → ${how(b)}` : `${how(a)} → ${first(b)}`}`, points: a.share == null || b.share == null ? 0 : a.share - b.share };
+}
 const plus = (s, yes) => (yes ? s.replace(/(\d)(?=\D*$)/, '$1+') : s);
 function headline(level, before) {
-  const unit = level.g.unit || 'run', R = level.R, m = R.main, was = before && before.R.main, busy = m.total - m.wait, out = { unit, now: least(m), was: was ? least(was) : '', gaps: gaps(m), better: was ? was.total - m.total : 0, guessed: R.guessed || !!(before && before.R.guessed), about: '', gain: '' };
+  const unit = level.g.unit || 'run', R = level.R, m = R.main, was = before && before.R.main, busy = m.total - m.wait, out = { unit, now: least(m), was: was ? least(was) : '', gaps: gaps(m), better: was ? was.total - m.total : 0, guessed: R.guessed || !!(before && before.R.guessed), about: '', gain: '', kept: '', first: '', lost: lost(level, unit) };
   const done = R.paths.filter(p => !p.end || p.end.status === 'done'), rest = done.filter(p => p !== m && p.share), others = rest.reduce((s, p) => s + p.share, 0), mean = others ? rest.reduce((s, p) => s + p.total * p.share, 0) / others : 0;
   if (R.weighed === false) out.about = `for one of ${R.paths.length} ways; nobody knows how often each is taken`;
   else if (R.paths.length > 1 && m.share != null) out.about = `for ${of(m.share, unit)}` + (mean > m.total * 1.5 && others > .02 ? `, the others take about ${time(mean)}` : ''); else out.about = busy > .001 && m.wait ? `per ${iso(unit)}, ${time(busy)} of it work` : m.total ? `per ${iso(unit)}, ${m.wait ? 'all of it waiting' : 'no waiting'}` : '';
@@ -213,6 +230,8 @@ function headline(level, before) {
     const x = open(before), y = open(level), only = (p, q) => Object.keys(p).filter(i => !Object.hasOwn(q, i)), low = only(x, y).length > 0, high = only(y, x).length > 0, rough = low !== high ? (low === (d > 0) ? 'at least ' : 'up to ') : v ? 'about ' : '';
     if (Math.abs(d) > .5 && !(low && high)) { const t = rough + (v ? effort : labour)(Math.abs(on)); out.gain = `${d > 0 ? `Frees ${t}` : `Takes ${v ? t.replace(/(\w+)$/, 'more $1') : t + ' more'}`} of people's work ${v ? 'a month' : `per ${iso(unit)}`}`; out.month = v ? { n: v.month, before: plus(effort(a * v.month), Object.keys(x).length), after: plus(effort(b * v.month), Object.keys(y).length) } : null; out.odd = quoted(only(x, y).map(i => x[i])); }
   }
+  // work that no longer gets lost comes before hours that are freed: it is often why there is more to do
+  if (before) { const { text, points } = rescued(level, before, unit); out.kept = text; out.first = text && (Math.abs(points) >= .05 || !out.gain) ? text : out.gain; }
   return out;
 }
 
@@ -372,4 +391,4 @@ function change(D, pre = '', inside = []) {
   }
   return out;
 }
-module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works, least, gaps, lacks };
+module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works, least, gaps, lacks, dropped };
