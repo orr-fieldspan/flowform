@@ -1,7 +1,7 @@
 // The first tab: how one piece of work gets from start to end. A line runs down the page through everybody who has it. On the line
 // stands what the work is by then, and the line is broken where the work only lies and waits.
 function createFlow(app) {
-  const { S, Story } = app, say = Story.time, el = $('#p-flow'), ENDS = { done: 'added', dropped: 'removed', aside: 'mute' };
+  const { S, Story } = app, say = Story.time, el = $('#p-flow'), { ENDS } = app;
 
   // how long one run takes, in work and in waiting, on one scale for both versions
   function bar(R, name, max) {
@@ -28,7 +28,7 @@ function createFlow(app) {
     el.innerHTML = `${R.main.total || race ? `<div class="bars">${two ? bar(M.A.R, wa, max) : ''}${bar(two ? M.B.R : R, two ? wb : `One ${iso(u)}`, max)}</div><div class="keyline"><span><i></i>work</span><span><i class="w"></i>waiting</span></div>` : ''}${two && h.first ? `<p class="gain">${h.first === h.kept ? kept + gain : gain + kept}</p>` : ''}
       <div class="btns"><button type="button" class="btn main" data-do="follow">${icon('play')}<span>Follow one ${bdi(u)}</span></button>${race ? `<button type="button" class="btn" data-do="race">Race them</button>` : ''}</div>
       <h3>${off ? `When it ends with ${bdi(name(at))}` : `One ${bdi(u)}, step by step`}${two ? `<small>${esc(S.view === 'before' ? wa : wb)}</small>` : ''}</h3><ol class="rail">${app.trip.stops().map((s, i, l) => row({ ...s, last: i && l[i - 1].name }, i, u, Story.lacks(at, s))).join('')}</ol>
-      ${ways.length > 1 ? `<h3>${ways.length} ways it can go</h3><ul class="list outs">${ways.map((w, i) => `<li><button type="button" data-way="${i}"${w === at ? ' class="lit" aria-current="true"' : ''}><span class="dot" style="--c:var(--p-${ENDS[w.end ? w.end.status : 'aside'] || 'added'})"></span><strong>${bdi(name(w))}${twice && w.branches.length ? ` <small>${bdi(w.branches.map(b => b.label).filter(Boolean).join(', '))}</small>` : ''}</strong><em>${Story.least(w)}</em><small>${w.share == null ? 'nobody knows how often' : cap(Story.of(w.share, u))}</small></button></li>`).join('')}</ul>` : ''}
+      ${ways.length > 1 ? `<h3>${ways.length} ways it can go</h3><ul class="list outs">${ways.map((w, i) => `<li><button type="button" data-way="${i}"${w === at ? ' class="lit" aria-current="true"' : ''}><span class="dot" style="--c:${ENDS[w.end ? w.end.status : 'aside'] || ENDS.done}"></span><strong>${bdi(name(w))}${twice && w.branches.length ? ` <small>${bdi(w.branches.map(b => b.label).filter(Boolean).join(', '))}</small>` : ''}</strong><em>${Story.least(w)}</em><small>${w.share == null ? 'nobody knows how often' : cap(Story.of(w.share, u))}</small></button></li>`).join('')}</ul>` : ''}
       ${R.guessed ? '<p class="muted small">Numbers marked est. are guesses. Confirm them with the people who do the work.</p>' : ''}`;
     if (app.trip.on) now(app.trip.list[app.trip.i].id);
   }

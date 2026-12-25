@@ -333,6 +333,7 @@ const tests = {
     const x = h(month, some); assert.deepEqual([x.first, x.kept], Array(2).fill('“Told no”: 40% of orders → about 10%')); assert.match(x.gain, /^Takes about \d+ more hours/, 'more gets done, so there is more to do');
     assert.equal(h(month, none).first, '“Told no”: 40% of orders → none'); assert.equal(h(none, month).first, '“Told no”: none → 40% of orders'); assert.equal(h(open, none).kept, '“Told no”: nobody knows how often → none');
     const y = h(month, few); assert.equal(y.first, y.gain, 'two points are not the news'); assert.equal(y.kept, '“Told no”: 40% of orders → 38%'); assert.equal(h(month, month).first, '');
+    assert.deepEqual([[month, some], [month, none], [none, month], [month, month], [month, month.replace('ct: 5m', 'ct: 2m')], [month.replace('ct: 5m', 'ct: 2m'), month], [month, month.replace('ct: 10m wait: 1h', 'ct: 10m wait: 20m')]].map(p => h(...p).short), ['40% lost → about 10%', '40% lost → none', '', '', '1 h 15 min → 1 h 12 min', '', '1 h 15 min → 35 min'], 'a card in a list shows no number that is no gain');
     assert.deepEqual([month, none, open].map(t => A.times(level(t)).dropped), [.4, 0, null]);
     const two = month.replace('end no "Told no" status: dropped', 'end no "Told no" status: dropped\nend lost "Lost" status: dropped').replace('p: 40%', 'p: 30%\nok -> lost "gone" p: 10%'); assert.equal(h(two, none).kept, 'Never finished: 40% of orders → none');
   },

@@ -1,6 +1,6 @@
 // A map in plain words: how one piece of work moves from start to end, how long that takes, and what a new version changes. The
 // page, the pull request and an agent all get their sentences here. Everything said is read off the map, and a guess stays one.
-const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND, days } = require('./nodes.js');
+const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND, days, risky } = require('./nodes.js');
 
 // ---- numbers, the way people say them ----
 const time = m => {
@@ -215,13 +215,24 @@ function lost(level, unit) {
 }
 // What a change does about it: "“Nobody rings them”: 55% of requests → none". With several such ends in play they share one name.
 function rescued(level, before, unit) {
-  const [a, b] = [before, level].map(dropped), names = [...new Set([...a.names, ...b.names])]; if (a.share === b.share || (a.share != null && b.share != null && Math.abs(a.share - b.share) < .005)) return { text: '', points: 0 };
+  const [a, b] = [before, level].map(dropped), names = [...new Set([...a.names, ...b.names])]; if (a.share === b.share || (a.share != null && b.share != null && Math.abs(a.share - b.share) < .005)) return { text: '', short: '', points: 0 };
   const how = x => (x.share == null ? 'nobody knows how often' : x.share ? (x.about ? 'about ' : '') + percent(x.share) : 'none'), first = x => (x.share ? `${how(x)} of ${iso(many(unit))}` : how(x)), one = names.length === 1;
-  return { text: `${one ? quoted(names) : 'Never finished'}: ${a.share ? `${first(a)} → ${how(b)}` : `${how(a)} → ${first(b)}`}`, points: a.share == null || b.share == null ? 0 : a.share - b.share };
+  return { text: `${one ? quoted(names) : 'Never finished'}: ${a.share ? `${first(a)} → ${how(b)}` : `${how(a)} → ${first(b)}`}`, short: a.share == null || b.share == null ? '' : `${a.share ? `${how(a)} lost` : 'none lost'} → ${how(b)}`, points: a.share == null || b.share == null ? 0 : a.share - b.share };
+}
+// Where 100 of them end, before and after, in whole numbers that add up to 100. Nothing as long as a map does not say how often each way is taken.
+function outcomes(level, before) {
+  const RANK = { done: 0, aside: 1, dropped: 2 }, ends = lv => {
+    const all = lv.R.paths, sum = all.reduce((s, p) => s + (p.share || 0), 0), out = {}; if (!all.length || all.some(p => p.share == null) || lv.R.ways > all.length || Math.abs(sum - 1) > .01) return null;
+    for (const p of all) { const e = p.end || { id: '', name: 'Runs on without an end', status: 'aside' }; (out[e.id] ??= { name: e.name, status: e.status || 'done', n: 0 }).n += p.share / sum * 100; }
+    const list = Object.values(out).sort((x, y) => y.n % 1 - x.n % 1), short = 100 - list.reduce((s, x) => s + Math.floor(x.n), 0); list.forEach((x, i) => { x.n = Math.floor(x.n) + (i < short ? 1 : 0); }); return out;
+  };
+  const b = ends(level), a = before && ends(before); if (!a || !b) return [];
+  const rows = [...new Set([...Object.keys(b), ...Object.keys(a)])].map(id => { const x = Object.hasOwn(a, id) ? a[id] : null, y = Object.hasOwn(b, id) ? b[id] : null, z = y || x; return { id, name: z.name, was: x && y && x.name !== y.name ? x.name : '', before: x ? x.n : 0, after: y ? y.n : 0, status: z.status, old: (x || z).status, mark: !x ? 'added' : !y ? 'removed' : '' }; });
+  return rows.length > 1 && rows.some(r => r.before !== r.after || r.old !== r.status) ? rows.sort((x, y) => RANK[x.status] - RANK[y.status] || y.after - x.after || y.before - x.before) : [];
 }
 const plus = (s, yes) => (yes ? s.replace(/(\d)(?=\D*$)/, '$1+') : s);
 function headline(level, before) {
-  const unit = level.g.unit || 'run', R = level.R, m = R.main, was = before && before.R.main, busy = m.total - m.wait, out = { unit, now: least(m), was: was ? least(was) : '', gaps: gaps(m), better: was ? was.total - m.total : 0, guessed: R.guessed || !!(before && before.R.guessed), about: '', gain: '', kept: '', first: '', lost: lost(level, unit) };
+  const unit = level.g.unit || 'run', R = level.R, m = R.main, was = before && before.R.main, busy = m.total - m.wait, out = { unit, now: least(m), was: was ? least(was) : '', gaps: gaps(m), better: was ? was.total - m.total : 0, guessed: R.guessed || !!(before && before.R.guessed), about: '', gain: '', kept: '', first: '', short: '', lost: lost(level, unit) };
   const done = R.paths.filter(p => !p.end || p.end.status === 'done'), rest = done.filter(p => p !== m && p.share), others = rest.reduce((s, p) => s + p.share, 0), mean = others ? rest.reduce((s, p) => s + p.total * p.share, 0) / others : 0;
   if (R.weighed === false) out.about = `for one of ${R.paths.length} ways; nobody knows how often each is taken`;
   else if (R.paths.length > 1 && m.share != null) out.about = `for ${of(m.share, unit)}` + (mean > m.total * 1.5 && others > .02 ? `, the others take about ${time(mean)}` : ''); else out.about = busy > .001 && m.wait ? `per ${iso(unit)}, ${time(busy)} of it work` : m.total ? `per ${iso(unit)}, ${m.wait ? 'all of it waiting' : 'no waiting'}` : '';
@@ -231,8 +242,23 @@ function headline(level, before) {
     if (Math.abs(d) > .5 && !(low && high)) { const t = rough + (v ? effort : labour)(Math.abs(on)); out.gain = `${d > 0 ? `Frees ${t}` : `Takes ${v ? t.replace(/(\w+)$/, 'more $1') : t + ' more'}`} of people's work ${v ? 'a month' : `per ${iso(unit)}`}`; out.month = v ? { n: v.month, before: plus(effort(a * v.month), Object.keys(x).length), after: plus(effort(b * v.month), Object.keys(y).length) } : null; out.odd = quoted(only(x, y).map(i => x[i])); }
   }
   // work that no longer gets lost comes before hours that are freed: it is often why there is more to do
-  if (before) { const { text, points } = rescued(level, before, unit); out.kept = text; out.first = text && (Math.abs(points) >= .05 || !out.gain) ? text : out.gain; }
+  if (before) {
+    const { text, short, points } = rescued(level, before, unit), lead = !!text && (Math.abs(points) >= .05 || !out.gain); out.kept = text; out.first = lead ? text : out.gain;
+    // a few words for a card in a list, and none when nothing gets better: what gets lost, else the time when it is clearly shorter, else the hours
+    out.short = lead ? (points > 0 ? short : '') : m.total && out.better > was.total * .02 ? `${out.was} → ${out.now}` : /^Frees/.test(out.gain) ? out.gain.replace(/ of people's work( per .*)?/, '') : '';
+  }
   return out;
+}
+
+// ---- the change as a short tour ----
+// The stops are the people, agents, steps and decisions whose work changes. What they need for it (lists, data, programs) is told in one go, and so
+// are the ends. What changes only in passing is counted, unless there is nothing else to tell. A risk is always a stop.
+const DOES = ['person', 'role', 'agent', 'supervisor', 'external', 'trigger', 'step', 'gate'], MARKS = ['added', 'changed', 'removed'];
+function chapters(beats) {
+  const out = { stops: [], needs: [], ends: [], minor: [] };
+  for (const b of beats) out[b.risk || (DOES.includes(b.kind) && !b.minor) ? 'stops' : b.kind === 'end' ? 'ends' : DOES.includes(b.kind) ? 'minor' : 'needs'].push(b);
+  if (!out.stops.length && !out.needs.length && !out.ends.length) [out.stops, out.minor] = [out.minor, []];
+  out.needs.sort((x, y) => MARKS.indexOf(x.mark) - MARKS.indexOf(y.mark)); return out;
 }
 
 // ---- a line of the map, said by the one whose story it is ----
@@ -332,7 +358,7 @@ function order(A, B) {
 function change(D, pre = '', inside = []) {
   const { from: A, to: B, status } = D, a = byId(A.g), b = byId(B.g), by = { ...a, ...b }, unit = B.g.unit || 'run', zones = [...B.g.zones, ...A.g.zones], fa = facts(A.g), fb = facts(B.g), ma = minutes(A), mb = minutes(B), up = id => pre + id, hidden = new Set(D.g.hidden || []);
   const st = id => status['n:' + id], beats = index(), tasks = id => D.g.nodes.filter(s => s.kind === 'step' && [a[s.id], b[s.id]].some(s => s && s.a.by === id)).map(s => s.id), told = new Set();
-  const at = (id, spot = id) => (beats[id] ??= { key: up(id), id: up(spot), name: by[id].name, kind: by[id].kind, mark: st(id) || 'changed', effect: '', lines: [], nodes: [up(spot)], links: [], inside, now: [], gone: [], got: [], lost: [], more: [], own: [] });
+  const at = (id, spot = id) => (beats[id] ??= { key: up(id), id: up(spot), name: by[id].name, kind: by[id].kind, mark: st(id) || 'changed', effect: '', lines: [], nodes: [up(spot)], links: [], inside, now: [], gone: [], got: [], lost: [], more: [], own: [], odds: [] });
   const fresh = (id, intro) => (a[id] && b[id] ? news({ n: a[id], f: fa[id] || {} }, { n: b[id], f: fb[id] || {}, zones }, by, intro) : []);
   // an agent that is new with its steps is introduced at the first of them
   const intro = id => { const n = b[id], f = fb[id] || {}; if (!n || told.has(id) || a[id]) return []; told.add(id); const run = [f.runtime && `runs on ${iso(f.runtime.name)}`, f.model && `thinks with ${iso(f.model.name)}`].filter(Boolean).join(', '); return [[KIND[n.kind], run].filter(Boolean).join(', '), n.a.goal && `Goal: ${iso(n.a.goal)}`, n.a.limits && `Limits: ${iso(n.a.limits)}`, ...manner({}, n.a)].filter(Boolean); };
@@ -358,7 +384,8 @@ function change(D, pre = '', inside = []) {
     }
     // how often each answer comes out of a decision is news about the decision, not about the step behind it
     if (quiet && s === 'changed' && by[l.from].kind === 'gate' && calm(l.from) && act(al[k], by) === act(l, by) && cost(al[k]) === cost(l)) {
-      if (sure(al[k].a.p) === sure(l.a.p)) continue; const t = at(l.from); t.more.push(`${cap(iso(l.label || by[l.to].name))}: ${shift(al[k].a.p, l.a.p, unit)}`); t.links.push(keyIn(pre, l)); t.nodes.push(up(l.to)); continue;
+      if (sure(al[k].a.p) === sure(l.a.p)) continue; const t = at(l.from), [p, q] = [al[k].a.p, l.a.p], line = `${cap(iso(l.label || by[l.to].name))}: ${shift(p, q, unit)}`; t.more.push(line); t.links.push(keyIn(pre, l)); t.nodes.push(up(l.to));
+      const [x, y] = [p, q].map(share).sort((x, y) => x - y); if (x != null && y != null && y - x < .095 && y < x * 2) t.odds.push(line); continue;
     }
     if (step && s !== 'changed' && calm(l.from) && calm(l.to)) {
       const t = at(id); t.more.push(s === 'added' ? `Then: ${iso(by[l.to].name)}` : `No longer goes on to ${iso(by[l.to].name)}`); t.links.push(keyIn(pre, l)); if (s === 'added') t.nodes.push(up(other)); continue;
@@ -372,23 +399,30 @@ function change(D, pre = '', inside = []) {
     }
     t.links.push(keyIn(pre, l)); if (s !== 'removed' || t.mark === 'removed') t.nodes.push(up(other));
   }
+  // what to look at twice stands with whoever it is about
+  const twice = (t, k) => { const r = risky(status['r:' + k]); if (t && r.length) t.risk = [...new Set([...(t.risk || []), ...r])]; };
+  for (const n of D.g.nodes) twice(beats[n.id] || beats[tasks(n.id)[0]], n.id); for (const { l, k } of L) twice(Object.values(beats).find(t => t.links.includes(keyIn(pre, l))), k);
   const out = [], line = (w, l) => { l = l.filter(Boolean); return l.length ? [`${w}: ${l.join('; ')}`] : []; };
   const place = id => { const i = seq.indexOf(id); return i < 0 ? 1e9 : i; }, seq = order(A, B), rank = id => (hidden.has(id) ? Math.min(...tasks(id).map(place)) - .5 : place(id));
   for (const id of [...new Set([...seq, ...Object.keys(beats)])].sort((x, y) => rank(x) - rank(y))) {
     const t = beats[id], n = by[id];
     if (t) {
-      const { now, gone, got: more1, lost, more, own } = t, who = n.kind === 'step' && by[n.a.by]; for (const k of ['now', 'gone', 'got', 'lost', 'more', 'own']) delete t[k]; t.nodes = [...new Set(t.nodes)];
+      const { now, gone, got: more1, lost, more, own, odds } = t, who = n.kind === 'step' && by[n.a.by]; for (const k of ['now', 'gone', 'got', 'lost', 'more', 'own', 'odds']) delete t[k]; t.nodes = [...new Set(t.nodes)];
       if (t.mark === 'added') t.lines.push([who ? `Done by ${iso(who.name)}` : KIND[n.kind], n.a.role && iso(n.a.role)].filter(Boolean).join(': '), ...(who ? intro(who.id) : []), ...line('Gets', more1), ...line('Does', now), ...line('Takes', [n.a.ct && `${spell(n.a.ct)} of work`, n.a.wait && `after waiting ${spell(n.a.wait)}`]), ...(n.a.limits ? [`Limits: ${iso(n.a.limits)}`] : []));
       else if (t.mark === 'removed') { const left = n.kind === 'end' && A.R.paths.filter(p => p.end && p.end.id === id && p.share).reduce((s, p) => s + p.share, 0); if (left) t.lines.push(cap(`${of(left, unit)} ended here`)); else t.lines.push(...(who ? [`Was done by ${iso(who.name)}`] : []), ...line('Did', gone)); }
       else {
         t.lines.push(...(hidden.has(id) ? [] : fresh(id, intro)), ...own, ...line('Now', now), ...line('No longer', gone), ...line('Now gets', more1), ...line('No longer gets', lost), ...more);
         if (ma[id] && Math.abs((mb[id] || 0) - ma[id]) > ma[id] * .1) t.effect = `${time(ma[id])} → ${mb[id] ? time(mb[id]) : 'no time given'}`; else if (!ma[id] && mb[id]) t.effect = `${time(mb[id])} of work`;
         if (t.effect) t.lines = t.lines.filter(l => !l.startsWith('Work: '));
+        // a new name, or an answer that comes a little more or less often, is a change in passing
+        t.minor = !t.effect && !t.risk && t.lines.every(l => odds.includes(l) || /^Was called /.test(l));
       }
+      // a list or a program lights up together with whoever works with it
+      if (!DOES.includes(n.kind) && n.kind !== 'end') for (const l of D.g.links) if (l.from === id || l.to === id) { t.links.push(keyIn(pre, l)); t.nodes.push(up(l.from === id ? l.to : l.from)); }
       if (t.lines.length || t.effect || t.mark !== 'changed') out.push(t);
     }
     const c = D.inside[id]; if (c && c.changes && c.changes.length) out.push(...change(c, up(id) + '/', [...inside, n.name]));
   }
   return out;
 }
-module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works, least, gaps, lacks, dropped };
+module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works, least, gaps, lacks, dropped, outcomes, chapters };

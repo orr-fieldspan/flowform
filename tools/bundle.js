@@ -28,7 +28,7 @@ function gather(file) {
 const HOME = 'https://github.com/orr-fieldspan/flowform/blob/main';
 function example(id, dir, after, before, more) {
   const N = require('./nest.js'), Story = require('./story.js'), e = { id, ...more, home: { root: HOME, dir: `examples/${dir === '.' ? '' : dir}` }, after: gather(path.join(root, 'examples', dir, after)), before: before ? gather(path.join(root, 'examples', dir, before)) : null };
-  const [a, b] = [e.after, e.before].map(m => m && N.load(f => m.files[f], m.main)), h = Story.headline(a, b); return { ...e, now: h.now, was: h.was };
+  const [a, b] = [e.after, e.before].map(m => m && N.load(f => m.files[f], m.main)), h = Story.headline(a, b); return { ...e, now: h.now, short: h.short };
 }
 // the examples of this repository, or none where only the tools were copied to
 function examples() {
