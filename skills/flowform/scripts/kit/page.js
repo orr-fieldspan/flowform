@@ -4,7 +4,7 @@
 // no script runs, as in the preview of a mail on a phone.
 const { parts } = require('./confirm.js'), { story } = require('./story.js'), { sheet } = require('./numbers.js'), { about: roundly, amount, stop } = require('./words.js'), { tool } = require('./where.js');
 const { speak, tell, estimate } = tool('tongue.js');
-const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), cap = t => t.replace(/^[¿¡]*\p{L}/u, w => w.toUpperCase());
 
 // a note says which step it is about; one behind an arrow is about the step that the arrow leaves
 const about = (m, key) => (key && (m.byId[key] || (key.includes('|') && m.byId[key.split('|')[0]]))) || {};

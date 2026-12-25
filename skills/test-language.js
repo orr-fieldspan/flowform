@@ -42,6 +42,12 @@ go({
       assert(out[3].replace(/\u00a0/g, ' ').includes(start(L.page[TALLY])), `${L.name}: "${NOBODY[L.code]}" asks for a tally\n${out[3]}`);
     }
   },
+  'a note and a question that begin with a word of the language reach the client'() {
+    for (const L of [...LANGUAGES, { code: 'en', marks: { ask: 'ask|question', note: 'note' } }]) for (const what of ['ask', 'note']) for (const word of L.marks[what].split('|')) {
+      const own = word[0].toUpperCase() + word.slice(1); fs.writeFileSync(file, ['title: Т', `language: ${L.code}`, 'role a "Оля"', 'trigger t "Лист"', 'step s "Крок" by: a', `# ${word}: ¿перше?`, 'end e "Кінець" status: done', 't starts s', 's -> e', '', `# ${own} : друге`].join('\n')); const m = read(file), got = what === 'ask' ? m.asks : m.notes;
+      assert.deepEqual(got.map(x => [x.key, x.text]), [['s', '¿перше?'], [undefined, 'друге']], `${L.code}: ${word}`); assert(page(m).includes('Друге'), `${word} is on the page`); if (what === 'ask') assert(/¿Перше\?/.test(confirm(m)) && /Друге/.test(confirm(m)), confirm(m));
+    }
+  },
   'a call in another language: what was said in confidence is kept apart, and nothing is taken for small talk'() {
     // the first asks for silence, the second only sounds a little like it
     const HUSH = { es: ['Que quede entre nosotros.', 'Entre nosotros dos no lo anotamos.'], de: ['Das bleibt bitte unter uns.', 'Das kann ich nicht sagen.'], fr: ['Ne le lui dites pas.', 'Entre nous deux, je ne le note pas.'], pt: ['Cá entre nós, ele vai sair.', 'Entre nós dois, não anoto nada.'],

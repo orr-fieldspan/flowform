@@ -48,6 +48,7 @@ const WRONG = [
   ['keys on lines of their own', '"Answer it" by: clerk ct: 10m wait: 2h', '"Answer it"\n  by: clerk\n  ct: 10m\n  wait: 2h', 'error', /by: clerk and the 2 lines below it belong on the line of what they are about: step answer/, 'step answer "Answer it"  by: clerk  ct: 10m  wait: 2h'],
   ['a list below its key', ' tools: none how: "Who wrote it? What do they want?"', '\n  tools:\n    - web browser\n    - mail (read only)\n  how:\n    - Who wrote it?\n    - look at the label', 'error', /belong on the line/, /  tools: "web browser, mail \(read only\)"  how: "Who wrote it\? look at the label"$/],
   ['a list in several quotes', 'tools: none', 'tools: "web browser", "mail"', 'error', /tools: "web browser, mail"/, / tools: "web browser, mail" how: /],
+  ['a list in several quotes with nothing between them', 'tools: none', 'tools: "web browser" "mail"', 'error', /tools: "web browser, mail"/, / tools: "web browser, mail" how: /],
   ['a list in square brackets', 'tools: none', 'tools: [web browser, mail]', 'error', /stands in square brackets/, / tools: "web browser, mail" how: /],
   ['an arrow written as a key', '"Read it" by: reader ct: 1m', '"Read it" by: reader ct: 1m writes: box\nstore box "Mailbox"', 'error', /write read writes box/, 'step read "Read it" by: reader ct: 1m\nread writes box'],
   ['the ways out as keys of a gate', 'gate ok "Is that all?"', 'gate ok "Is that all?" yes: done no: lost', 'error', /it is there already/, 'gate ok "Is that all?"'],
@@ -61,6 +62,10 @@ const WRONG = [
   ['a comment from another language', 'read -> answer', '// what comes next\nread -> answer', 'error', /starts with #/, '# what comes next'],
   ['a fence from a chat', 'title: Answer', '```flow\ntitle: Answer', 'error', /Leave this line out/, ''],
   ['another word for the title', 'title: Answer', 'name: Answer', 'error', /Write: title: Answer a request/, 'title: Answer a request'],
+  ['a quote mark missing at the end', 'step read "Read it" by', 'step read "Read it by', 'error', /A quote mark is missing\. Write: step read "Read it" by: reader ct: 1m$/, 'step read "Read it" by: reader ct: 1m'],
+  ['a quote mark missing at the start', 'gate ok "Is that all?"', 'gate ok Is that all?"', 'error', /A quote mark is missing/, 'gate ok "Is that all?"'],
+  ['a quote mark missing on an arrow', 'ok -> done "yes" p: 70%', 'ok -> done "yes p: 70%   # "seven of ten"', 'error', /Write: ok -> done "yes" p: 70%$/, 'ok -> done "yes" p: 70%   # "seven of ten"'],
+  ['a quote mark missing in the last value', 'What do they want?"', 'What do they want?', 'error', /A quote mark is missing/, /how: "Who wrote it\? What do they want\?"$/],
   ['a line nobody needs', 'zone office', 'flowchart LR\nzone office', 'error', /Leave this line out/, ''],
   ['words outside the quotes', 'by: clerk ct: 10m', 'by: clerk role: "got it" the same day ct: 10m', 'error', /stands outside the quotes/],
   // ---- names ----
@@ -279,6 +284,21 @@ Send the money -> Money is back` };
     for (const [from, to, part] of [['p: 70%', 'p: 70%end', 'p: 70%end'], ['mail starts read', 'store a "A"\nstore b "B"\na reads b\nmail starts read', 'a reads b'], ['step answer "Answer it" by: clerk', 'step clerks "Answer it" by: clerc', 'step clerks "Answer it" by: clerk'], ['by: clerk ct', 'by: clerk agent: human ct', 'by: clerk']]) { const [n, text] = mendAll(PLAIN.replace(from, to)); assert(n < 9 && text.includes(part) && !text.includes(`${part}  p:`), `${to} became\n${text}`); }
     // two arrows that both have to turn around: turning one of them is enough, so they are turned one at a time
     const [n, text] = mendAll(GOOD.replace('answer -> ok "answer"', 'step file "File it" by: clerk ct: 1m\nanswer -> file "answer"\nfile back ok').replace('ok back answer "one more thing" p: 20%', 'ok -> answer "one more thing" p: 20%')); assert(n < 9, text); assert.deepEqual(look(text).filter(x => x.level === 'error'), [], text);
+  },
+  'a short name with an accent or in other letters is one mistake, and one repair makes the map right'() {
+    const all = text => { for (let n = 0; n < 9; n++) { const next = mend(text, due(text, look(text))); if (next === text) break; text = next; } return text; }, put = (...names) => ['clerk', 'answer', 'ok'].reduce((t, id, i) => t.replace(new RegExp(`\\b${id}\\b(?!")`, 'g'), names[i]), PLAIN);
+    for (const [names, want] of [[['dueña', 'señal', 'ok'], ['duena', 'senal', 'ok']], [['büro', 'schließen', 'ok'], ['buro', 'schliessen', 'ok']], [['משרד', 'תשובה', 'נגמר'], ['mshrd', 'tshvbh', 'ngmr']]]) {
+      const text = put(...names), wrong = look(text).filter(x => x.level === 'error'); assert(wrong.length > 4 && wrong.every(x => / cannot be a short name/.test(x.text) && x.fix), `${names}: ${wrong.map(x => x.text).join('\n')}`);
+      assert.equal(wrong.filter(x => /the name in quotes can be in any language/.test(x.text)).length, 1, 'the reason is said once'); assert.equal(all(text), put(...want));
+    }
+    // two names may not become one, a word in quotes or in a sentence stays as it is, and what nobody can say in our letters is left alone
+    const two = all(PLAIN.replace('step answer', 'step señal "Dar la señal" by: clerk ct: 5m role: la señal, by: phone\nstep senal "Senal" by: clerk ct: 5m\nstep answer').replace('answer -> ok', 'answer -> señal "señal"\nseñal -> senal "x"\nsenal -> ok'));
+    assert.match(two, /^step senal2 "Dar la señal" by: clerk ct: 5m role: la señal/m); assert.match(two, /^answer -> senal2 "señal"\nsenal2 -> senal "x"$/m); assert(look(PLAIN.replace('step answer', 'step шаг')).some(x => x.level === 'error' && !x.fix && /cannot read line: step шаг/.test(x.text)));
+  },
+  'a quote mark inside a Hebrew word is a part of it'() {
+    const text = PLAIN.replace('role clerk "Clerk"', 'role clerk "מנכ"ל"').replace('step answer "Answer it"', 'step answer "חישוב מע"מ" role: "כולל דו"ח"').replace('read -> answer', 'read --> answer "דו"ח" # "עו"ד"'), g = parse(text, []), n = id => g.nodes.find(x => x.id === id);
+    assert.deepEqual([n('clerk').name, n('answer').name, n('answer').a.role], ['מנכ״ל', 'חישוב מע״מ', 'כולל דו״ח']); assert.deepEqual(look(text).filter(x => x.fix).map(x => x.line), [text.split('\n').findIndex(l => l.includes('-->')) + 1], 'only the arrow from Mermaid');
+    assert.match(mend(text, look(text)), /^read -> answer "דו״ח" # "עו״ד"$/m); assert.equal(parse(PLAIN.replace('"yes"', '"כן"p: 1%').replace(' p: 70%', ''), []).links.find(l => l.to === 'done').label, 'כן');
   },
   'names, shares and costs that are fine stay fine'() {
     const { product } = require('./words.js');

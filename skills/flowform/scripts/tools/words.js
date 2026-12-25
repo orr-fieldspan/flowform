@@ -26,6 +26,30 @@ const HEAD = { title: 'name process workflow flow map', state: 'status phase', v
 // does this word say what something is: step, or another word for it?
 const isKind = w => { const v = String(w).toLowerCase(); return Object.hasOwn(KIND, v) || ['pool', 'resource'].includes(v) || Object.values(KIND).some(l => l.split(' ').includes(v)); };
 
+// Short names are a to z, digits and _, because every tool finds things by them. Somebody who maps in Spanish writes "step señal" all the
+// same, on each line that has it. plainly(lines, kinds, verbs) reads the lines of a map and gives back what makes one line right:
+// 'step senal "Pedir la señal" by: duena'. Only what a line declares under such a name is meant, so the text of a map stays as it is.
+const LETTERS = Object.fromEntries('ßss æae œoe øo đd ðd þth łl ıi אa בb גg דd הh וv זz חch טt יy כk ךk לl מm םm נn ןn סs עa פp ףp צts ץts קk רr שsh תt'.split(' ').map(x => [x[0], x.slice(1)]));
+const inPlain = s => { const t = [...s.normalize('NFD').replace(/\p{M}/gu, '')].map(c => LETTERS[c] || LETTERS[c.toLowerCase()] || c).join(''); return /^\w+$/.test(t) ? t : null; }; // null where nobody can say it, as in Greek or Chinese
+function plainly(lines, kinds, verbs) {
+  if (!lines.some(l => /[^\x00-\x7f]/.test(l.replace(/"[^"]*"/g, '')))) return l => l;
+  const NAME = '([\\p{L}\\p{M}\\d_]+)(?=\\s|$)', THING = new RegExp(`^((?:${kinds.join('|')})\\s+)${NAME}`, 'u'), WAY = new RegExp(`^${NAME}(\\s+(?:${verbs.join('|')})\\s+)${NAME}`, 'u'), WHO = new RegExp(`((?:^|\\s)(?:by|on|as|via|runtime|model):\\s*)${NAME}`, 'gu');
+  const own = lines.map(l => (l.match(THING) || [])[2]).filter(Boolean), taken = new Set(own.filter(n => /^\w+$/.test(n))), names = new Map();
+  for (const n of own) { const t = !/^\w+$/.test(n) && !names.has(n) && inPlain(n); if (!t) continue; let as = t; for (let i = 2; taken.has(as); i++) as = t + i; taken.add(as); names.set(n, as); }
+  const to = n => names.get(n) || (!/^\w+$/.test(n) && own.includes(inPlain(n)) ? inPlain(n) : n);
+  return l => (/^\w+:\s/.test(l) ? l : l.replace(THING, (m, a, n) => a + to(n)).replace(WAY, (m, a, v, b) => to(a) + v + to(b)).split(/("[^"]*")/).map((t, i) => (i % 2 ? t : t.replace(WHO, (m, k, n) => k + to(n)))).join(''));
+}
+
+// In Hebrew a short form has a quote mark before its last letter: מע"מ, דו"ח. It is a part of the word, and never the end of a name
+const gershayim = s => s.replace(/([\u05d0-\u05ea])"(?=[\u05d0-\u05ea])/g, '$1\u05f4');
+// A line that lacks a quote mark, such as step file "File it by: dana, with the mark where it belongs; null when nobody can tell. What stands
+// in quotes ends before the next key, before a comment or with the line
+function paired(raw, keys, fine) {
+  const odd = t => (t.match(/"/g) || []).length % 2 === 1; if (!odd(raw)) return null;
+  const ends = [...raw.matchAll(new RegExp(`\\s+(?:(?:${keys.join('|')}):\\s|#\\s)|\\s*$`, 'g'))].map(m => m.index).filter(i => odd(raw.slice(0, i))), start = raw.match(/^\s*\w+\s+(?:->|\w+)\s+(?:\w+\s+(?=\S+"))?(?=[^"\s])/);
+  return [...ends, ...(start ? [start[0].length] : [])].map(i => `${raw.slice(0, i)}"${raw.slice(i)}`).find(fine) || null;
+}
+
 // how many slips turn one word into the other: a letter too many, one missing, a wrong one, or two that changed places
 function far(a, b) {
   let before = [], row = [...Array(b.length + 1).keys()];
@@ -113,6 +137,7 @@ function repair(line, { kinds, verbs, keys, reads, find = () => null, kind: is =
   s = s.replace(/\[\s*(?:x?label|text)\s*[=:]\s*(?:"([^"]*)"|([^\],]*))\s*[,;]?([^[\]]*)\]$/, (t, a, b, more) => `${quoted(a ?? b)} ${more}`.trim());
   // a list in square brackets or in several quotes: tools: ["web browser", "mail"]
   s = s.replace(new RegExp(`(?<=[\\s{(,])(${KV})\\s*\\[([^[\\]]*)\\]`, 'g'), (t, k, l) => `${k} ${joined(near(k.slice(0, -1), keys, KEY), l)}`);
+  s = s.replace(new RegExp(`(?<=\\s)(${KV}\\s*)("[^"]*"(?:\\s+"[^"]*")+)`, 'g'), (t, k, l) => k + l.replace(/"\s+"/g, '", "')); // how: "Which day?" "How many?"
   s = s.replace(new RegExp(`(?<=\\s)(${KV})\\s*((?:"[^"]*"|[^",;:]+?)(?:\\s*[,;]\\s*(?:"[^"]*"|[^",;:]+?))+)(?=\\s+${KV}|$)`, 'g'), (t, k, l) => (l.includes('"') ? `${k} ${joined(near(k.slice(0, -1), keys, KEY), l)}` : t));
   // key=value, (key: value) and commas between keys
   s = s.replace(/\s[[({]\s*((?!label)[A-Za-z_]+\s*[:=][^[\](){}]*)[\])}]\s*$/, ' $1').replace(/([\s,])([A-Za-z_]+)\s*=\s*(?=["\w])/g, (t, c, k) => (known(k) ? `${c}${k}: ` : t)).replace(new RegExp(`[,;]\\s+(?=${KV})`, 'g'), ' ');
@@ -202,4 +227,4 @@ function repair(line, { kinds, verbs, keys, reads, find = () => null, kind: is =
 }
 // What somebody can use, for whoever reads it: ["web browser", "Past issues (read only)", "Sources (reads)"], ["nothing"] or ["nobody knows yet"]
 const using = u => (!u ? [] : u.all.length ? u.all.map(t => { const more = [t.note, ...(t.how || []).filter(h => h !== 'uses')].filter(Boolean).join(', '); return t.name + (more ? ` (${more})` : ''); }).concat(u.said === 'unknown' ? ['nobody knows yet what else'] : []) : [u.said === 'none' ? 'nothing' : 'nobody knows yet']);
-module.exports = { using, KEY, VALUE, KIND, VERB, HEAD, NEEDLESS, CHECKING, isKind, pointer, far, near, list, product, duration, portion, told, joined, repair };
+module.exports = { using, plainly, gershayim, paired, KEY, VALUE, KIND, VERB, HEAD, NEEDLESS, CHECKING, isKind, pointer, far, near, list, product, duration, portion, told, joined, repair };

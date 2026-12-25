@@ -211,7 +211,7 @@ KEYS: ON AN AGENT
 KEYS: WHO, WHERE, HOW
   by:            who does it: the short name of an actor, or nobody (step, gate)
   on:            the zone it runs in (who and what, step)
-  as:            whose login it uses (who and what, step, arrow)
+  as:            the person whose login it uses (who and what, step, arrow)
   holders:       how many people fill the seat (role)
   review:        how the work is checked: rule, model or human (any line with a name, arrow)
   mode:          how it decides: deterministic, reasoning or human (system, step, gate, model, agent, supervisor)

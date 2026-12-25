@@ -181,8 +181,10 @@ const said = (what, L) => cues('says', { L }).find(([k]) => k === what)[1], says
 // What else is in a sentence that says such a thing in one of the languages, without accents; null when none of them has it there. For a text of
 // which nobody has said what language it is in
 const besides = (what, words) => { const t = bare(words), L = LANGUAGES.find(l => t.search(said(what, l)) >= 0); return L ? t.replace(said(what, L), ' ') : null; };
+// How a comment begins that asks the client something, or that the client should read, in any of the languages: { ask: 'ask|question|pregunta|...', note }
+const MARKS = { ask: ['ask', 'question', ...LANGUAGES.map(l => l.marks.ask)].join('|'), note: ['note', ...LANGUAGES.map(l => l.marks.note)].join('|') };
 // How a language says how many come in: { about, day, week, month, quarter, year }, each a few words with | between them, how it writes
 // numbers, and the word between two of them
 const RATES = LANGUAGES.map(({ rates, group, point, to }) => ({ ...rates, group, point, to }));
 
-module.exports = { speak, speaking, spoken, tell, kept, ended, listed, between, often, toward, tongue, sounds, estimate, rtl, back, cue, says, besides, bare, missed, LANGUAGES, RATES, SLOT };
+module.exports = { speak, speaking, spoken, tell, kept, ended, listed, between, often, toward, tongue, sounds, estimate, rtl, back, cue, says, besides, bare, missed, LANGUAGES, MARKS, RATES, SLOT };
