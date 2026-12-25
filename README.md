@@ -12,6 +12,13 @@ The same file is a shared language between everyone with a stake in a process: t
 
 > Status: **v0.0.2**, a public draft. Everything is at stability level *development*. Expect breaking changes before 0.1.0.
 
+## How to read a map
+Follow the paper: it is one piece of work, from the moment it comes in until it is over. The text below each sign is the line of the file that draws it.
+
+![A map of three steps. A mail comes in at the gold button. Step 1: an AI agent, the mail sorter, sorts it in 5 seconds. Step 2: another agent, the reply writer, drafts a reply in 40 seconds. The draft waits for 1 hour. Step 3: a person, the clerk, reads it and sends it, 2 minutes of work, and sends 15% of the drafts back because the answer is wrong. It ends at a green sign: answered](docs/img/read.svg)
+
+[The notation on one page](docs/notation.html) goes on from here in eleven more stops, each a small map with its text. Open the file in a browser. For a quick look there is [every sign in one picture](docs/img/signs.svg).
+
 ## What is in this repository
 
 | Path | What it is |
@@ -23,7 +30,7 @@ The same file is a shared language between everyone with a stake in a process: t
 | [`templates/pr-diff/`](templates/pr-diff) | Drop-in GitHub Action that comments a before/after process picture on every pull request |
 | [`skills/flowform/`](skills/flowform) | A skill for AI agents: from a client call to today's map, the questions to ask, a proposal, and one page to show it on |
 | [`examples/`](examples/README.md) | 27 small businesses and teams of AI agents, each with the call, today's map, the message to the client and the proposal. Also a customer-service returns agent, a supplier bill process with a map inside a map, and an AI dubbing pipeline |
-| [`docs/`](docs) | The visual notation, a one-page overview of the spec, and the research behind it |
+| [`docs/`](docs) | [The visual notation](docs/notation.html), a one-page overview of the spec, and the research behind it |
 
 ## Try it
 

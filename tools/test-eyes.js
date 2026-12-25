@@ -30,6 +30,16 @@ function spread(svg) {
   }
   return out;
 }
+// a file that every program can read: every tag is closed, every sign is written out, and every shape that it takes from the store is there
+function sound(svg) {
+  const open = [], ids = new Set(); let at = 0; assert(!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(svg), 'a character that no file may have');
+  for (const m of svg.matchAll(/<(\/?)([\w:]+)((?:\s+[\w:-]+="[^"<]*")*)\s*(\/?)>([^<]*)/g)) {
+    assert(!svg.slice(at, m.index).includes('<'), svg.slice(at, m.index)); at = m.index + m[0].length; if (m[1]) assert.equal(open.pop(), m[2]); else if (!m[4]) open.push(m[2]);
+    const id = (m[3].match(/ id="([^"]*)"/) || [])[1]; if (id) { assert(!ids.has(id), `two things are called ${id}`); ids.add(id); } assert(!/NaN|undefined|Infinity/.test(m[3]), m[0]);
+  }
+  assert(!svg.slice(at).includes('<'), svg.slice(at)); assert.deepEqual(open, []); assert(!/&(?!(amp|lt|gt|quot|#\d+);)/.test(svg), 'a loose &');
+  for (const m of svg.matchAll(/(?:href="|url\()#([\w-]+)/g)) assert(ids.has(m[1]), `nothing is called ${m[1]}`);
+}
 
 const MAIL = (more = '') => `title: Answer the mail
 system desk "Claude Code"
@@ -49,4 +59,4 @@ send -> sent${more}`;
 const chain = (n, more = '') => `role me "Me"\ntrigger t "Order"\n${Array.from({ length: n }, (_, i) => `step s${i} "Step number ${i}" by: me ct: 5m`).join('\n')}\nend e "Done"\nt starts s0\n${Array.from({ length: n - 1 }, (_, i) => `s${i} -> s${i + 1} "paper ${i}"`).join('\n')}\ns${n - 1} -> e${more}`;
 // runs tests given as { what has to be true: f }, and says which of them fail
 const go = tests => { let bad = 0; for (const [n, f] of Object.entries(tests)) { try { f(); console.log('ok   ' + n); } catch (e) { bad++; console.log('FAIL ' + n + '\n     ' + e.message.split('\n').slice(0, 12).join('\n     ')); } } process.exitCode = bad ? 1 : 0; return tests; };
-module.exports = { root, example, map, of, draw, change, real, words, all, groups, node, stretch, attr, stored, shapes, has, before, spread, MAIL, chain, go };
+module.exports = { root, example, map, of, draw, change, real, words, all, groups, node, stretch, attr, stored, shapes, has, before, spread, sound, MAIL, chain, go };

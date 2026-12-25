@@ -2,7 +2,7 @@
 // usage: node tools/test-picture.js    checks what a picture says: who does what, how the work moves, what a change brings
 const assert = require('assert'), fs = require('fs'), path = require('path'), os = require('os');
 const { linkKey } = require('./parse.js'), { run } = require('./time.js'), { marks } = require('./diff.js'), { LIGHT, DARK, flat } = require('./theme.js'), { crew } = require('./nodes.js'), { path: road } = require('./path.js'), N = require('./nest.js'), ff = require('./flowform.js');
-const { root, example, map, draw, change, real, words, all, groups, node, stretch, attr, shapes, has, before, spread, MAIL, chain, go } = require('./test-eyes.js');
+const { root, example, map, draw, change, real, words, all, groups, node, stretch, attr, shapes, has, before, spread, sound, MAIL, chain, go } = require('./test-eyes.js');
 
 const tests = {
   // ---- who does it ----
@@ -34,6 +34,9 @@ const tests = {
   },
 
   // ---- how the work moves ----
+  'what sets the work off has a sign of its own: a letter, a phone, a clock, and a spark for anything else'() {
+    const sign = name => { const { svg } = draw(MAIL().replace('New mail', name)); return [...node(svg, 'mail').matchAll(/ d="([^"]*)"/g)].map(m => m[1]).join(' '); }, letter = sign('New mail'); assert.equal(letter, sign('Email from a customer')); assert.equal(new Set([letter, sign('The phone rings'), sign('Every Monday'), sign('A new order')]).size, 4);
+  },
   'the work gets a line from every step, in the colour of whoever did it'() {
     const { svg, g, R, report } = draw('newsletter/newsletter'), way = road(g, R).segments, main = way.filter(s => R.main.items.some(x => x.key === s.key)); let last = -1;
     for (const s of main) {
@@ -82,6 +85,9 @@ const tests = {
   },
 
   // ---- what a change brings ----
+  'the sum of a row has a plus when nobody said how long a person works on a step'() {
+    const some = MAIL().replace(' by: clerk ct: 2m', ' by: clerk'), rows = m => words(draw(m, { bare: true, foot: 720 }).report.times.map(t => t.svg).join('')); assert(rows(MAIL()).includes('1h 16m'), rows(MAIL()).join(' | ')); assert(rows(some).some(w => /^1h \d+m\+$/.test(w)), rows(some).join(' | '));
+  },
   'a change says what to look at twice before anything else, in red, in the picture and in its words'() {
     const now = MAIL().replace('never answers; never deletes a mail', 'never answers').replace(' review: human', '').replace('wait: 1h', 'wait: 10m'), { svg } = change(MAIL(), now), t = all(svg); before(t, 'Risk', 'Changed');
     has(t, ['human sign-off is gone', 'limit gone: “never deletes a mail”', 'waits 10m, was 1h']); assert(svg.match(/<desc[^>]*>([^<]*)/)[1].includes('Risk: limit gone')); has(all(node(svg, 'sort')), ['never deletes a mail']); assert(stretch(svg, 'draft|hand|send').includes('var(--lost)'));
@@ -109,6 +115,9 @@ const tests = {
     const { layout, turns } = require('./layout.js'), { g, R } = example('print-proofs/today'), way = road(g, R), P = layout(g, { run: R, way }).P, t = turns(g, way, P, [60, 60]), key = (from, to) => way.segments.find(s => s.from === from && s.to === to).key;
     assert.equal(P.proof[0], P.look[0]); assert(t[key('proof', 'look')], 'the main road turns round beside its tiles'); assert(!t[key('fix', 'proof')], 'the detour does not');
   },
+  'a question with three answers sends the third one along between the rows, without a side step'() {
+    for (const [n, key] of [['freight-quotes/today', 'reply|hand|silent'], ['landscaping-quotes/today', 'reply|hand|silent'], ['renovation-extras/proposed', 'noted|hand|declined']]) { const way = groups(draw(n).svg, `class="ff-link" data-key="${key}"`)[0].match(/ d="([^"]*)"/)[1]; assert.equal((way.match(/A/g) || []).length, 2, `${n}: ${way}`); }
+  },
   'no road runs over anybody, and nothing is hidden'() {
     for (const n of ['newsletter/newsletter', 'supplier-bills/today', 'supplier-bills/proposed', 'dubbing/head', 'hotel-groups/today', 'solar-installs/proposed', 'returns']) { const { report } = draw(n); assert.equal(report.crossings, 0, n); assert.deepEqual(report.covered, [], n); }
   },
@@ -120,11 +129,7 @@ const tests = {
   // ---- files, palettes, motion ----
   'names of any kind give a file that every program can read'() {
     const odd = ['<b>&amp;"', "O'Brien & Söhne", 'שלום לכולם', '請求書を確認する', '🚀 Go 👩‍💻', 'a'.repeat(120), '‮reversed', ']]>', '--><!--'], q = s => `"${s.replace(/"/g, '')}"`, t = `title: ${odd[0]}\nunit: ${odd[1]}\nagent a ${q(odd[4])} runtime: ${q(odd[0])} model: ${q(odd[2])} limits: ${q(odd[5])}\nrole r ${q(odd[2])}\ntrigger t ${q(odd[7])}\n${odd.map((s, i) => `step s${i} ${q(s)} by: ${i % 2 ? 'a' : 'r'} ct: 1m`).join('\n')}\nend e ${q(odd[8])}\nt starts s0\n${odd.slice(1).map((s, i) => `s${i} -> s${i + 1} ${q(s)}`).join('\n')}\ns${odd.length - 1} -> e`;
-    for (const opt of [{}, { portrait: true }, { motion: true }]) {
-      const svg = flat(draw(t, opt).svg, 'light'), open = []; assert(!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(svg)); let at = 0;
-      for (const m of svg.matchAll(/<(\/?)([\w:]+)((?:\s+[\w:-]+="[^"<]*")*)\s*(\/?)>/g)) { assert(!svg.slice(at, m.index).includes('<'), svg.slice(at, m.index)); at = m.index + m[0].length; if (m[1]) assert.equal(open.pop(), m[2]); else if (!m[4]) open.push(m[2]); }
-      assert.deepEqual(open, []); assert(!/&(?!(amp|lt|gt|quot|#\d+);)/.test(svg)); assert(!/NaN|undefined|Infinity/.test(svg.replace(/>[^<]*</g, '><')));
-    }
+    for (const opt of [{}, { portrait: true }, { motion: true }]) sound(flat(draw(t, opt).svg, 'light'));
   },
   'both palettes name the same colours, and a file has the colours themselves'() {
     assert.deepEqual(Object.keys(DARK).sort(), Object.keys(LIGHT).sort()); const { svg } = draw(MAIL()); for (const t of ['light', 'dark', 'auto']) assert(!flat(draw(MAIL(), { theme: t }).svg, t).includes('var(--'), t); assert(svg.includes('var(--ink)'));

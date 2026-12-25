@@ -2,7 +2,8 @@
 /* Keeps the skill self-contained, so that it works wherever only its own folder is copied.
    node skills/pack.js                     copies the tools and the example maps into skills/flowform/scripts, and renews
                                            what docs/any-chat.md and examples/README.md take from the tools and the library,
-                                           and the picture in docs/quickstart.md
+                                           the pictures in docs/quickstart.md and README.md, and the notation sheet with its
+                                           two pictures
    node skills/pack.js --check             fails if those copies are out of date (part of npm test)
    node skills/pack.js --zip out/x.zip     also makes the file to upload in the Claude app */
 const fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib'), { execFileSync } = require('child_process');
@@ -41,10 +42,12 @@ const between = (f, text, from, to, body) => { const i = text.indexOf(from), j =
 const example = doc('skills/flowform/SKILL.md').match(/^```\n(title:[\s\S]*?)^```$/m)[1], chat = 'docs/any-chat.md', shelf = 'examples/README.md';
 const row = e => `| **${e.industry[0].toUpperCase()}${e.industry.slice(1).replace(', AI agents', '')}** | ${e.title} | ${e.summary} | ${['today', 'proposed', 'message', 'call', 'setup', 'drafts'].filter(k => e.files[k]).map(k => `[${{ today: 'today', proposed: 'proposal', message: 'message', call: 'call', setup: 'their files', drafts: 'our drafts' }[k]}](${path.posix.normalize(`${e.name}/${e.files[k]}`)})`).join(' · ')} |`;
 const rows = ai => ['| Business | What goes through | What the map shows | Read |', '|---|---|---|---|', ...list.filter(e => /AI agents/.test(e.industry) === ai).sort((a, b) => a.industry.localeCompare(b.industry)).map(row)].join('\n');
-// a map of this repository as a picture for a page of it
-const drawn = f => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), to = path.join(dir, 'map.svg'); try { execFileSync(process.execPath, [path.join(root, 'tools/cli.js'), 'render', path.join(root, f), to]); return fs.readFileSync(to, 'utf8'); } finally { fs.rmSync(dir, { recursive: true, force: true }); } };
+// maps of this repository as pictures for its pages
+const drawn = (how, ...maps) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), to = path.join(dir, `${how}.svg`); try { execFileSync(process.execPath, [path.join(root, 'tools/cli.js'), how, ...maps.map(f => path.join(root, f)), how === 'diff' ? dir : to]); return fs.readFileSync(to, 'utf8'); } finally { fs.rmSync(dir, { recursive: true, force: true }); } };
+const notation = require('../tools/notation.js');
 const pages = {
-  'docs/img/quickstart.svg': drawn('docs/quickstart.flow'),
+  'docs/img/quickstart.svg': drawn('render', 'docs/quickstart.flow'), 'docs/img/diff.svg': drawn('diff', 'examples/dubbing/base.flow', 'examples/dubbing/head.flow'),
+  'docs/notation.html': notation.sheet(), 'docs/img/read.svg': notation.picture('read'), 'docs/img/signs.svg': notation.picture('signs'),
   [chat]: between(chat, between(chat, doc(chat), '\n## A whole map\n', '\n## Rules\n', example), '\n## The language\n', '````', require('../tools/language.js').sheet()),
   [shelf]: between(shelf, between(shelf, doc(shelf), '<!-- people -->\n', '<!-- /people -->', rows(false)), '<!-- agents -->\n', '<!-- /agents -->', rows(true)),
 };

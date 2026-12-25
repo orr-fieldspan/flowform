@@ -235,8 +235,18 @@ function layout(g, opt = {}) {
     X[c] = up(x);
   });
   const between = {}; if (opt.room) for (const l of [...way.segments, ...g.links]) between[[l.from, l.to].sort()] = Math.max(between[[l.from, l.to].sort()] || 0, opt.room(l, !!turn[l.key]).h);
+  // A road to the next row that finds somebody in its way along either row goes between the two, on a lane of its own. For each row: how far
+  // down it has to be for that, once the row above has its place. Where another way out of the same place goes straight on down, that one
+  // keeps room for its words behind the place where they part.
+  const lane = lines.map(() => []); for (const s of way.segments) {
+    if (!C[s.from] || !C[s.to] || turn[s.key]) continue;
+    const [i, j] = [s.from, s.to].map(id => lines.findIndex(ln => ln.ids.includes(id))), [p, q] = [C[s.from][0], C[s.to][0]], on = (n, not) => lines[n].ids.filter(k => k !== not && C[k][0] > Math.min(p, q) - .5 && C[k][0] < Math.max(p, q) + .5), first = on(i, s.from), last = on(j, s.to);
+    if (Math.abs(i - j) !== 1 || Math.abs(p - q) < .75 || !first.length || !last.length) continue;
+    const [over, under] = i < j ? [first, last] : [last, first], fork = i < j && way.segments.some(o => o.from === s.from && last.includes(o.to) && Math.abs(C[o.to][0] - p) < .5), n = Math.max(i, j);
+    lane[n].push(y => up(y + Math.max(...over.map(k => S[k].b)) + 29) + (fork ? 49 : 29) + Math.max(...under.map(k => S[k].t)));
+  }
   const Y = {}; lines.forEach((ln, i) => {
-    let y = Math.max(...ln.ids.map(k => S[k].t)) + margin - 8;
+    let y = Math.max(...ln.ids.map(k => S[k].t)) + margin - 8; for (const f of lane[i]) y = Math.max(y, f(Y[lines[i - 1].r]));
     for (let j = 0; j < i; j++) for (const a of lines[j].ids) for (const b of ln.ids) {
       const near = Math.abs(X[C[a][0]] - X[C[b][0]]) < S[a].r + S[b].l + 24;
       y = Math.max(y, Y[lines[j].r] + (near ? S[a].b + Math.max(gapY, between[[a, b].sort()] || 0) + S[b].t : 36 + (j === i - 1 ? 60 : 0)));

@@ -303,7 +303,10 @@ SemVer for the spec; per-element stability (stable, beta, development); 12-month
 BPMN 2.0 (steps, gateways, lanes), CMMN (procedures without fixed order), ArchiMate (structure), OTel GenAI (telemetry), MCP (tools), A2A (agents and delegation), Open Agent Spec (agent internals), OpenAPI/Arazzo (system calls), tau-bench (evals), EU AI Act / DORA / ISO 42001 / NIST AI RMF (Assurance fields). Planned: import profiles with declared loss for Agent Script, Decagon AOPs, Fin Procedures, ElevenLabs workflows and CX Agent Studio export, with round-trip tests in the suite (section 13).
 
 ## 10. Visual notation
-The Flowform visual language ([docs/notation.html](docs/notation.html)) is the reference notation (SHOULD for tools; MUST only for tools that claim "Flowform Viewer").
+The Flowform visual language is the reference notation (SHOULD for tools; MUST only for tools that claim "Flowform Viewer"). [docs/notation.html](docs/notation.html) shows every sign beside the text that draws it. The tools of this repository draw that page, so it shows what they do.
+
+![Every sign of the notation: the kinds of things that stand on a map and the lines that go between them, each with its word in the text form](docs/img/signs.svg)
+
 - A picture follows one piece of work from the moment it comes in until it is over. Everything on its way stands on one road, in order and with a number. Between two steps stands the work itself, named after what it is by then. Whatever the steps read, use or ask stands beside the road and is smaller. Whoever has seen the picture can retell the way of the work, not only who is connected to whom.
 - Shape says what kind of thing it is. Agents look alike, and each wears the sign of its job and a colour of its own, which comes back on its number, on its line on the work and in the time row. What runs it and which model it uses are small marks, the same on every agent that shares them.
 - A road is as wide as the share of the work that takes it, also one that leads back.

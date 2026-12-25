@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // The notation on one page: every sign beside the words that draw it. The tools draw all of it, so the page cannot promise a sign that
 // no map gets. It is a map itself: a road with twelve stops, and a paper that gains a line at each of them.
-// usage: node tools/notation.js [out.html]      docs/notation.html is renewed by "npm run pack"
-const ff = require('./flowform.js'), { parse, linkKey, byId } = require('./parse.js'), { studio, n1 } = require('./solid.js'), { face } = require('./files.js'), { LIGHT, DARK } = require('./theme.js');
-const { figure, crew, token, placeTag, plus, badge, bead, pill, hatch, REVIEW } = require('./nodes.js'), { card, cards, coin, pile } = require('./pieces.js'), { LINE, sample, road } = require('./lines.js'), { text } = require('./type.js');
-const { JOBS, WORN, jobOf } = require('./hats.js'), { signOf } = require('./gear.js'), { KINDS, VERB } = require('./language.js'), { conductors } = require('./path.js'), nest = require('./nest.js'), { marks } = require('./diff.js'), { esc } = ff;
+// For a page that can show an image and nothing else there are two pictures: how to read a map, and every sign at a glance.
+// usage: node tools/notation.js [out.html | read.svg | signs.svg]      "npm run pack" renews all three in docs/
+const ff = require('./flowform.js'), { parse, linkKey, byId } = require('./parse.js'), { studio, n1 } = require('./solid.js'), { face } = require('./files.js'), { LIGHT, DARK, css, flat } = require('./theme.js');
+const { figure, crew, token, placeTag, plus, badge, bead, pill, hatch, REVIEW } = require('./nodes.js'), { card, cards, coin, pile } = require('./pieces.js'), { LINE, sample, road } = require('./lines.js'), { text, wrap } = require('./type.js');
+const { JOBS, WORN, jobOf } = require('./hats.js'), { signOf } = require('./gear.js'), { KINDS, VERB } = require('./language.js'), { conductors } = require('./path.js'), nest = require('./nest.js'), { oneText } = require('./text.js'), { marks } = require('./diff.js'), { esc } = ff;
 
 // ---- the maps on the page: one shop that answers its mail. A child map is under the name that its drill: gives it ----
 const top = (title, unit = 'mail') => `title: ${title}\nunit: ${unit}\nsource: invented example\n\n`;
@@ -150,11 +151,11 @@ step send    "Read and send"   by: clerk   ct: 5m  wait: 30m
 end  sent    "Answered"
 
 mail starts sort
-sort -> money
+sort -> money    "sorted mail"
 money -> draft   "no"   p: 80%
 money -> pay     "yes"  p: 20%
-pay -> draft
-draft -> send
+pay -> draft     "paid refund"
+draft -> send    "draft"
 send back draft  "wrong answer"  p: 15%
 send -> sent`,
   before: top('Answer the support mail') + `agent writer  "Reply writer"  limits: "never sends"
@@ -297,7 +298,7 @@ function shorten({ text, keys }) {
   return head + (some.length < all.length ? ' …' : '') + some.map(m => m[0]).join('');
 }
 // one statement in colour: the kind or the verb, the names, the keys; the first lines of a map have a key and nothing else
-const ink = t => (/^[a-z]+: /.test(t) ? esc(t).replace(/^([a-z]+:)/, '<i>$1</i>') : esc(t).replace(/&quot;(.*?)&quot;/g, '<q>$1</q>').replace(/(^|\s)([a-z]+:)(?=\s|$)/g, '$1<i>$2</i>').replace(/^([+-] )?(\S+)( \S+)?/, (m, sign = '', a, b = '') => `${sign && `<s>${sign.trim()}</s> `}${a in KINDS_ ? `<b>${a}</b>${b}` : b ? `${a} <b>${b.trim()}</b>` : a}`));
+const ink = t => (/^[a-z]+: /.test(t) ? esc(t).replace(/^([a-z]+:)/, '<i>$1</i>') : esc(t).replace(/&quot;(.*?)&quot;/g, '<q>&quot;$1&quot;</q>').replace(/(^|\s)([a-z]+:)(?=\s|$)/g, '$1<i>$2</i>').replace(/^([+-] )?(\S+)( \S+)?/, (m, sign = '', a, b = '') => `${sign && `<s>${sign.trim()}</s> `}${a in KINDS_ ? `<b>${a}</b>${b}` : b ? `${a} <b>${b.trim()}</b>` : a}`));
 
 // everything that the page knows about a map: who is on it, and what each of its statements draws
 function about(id) {
@@ -307,15 +308,57 @@ function about(id) {
   const sign = line => { const n = g.nodes.find(n => n.line === line); if (!n) return null; const p = by[n.a.by] || n; return figure(p, team[n.id] || team[steps(p)[0]]); };
   return { g, draws, sign };
 }
+// a sign that fits into the room that it gets
 const fit = ({ box: [l, t, r, b], draw }, w = 66, h = 60) => k => { const s = Math.min(w / (r - l), h / (b - t), 1); return `<g transform="scale(${+s.toFixed(3)}) translate(${n1(-(l + r) / 2)},${n1(-(t + b) / 2)})">${draw(k)}</g>`; };
 
+// ---- every sign in one place ----
+const one = (kind, a = {}, job) => fit(figure({ kind, name: '', a }, job && { hat: { job, c: JOBS[job][0] } }), 72, 62), thin = v => () => at(-34, 0, 1.6, sample(v)), cap = t => t[0].toUpperCase() + t.slice(1);
+const EVERY = {
+  role: one('role', { holders: 3 }), agent: one('agent', {}, 'pen'), supervisor: one('supervisor', {}, 'shield'), resource: one('resource', { capacity: 4, load: 2 }), step: () => bead(0, 0, '1', JOBS.pen[0], 1.7),
+  zone: () => placeTag(-15, 0, 'cloud', 1.3) + placeTag(15, 0, 'local', 1.3), end: k => ['done', 'aside', 'dropped'].map((status, i) => at((i - 1) * 24, i === 1 ? 6 : -2, .42, `<g>${figure({ kind: 'end', name: '', a: { status } }).draw(k)}</g>`)).join(''),
+};
+const LINES = {
+  '->': ['sort -> draft "sorted mail"', k => ROAD + cards(k, ['#8a2f6b'], 3, 1, true, -4, -4, .62)], starts: ['mail starts sort', k => laid(-14, 8, .5, [24, [0, 0], [96, 0]]) + at(-20, 8, .5, `<g>${figure({ kind: 'trigger', name: '', a: {} }).draw(k)}</g>`)], back: ['send back draft p: 15%', () => AGAIN], runs: ['lead runs sort', stage],
+  reads: ['draft reads orders', thin(LINE.reads)], writes: ['pay writes bank', thin(LINE.writes)], calls: ['draft calls label', thin(LINE.control)], asks: ['pay asks maya', thin(LINE.control)], checks: ['boss checks draft', thin(LINE.checks)],
+  assigns: ['lead assigns clerk', () => ROAD], escalates: ['draft escalates maya', () => ROAD], pays: ['shop pays rider', () => ROAD],
+};
+const GLANCE = [['Who and what stands on a map', Object.entries(KINDS_).map(([kind, t]) => ({ lines: [kind], say: cap(t), draw: EVERY[kind] || one(kind) }))], ['What goes between them', Object.entries(VERB).map(([verb, t]) => ({ lines: [LINES[verb][0]], say: cap(t), draw: LINES[verb][1] }))]];
+
+// The statements that a line of a stop shows, [{ id: of which map, line, text }]
+const quoted = (stop, what) => [what].flat().filter(Boolean).map(w => { const [, diff = '', rest] = w.match(/^([+-] )?(.*)$/), id = stop.change ? stop.change[diff === '- ' ? 0 : 1] : stop.map, s = find(id, rest); return { id, line: s.line, text: diff + shorten(s) }; });
+// the picture without the room around it
+const cut = (svg, [x0, y0, x1, y1], pad = 14) => svg.replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/, () => { const [x, y, w, h] = [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad].map(Math.round); return `viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}"`; });
+const size = svg => svg.match(/ width="([\d.]+)" height="([\d.]+)"/).slice(1).map(Number);
+
+// ---- two pictures: 'read', the first stop with all of its lines, and 'signs' ----
+function picture(which) {
+  const W = 1120, EDGE = 36, COLS = 3, wide = (W - 2 * EDGE) / COLS, room = wide - 110, SAY = [17, 22], CODE = [13.4, 19], k = studio(`${which}-`), read = which === 'read'; let y = 0, svg = '';
+  // lines of about the same length
+  const even = s => { let w = room, now = wrap(s, SAY[0], w, 500); for (const n = now.length; ;) { const next = wrap(s, SAY[0], w -= 6, 500); if (w < 90 || next.length > n) return now; now = next; } };
+  // a statement that is too long goes on in the next line, a little to the right
+  const fold = s => { const out = ['']; for (const w of s.match(/"[^"]*"|\w+: \S+|\S+/g)) { const l = out.at(-1), more = l ? `${l} ${w}` : w; if (l && more.length > 30) out.push(w); else out[out.length - 1] = more; } return out.map((s, i) => [s, i ? 16 : 0]); };
+  const code = (x, y, s) => `<text x="${n1(x)}" y="${n1(y)}" font-size="${CODE[0]}" fill="var(--mute)" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace">${esc(s)}</text>`;
+  const table = list => { for (let i = 0; i < list.length; i += COLS) {
+    const row = list.slice(i, i + COLS).map(q => { const say = even(q.say.replace(/`/g, '')).map(s => [SAY[1], (x, y) => text(x, y - 5.5, s, SAY[0])]), text_ = q.lines.flatMap(fold).map(([s, dx]) => [CODE[1], (x, y) => code(x + dx, y - 5, s)]), all = read ? [...say, ...text_] : [...text_, ...say]; return { q, all, h: all.reduce((a, [h]) => a + h, 0) }; }), tall = Math.max(68, ...row.map(r => r.h));
+    for (const [j, { q, all, h }] of row.entries()) { const x = EDGE + j * wide; let at_ = y + (tall - h) / 2; svg += at(x + 42, n1(y + tall / 2), 1, q.draw(k)); for (const [h, line] of all) svg += line(x + 94, at_ += h); }
+    y += tall + 24;
+  } };
+  if (read) {
+    const stop = STOPS[0], { g, sign } = about(stop.map), report = {}, map = cut(ff.render(g, { bare: true, minW: 0, theme: 'page', store: k, uid: 'read', report, ribbons: [{ R: ff.run(g) }] }), report.ink), [w, h] = size(map), f = Math.min(1.24, (W - 2 * EDGE) / w); y = 30;
+    svg += map.replace('<svg ', `<svg x="${n1((W - w * f) / 2)}" y="${y}" `).replace(/ width="[\d.]+" height="[\d.]+"/, ` width="${n1(w * f)}" height="${n1(h * f)}"`); y += h * f + 26; svg += `<path d="M${EDGE},${n1(y)}H${W - EDGE}" stroke="var(--line)" stroke-width="1"/>`; y += 26;
+    table(stop.lines.map(([what, say, draw]) => { const list = quoted(stop, what); return { lines: list.map(q => q.text), say, draw: draw || fit(list.map(q => sign(q.line)).find(Boolean)) }; }));
+  } else { y = 14; for (const [name, list] of GLANCE) { svg += text(EDGE, y + 32, name, 22, { w: 800 }); y += 58; table(list); } }
+  const h = Math.ceil(y + 6), floor = `<rect width="${W}" height="${h}" rx="28" fill="${k.linear([[0, 'var(--floor)'], [.55, 'var(--floor2)'], [1, 'var(--floor3)']], 0, 0, .8, 1)}"/>`;
+  return flat(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${h}" width="${W}" height="${h}" class="ff" role="img" aria-label="${read ? 'How to read a map' : 'Every sign at a glance'}"><style>${css('auto')}.ff text{font-family:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Arial,sans-serif}</style>${floor}${svg}${k.defs()}</svg>`, 'auto').replace('<style>', '<style>' + face()) + '\n';
+}
+
+// ---- the page ----
 function sheet({ live, repo = 'https://github.com/orr-fieldspan/flowform' } = {}) {
   const k = studio('n-'), known = byId(Object.keys(MAPS).map(id => ({ id })), ({ id }) => about(id));
   // equal signs are drawn once
   const sign = (draw, w = 72) => { const s = draw(k); return `<svg class="sign" viewBox="${-w / 2} -32 ${w} 64" aria-hidden="true"><use href="#${k.mould('sign' + s, () => s)}"/></svg>`; };
-  const cut = (svg, [x0, y0, x1, y1], pad = 14) => svg.replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/, () => { const [x, y, w, h] = [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad].map(Math.round); return `viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}"`; });
   // on a wide page a small picture is shown larger than it was drawn, as far as there is room
-  const size = svg => svg.match(/ width="([\d.]+)" height="([\d.]+)"/).slice(1).map(Number), grow = (svg, room) => { const [w, h] = size(svg), f = Math.max(1, Math.min(1.3, room / w)); return svg.replace(/ width="[\d.]+" height="[\d.]+"/, ` width="${Math.round(w * f)}" height="${Math.round(h * f)}"`); }, block = ({ svg, h }, w) => `<svg xmlns="http://www.w3.org/2000/svg" class="ff" viewBox="0 0 ${w} ${n1(h)}" width="${w}" height="${n1(h)}" aria-hidden="true">${svg}</svg>`;
+  const grow = (svg, room) => { const [w, h] = size(svg), f = Math.max(1, Math.min(1.3, room / w)); return svg.replace(/ width="[\d.]+" height="[\d.]+"/, ` width="${Math.round(w * f)}" height="${Math.round(h * f)}"`); }, block = ({ svg, h }, w) => `<svg xmlns="http://www.w3.org/2000/svg" class="ff" viewBox="0 0 ${w} ${n1(h)}" width="${w}" height="${n1(h)}" aria-hidden="true">${svg}</svg>`;
   // the pictures of a stop, for a wide page and for a phone: [wide, tall], each a list of drawings
   let uid = 0; const both = (f, foot = 720) => [false, true].map(portrait => { const report = {}, o = { bare: true, minW: 0, theme: 'page', motion: false, portrait, uid: `n${uid++}`, store: k, report, foot: portrait ? 400 : foot }; return f(o, svg => (portrait ? cut(svg, [14, report.ink[1], report.w - 14, report.ink[3]]) : cut(svg, report.ink)), report); });
   const draw = stop => {
@@ -325,11 +368,13 @@ function sheet({ live, repo = 'https://github.com/orr-fieldspan/flowform' } = {}
     return both((o, trim, report) => { const svg = ff.render(g, { ...o, motion: !!stop.moves, security: stop.security, ribbons: [{ R }] }); return stop.times ? report.times.map(t => block(t, o.foot)) : [trim(svg), ...(stop.cards ? [block(report.cast, o.foot)] : [])]; }, stop.cards ? 576 : 720);
   };
   const entry = (stop, [what, say, picture]) => {
-    const list = [what].flat().filter(Boolean).map(w => { const [, diff = '', rest] = w.match(/^([+-] )?(.*)$/), id = stop.change ? stop.change[diff === '- ' ? 0 : 1] : stop.map, s = find(id, rest); return { id, s, text: diff + shorten(s) }; }), on = [...new Set(list.flatMap(q => known[q.id].draws(q.s.line)))];
-    const own = list.map(q => known[q.id].sign(q.s.line)).find(Boolean); if (!picture && !own) throw new Error(`notation.js: "${say}" needs a sign`);
+    const list = quoted(stop, what), on = [...new Set(list.flatMap(q => known[q.id].draws(q.line)))];
+    const own = list.map(q => known[q.id].sign(q.line)).find(Boolean); if (!picture && !own) throw new Error(`notation.js: "${say}" needs a sign`);
     return `<li${on.length && !stop.times ? ` data-on="${esc(JSON.stringify(on))}"` : ''}>${sign(picture || fit(own), stop.broad ? 118 : 72)}<div><p>${esc(say)}</p>${list.map(q => `<code>${ink(q.text)}</code>`).join('')}</div></li>`;
   };
   const whole = (id, name) => `<pre aria-label="${esc(name)}">${MAPS[id].split('\n').map((t, i) => { const on = t && known[id].draws(i + 1); return `<span${on && on.length ? ` data-on="${esc(JSON.stringify(on))}"` : ''}>${ink(t.replace(/\s+/g, ' ')) || ' '}</span>`; }).join('')}</pre>`;
+  // the same map on the live page, with the map inside it: the address carries the text
+  const open = id => { if (!live) return ''; const inside = (MAPS[id].match(/ drill: (\S+)/) || [])[1], text = inside ? oneText({ main: id, files: { [id]: MAPS[id], [inside.replace('./', '')]: MAPS[inside] } }) : MAPS[id]; return `<a href="${esc(live)}#flow=${encodeURIComponent(text)}">Change it on the live page</a>`; };
   const COLOURS = ['#8a2f6b', '#db3a8c', '#e2502f', '#b86a00', '#5d7d0b', '#0b7f86', '#22327d', '#985d06', '#3b4256', '#0880a3', '#15803d', '#8b3fd9'];
   const hat = ([job, [c]]) => { const n = NAMES[job]; if (jobOf(n) !== job) throw new Error(`notation.js: "${n}" does not call for the hat "${job}"`); return `<li>${sign(fit(figure({ kind: 'agent', name: n, a: {} }, { hat: { job, c } }), 72, 64))}<span>${esc(n)}</span><code>${job}</code></li>`; };
   const hats = () => `<div class="hats">${[['Five wear what everybody knows them by.', true], ['The others wear a cap with the sign of their job.', false]].map(([say, own]) => `<p>${say}</p><ul>${Object.entries(JOBS).filter(([job]) => job in WORN === own).map(hat).join('')}</ul>`).join('')}</div>`;
@@ -338,15 +383,10 @@ function sheet({ live, repo = 'https://github.com/orr-fieldspan/flowform' } = {}
     const shown = (list, tall) => `<div class="${tall ? 'tall' : 'wide'}">${stop.opens ? `<div class="two" style="grid-template-columns:${list.map(s => `${size(s)[0]}fr`).join(' ')}">${list.map((s, j) => `<div><h3>${['Closed', 'Opened'][j]}</h3>${s}</div>`).join('')}</div>` : list.map(s => (tall ? s : grow(s, side ? 672 : 1108))).join('\n')}</div>`;
     return `<section class="stop${side ? ' side' : ''}${stop.broad ? ' broad' : ''}" id="${stop.map || (stop.change ? 'change' : 'hats')}" style="--c:${COLOURS[i]}"><h2><b class="bead">${i + 1}</b>${esc(stop.title)}</h2><p class="say">${esc(stop.say)}</p>
 ${pics ? `<div class="show"><figure class="pic">${pics.map(shown).join('')}</figure><ul class="signs">${stop.lines.map(l => entry(stop, l)).join('\n')}</ul></div>
-<details><summary>${files.length > 1 && stop.change ? 'Both maps as text' : 'The whole map as text'}</summary><div class="texts">${files.map(([id, name]) => `<div><h3>${esc(name)}</h3>${whole(id, name)}</div>`).join('')}</div></details>` : hats()}</section>`;
+<details><summary>${files.length > 1 && stop.change ? 'Both maps as text' : 'The whole map as text'}</summary><div class="texts">${files.map(([id, name]) => `<div><h3>${esc(name)}</h3>${whole(id, name)}${open(id)}</div>`).join('')}</div></details>` : hats()}</section>`;
   });
-  // ---- behind the road: every sign and every line in one place ----
-  const code = t => esc(t).replace(/`([^`]*)`/g, '<code>$1</code>'), cap = t => t[0].toUpperCase() + t.slice(1), one = (kind, name, a = {}, hat) => fit(figure({ kind, name, a }, hat && { hat }), 72, 62), mail = k => at(0, 20, 1, cards(k, ['#8a2f6b'], 3, 1, true, 0, 0, 1.15));
-  const EVERY = { person: one('person', ''), role: one('role', '', { holders: 3 }), agent: one('agent', '', {}, { job: 'pen', c: JOBS.pen[0] }), supervisor: one('supervisor', '', {}, { job: 'shield', c: JOBS.shield[0] }), step: k => bead(0, 0, '1', JOBS.pen[0], 1.7), zone: () => placeTag(-15, 0, 'cloud', 1.3) + placeTag(15, 0, 'local', 1.3), end: k => ['done', 'aside', 'dropped'].map((status, i) => at((i - 1) * 24, i === 1 ? 6 : -2, .42, `<g>${figure({ kind: 'end', name: '', a: { status } }).draw(k)}</g>`)).join('') };
-  const every = Object.entries(KINDS_).map(([kind, t]) => `<li>${sign(EVERY[kind] || one(kind, '', kind === 'resource' ? { capacity: 4, load: 2 } : {}))}<div><code><b>${kind}</b></code><p>${code(cap(t))}</p></div></li>`).join('');
-  const way = () => ROAD, thin = v => () => at(-34, 0, 1.6, sample(v)), stage = STOPS.find(s => s.map === 'conduct').lines[1][2];
-  const LINES = { '->': ['sort -> draft "sorted mail"', k => ROAD + cards(k, ['#8a2f6b'], 3, 1, true, -4, -4, .62)], starts: ['mail starts sort', k => laid(-14, 8, .5, [24, [0, 0], [96, 0]]) + at(-20, 8, .5, `<g>${figure({ kind: 'trigger', name: '', a: {} }).draw(k)}</g>`)], back: ['send back draft p: 15%', () => AGAIN], runs: ['lead runs sort', stage], reads: ['draft reads orders', thin(LINE.reads)], writes: ['pay writes bank', thin(LINE.writes)], calls: ['draft calls label', thin(LINE.control)], asks: ['pay asks maya', thin(LINE.control)], checks: ['boss checks draft', thin(LINE.checks)], assigns: ['lead assigns clerk', way], escalates: ['draft escalates maya', way], pays: ['shop pays rider', way] };
-  const lines = Object.entries(VERB).map(([verb, t]) => `<li>${sign(LINES[verb][1])}<div><code>${ink(LINES[verb][0])}</code><p>${code(cap(t))}</p></div></li>`).join('');
+  // ---- behind the road ----
+  const code = t => esc(t).replace(/`([^`]*)`/g, '<code>$1</code>'), glance = GLANCE.map(([name, list]) => `<h3>${name}</h3><ul class="signs">${list.map(q => `<li>${sign(q.draw)}<div><code>${ink(q.lines[0])}</code><p>${code(q.say)}</p></div></li>`).join('')}</ul>`).join('');
   // for whoever draws it with a tool of their own: what it colours, and its name in tools/theme.js
   const COLOUR = {
     'The work and its road': { road: 'road', 'its edge': 'road-side', 'where it passes a step': 'strip', words: 'ink', 'small words': 'mute' },
@@ -356,7 +396,7 @@ ${pics ? `<div class="show"><figure class="pic">${pics.map(shown).join('')}</fig
     'What lies on the floor': { 'the floor, far away': 'floor', 'the floor, close by': 'floor3', 'a step': 'card', 'its edge': 'side', 'the stage of a captain': 'stage', 'an opened map': 'sheet' },
   };
   const colours = Object.entries(COLOUR).map(([name, list]) => `<div><h3>${name}</h3><ul>${Object.entries(list).map(([what, c]) => `<li><i style="background:linear-gradient(90deg,${LIGHT[c]} 50%,${DARK[c]} 50%)"></i><b>${what}</b> <code>${LIGHT[c]}</code> <code>${DARK[c]}</code></li>`).join('')}</ul></div>`).join('');
-  const vars = t => Object.entries(t).map(([n, v]) => `--${n}:${v}`).join(';'), figure_ = (kind, a = {}) => sign(fit(figure({ kind, name: '', a }), 72, 62)), me = `<svg viewBox="-32 -30 64 68">${at(0, 27, 1.35, card(k, COLOURS, 12)).replace(/<rect (?=[^>]*rx=[^>]*fill="#)/g, '<rect class="n" ')}</svg>`;
+  const vars = t => Object.entries(t).map(([n, v]) => `--${n}:${v}`).join(';'), figure_ = (kind, a) => sign(one(kind, a)), me = `<svg viewBox="-32 -30 64 68">${at(0, 27, 1.35, card(k, COLOURS, 12)).replace(/<rect (?=[^>]*rx=[^>]*fill="#)/g, '<rect class="n" ')}</svg>`;
   return `<!DOCTYPE html>
 <!-- Made by tools/notation.js, so change it there and run "npm run pack". Every picture is an ordinary map, and its text stands below it. -->
 <html lang="en"><head><meta charset="utf-8"><title>How to read a Flowform map</title>
@@ -373,7 +413,7 @@ ${CSS}</style></head><body>
 ${stops.join('\n')}
 <div class="start last">${figure_('end', { status: 'done' })}<p><b>That is all of it.</b> You can read any map now.${live ? ` <a href="${esc(live)}">Draw one of your own</a>` : ''}</p></div>
 </main>
-<section class="band all" id="signs"><h2>Every sign at a glance</h2><h3>Who and what stands on a map</h3><ul class="signs">${every}</ul><h3>What goes between them</h3><ul class="signs">${lines}</ul></section>
+<section class="band all" id="signs"><h2>Every sign at a glance</h2>${glance}</section>
 <section class="band all" id="build"><h2>If you build a tool that draws maps</h2>
 <div class="rules">${RULES.map(([t, d]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div>
 <h3>Colours, for a light and for a dark page</h3><div class="colours">${colours}</div>
@@ -421,10 +461,10 @@ nav button{border:1px solid var(--edge);background:var(--card);border-radius:999
 .signs li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:center;padding:12px 14px 12px 8px;border-radius:20px;transition:background .2s}.signs li[data-on]{cursor:pointer}.signs li.on,.signs li[data-on]:hover{background:var(--floor2)}
 .sign{display:block;width:72px;height:auto;overflow:visible}.signs p{line-height:1.38}.broad .signs li{grid-template-columns:118px minmax(0,1fr)}.broad .sign{width:118px}
 code,pre{font-family:var(--mono);font-size:13.5px;line-height:1.5}.signs code{color:var(--mute)}.signs div>code{display:block;margin-top:5px;padding-left:1.4em;text-indent:-1.4em;overflow-wrap:anywhere}
-:is(code,pre) b{color:var(--drill);font-weight:700}:is(code,pre) i{font-style:normal;color:var(--data)}:is(code,pre) q{quotes:none;color:var(--ink)}:is(code,pre) q::before,:is(code,pre) q::after{content:'"'}:is(code,pre) s{text-decoration:none;font-weight:800;color:var(--lost)}
+:is(code,pre) b{color:var(--drill);font-weight:700}:is(code,pre) i{font-style:normal;color:var(--data)}:is(code,pre) q{quotes:none;color:var(--ink)}:is(code,pre) s{text-decoration:none;font-weight:800;color:var(--lost)}
 details{margin-top:14px}summary{cursor:pointer;font-weight:600;color:var(--drill);padding:10px 0;width:fit-content}.texts{display:flex;flex-wrap:wrap;gap:18px}.texts>div{flex:1 1 420px;position:relative}.texts h3{font-size:15px;margin:0 0 8px}
 pre{background:var(--floor2);border-radius:18px;padding:16px 18px;color:var(--mute)}pre span{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding-left:1.6em;text-indent:-1.6em;border-radius:6px}pre span[data-on]{cursor:pointer}pre span.on,pre span[data-on]:hover{background:color-mix(in srgb,var(--drill) 13%,transparent)}
-.copy{position:absolute;right:10px;top:34px;border:1px solid var(--edge);background:var(--card);border-radius:999px;font-size:14px;font-weight:600;padding:6px 14px}
+.texts a{display:inline-block;padding:12px 0}.copy{position:absolute;right:10px;top:34px;border:1px solid var(--edge);background:var(--card);border-radius:999px;font-size:14px;font-weight:600;padding:6px 14px}
 .hats{margin-top:22px;background:linear-gradient(165deg,var(--floor),var(--floor2) 45%,var(--floor3));border-radius:32px;padding:28px 22px 32px}.hats>p{text-align:center;color:var(--mute);font-size:15px}.hats ul+p{margin-top:30px}.hats ul{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:22px 10px;margin-top:16px}.hats p:first-child+ul{grid-template-columns:repeat(5,minmax(0,1fr));max-width:960px;margin-inline:auto}
 .hats li{text-align:center;font-weight:600;font-size:16px;line-height:1.25}.hats .sign{width:92px;margin:0 auto 6px}.hats p:first-child+ul .sign{width:124px}.hats span{display:block}.hats code{color:var(--mute)}
 
@@ -464,8 +504,9 @@ const button=(t,c,f)=>{const b=document.createElement('button');b.textContent=t;
 const dark=()=>(root.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'))==='dark',press=(b,y)=>b.setAttribute('aria-pressed',y);
 const night=button('Dark','night',b=>{root.dataset.theme=dark()?'light':'dark';press(b,dark())}),view=button('As on a phone','view',b=>{const y=root.dataset.view!=='phone';if(y)root.dataset.view='phone';else delete root.dataset.view;press(b,y);pass()});press(night,dark());press(view,false);nav.append(view,night);
 for(const p of all('.texts>div'))p.append(button('Copy','copy',async b=>{await navigator.clipboard.writeText(all('span',p).map(s=>s.textContent.trim()).join('\\n'));b.textContent='Copied';setTimeout(()=>{b.textContent='Copy'},1600)}));`;
-module.exports = { sheet, MAPS, STOPS };
+module.exports = { sheet, picture, MAPS, STOPS, GLANCE };
 if (require.main === module) {
-  const fs = require('fs'), path = require('path'), out = process.argv[2]; if (/^-/.test(out || '')) { console.log('usage: node tools/notation.js [out.html]'); process.exit(0); }
-  const to = path.resolve(out || path.join(__dirname, '../docs/notation.html')), t = sheet(); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, t); console.log(`${to}: ${Math.round(t.length / 1024)} KB`);
+  const fs = require('fs'), path = require('path'), out = process.argv[2] || path.join(__dirname, '../docs/notation.html'), which = path.basename(out, '.svg');
+  if (!/\.html$/i.test(out) && !['read', 'signs'].includes(which)) { console.log('usage: node tools/notation.js [out.html | read.svg | signs.svg]'); process.exit(process.argv[2] === '--help' ? 0 : 2); }
+  const text = /\.html$/i.test(out) ? sheet() : picture(which); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true }); fs.writeFileSync(out, text); console.log(`${out}: ${Math.round(text.length / 1024)} KB`);
 }
