@@ -255,14 +255,14 @@ $('#explain').onclick = () => { const v = S.view; cut(); if (v === 'changes') to
 
 // ---- an empty map asks how the work gets done ----
 function blank() {
-  const el = $('#blank'), on = !!M && !side().g.nodes.length; el.hidden = !on; if (!on) { el.innerHTML = ''; return; } $('#top').hidden = !pair(); const can = talk.ask.on, key = String(can); if (el.dataset.key === key && el.innerHTML) return; el.dataset.key = key;
+  const el = $('#blank'), on = !!M && !side().g.nodes.length; el.hidden = !on; if (!on) { el.innerHTML = ''; return; } $('#top').hidden = !pair(); const can = talk.ask.on, key = [can, document.documentElement.lang].join(); if (el.dataset.key === key && el.innerHTML) return; el.dataset.key = key;
   el.innerHTML = `<h2>${tr`How does the work get done?`}</h2><p>${can ? tr`Tell Claude below, in your own words, who does what. Or start by hand.` : tr`Name it, then add what starts the work, who does it and where it ends.`}</p><label class="f"><span>${tr`What is this process called?`}</span><input id="call" dir="auto" autocomplete="off" placeholder="${tr`Pay a supplier bill`}" value="${esc(M.B.g.title || '')}"></label><div class="btns" style="justify-content:center"><button type="button" class="btn main" data-b="seed">${tr`Give me a rough draft`}</button><button type="button" class="btn" data-b="first">${icon('plus')}${tr`First step`}</button></div>`;
 }
 $('#blank').addEventListener('change', e => { if (e.target.id === 'call') rename(e.target.value); });
 $('#blank').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'call') e.target.blur(); });
 $('#blank').addEventListener('click', e => {
   const b = pressed(e, 'b'); if (b === 'first') return form.palette({}); if (b !== 'seed') return; const t = ($('#call') || {}).value;
-  edit(f => { f[now().main] = `title: ${(t || '').trim() || tr`How we do it`}\n${M.B.g.language ? `language: ${M.B.g.language}\n` : ''}unit: ${tr`case`}\n\nrole team "${tr`The team`}"\n\ntrigger ask "${tr`Somebody asks`}"\nstep look "${tr`Look at it`}"  by: team  ct: 10m?\ngate ok "${tr`Can we do it?`}"\nstep make "${tr`Do it`}"  by: team  ct: 1h?\nend done "${tr`Done`}"  status: done\nend no "${tr`Turned down`}"  status: aside\n\nask starts look\nlook -> ok "${tr`what they need`}"\nok -> make "${tr`yes`}"  p: 80%?\nok -> no "${tr`no`}"  p: 20%?\nmake -> done "${tr`finished work`}"\n`; }, { fit: 'fit' });
+  edit(f => { f[now().main] = `title: ${(t || '').trim() || tr`How we do it`}\n${M.B.g.language ? `language: ${M.B.g.language}\n` : ''}unit: ${within(Tongue.foreign) ? runs().join(' / ') : 'case'}\n\nrole team "${tr`The team`}"\n\ntrigger ask "${tr`Somebody asks`}"\nstep look "${tr`Look at it`}"  by: team  ct: 10m?\ngate ok "${tr`Can we do it?`}"\nstep make "${tr`Do it`}"  by: team  ct: 1h?\nend done "${tr`Done`}"  status: done\nend no "${tr`Turned down`}"  status: aside\n\nask starts look\nlook -> ok "${tr`what they need`}"\nok -> make "${tr`yes`}"  p: 80%?\nok -> no "${tr`no`}"  p: 20%?\nmake -> done "${tr`finished work`}"\n`; }, { fit: 'fit' });
 });
 
 // ---- small things ----

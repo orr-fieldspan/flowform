@@ -17,7 +17,7 @@ const STANDING = [];
 function settle(g) {
   if (!STANDING.length) for (const e of $$('#app *:not(.agents), #menu, #palette')) { for (const k of ['aria-label', 'title', 'placeholder']) if (e.hasAttribute(k)) STANDING.push([e, k, e.getAttribute(k)]); for (const t of e.childNodes) if (t.nodeType === 3 && /\w/.test(t.nodeValue)) STANDING.push([t, '', t.nodeValue]); }
   const was = (Tongue.tongue(voice && voice.language) || {}).code || 'en', now = Tongue.tongue(g.language) || { code: 'en' }; voice = g; if (now.code === was) return false;
-  for (const [e, k, en] of STANDING) k ? e.setAttribute(k, tr(en)) : (e.nodeValue = tr(en)); document.documentElement.lang = now.code; document.documentElement.dir = now.rtl ? 'rtl' : 'ltr'; return true;
+  const put = en => en.replace(/\S(?:[\s\S]*\S)?/, m => tr(m)); for (const [e, k, en] of STANDING) k ? e.setAttribute(k, put(en)) : (e.nodeValue = put(en)); document.documentElement.lang = now.code; document.documentElement.dir = now.rtl ? 'rtl' : 'ltr'; return true;
 }
 // a line of words, in which a number and its unit stay together: "5 days 13 h" does not break before the h
 const tied = s => esc(s).replace(/(\d) (?=(?:h|min|sec|hours?|days?|weeks?|months?|in \d+)\b)/g, '$1\u00a0').replace(/\b(days?|h|min) (?=\d+\u00a0(?:h|min|sec)\b)/g, '$1\u00a0').replace(/[→←] (about )?/g, m => m.replace(/ /g, '\u00a0'));

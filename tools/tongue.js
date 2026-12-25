@@ -202,8 +202,22 @@ const said = (what, L) => cues('says', { L }).find(([k]) => k === what)[1], says
 // What else is in a sentence that says such a thing in one of the languages, without accents; null when none of them has it there. For a text of
 // which nobody has said what language it is in
 const besides = (what, words) => { const t = bare(words), L = LANGUAGES.find(l => t.search(said(what, l)) >= 0); return L ? t.replace(said(what, L), ' ') : null; };
+// What somebody types into a field for a time or a share, in words that the tools read: "1 Std. 30 Min.", "une heure et demie" and "שעתיים" are
+// "1h 30m", "1.5h" and "2h", "1 von 3" is "1/3". What it cannot read comes back as it is.
+const TYPED = Object.entries({ s: 's|sek|sekunden?|seg|segundos?|sec|secondes?|seconden?|second[oi]|שנ|שני?יה|שניות', m: 'm|min|minuten?|minutes|minutos?|minut[oi]|minuut|דק|דקה|דקות', h: 'h|std|stunden?|horas?|heures?|or[ae]|u|uur|uren|שעה|שעות',
+  d: 'd|t|tag|tagen?|dias?|j|jours?|gg?|giorn[oi]|dag|dagen|יום|ימים', w: 'w|wochen?|sem|semanas?|semaines?|sett|settiman[ae]|week|weken|שבוע|שבועות', one: 'eine?|einen|una?|une|uma?|een|אחד|אחת', and: 'und|y|et|e|en|ו', '0.5': 'halbe[rn]?|media|demie?|meia|mezz[ao]?|half|halve|חצי', '1.5': 'anderthalb|eineinhalb|anderhalf|anderhalve',
+  '2h': 'שעתיים', '2d': 'יומיים', '2w': 'שבועיים' }).map(([k, w]) => [k, new RegExp(`^ו?(?:${w})$`)]);
+function heard(v) {
+  if (!now) return v; const t = bare(v).toLowerCase().trim(), of = t.match(/^(\d+) ?(?:von|de(?: cada)?|sur|em(?: cada)?|di|su|van(?: de)?|מתוך) ?(\d+)$/), out = []; let n = null, one = false; if (of) return `${of[1]}/${of[2]}`;
+  if ([now.L.words, now.L.page].some(w => w.unknown && bare(w.unknown).toLowerCase() === t)) return 'unknown';
+  for (const w of t.match(/\d+(?:[.,]\d+)?|½|\p{L}+|[^\s]/gu) || []) {
+    const k = /^\d/.test(w) ? w.replace(',', '.') : w === '½' ? '0.5' : (TYPED.find(([, re]) => re.test(w)) || [])[0], last = out[out.length - 1]; if (!k) { if (/[.,?~'’׳־-]/.test(w)) continue; return v; }
+    if (k === 'one') { one = n == null; if (!last) n ??= 1; } else if (k === '0.5' && last && n == null) last.n += .5; else if (/^\d/.test(k) && !/[hdw]$/.test(k)) { n = (one ? 0 : n || 0) + +k; one = false; } else if (k !== 'and') { out.push({ n: /^2/.test(k) ? 2 : n ?? 1, u: k.slice(-1) }); n = null; }
+  }
+  return out.length ? [...out.map(x => x.n + x.u), n ?? ''].join(' ').trim() : v;
+}
 // How a language says how many come in: { about, day, week, month, quarter, year }, each a few words with | between them, how it writes
 // numbers, and the word between two of them
 const RATES = LANGUAGES.map(({ rates, group, point, to }) => ({ ...rates, group, point, to }));
 
-module.exports = { speak, speaking, spoken, tell, tr, wording, foreign, leftward, runs, kept, ended, listed, between, often, toward, tongue, sounds, estimate, rtl, back, cue, says, besides, bare, missed, LANGUAGES, RATES, SLOT };
+module.exports = { speak, speaking, spoken, tell, tr, wording, foreign, leftward, runs, kept, ended, listed, between, often, toward, tongue, sounds, heard, estimate, rtl, back, cue, says, besides, bare, missed, LANGUAGES, RATES, SLOT };
