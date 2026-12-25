@@ -11,8 +11,8 @@ let M = null, past = [], future = [], lastKey = '', lastAt = 0;
 const now = () => S.pending || S.after, was = () => (S.pending ? S.after : S.before || S.start), safe = (f, or) => { try { return f(); } catch (e) { console.warn('flowform:', e.message); return or; } };
 const { load } = A;
 function model() {
-  const a = load(was()), b = load(now()), D = M && M.A === a.lv && M.B === b.lv ? M.D : N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '', gaps: '', kept: '', first: '', lost: '' }, seen = {}; let beats = null;
-  M = { A: a.lv, B: b.lv, D, errors: { before: a.errors, after: b.errors }, seen, h: { A: safe(() => Story.headline(a.lv), none), B: none }, get beats() { return (beats ??= pair() ? safe(() => Story.change(D), []) : []); } };
+  const a = load(was()), b = load(now()), D = M && M.A === a.lv && M.B === b.lv ? M.D : N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '', gaps: '', kept: '', first: '', lost: '' }, seen = {}; let beats = null, ends = null;
+  M = { A: a.lv, B: b.lv, D, errors: { before: a.errors, after: b.errors }, seen, h: { A: safe(() => Story.headline(a.lv), none), B: none }, get beats() { return (beats ??= pair() ? safe(() => Story.change(D), []) : []); }, get ends() { return (ends ??= pair() ? safe(() => Story.outcomes(b.lv, a.lv), []) : []); } };
   M.h.B = safe(() => Story.headline(b.lv, pair() ? a.lv : null), none);
 }
 // is there an earlier version worth showing? An empty map is no version.
@@ -140,7 +140,7 @@ function headline(t = S.pos ?? STOP[S.view]) {
   el.hidden = !one; if (!one) { headKey = ''; return; } const est = (on ? B.guessed : M.B.R.guessed) ? '<span class="est">est.</span>' : '', key = [two, A.now, B.now, est].join('|');
   if (key !== headKey) { headKey = key; headSub = ''; el.innerHTML = `<span class="big${(two ? A.now + B.now : one).length > 13 ? ' long' : ''}">${two ? `<span>${esc(A.now)}</span>${icon('arrow')}<span>${esc(B.now)}</span>` : `<span class="hot">${esc(one)}</span>`}${est}</span><span class="sub" dir="auto"></span>`; }
   if (two) { const [a, b] = $$('.big>span:not(.est)', el); a.classList.toggle('hot', v !== 'after'); b.classList.toggle('hot', v !== 'before'); }
-  const sub = v === 'before' ? A.about : v === 'after' ? B.about : B.first || (Math.abs(d) < .5 ? `Same time per ${iso(unit)}` : `${Story.time(Math.abs(d))} ${d > 0 ? 'faster' : 'slower'} per ${iso(unit)}`), line = $('.sub', el); if (headSub !== sub) { headSub = sub; line.innerHTML = tied(sub); } line.classList.toggle('news', v === 'changes' && !!B.first);
+  const sub = v === 'before' ? A.about : v === 'after' ? B.about : B.first || (Story.even(M.A.R.main.total, M.B.R.main.total) ? `Same time per ${iso(unit)}` : `${Story.time(Math.abs(d))} ${d > 0 ? 'faster' : 'slower'} per ${iso(unit)}`), line = $('.sub', el); if (headSub !== sub) { headSub = sub; line.innerHTML = tied(sub); } line.classList.toggle('news', v === 'changes' && !!B.first);
   const said = `${two ? `${words()[0]} ${A.now}, ${words()[2].toLowerCase()} ${B.now}` : one}, ${sub}${(v === 'before' ? A : B).gaps ? `. ${(v === 'before' ? A : B).gaps}` : ''}`; el.setAttribute('aria-label', `${said}. Show how the work flows`); clearTimeout(told); told = setTimeout(() => { if ($('#say').textContent !== said) $('#say').textContent = said; }, 1200);
 }
 function mixed(t) { if (!M) return; S.pos = linked() ? t : STOP[S.view]; $('#seg').style.setProperty('--t', S.pos); headline(S.pos); }
@@ -197,7 +197,7 @@ function marks() { const s = S.sel; if (S.lit && S.beat) return stage.mark(S.lit
 // lights up one change, opens the map it is in, and brings it to the middle
 async function spotlight(b, { tour: guided = false } = {}) {
   cut(); S.sel = null; S.beat = b.key; const up = b.id.split('/').slice(0, -1).map((_, i, p) => p.slice(0, i + 1).join('/')), need = up.filter(p => !S.opened.has(p) && N.openable(M.D).includes(p)), turn = S.view !== 'changes'; need.forEach(p => S.opened.add(p)); S.at = up[up.length - 1] || ''; S.view = 'changes';
-  const to = moved(M.D); S.lit = { nodes: [b.id], near: b.nodes, links: b.links.map(k => to[k] || k), dim: true }; head(); panel(); const go = () => { if (S.beat !== b.key) return; stage.mark(S.lit); return stage.reveal(stage.gather([b.id, ...b.nodes.filter(id => id !== b.id)], wide() ? .56 : .9), { force: true, near: .7, far: 1, ms: 700, ...(!wide() && { least: 1 }) }); };
+  const to = moved(M.D); S.lit = { nodes: b.ids || [b.id], near: b.nodes, links: b.links.map(k => to[k] || k), dim: true }; head(); panel(); const go = () => { if (S.beat !== b.key) return; stage.mark(S.lit); return stage.reveal(stage.gather([b.id, ...b.nodes.filter(id => id !== b.id)], wide() ? .56 : .9), { force: true, near: .7, far: 1, ms: 700, ...(!wide() && { least: 1 }) }); };
   if (need.length || !linked() || !stage.layers || !stage.layers.both) { await draw({ mix: .5, anchor: need[0] }); return go(); } if (turn || stage.mixed !== .5) stage.rollTo(.5, guided ? 900 : 500); return go();
 }
 const changed = () => { const to = moved(M.D); return [...new Set(M.D.changes.flatMap(c => { const k = c.at.slice(2); return c.at[0] === 'n' ? [k] : ends(to[k] || k); }))]; };
@@ -269,7 +269,7 @@ let bye = 0; const hideToast = () => { const e = $('#toast'); if (e.contains(doc
 function toast(t, act, fn, on) { const e = $('#toast'); (on || document.body).append(e); e.innerHTML = `<span>${esc(t)}</span>${act ? ` <button type="button">${esc(act)}</button>` : ''}`; if (act) $('button', e).onclick = () => { clearTimeout(bye); e.classList.remove('up'); e.innerHTML = ''; fn(); }; void e.offsetWidth; e.classList.add('up'); clearTimeout(bye); bye = setTimeout(hideToast, act ? 6000 : 2800); }
 
 // ---- the parts ----
-const app = { S, data, stage, N, T, P, Time, Story, get M() { return M; }, now, was, cur, side, pair, risks: () => (pair() ? safe(() => N.risks(M.D), []) : []), linked, locked, refuse, words, look, levels, fileLevel, locate, locateLink, pictureKey, moved, ends, prefix, changed, refresh, draw, head, edit, lines, undo, suggest, decide, follow, rebase, rename, setView, cut, rolling, toggle, select, aside, marks, spotlight, panel, show, sheet, inset, blank, copy, toast, open, asText: m => maps.asText(m) };
+const app = { ENDS: { done: 'var(--p-added)', dropped: 'var(--bad)', aside: 'var(--mute)' }, S, data, stage, N, T, P, Time, Story, get M() { return M; }, now, was, cur, side, pair, risks: () => (pair() ? safe(() => N.risks(M.D), []) : []), linked, locked, refuse, words, look, levels, fileLevel, locate, locateLink, pictureKey, moved, ends, prefix, changed, refresh, draw, head, edit, lines, undo, suggest, decide, follow, rebase, rename, setView, cut, rolling, toggle, select, aside, marks, spotlight, panel, show, sheet, inset, blank, copy, toast, open, asText: m => maps.asText(m) };
 const panels = app.panels = createPanels(app), how = app.how = createHow(app), form = app.form = createForm(app), gaps = app.gaps = createGaps(app), flow = app.flow = createFlow(app), team = app.team = createTeam(app), trip = app.trip = createTrip(app), run = app.run = createRun(app), tour = app.tour = createTour(app), maps = app.maps = createMaps(app), talk = app.talk = createTalk(app); app.ask = talk.ask; let live = null;
 
 // ---- opening a map, and keeping it ----

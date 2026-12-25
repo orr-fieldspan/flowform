@@ -288,6 +288,7 @@ h3 small{font-weight:600;color:var(--mute);margin-left:8px}
 .no{font-size:13px;font-weight:750;min-width:28px;text-align:center;border-radius:11px;line-height:22px;background:var(--soft);justify-self:center;padding:0 5px}
 .tm{text-align:right;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}.tm small{display:block;font-weight:500}
 
+.tour .risks{margin:4px 0 8px}
 /* several things on one card, each with its place on the map */
 .tour .said{margin:0 -8px;padding:0 8px}
 .tour .kin{margin:6px -8px 0}
