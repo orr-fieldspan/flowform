@@ -5,7 +5,7 @@
 // { after: line, new } puts in a new line. `old` can go on over the lines below it, and `new` can be more than one line. Several fixes of one line can be made one after the other. One that is `alone` turns an
 // arrow around: make it, and check again before the next one.
 const { guess, mins, share, fmt, sums } = require('./time.js'), { FLOW, KEYS, VERBS, VALUES, READ, ACTORS, AGENTS, KINDS, fits, byId, facts, shared, carried, address, items, same, readTime, uncomment } = require('./parse.js');
-const { WITHIN, QUIET, sum, timed } = require('./walk.js'), W = require('./words.js'), { far, list } = W;
+const { WITHIN, QUIET, sum, timed } = require('./walk.js'), W = require('./words.js'), { far, list } = W, { tongue, sounds, LANGUAGES } = require('./tongue.js');
 const isFlow = l => FLOW.includes(l.type), HANDS = ['person', 'role', 'agent', 'model', 'supervisor', 'system', 'external', 'pool', 'resource'], TEAM = ['person', 'role', 'external'];
 
 const GROUP = { actor: 'an actor', agent: 'an agent', node: 'a step or an actor', arrow: 'an arrow', back: 'a back line', step: 'a step', end: 'an end', gate: 'a gate', zone: 'a zone', external: 'an external', role: 'a role', system: 'a system', resource: 'a resource', person: 'a person', model: 'a model' };
@@ -35,6 +35,12 @@ function check({ g, R, children = {}, maps = {}, missing = [], errors = [], lost
   // a heading in the way of Markdown on top is the title
   const top = rows.findIndex(r => r.trim()), heading = !g.title && top >= 0 && rows[top].match(/^\s*#+\s+(\p{Lu}[^.:#/]{2,70})$/u);
   if (!g.title) warn('no title; begin with: title: What this process does', { line: heading ? top + 1 : 1 }, heading ? { line: top + 1, old: rows[top], new: `title: ${heading[1].trim()}` } : undefined);
+
+  // ---- the language of the names, so that what the tools write around them is in it too ----
+  const L = tongue(g.language), at = k => ({ line: rows.findIndex(r => new RegExp(`^\\s*${k}:`).test(r)) + 1 });
+  if (g.language && !L) warn(`there are no words for language: ${g.language} yet, so what the tools write around the names stays English. There are words for ${list(LANGUAGES.map(l => l.name), 'and')}`, at('language'));
+  else if (L && L.code !== 'en' && g.unit && !g.units) warn(`unit: ${g.unit} needs its plural behind it, because the tools only know how English makes one; write both, as in unit: Rechnung / Rechnungen`, at('unit'));
+  else if (!g.language) { const l = sounds(g); if (l) warn(`the names are in ${l.name}, and what the tools write around them is in English; write language: ${l.code}`, { line: at('title').line || 1 }, rows.length ? { after: at('title').line, new: `language: ${l.code}` } : undefined); }
 
   // ---- words the tools do not know: nobody would see that they are lost ----
   const oneOf = (k, v, ok, at) => { if (v == null || ok.includes(v)) return; const n = W.near(v, ok, W.VALUE); err(`"${k}: ${v}" means nothing to the tools; ${n ? `did you mean ${k}: ${n}?` : `write ${k}: ${list(ok)}`}`, at, n && value(at, k, v, `${k}: ${n}`)); };

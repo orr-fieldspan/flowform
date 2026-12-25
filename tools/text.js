@@ -11,7 +11,7 @@ const WHAT = {
     times: 'how often in one run', parallel: 'how many at once', people: 'people working together', batch: 'done in one go', cost: 'what it costs', holders: 'how many people', on: 'where it runs', as: 'whose login', channel: 'how it travels', via: 'who carries it', status: 'how it ended', mode: 'how it decides', api: 'none: only by hand', form: 'software of somebody else', orchestrator: 'the conductor', source: 'where a number comes from',
     icon: 'badge picture', initials: 'badge letters', image: 'badge from an address', tint: 'badge colour', fg: 'colour on the badge', at: 'place: column,row', scale: 'size, 1 is normal', mark: 'milestone name', load: 'how much is in use', capacity: 'how much there is', kind: 'what sort of place',
   },
-  head: { title: 'name of the process', state: 'as-is or proposed', volume: 'how much work', unit: 'what one run is', source: 'where this comes from', baseline: 'the map to compare with' },
+  head: { title: 'name of the process', state: 'as-is or proposed', volume: 'how much work', unit: 'what one run is', language: 'the language of the names', source: 'where this comes from', baseline: 'the map to compare with' },
 };
 // The keys of a line, the most useful ones first; how something looks comes last, older spellings not at all.
 const FIRST = Object.fromEntries(Object.entries({

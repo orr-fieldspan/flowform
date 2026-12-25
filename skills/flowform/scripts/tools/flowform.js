@@ -6,7 +6,7 @@ const { parse, plain, byId, linkKey, facts, DATA } = require('./parse.js'), { ru
 const { layout: place, drawn, turns, U, RIM, BEND } = require('./layout.js'), { outline } = require('./outline.js'), { hosts, panel } = require('./panel.js'), { routeAll, commons, placeTags, finish } = require('./route.js');
 const { studio, n1, mix } = require('./solid.js'), { look, dress, track, road, streak, strip, crossings, broad, LIFT, LIE, gaps, linkText, put } = require('./lines.js'), { cards, PITCH } = require('./pieces.js');
 const { header, gist, legend, describe, ST } = require('./page.js'), { timeBlock } = require('./rows.js'), { cast } = require('./cast.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
-const { text, width, wrap, esc } = require('./type.js'), { FREE, actor, crew, hue, slab, stage, bead, beadW, plus, pill, pillW, takes, days, show, THINGS, MARKED } = require('./nodes.js'), { IC } = require('./icons.js'), { JOBS } = require('./hats.js'), brands = require('./brands.js'), theme = require('./theme.js');
+const { text, width, measure, wrap, esc } = require('./type.js'), { speak, spoken, tongue, rtl, back } = require('./tongue.js'), { FREE, actor, crew, hue, slab, stage, bead, beadW, plus, pill, pillW, takes, days, show, THINGS, MARKED } = require('./nodes.js'), { IC } = require('./icons.js'), { JOBS } = require('./hats.js'), brands = require('./brands.js'), theme = require('./theme.js');
 
 // The typeface, and what moves by itself: on paper and for readers who asked their system for less motion it stands still.
 // Work that waits stands in a row in a still picture, and comes and goes in one that moves.
@@ -40,7 +40,7 @@ const context = (g, opt) => {
   // step, what one of their arrows says holds for that way alone
   const hold = s => {
     const key = linkKey(s.l), own = !!s.l.a.wait && !(said[key] && said[key].wait), into = by[s.to], step = takes(into, { opt, known, time }).wait, long = opt.status || s.back ? 0 : Math.max(rest[key] || 0, rest[`:${s.to}`] || 0);
-    return { long, own, say: !own ? step : step ? `${fmt(long)}${guess(s.l.a.wait) || guess(into.a.wait) ? ' est.' : ''}` : days(show(s.l.a.wait)) };
+    return { long, own, say: !own ? step || fmt(long) : step ? `${fmt(long)}${guess(s.l.a.wait) || guess(into.a.wait) ? ' est.' : ''}` : days(show(s.l.a.wait)) };
   };
   // Of several good ends, the one that the whole thing is for: where the money comes in, or else where the main way leads
   const goods = g.nodes.filter(n => n.kind === 'end' && (n.a.status || 'done') === 'done'), paid = goods.filter(n => n.a.income), aims = paid.length ? paid : [goods.find(n => R.main.end && R.main.end.id === n.id) || goods[0]], quiet = id => goods.some(n => n.id === id) && !aims.some(n => n.id === id);
@@ -167,12 +167,12 @@ function render(g, opt = {}) {
   for (const { id, on } of way.stages) { const here = on.filter(i => art[i]).map(i => art[i]); if (!art[id] || !here.length) continue; const b = slim ? lies(id) : floorOf(art[id], here); plates.push([level(id), `<g class="ff-stage" data-id="${id}">${stage(k, b)}</g>`]); b.forEach(rim); }
   // A map opened in place lies on a sheet of its own. Its name stands on the upper rim, over the road, on a sign that closes it again.
   for (const f of opt.frames || []) {
-    const x = f.x0 + dx, y = f.y0 + top, w = f.x1 - f.x0, h = f.y1 - f.y0, c = f.status ? `var(--${f.status})` : 'var(--drill)', no = f.no ? width(f.no, 13 * z, 800) + 7 * z : 0, l = f.sign ? f.sign + dx : x + 14, nm = wrap(f.name, 13 * z, x + w - l - 58 * z - no, 700, 1)[0], tall = 28 * z, long = 46 * z + no + width(nm, 13 * z, 700), t = y - tall * .55, mid = t + tall / 2;
+    const x = f.x0 + dx, y = f.y0 + top, w = f.x1 - f.x0, h = f.y1 - f.y0, c = f.status ? `var(--${f.status})` : 'var(--drill)', no = f.no ? measure(f.no, 13 * z, 800) + 7 * z : 0, l = f.sign ? f.sign + dx : x + 14, nm = wrap(f.name, 13 * z, x + w - l - 58 * z - no, 700, 1)[0], tall = 28 * z, long = 46 * z + no + width(nm, 13 * z, 700), t = y - tall * .55, mid = t + tall / 2;
     // the sheet of a conductor lies on its stage
     const on = (f.on || []).flatMap(i => Object.keys(art).filter(a => a === i || a.startsWith(i + '/'))).map(i => art[i]); if (on.length) { const b = slim ? lies(stageOf(f.id)) : floorOf({ x, y, l: RIM, t: RIM, r: w + RIM, b: h + RIM }, on); plates.push([level(f.id), `<g class="ff-stage" data-id="${esc(f.id)}">${stage(k, b)}</g>`]); b.forEach(rim); }
     plates.push([level(f.id) + .5, `<g class="ff-frame" data-id="${esc(f.id)}">${slab(k, x, y, w, h, { lip: 7, r: 24, line: c, wide: 1.6, side: c, face: 'var(--sheet)', cls: 'ff-rim', shade: .14 })}</g>`]);
     signs += `<g class="ff-minus" data-id="${esc(f.id)}" data-name="${esc(f.name)}"><rect x="${n1(l - 6)}" y="${n1(t - 7)}" width="${n1(long + 12)}" height="${n1(tall + 14)}" fill="none" pointer-events="all"/><rect x="${n1(l)}" y="${n1(t + 2.5)}" width="${n1(long)}" height="${n1(tall)}" rx="${n1(tall / 2)}" fill="var(--shade)" fill-opacity=".25"/><rect x="${n1(l)}" y="${n1(t)}" width="${n1(long)}" height="${n1(tall)}" rx="${n1(tall / 2)}" fill="${c}"/>` +
-      `<circle cx="${n1(l + tall / 2)}" cy="${n1(mid)}" r="${n1(9 * z)}" fill="var(--card)"/><path d="M${n1(l + tall / 2 - 4.4 * z)},${n1(mid)}h${n1(8.8 * z)}" stroke="${c}" stroke-width="${n1(2.4 * z)}" stroke-linecap="round"/>${no ? text(l + 32 * z, mid + 4.7 * z, f.no, n1(13 * z), { w: 800, c: 'var(--card)' }) : ''}${text(l + 32 * z + no, mid + 4.7 * z, nm, n1(13 * z), { w: 700, c: 'var(--card)' })}</g>`;
+      `<circle cx="${n1(l + tall / 2)}" cy="${n1(mid)}" r="${n1(9 * z)}" fill="var(--card)"/><path d="M${n1(l + tall / 2 - 4.4 * z)},${n1(mid)}h${n1(8.8 * z)}" stroke="${c}" stroke-width="${n1(2.4 * z)}" stroke-linecap="round"/>${no ? text(l + 32 * z, mid + 4.7 * z, f.no, n1(13 * z), { w: 800, c: 'var(--card)', is: 1 }) : ''}${text(l + 32 * z + no, mid + 4.7 * z, nm, n1(13 * z), { w: 700, c: 'var(--card)' })}</g>`;
     buttons.push([l, t, l + long, t + tall + 3]); rim([x, y, x + w, y + h]);
   }
   const ground = plates.sort((p, q) => p[0] - q[0]).map(p => p[1]).join('');
@@ -289,7 +289,7 @@ function render(g, opt = {}) {
     said += `<g class="ff-words" data-key="${esc(q.key)}"><g transform="translate(${x},${n1(y)})">${say(k, 0)}</g></g>`;
   }
   const w = Math.ceil(W), id = `ff${opt.store ? `${opt.uid}-` : k.id}`, report = { w, ink, crossings: routes.reduce((s, q) => s + (q.hits ? 1 : 0), 0), bridges: over.length, covered: words.filter(t => spots.get(t).hit > 0).map(t => links[t.i].key), over: words.filter(t => spots.get(t).over).map(t => links[t.i].key), cut: nodes.filter(n => art[n.id].cut.length).map(n => [n.id, [...new Set(art[n.id].cut)]]), box, loop: M ? M.loop : 0 };
-  const open = h => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="ff ${id}" role="img" aria-labelledby="${id}t" aria-describedby="${id}d"><title id="${id}t">${esc(g.title || 'Process map')}</title><desc id="${id}d">${esc(describe(g, all, ctx))}</desc><style>${opt.theme === 'page' ? '' : theme.css(opt.theme || 'light', '.' + id)}${STYLE}${M ? moving('.' + id) : ''}</style>`;
+  const own_ = tongue(g.language), said_ = own_ && own_.code !== 'en' ? ` lang="${own_.code}"` : '', open = h => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" class="ff ${id}" role="img" aria-labelledby="${id}t" aria-describedby="${id}d"${said_}><title id="${id}t">${esc(spoken(g.title || 'Process map'))}</title><desc id="${id}d">${esc(describe(g, all, ctx))}</desc><style>${opt.theme === 'page' ? '' : theme.css(opt.theme || 'light', '.' + id)}${STYLE}${M ? moving('.' + id) : ''}</style>`;
   const others = slim && L.line != null ? text(L.margin + dx + 4, top + L.line, 'Also involved', n1(15 * z), { w: 700 }) : '';
   const scene = `${ground}${lines}${roads}${signs}${others}${tiles}${inner}${M ? `<g class="anim" aria-hidden="true">${M.parcels}</g>` : ''}${body}<g pointer-events="none">${said}</g>`;
   // two runs are the same map before and after: one block that sets them side by side
@@ -308,6 +308,10 @@ function render(g, opt = {}) {
   if (g.source) { const t = wrap('Source: ' + g.source, 12, page - 64, 500, 3); add({ svg: t.map((s, i) => text(32, 8 + i * 16, s, 12, { c: 'var(--mute)' })).join(''), h: 6 + t.length * 16 }); }
   const h = Math.ceil(y + 8), floor = `<rect width="${w}" height="${h}" fill="${k.linear([[0, 'var(--floor)'], [.55, 'var(--floor2)'], [1, 'var(--floor3)']], 0, 0, .8, 1)}"/><rect width="${w}" height="${h}" fill="${k.radial([[0, 'var(--glow)', .95], [1, 'var(--glow)', 0]], .4, .22, .6)}"/>`;
   if (opt.report) Object.assign(opt.report, report, { h, map: Math.round(top + H) }); // how far down the map goes, before what is told below it
-  return `${open(h)}${floor}${zoom ? `<g transform="${zoom.slice(1)}">${header_.svg}</g>` : header_.svg}${scene}${foot}${k.defs()}</svg>`;
+  const all_ = `${floor}${zoom ? `<g transform="${zoom.slice(1)}">${header_.svg}</g>` : header_.svg}${scene}${foot}`;
+  return `${open(h)}${rtl() ? `<g transform="translate(${w},0)${back()}">${all_}</g>` : all_}${k.defs()}</svg>`;
 }
-module.exports = { parse, layout, render, path, conductors, diff, run, fmt, pct, many, mins, ST, esc, css: theme.css, flat: theme.flat, icons: [...new Set([...Object.keys(JOBS), ...Object.keys(IC), 'none', ...brands.names])] };
+// Whatever they measure or write is in the language of the map. The bare picture is for a page that works with its places, so that one
+// always runs from left to right.
+const voiced = draw => (g, opt) => speak(g, () => draw(g, opt), !!(opt && opt.bare));
+module.exports = { parse, layout: voiced(layout), render: voiced(render), path, conductors, diff, run, fmt, pct, many, mins, ST, esc, css: theme.css, flat: theme.flat, icons: [...new Set([...Object.keys(JOBS), ...Object.keys(IC), 'none', ...brands.names])] };

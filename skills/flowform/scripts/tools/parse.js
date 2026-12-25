@@ -1,4 +1,4 @@
-// Flowform text form: .flow -> { title, state, volume, unit, source, baseline, zones, nodes, links }
+// Flowform text form: .flow -> { title, state, volume, unit, units, language, source, baseline, zones, nodes, links }
 const W = require('./words.js');
 const KINDS = ['person', 'role', 'agent', 'model', 'supervisor', 'system', 'store', 'knowledge', 'external', 'item', 'resource', 'queue', 'pool', 'trigger', 'step', 'gate', 'end'];
 // verb -> link type
@@ -8,7 +8,7 @@ const VERBS = {
   escalates: 'escalate', pays: 'money', checks: 'checks',
   reads: 'reads', writes: 'writes', back: 'rework',
 };
-const HEADERS = ['title', 'state', 'volume', 'unit', 'source', 'baseline'];
+const HEADERS = ['title', 'state', 'volume', 'unit', 'language', 'source', 'baseline'];
 // Link types that move the run forward. Reads and writes are data access; back is rework.
 const FLOW = ['hand', 'event', 'wait', 'runs', 'calls', 'assigns', 'asks', 'escalate', 'money'];
 const DATA = ['reads', 'writes'];
@@ -272,6 +272,9 @@ function parse(text, errors) {
     else if (/^\w+\s+[\w-]+\s+\w+/.test(line) && !verbs.includes(w[1]) && !KINDS.concat('zone').includes(w[0])) say(`. There is no verb "${w[1]}"; use ${W.list(verbs)}`);
     else say('');
   }
+  // "unit: solicitud / solicitudes" is one and several of them
+  const [one, several] = (g.unit || '').split(/\s+\/\s+/); if (several) Object.assign(g, { unit: one, units: several });
+  if (several || (one && g.language && !/^en(g|\b)/i.test(g.language))) PLURAL.set(one, several || one);
   // a short name that no line declares: the full name of something, a slip, or a line is missing
   const known = (id, what, at, among = ids) => {
     if (!id || ids.includes(id)) return true;
@@ -294,6 +297,9 @@ function parse(text, errors) {
   if (errors) errors.push(...found); else if (found.length) throw new Error(`flowform: line ${found[0].line}: ${found[0].text}`);
   return g;
 }
+
+// The word for several of a unit, where a map has said it. Only English makes it by a rule, so a map in another language says both.
+const PLURAL = new Map(), plural = unit => PLURAL.get(unit);
 
 // What each short name stands for. It can be any word, also one that every JavaScript object knows already, such as `constructor`,
 // so nothing is looked up by it in a plain {}.
@@ -378,4 +384,4 @@ function carried(g, f = facts(g)) {
 
 // Two arrows can join the same two things (two answers of one gate that lead to one step); the second one gets a number.
 const linkKey = l => `${l.from}|${l.type}|${l.to}${l.nth > 1 ? '|' + l.nth : ''}`;
-module.exports = { parse, plain, endsAs, byId, attrs, uncomment, linkKey, facts, shared, carried, address, online, items, points, same, fits, guess, readTime, readShare, readCount, readMoney, KINDS, ACTORS, AGENTS, VERBS, HEADERS, FLOW, DATA, KEYS, VALUES, READ };
+module.exports = { parse, plain, plural, endsAs, byId, attrs, uncomment, linkKey, facts, shared, carried, address, online, items, points, same, fits, guess, readTime, readShare, readCount, readMoney, KINDS, ACTORS, AGENTS, VERBS, HEADERS, FLOW, DATA, KEYS, VALUES, READ };

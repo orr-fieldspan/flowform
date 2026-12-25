@@ -2,11 +2,10 @@
 // that time falls, the empty stretches are waiting, what is done at the same time runs on roads of its own below, and what is done
 // again is one pale piece behind the steps that it repeats. With a run from before the change every row has two roads.
 const { byId, linkKey } = require('./parse.js'), { fmt, labour, pct, many } = require('./time.js'), { n1, contrast, mix } = require('./solid.js');
-const { piece } = require('./pieces.js'), { text, width, wrap } = require('./type.js'), { rows: named, spot } = require('./diff.js');
+const { piece } = require('./pieces.js'), { text, width, measure, wrap } = require('./type.js'), { spoken, kept, ended, listed } = require('./tongue.js'), { rows: named, spot } = require('./diff.js');
 const { face, hue, pill, pillW, hatch, glyph, show, MARKED } = require('./nodes.js'), { atMost } = require('./lines.js');
 const EDGE = 32, mute = 'var(--mute)', narrow = W => W < 700; // a narrow page puts below each other what a wide one puts side by side
 const beside = p => p.work > p.total - p.wait + .5; // more work than fits on the clock, because some of it is done side by side
-const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '');
 
 // ---- which ways, and which of them are alike ----
 // The ways a run can go, each by itself or (fold) one per ending: { key: { p: the most common one, more: the others, share, … } }
@@ -137,7 +136,7 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
         } else {
           const st = become(a.r, now), f = colour(a.r.q, st), no = now ? noOf(a.r.q) : '', pale = !now && ' fill-opacity=".5"';
           edges += face_(SIDE, mix(f, '#10131f', .3), pale || ''); tops += (pale ? face_(0, 'var(--card)') : '') + face_(0, f, pale || '');
-          if (no && w > width(no, 10.5, 800) + 3) tops += text(m, y0 + 12, no, 10.8, { w: 800, c: contrast(f, '#ffffff') > 2.9 ? '#ffffff' : '#16171d', a: 'middle' });
+          if (no && w > measure(no, 10.5, 800) + 3) tops += text(m, y0 + 12, no, 10.8, { w: 800, c: contrast(f, '#ffffff') > 2.9 ? '#ffffff' : '#16171d', a: 'middle', is: 1 });
           if (now) { const d = by[a.r.q.doer], kind = d ? d.kind : a.r.q.kind, who = d && whoOf(a.r.q), [size, front] = MINI[kind] || [.3, 3], it = k.stamp(`mini${d ? d.id : kind}${who && who.hat ? who.hat.job : ''}`, () => piece(k, kind, d && face(d, who), { ...(d ? d.a : {}), holders: 1 }), m, y0 + 3 - front * z, size * z); people += was && !st ? `<g opacity=".5">${it}</g>` : it; }
           const t = takes(a), new_ = st === 'added' ? 'var(--added)' : st === 'changed' && now && ((S['o:' + spot(a.r.q)] || {}).work != null) ? 'var(--changed)' : ink;
           // the last on a road of its own has room behind it
@@ -155,11 +154,11 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
     if (i) { s += `<path d="M${EDGE},${n1(y - 13)}H${W - EDGE}" stroke="var(--line)" stroke-width="1"/>`; }
     const sum = (p, y) => (p.total ? text(W - EDGE, y, total(p), 15, { w: 800, a: 'end' }) : '');
     if (wide) {
-      const several = r.ends.length > 1, room = slim ? W - 2 * EDGE - 100 : 188, names = r.ends.map(e => wrap(e.name, 13.5, room, 700, 2)), high = names.reduce((t, nm) => t + nm.length * 16 + (several ? 26 : 24), 0); let h = !slim && r.now && r.now.p.total && (!was || same(r)) ? Math.max(0, UP * z + HIGH / 2 - high / 2 + 2) : 0;
+      const several = r.ends.length > 1, under = slim && r.now && (!was || same(r)) && r.now.p.total ? width(total(r.now.p), 15, 800) : 0, room = slim ? W - 2 * EDGE - Math.max(100, 38 + under) : 188, names = r.ends.map(e => wrap(e.name, 13.5, room, 700, 2)), high = names.reduce((t, nm) => t + nm.length * 16 + (several ? 26 : 24), 0); let h = !slim && r.now && r.now.p.total && (!was || same(r)) ? Math.max(0, UP * z + HIGH / 2 - high / 2 + 2) : 0;
       for (const [i, e] of r.ends.entries()) {
-        const st = e.end ? e.end.status : 'done', low = !!e.end && quiet(e.end.id), a = e.now && of(e.now), b = e.was && of(e.was), said = !was ? a : !e.now ? `${b} before, none now` : !e.was ? `${a}, new` : a === b ? a : `${a}, was ${e.was.share == null ? 'unknown' : pct(e.was.share, e.was.digits)}`, nm = names[i];
-        s += k.stamp(`end${st}${low ? 'low' : ''}`, () => piece(k, e.end ? 'end' : 'trigger', null, { status: st, quiet: low }), EDGE + 14, y + h + (several ? 20 : 26), several ? .36 : .46) + nm.map((t, j) => text(EDGE + 38, y + h + 12 + j * 16, t, 13.5, { w: 700 })).join('') + text(EDGE + 38, y + h + 12 + nm.length * 16, said, 12, { c: mute });
-        h += nm.length * 16 + (several ? 26 : 24);
+        const st = e.end ? e.end.status : 'done', low = !!e.end && quiet(e.end.id), a = e.now && of(e.now), b = e.was && of(e.was), said = !was ? a : !e.now ? `${b} before, none now` : !e.was ? `${a}, new` : a === b ? a : `${a}, was ${e.was.share == null ? 'unknown' : pct(e.was.share, e.was.digits)}`, nm = names[i], lines = wrap(said, 12, slim ? W - 2 * EDGE - 38 : two ? 236 : 194, 500);
+        s += k.stamp(`end${st}${low ? 'low' : ''}`, () => piece(k, e.end ? 'end' : 'trigger', null, { status: st, quiet: low }), EDGE + 14, y + h + (several ? 20 : 26), several ? .36 : .46) + nm.map((t, j) => text(EDGE + 38, y + h + 12 + j * 16, t, 13.5, { w: 700 })).join('') + lines.map((t, j) => text(EDGE + 38, y + h + 12 + nm.length * 16 + j * 15, t, 12, { c: mute })).join('');
+        h += nm.length * 16 + (lines.length - 1) * 15 + (several ? 26 : 24);
       }
       if (slim && r.now && (!was || same(r))) s += sum(r.now.p, y + 12);
       tall = h; if (slim) y += h;
@@ -169,8 +168,9 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
       if (!q) { s += name(y + 11.6) + text(slim ? EDGE + 54 : x0, y + 11.6, tag === 'Before' ? 'did not exist' : 'does not happen any more', 12.4, { c: mute }); y += 26; continue; }
       const p = q.p; if (slim && tag && tag !== 'Same') { s += name(y + 11.6) + sum(p, y + 11.6); y += 19; }
       const b = straight(p, x0, y, tag !== 'Before'); s += b.svg + (slim ? '' : name(y + b.line + 4.2)); y += b.h + (tag === 'Before' ? 2 : 6);
-      if (p.marks.length) { s += text(x0, y + 9, p.marks.map(q => `${q.name} after ${fmt(q.at)}`).join(' · '), 12, { w: 700, c: 'var(--ink)' }); y += 20; }
-      const more = q.more.filter(w => w.total && fmt(w.total) !== fmt(p.total)); if (more.length) { const lo = fmt(Math.min(...more.map(w => w.total))), hi = fmt(Math.max(...more.map(w => w.total))), n = more.length; s += text(x0, y + 8, `The most common way is shown. ${n === 1 ? 'Another one takes' : `${n} others take`} ${lo === hi ? lo : `${lo} to ${hi}`}.`, 12, { c: mute }); y += 19; }
+      const lines = (dy, h, t, o) => { const all = wrap(t, 12, W - x0 - 12, 500); all.forEach((t, i) => { s += text(x0, y + dy + i * 15, t, 12, o); }); y += h + (all.length - 1) * 15; };
+      if (p.marks.length) lines(9, 20, p.marks.map(q => `${q.name} after ${fmt(q.at)}`).join(' · '), { w: 700, c: 'var(--ink)' });
+      const more = q.more.filter(w => w.total && fmt(w.total) !== fmt(p.total)); if (more.length) { const lo = fmt(Math.min(...more.map(w => w.total))), hi = fmt(Math.max(...more.map(w => w.total))), n = more.length; lines(8, 19, `The most common way is shown. ${n === 1 ? 'Another one takes' : `${n} others take`} ${lo === hi ? lo : `${lo} to ${hi}`}.`, { c: mute }); }
     }
     y = Math.max(y, y0 + (slim ? 0 : tall + 4)) + 22;
   }
@@ -178,12 +178,12 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
   const clocks = [...times.values()], roads = shown.reduce((t, r) => t + (!was || same(r) ? 1 : [r.now, r.was].filter(Boolean).length), 0), notes = [all.some(p => p.wait) && 'hatched is waiting'], share = rest.reduce((t, r) => t + (r.now ? r.now.mass : 0), 0);
   if (rest.length) notes.unshift(`${rest.length} more ${fold ? 'endings' : 'ways'}, ${pct(share, R.digits)} together: ${rest.map(r => r.name).join(', ')}`);
   const again = [...times].filter(([p]) => !was || R.paths.includes(p)).flatMap(([, c]) => c.main).filter(a => a.again), backs = again.flatMap(a => a.loop.backs), till = b => (b.most ? atMost(b.most) : 'as often as it takes'), level = backs.every(b => till(b) === till(backs[0]));
-  const back = [...new Set(backs.map(b => `${b.odds ? show(b.odds) : 'some'} to ${at[b.to] ? `step ${at[b.to]}` : `“${by[b.to].name}”`}${level ? '' : `, ${till(b)}`}`))];
-  if (clocks.some(c => c.main.some(a => a.again))) notes.push(`pale is what is done again, on average${back.length ? `: ${list(back).replace(/ to /, ' go back to ')}${level ? `, ${till(backs[0])}` : ''}` : ''}`);
+  const back = [...new Set(backs.map(b => `${b.odds ? show(b.odds) : 'some'} to ${at[b.to] ? `step ${at[b.to]}` : `“${by[b.to].name}”`}${level ? '' : `, ${till(b)}`}`))].map((t, i) => spoken(i ? t : t.replace(/ to /, ' go back to ')));
+  if (clocks.some(c => c.main.some(a => a.again))) notes.push(`pale is what is done again, on average${back.length ? `: ${kept(`${listed(back)}${level ? `, ${spoken(till(backs[0]))}` : ''}`)}` : ''}`);
   if (clocks.some(c => c.lanes.length)) notes.push('what stands below the road is done at the same time');
   if (roads > 1) notes.push(`all rows have one scale${wider ? ', only very short pieces are drawn wider' : ''}`); else if (wider) notes.push('very short pieces are drawn wider than they are');
-  const gaps = [...new Set(R.paths.flatMap(p => p.untimed))]; if (gaps.length) notes.push(`no time yet for ${list(gaps)}`);
-  if (notes.some(Boolean)) for (const t of wrap(notes.filter(Boolean).map(t => t[0].toUpperCase() + t.slice(1)).join('. ') + '.', 12, W - 2 * EDGE - 16, 500)) { s += text(EDGE, y + 4, t, 12, { c: mute }); y += 16.5; }
+  const gaps = [...new Set(R.paths.flatMap(p => p.untimed))]; if (gaps.length) notes.push(`no time yet for ${listed(gaps)}`);
+  if (notes.some(Boolean)) for (const t of wrap(ended(notes.filter(Boolean).map(t => spoken(t[0].toUpperCase() + t.slice(1))).join('. ') + '.'), 12, W - 2 * EDGE - 16, 500)) { s += text(EDGE, y + 4, t, 12, { c: mute }); y += 16.5; }
   return { svg: s, h: y + 12 };
 }
 // A total beside others: 27h and not 1d 3h where one of them is shorter than a day, so that they compare at a glance

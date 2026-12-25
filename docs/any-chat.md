@@ -159,8 +159,9 @@ RULES
 ON TOP OF THE FILE
   title:      the name of the process
   state:      as-is or proposed
-  unit:       what one run handles, such as bill
+  unit:       what one run handles, such as bill. In a language other than English with its plural: Rechnung / Rechnungen
   volume:     how many there are, such as 400 bills a month
+  language:   the language that the names are in, such as es or German, so that what a tool adds to them is in it too. English when nothing is said
   source:     where the numbers come from
   baseline:   the map this one is compared with, such as ./today.flow
 

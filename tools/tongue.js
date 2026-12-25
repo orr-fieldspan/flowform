@@ -1,0 +1,170 @@
+// The words that the tools add to a map, in the language that the map is written in: `language: es` at its top. What the map says
+// itself is never touched. The tools write everything in English first; whatever is measured or drawn passes through spoken(), which
+// looks it up in the file of that language, such as tongue-es.js. One language is one file, so a new one is a copy of another with
+// other words on the right, and a line in the list below. In such a file: `words` holds the phrases, with {} for what changes; `common`
+// a few small words that give the language away; `hats`, `tools` and `starts` what a name has to say to get its sign; the rest is how
+// the language writes numbers, times, days, shares and lists. tools/test-tongue.js says what is missing and what does not fit.
+const { items, points, address } = require('./parse.js');
+const LANGUAGES = [require('./tongue-es.js'), require('./tongue-de.js'), require('./tongue-fr.js'), require('./tongue-pt.js'), require('./tongue-it.js'), require('./tongue-nl.js'), require('./tongue-he.js')];
+
+// "es", "es-MX", "Spanish" or "Español" -> { code, name, … }; English is { code: 'en' }, and a language without a file is nothing
+const ENGLISH = { code: 'en', name: 'English', own: 'English', common: 'the of to and for by with from it are not who what your their when' }, same = s => String(s || '').trim().toLowerCase();
+const tongue = name => { const v = same(name), code = v.split(/[-_]/)[0]; return [ENGLISH, ...LANGUAGES].find(l => l.code === code || [l.name, l.own].some(n => same(n) === v)); };
+
+// The language that the names in a map seem to be in, by the small words that most of them need, or nothing where that is not clear
+function sounds(g) {
+  const said = [g.title, ...g.nodes.map(n => n.name), ...g.links.map(l => l.label)].filter(Boolean), hits = L => { const re = new RegExp(`(?<![\\p{L}\\d])(?:${L.common.split(' ').join('|')})(?![\\p{L}\\d])`, 'iu'); return said.filter(t => re.test(t)).length; };
+  const [n, best] = LANGUAGES.map(L => [hits(L), L]).sort((a, b) => b[0] - a[0])[0]; return n > 2 && n > 2 * hits(ENGLISH) && n * 6 > said.length ? best : null;
+}
+
+// ---- values: how the tools and the authors of maps write them, and how a language does ----
+const NUM = '\\d[\\d,]*(?:\\.\\d+)?', EST = '(?: est\\.)?', UNIT = { s: 's|secs?|seconds?', m: 'm|mins?|minutes?', h: 'h|hrs?|hours?', d: 'd|days?', w: 'w|wks?|weeks?', mo: 'mos?|months?', y: 'y|yrs?|years?' };
+const ANY = `(?:${Object.values(UNIT).join('|')})(?![a-z])`, SPAN = `${NUM} ?${ANY}(?: ${NUM} ?${ANY})*`, DAY = '(?:[Ss]un|[Mm]on|[Tt]ue|[Ww]ed|[Tt]hu|[Ff]ri|[Ss]at)[a-z]*', SIGN = '[$€£₪]', PRICE = `(?:${SIGN} ?${NUM}|${NUM} ?(?:${SIGN}|[A-Za-z]{3})(?![A-Za-z]))(?: ?/ ?h(?:ours?|r)?(?![a-z])| an hour)?`, NO = '\\d+(?:[a-z]\\d*)*';
+const VALUE = {
+  t: `[~+]?(?:${NUM}(?: ?${ANY})?(?: ${NUM} ?${ANY})*(?: ?\\.\\. ?| to ))?${SPAN}\\+?${EST}`, // 45m, ~3d, 10m..15m est., 5d to 2w+
+  p: `(?:(?:under|over|up to|about) )?~?(?:${NUM}%? ?\\.\\. ?)?(?:${NUM}%|\\d+/\\d+)${EST}`, m: `~?(?:${NUM} ?\\.\\. ?)?${PRICE}(?: \\+ ${PRICE})*${EST}`, n: `~?(?:${NUM} ?\\.\\. ?)?${NUM}${EST}`,
+  days: `${DAY}(?:(?:,? and |,? or |, ?| )${DAY})*${EST}`,
+};
+// what can stand in a slot of a phrase: a value, the number of a step or several of them, a step or a name in quotes; and x is
+// anything, in the language too, w what the map says, who somebody on it, list several names, one and units what it is about
+const SLOT = { ...VALUE, no: NO, nos: `${NO}(?:, ${NO})* (?:and|to) ${NO}`, s: `step ${NO}|“[^”]*”`, x: '.+?', k: '[^,]+', w: '.+?', who: '.+?', list: '.+?', one: '.+?', units: '.+?' };
+const WHOLE = Object.fromEntries(Object.entries(VALUE).map(([k, r]) => [k, new RegExp(`^${r}$`)])), HARD = 'x w who list one units'.split(' ');
+
+const NB = '\u00a0', number = (s, L) => { const [n, d] = String(s).replace(/,/g, '').split('.'); return (n.length > (L.group4 ? 3 : 4) ? n.replace(/\B(?=(\d{3})+$)/g, L.group) : n) + (d ? L.point + d : ''); };
+const guessed = (v, L) => { const m = String(v).match(/^(.*?) est\.$/); return m ? [m[1], `${NB}${L.est}`] : [v, '']; };
+const forms = (n, u, L, more = '') => { const v = +String(n).replace(/,/g, ''), all = L.units[u], w = (L.single ? L.single(v) : v === 1) ? all[0] : (v === 2 && all[2]) || all[1] || all[0]; const say = w.includes('#') && v === 0 ? all[1] || all[0] : w; return say.includes('#') ? say.replace('#', number(n, L) + more) : say + more; };
+const range = L => L.range || '–', behind = (to, at, v, L) => (L.rtl && at && /[\u05d0-\u05ea]/.test(to[at - 1]) && !/^\u0001?[\u05d0-\u05ea\u05f4“]/.test(v) ? `\u05be${v}` : v); // in Hebrew a short word such as "to" is a letter in front of the next word, with a dash when that is no Hebrew word
+const say = {
+  n: (v, L) => { const [t, est] = guessed(v, L); return t.replace(/ ?\.\. ?/, range(L)).replace(new RegExp(NUM, 'g'), n => number(n, L)) + est; },
+  p: (v, L) => { const [t, est] = guessed(v, L), m = t.match(/^(under|over|up to|about) (.*)$/); return m ? L.words[`${m[1]} {p}`].replace('{p}', (_, at, to) => behind(to, at, say.p(m[2], L), L)) + est : t.replace(/%? ?\.\. ?/, range(L)).replace(new RegExp(NUM, 'g'), n => number(n, L)).replace('%', L.percent || '%') + est; },
+  m: (v, L) => { const [t, est] = guessed(v, L); return t.replace(/ ?\.\. ?/, range(L)).replace(new RegExp(NUM, 'g'), n => number(n, L)).replace(/ an hour/g, ` ${L.hourly}`).replace(/(\d) (?=[A-Za-z$€£₪])/g, `$1${NB}`) + est; },
+  days: (v, L) => { const [t, est] = guessed(v, L), names = L.days.split(' '), all = t.match(new RegExp(DAY, 'g')).map(d => names['sun mon tue wed thu fri sat'.split(' ').indexOf(d.slice(0, 3).toLowerCase())]); return all.join(', ') + est; },
+  t: (v, L) => {
+    const [t, est] = guessed(v, L), [, sign, body, more] = t.match(/^([~+]?)(.*?)(\+?)$/), both = body.split(/ ?\.\. ?| to /).map(p => [...p.matchAll(new RegExp(`(${NUM}) ?(${ANY})?`, 'g'))].map(m => [m[1], m[2] && Object.keys(UNIT).find(u => new RegExp(`^(?:${UNIT[u]})$`).test(m[2]))])), [a, b] = both;
+    const last = b || a, out = l => l.map(([n, u], i) => forms(n, u || last[last.length - 1][1], L, more && l === last && l.length === 1 ? '+' : '')).reduce((x, y) => (L.also ? L.also(x, y) : `${x} ${y}`));
+    const one = b && a.length === 1 && b.length === 1 && (!a[0][1] || a[0][1] === b[0][1]), to = one && forms(b[0][0], b[0][1], L, more), n = one && number(b[0][0], L); // "10–15 min", and both in full where a word says the number
+    const long = !b ? out(a) : one && to.includes(n) ? to.replace(n, `${number(a[0][0], L)}${range(L)}${n}`) : `${out(a)} – ${out(b)}`;
+    return `${sign}${long}${more && last.length > 1 ? '+' : ''}`.replace(/ /g, NB) + est;
+  },
+};
+
+// ---- the phrases of a language, ready to be found: whole ones, and those with slots by their first word, the most exact ones first ----
+const lit = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), slot = k => k.replace(/\d+$/, '');
+function phrases(L) {
+  if (L.ready) return L.ready; const whole = new Map(), first = new Map(), open = [];
+  for (const [en, to] of Object.entries(L.words)) {
+    if (!en.includes('{')) { whole.set(en, to); continue; }
+    const keys = [], r = en.split(/(\{\w+\})/).map(s => { const m = s.match(/^\{(\w+)\}$/); if (!m) return lit(s); keys.push(m[1]); return `(${SLOT[slot(m[1])]})`; }).join(''), bare = en.replace(/\{\w+\}/g, '');
+    const p = { en, re: new RegExp(`^${r}$`), keys, to, exact: bare.length * 10 + keys.reduce((s, k) => s + (HARD.includes(slot(k)) ? { who: 3, one: 4, units: 4, list: 1 }[slot(k)] || 0 : 6), 0) }, word = en.split(' ')[0];
+    if (word.includes('{')) open.push(p); else first.set(word, [...(first.get(word) || []), p]);
+  }
+  const best = l => l.sort((a, b) => b.exact - a.exact); first.forEach(best); best(open);
+  return Object.defineProperty(L, 'ready', { value: { whole, first, open } }).ready;
+}
+
+// ---- one map and its language ----
+let now = null, turned = false; // the voice of the map that is being drawn, nothing for one in English; and whether it is drawn as in a mirror
+const voices = new WeakMap(), plain = s => String(s).replace(/[\u2066-\u2069]/g, '');
+const FIXED = { tools: /^(none|unknown)$/i, data: /^(personal|health|payment|secret)$/i }; // words of the tools where a map can also have its own
+// What the map says itself, as whole texts and as the parts of its lists
+function voice(g) {
+  if (!g || !g.language) return null; if (voices.has(g)) return voices.get(g);
+  const L = tongue(g.language); let v = null;
+  if (L && L !== ENGLISH) {
+    const own = new Set(), names = new Set(), add = (t, to = own) => { if (t) to.add(plain(t).trim()); }, VALUES = ['ct', 'wait', 'p', 'rework', 'times', 'parallel', 'people', 'batch', 'max', 'holders', 'cost', 'income', 'load', 'capacity', 'review', 'mode', 'status', 'api', 'form', 'orchestrator', 'kind', 'step'];
+    for (const m of [g, g.before].filter(Boolean)) for (const k of ['title', 'volume', 'unit', 'units', 'source', 'baseline']) add(m[k]);
+    for (const x of [g, g.before].filter(Boolean).flatMap(m => [...m.zones, ...m.nodes, ...m.links])) {
+      if (x.name) { add(x.name); add(x.name, names); } add(x.label);
+      for (const [k, t] of Object.entries(x.a || x)) if (typeof t === 'string' && !VALUES.includes(k) && !(k in FIXED && FIXED[k].test(t.trim()))) { add(t); if (k === 'tools') for (const i of items(t)) { const m = i.match(/^(.*?)\s*(?:\(([^()]*)\))?$/); add(i); add(m[1]); add(m[2]); } if (k === 'how') points(t).forEach(p => add(p.text)); if (k === 'instructions') items(t).forEach(i => { const a = address(i); for (const v of [i, a.name, a.file, a.file && a.file.replace(/^\.\//, '')]) add(v); }); }
+    }
+    v = { L, own, names, whole: [...own].filter(t => /[.;:,·→“] | (?:and|→) /.test(t)).sort((a, b) => b.length - a.length), unit: g.unit, units: g.units || g.unit, seen: new Map() };
+  }
+  voices.set(g, v); return v;
+}
+// Draws a map in its language: everything that draw() measures or writes meanwhile. One in Hebrew runs from right to left: its picture is
+// drawn as in a mirror, and its words and signs are turned back. flat: only the words, on a road that runs from left to right.
+function speak(g, draw, flat) { const v = voice(g), before = [now, turned]; if (v === now) return draw(); [now, turned] = [v, !flat && !!(v && v.L.rtl)]; try { return draw(); } finally { [now, turned] = before; } }
+const kept = t => { if (now) now.seen.set(String(t), String(t)); return t; }; // these words are finished, whatever they look like
+const STOPS = /\.\.(?= |$)/g, ended = t => (now ? kept(t.replace(STOPS, '.')) : t); // a finished text with one full stop at its end, also behind a short word that has one: "3 Std."
+
+// Texts in quotes and what the map says itself are never cut, so each of them is one sign while a sentence is taken apart
+function pieces(t, at, whole) {
+  const held = [], hold = s => String.fromCharCode(0xe000 + held.push(s) - 1), back = s => s.replace(/[\ue000-\uefff]/g, c => back(held[c.charCodeAt(0) - 0xe000]));
+  let out = t.replace(/“[^”]*”|(?<= )\([^()]*\)/g, hold); for (const w of whole) if (out.includes(w)) out = out.split(w).join(hold(w));
+  return out.split(at).map(back);
+}
+const CUTS = [[/(?<! est)\. (?=\S)/, '. '], [/; /, '; '], [/ · /, ' · '], [/ → /, ' → '], [/, /, ', '], [/: /, ': '], [/ and /, null]];
+const missed = { all: null }; // a Set in here collects the English that has no words in the language, for the tests
+const latin = t => /[A-Za-z]{2}/.test(t);
+const and = (a, b, L) => (typeof L.and === 'function' ? L.and(a, b) : `${a} ${L.and} ${b}`);
+const list = (l, L) => (l.length < 2 ? l.join('') : and(l.slice(0, -1).join(', '), l[l.length - 1], L));
+const flip = t => t.replace(/^([^\p{L}\d]*)(\p{L})/u, (m, a, c) => a + (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()));
+
+// The words for one text, or null where the language has none
+function find(t, q) {
+  const { L, seen } = q, own = plain(t).trim(); if (seen.has(t)) return seen.get(t); if (q.own.has(own)) return t;
+  if (!/[\p{L}\d]/u.test(t)) return t;
+  for (const k in WHOLE) if (WHOLE[k].test(t) && (k !== 'm' || !WHOLE.t.test(t))) return say[k](t, L);
+  if (/(?<! est)\.$/.test(t)) { const o = find(t.slice(0, -1), q); return o == null ? o : `${o}.`; }
+  // whole phrases before those with slots, and the same words at the beginning of a sentence or inside one
+  const other = flip(t), { whole } = phrases(L), turned = o => (t[0] === t[0].toLowerCase() && L.nouns && !L.small.split(' ').includes(o.split(/[ ,:]/)[0]) ? o : flip(o));
+  if (whole.has(t)) return whole.get(t); if (whole.has(other)) return turned(whole.get(other));
+  const end = t.match(/^(.*?)(,| →|:)$/); if (end) { const o = find(end[1], q); if (o != null) return o + arrow(end[2], L); }
+  const direct = match(t, q); if (direct != null) return direct; if (other !== t) { const o = match(other, q); if (o != null) return turned(o); }
+  const begin = t.match(/^(, |→ )(.*)$/); if (begin) { const o = find(begin[2], q); if (o != null) return arrow(begin[1], L) + o; }
+  const inside = t.match(/^(.*\S) \(([^()]+)\)$/); if (inside) { const [a, b] = [inside[1], inside[2]].map(p => find(p, q)); if (a != null || b != null) { if (a == null) lost(inside[1]); if (b == null) lost(inside[2]); return `${a ?? inside[1]} (${b ?? inside[2]})`; } }
+  for (const [at, glue] of CUTS) { const all = pieces(t, at, q.whole); if (all.length < 2) continue; const said = all.map(p => find(p, q)); if (said.every(s => s == null)) continue; all.forEach((p, i) => { if (said[i] == null) lost(p); }); const out = said.map((s, i) => s ?? all[i]); return glue ? out.join(arrow(glue, L)) : out.reduce((a, b) => and(a, b, L)); }
+  return null;
+}
+const arrow = (t, L) => (L.rtl ? t.replace('→', '←') : L.glue ? L.glue(t) : t), lost = t => { if (missed.all && latin(plain(t))) missed.all.add(t); };
+// a slot does not reach over the end of a sentence or of a part, unless the map says it itself; behind a colon can stand several parts
+const part = (v, q, several) => q.seen.has(v) || q.own.has(plain(v).trim()) || (!/ ·|(?<! est)\. /.test(v) && (several || !/; /.test(v)) && !/[“”]/.test(v.replace(/“[^“”]*”/g, '')));
+const RIGHT = { x: part, list: part, w: (v, q, _, held) => (held ? !/[“”]/.test(v) : !/[“”"]| ·|; /.test(v)) || q.own.has(plain(v).trim()), who: (v, q) => q.names.has(plain(v).trim()), one: (v, q) => v === (q.unit || 'run'), units: (v, q) => v === (q.units || 'runs') };
+function match(t, q) {
+  const { first, open } = phrases(q.L);
+  for (const p of [...(first.get(t.split(' ')[0]) || []), ...open]) { const m = t.match(p.re); if (m && p.keys.every((k, i) => !RIGHT[slot(k)] || RIGHT[slot(k)](m[i + 1], q, p.en.includes(`: {${k}}`), p.en.includes(`“{${k}}”`)))) return fill(p, m.slice(1), q); }
+  return null;
+}
+// Puts the values and the names into the slots. A step can begin with an article, which some languages join with the word before it
+const JOIN = '\u0001';
+function fill({ to, keys }, given, q) {
+  const { L } = q, val = {};
+  keys.forEach((k, i) => {
+    const v = given[i], as = slot(k);
+    val[k] = as === 'x' || as === 'k' ? find(v, q) ?? (lost(v), v) : as === 's' ? (v[0] === '“' ? quoted(v.slice(1, -1), L) : JOIN + L.step.replace('#', v.slice(5))) : as === 'nos' ? (/ to /.test(v) ? v.replace(' to ', ` ${L.to} `) : list(v.split(/, | and /), L)) : as === 'list' ? several(v, L)
+      : as === 'one' ? (q.unit ? v : L.run[0]) : as === 'units' ? (q.units ? v : L.run[1]) : say[as] ? say[as](v, L) : v;
+    if (['w', 'who', 'list'].includes(as) && !q.seen.has(v)) lost(v.replace(/ and /g, ' '));
+  });
+  if ('units' in val) val.of = typeof L.of === 'function' ? L.of(val.units) : `${L.of}${/[\s־]$/.test(L.of) || L.rtl ? '' : ' '}${val.units}`;
+  const out = to.replace(/\{(\w+)(?::(\w+))?\}/g, (m, k, form, at) => { return behind(to, at, form ? L[form](val[k]) : val[k] ?? m, L); });
+  return out.replace(/(\S+) \u0001(\S+)/g, (m, a, b) => (L.join && L.join[`${a.toLowerCase()} ${b}`]) || `${a} ${b}`).split(JOIN).join('');
+}
+const quoted = (t, L) => L.quotes[0] + t + L.quotes[1], several = (t, L) => { const at = t.lastIndexOf(' and '); return at < 0 ? t : and(t.slice(0, at), t.slice(at + 5), L); };
+
+// A text in the language of the map. Finished words come back as they are, so nothing is lost when a text passes twice.
+function spoken(t) {
+  if (!now || t == null || t === '') return t; const s = String(t), { seen, L } = now; if (seen.has(s)) return seen.get(s);
+  let out = find(s, now); if (out == null) { lost(s); out = s; }
+  if (out !== s) out = out.replace(STOPS, '.');
+  if (L.quotes[0] !== '“') out = out === s && now.own.has(plain(s).trim()) ? out : out.replace(/“([^“”]*)”/g, (m, w) => quoted(w, L));
+  seen.set(s, out); seen.set(out, out); return out;
+}
+// several names in one line: "a, b and c"
+const listed = l => (now ? kept(list(l, now.L)) : l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+const between = (a, b) => (now ? kept(`${a} ${arrow('→', now.L)} ${b}`) : `${a} to ${b}`); // from one to the other
+const estimate = () => (now ? NB + now.L.est : ' est.'); // what stands behind a guess
+const rtl = () => turned, back = () => (turned ? ' scale(-1,1)' : ''); // whether the picture is a mirror; what turns a sign on it back, as part of its transform
+// What some words call for in the language of the map: the hat of an agent (kind 'hats'; task: they say what it does, not its name), the
+// sign of a tool ('tools') or the mark of a start ('starts'). null when they call for nothing, undefined for a map in English, whose
+// words stand where they are used. The first word tells ("Redactor de ofertas"), in German and Dutch the last ("Angebotsschreiber").
+function cue(kind, words, task) {
+  if (!now) return undefined; const { L } = now, own = L.cues || Object.defineProperty(L, 'cues', { value: {} }).cues;
+  const all = (own[kind] ??= Object.entries(L[kind]).map(([what, w]) => [what, new RegExp(`${L.last ? '' : `(?<![\\p{L}\\d])${L.rtl ? '[ולבהמשכ]{0,2}' : ''}`}(?:${w})`, 'giu')])), end = L.last && kind === 'hats';
+  const t = plain(words || '').normalize('NFD').replace(/\p{M}/gu, ''), found = all.flatMap(([what, re]) => [...(end && !task ? t.split(L.last)[0] : t).matchAll(re)].map(m => ({ what, at: m.index })));
+  return found.length ? found.reduce((a, b) => ((end ? b.at > a.at : b.at < a.at) ? b : a)).what : null;
+}
+// How a language says how many come in: { about, day, week, month, quarter, year }, each a few words with | between them, how it writes
+// numbers, and the word between two of them
+const RATES = LANGUAGES.map(({ rates, group, point, to }) => ({ ...rates, group, point, to }));
+
+module.exports = { speak, spoken, kept, ended, listed, between, tongue, sounds, estimate, rtl, back, cue, missed, LANGUAGES, RATES, SLOT };

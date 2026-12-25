@@ -1,24 +1,30 @@
-// Text without a browser: how wide words are, where they break, and the <text> that draws them.
+// Text without a browser: how wide words are, where they break, and the <text> that draws them. Whatever is measured or drawn is in the
+// language of the map from here on: the callers write English.
+const { spoken, kept, estimate, rtl } = require('./tongue.js');
 // Widths are those of Hanken Grotesk Bold, in hundredths of the font size, for the characters from space to ~.
 const W = '26 25 37 69 56 74 70 19 28 28 40 56 24 33 24 42 56 56 56 56 56 56 56 56 56 56 24 24 56 56 56 52 87 67 61 71 67 58 56 74 69 26 56 66 50 86 69 75 56 79 61 58 58 66 67 98 67 63 61 30 47 30 63 49 31 55 57 52 57 54 35 52 56 25 25 56 28 84 56 57 57 57 43 47 37 56 54 76 54 54 47 28 27 28 56'.split(' ').map(Number);
-const MORE = { '·': 31, '–': 43, '—': 106, '‘': 27, '’': 27, '“': 46, '”': 46, '•': 38, '…': 69, '€': 56, '−': 56, '×': 56, '°': 42, '→': 115, '←': 115, '≈': 56, '≥': 56, '≤': 56, '≠': 56 };
-const chars = new Map(Object.entries(MORE).map(([c, w]) => [c, w / 100]));
+const MORE = { '·': 31, '–': 43, '—': 106, '‘': 27, '’': 27, '“': 46, '”': 46, '•': 38, '…': 69, '€': 56, '−': 56, '×': 56, '°': 42, '→': 115, '←': 115, '≈': 56, '≥': 56, '≤': 56, '≠': 56, '\u00a0': 26, '„': 46, '«': 50, '»': 50, 'ß': 58, 'œ': 93, 'Œ': 112, 'æ': 88 };
+// The font has no Hebrew. These are the wider of Arial and Noto Sans, bold, from alef to tav: a word full of yods is half as long as one of shins.
+const HE = '68 64 48 58 68 34 37 70 69 33 58 55 57 72 73 35 43 70 63 67 65 59 61 65 58 81 72'.split(' ').map(Number);
+const chars = new Map([...Object.entries({ ...MORE, '׳': 41, '״': 62, '־': 38 }), ...HE.map((w, i) => [String.fromCharCode(0x5d0 + i), w])].map(([c, w]) => [c, w / 100]));
 function em(c) {
   let w = chars.get(c);
   if (w === undefined) {
     const p = c.codePointAt(0), base = p > 126 ? c.normalize('NFD').codePointAt(0) : p;
-    // letters the font does not have: Hebrew and Arabic run a little narrow, Chinese, Japanese, Korean and emoji are square
+    // other letters that the font does not have: Arabic runs a little narrow, Chinese, Japanese, Korean and emoji are square
     w = base >= 32 && base < 127 ? W[base - 32] / 100 : (p >= 0x300 && p < 0x370) || (p >= 0x200b && p < 0x2010) ? 0 : p >= 0x590 && p < 0x780 ? .57 : p >= 0x1100 && p < 0x1200 || p >= 0x2e80 && p < 0xa4d0 || p >= 0xac00 && p < 0xd7b0 || p >= 0xff00 && p < 0xff61 || p > 0xffff ? 1 : .62;
     chars.set(c, w);
   }
   return w;
 }
-const width = (t, size, weight = 700) => { let s = 0; for (const c of String(t)) s += em(c); return s * size * (weight < 600 ? .985 : 1); };
+const measure = (t, size, weight = 700) => { let s = 0; for (const c of String(t)) s += em(c); return s * size * (weight < 600 ? .985 : 1); }; // of these very words
+const width = (t, size, weight) => measure(spoken(t), size, weight);
 
 // Breaks at spaces, and inside a word only when the word alone is too wide. `lines` caps the result and ends it with …
-function wrap(t, size, max, weight = 700, lines = 99) {
-  const out = []; let cur = '';
-  const words = String(t ?? '').split(/\s+/).filter(Boolean).flatMap(w => {
+function wrap(t, size, max, weight = 700, lines = 99) { return broken(spoken(t), size, max, weight, lines).map(kept); }
+function broken(t, size, max, weight, lines) {
+  const out = [], width = measure; let cur = '';
+  const words = String(t ?? '').split(/[^\S\u00a0]+/).filter(Boolean).flatMap(w => {
     if (width(w, size, weight) <= max) return [w];
     const parts = []; let p = '';
     for (const c of w) {
@@ -41,6 +47,10 @@ function wrap(t, size, max, weight = 700, lines = 99) {
 const esc = s => String(s).replace(/[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n1 = v => +(+v).toFixed(1);
 // o: w weight, c colour, a anchor, strike crossed out, tail [words, colour] that follow in the same line. That a number is a guess is
-// said in a lower voice than the number.
-const text = (x, y, t, size, o = {}) => `<text x="${n1(x)}" y="${n1(y)}" font-size="${size}"${o.w && o.w !== 500 ? ` font-weight="${o.w}"` : ''} fill="${o.c || 'var(--ink)'}"${o.a ? ` text-anchor="${o.a}"` : ''}${o.strike ? ' text-decoration="line-through"' : ''}>${esc(t).replace(/ est\./g, `<tspan font-size="${n1(size * .86)}" font-weight="500"${/^(var\(--(card|removed)\)|#fff)/.test(o.c || '') ? '' : ' fill="var(--mute)"'}> est.</tspan>`)}${o.tail ? `<tspan fill="${o.tail[1]}" font-weight="700">${esc(o.tail[0])}</tspan>` : ''}</text>`;
-module.exports = { width, wrap, esc, text };
+// said in a lower voice than the number. is: these very words, such as the number of a step. A picture that is read from the right is
+// drawn as if in a mirror, so there its words are turned back: what began at the left of a place ends at its right.
+const text = (x, y, t, size, o = {}) => {
+  const turned = rtl(), a = turned ? { middle: 'middle', end: '' }[o.a] ?? 'end' : o.a, guess = estimate(), said = esc(o.is ? t : spoken(t)).split(guess).join(`<tspan font-size="${n1(size * .86)}" font-weight="500"${/^(var\(--(card|removed)\)|#fff)/.test(o.c || '') ? '' : ' fill="var(--mute)"'}>${guess}</tspan>`) + (o.tail ? `<tspan fill="${o.tail[1]}" font-weight="700">${esc(spoken(o.tail[0]))}</tspan>` : '');
+  return `<text${turned ? ' transform="scale(-1,1)"' : ''} x="${n1(turned ? -x : x)}" y="${n1(y)}" font-size="${size}"${o.w && o.w !== 500 ? ` font-weight="${o.w}"` : ''} fill="${o.c || 'var(--ink)'}"${a ? ` text-anchor="${a}"` : ''}${o.strike ? ' text-decoration="line-through"' : ''}>${turned && /[\u0590-\u08ff←]/.test(said) ? `\u2067${said}\u2069` : said}</text>`;
+};
+module.exports = { width, measure, wrap, esc, text };
