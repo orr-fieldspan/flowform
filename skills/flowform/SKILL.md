@@ -57,7 +57,7 @@ Other ways in:
 7. **Hold the map against the call:** `node "$KIT" missed today.flow call.md` lists what was said and left nothing on the map, line by line: the numbers first, because a missing one makes the sums wrong, then what is most like a fact of this work, then the rest in short. (Was the call pasted into the chat? Save it to a file first.) It also names what sounds as if it was said in confidence. Take the lists one by one. They hold what gets lost without anybody noticing: the rule they decide by, the exception, the reminder that stopped working in the summer, what happens when somebody is away, the list nobody looks at. Give each of those a place: on the picture, in the `role:` of its step, or on a line of its own right below that step, `# note: a test coming up goes first`. The page shows the notes under the picture, with the number of their step, so write them for the client to read. Leave out only what belongs to another process or was said in confidence. Then read the call once more yourself, for what no list can find: a number on the wrong step, two steps in the wrong order, a time that holds for only some of them.
 8. **Ask the client:** `node "$KIT" confirm today.flow` drafts the message, and below a line, for you only, it lists how the work moves, what it left out and what stands behind each number. Open with how one request moves, in two or three sentences of your own and not as a list, so that they can say "no, first we…" without opening the picture. Under 200 words in all: they read it on a phone. Keep the questions that would change it, six at most, and look for the answer in the call before you ask: to ask again for something they told you costs more trust than a gap. Where the map goes against what one of them believes ("I'd have said eight"), say so kindly, and what you went by. Greet the person by name, say "they" of anybody whose "he" or "she" you did not hear, and make every sentence sound like you. Keep the map as they get it, `cp today.flow sent.flow`: the reply to their corrections starts from there.
 9. **Write `proposed.flow`** if they want one (rules below, more in `references/proposal.md`), and `look` at that too.
-10. **Make the page:** `node "$KIT" book today.flow map.html --with proposed.flow --notes notes.json`. It saves the page as a PDF too, for the mail, and as a picture: open that one, because it is what the client sees first. When they meet, make the live page as well. Take figures from `node "$KIT" numbers today.flow proposed.flow`, never from your own sums. It has two times where they differ, the usual way (the one at the top of the picture) and the average: tell them one kind only, from the first message to the last.
+10. **Make the page:** `node "$KIT" book today.flow map.html --with proposed.flow --notes notes.json`. (Leave `--notes` out if you wrote none; what belongs in that file stands at the end of `references/proposal.md`.) It saves the page as a PDF too, for the mail, and as a picture: open that one, because it is what the client sees first. When they meet, make the live page as well. Take figures from `node "$KIT" numbers today.flow proposed.flow`, never from your own sums. It has two times where they differ, the usual way (the one at the top of the picture) and the average: tell them one kind only, from the first message to the last.
 
 ## A whole map
 
@@ -104,14 +104,14 @@ reply -> silent       "no answer"   p: 45%   # the other 18 of 40; "honestly I j
 # ask: how long does the quote usually take once the price is there?
 ```
 
-Lines are `kind id "Name" key: value` and `from verb to "words" key: value`. An id is letters, digits and `_`. Quote a value that has `word:` inside it. What stands behind a `#` is a comment and not on the map, so every key goes before it, and their words behind it.
+Lines are `kind id "Name" key: value` and `from verb to "words" key: value`. An id has only the letters a to z, digits and `_`; the name in quotes can be in any language. Quote a value that has `word:` inside it. What stands behind a `#` is a comment and not on the map, so every key goes before it, and their words behind it.
 
 | Write | For |
 |---|---|
 | `trigger` | what starts one run |
 | `step` | work somebody does; always `by:`. Nobody said who? Write who it most likely is, and `# ask:` below it |
 | `gate` | a question whose answer changes what happens next; every arrow out has an answer and a share `p:` |
-| `end` | how a run finishes. `status: done`: it got where it was going, or there is a clear answer, and a no is one. `dropped`: it is lost, whether somebody forgot it or tried and failed. `aside`: it ends here on purpose and nobody is left with a loss: sent elsewhere, called off, closed because they stayed silent after being asked twice. In any other doubt: would the owner call it a loss? Write the good ending first: the headline of the picture counts to it |
+| `end` | how a run finishes. `status: done`: it got where it was going, or there is a clear answer, and a no is one. `dropped`: it is lost, whether somebody forgot it or tried and failed. `aside`: it ends here on purpose and nobody is left with a loss: sent elsewhere, called off, closed because they stayed silent after being asked twice. In any other doubt: would the owner call it a loss? Write the ending they work for before all others, also before a "nothing free that day": the big time at the top of the picture counts to it |
 | `role`, `person` | a seat in the business; one named human. Only those who do a step; a name in the call is not a reason to be on the map |
 | `external` | anyone outside whom the work waits for: their customer, a supplier, an insurer. They do steps too, which is how you show the waiting |
 | `agent` | one job that AI does, named after the job: "Quote drafter", never "Claude" or "Gemini". Needs `limits:`; more under "AI on the map" |
@@ -191,7 +191,7 @@ language: es
 unit: solicitud / solicitudes
 ```
 
-`unit:` has one and several here; English needs only the one. The picture, the page, its PDF and the message then come in that language too, Hebrew from right to left. What a map is written with stays as it is: kinds, verbs, keys, ids, `90m`, `status: done`.
+`unit:` has one and several here; English needs only the one. The picture, the page, its PDF and the message then come in that language too, Hebrew from right to left. What a map is written with stays as it is: kinds, verbs, keys, ids, `90m`, `status: done`. Only `# note:` and `# ask:` may be in their word as well, such as `# nota:` and `# pregunta:`.
 
 - In the draft of the message, whatever stands in [brackets] or below the line is for you, in English. Write your own sentences in their language.
 - `missed` finds numbers in words, such as "five days", only in English. It says so, leaves nothing out, and you go through the call once more for the numbers yourself.

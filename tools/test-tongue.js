@@ -99,7 +99,7 @@ go({
     const slots = t => [...t.matchAll(/\{(\w+)/g)].map(m => (m[1] === 'of' ? 'units' : m[1])).sort().join(' '), [first, ...rest] = LANGUAGES, all = Object.keys(first.words); assert(all.length > 300 && rest.length > 4);
     for (const L of LANGUAGES) {
       const own = Object.keys(L.words); assert.deepEqual(own.filter(k => !(k in first.words)), [], `only ${L.name} has these`); assert.deepEqual(all.filter(k => !(k in L.words)), [], `${L.name} has no words for these`);
-      for (const [en, to] of Object.entries(L.words)) assert.equal(slots(to), slots(en), `${L.name}: ${en}`); for (const k of ['hats', 'tools', 'starts', 'says', 'units', 'rates', 'page']) assert.deepEqual(Object.keys(L[k]).sort(), Object.keys(first[k]).sort(), `${L.name}: ${k}`);
+      for (const [en, to] of Object.entries(L.words)) assert.equal(slots(to), slots(en), `${L.name}: ${en}`); for (const k of ['hats', 'tools', 'starts', 'marks', 'says', 'units', 'rates', 'page']) assert.deepEqual(Object.keys(L[k]).sort(), Object.keys(first[k]).sort(), `${L.name}: ${k}`);
       for (const k of [L.code, L.name, L.own, L.own.toUpperCase(), `${L.code}-XX`]) assert.equal(T.tongue(k), L, k);
     }
     // what stands around the pictures: a sentence can leave a value out and can put them in another order, and it says no value twice

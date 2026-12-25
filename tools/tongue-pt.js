@@ -34,6 +34,8 @@ module.exports = {
   starts: { mail: 'e-?mail|correio|carta', phone: 'telefon|ligac|liga\\b', chat: 'chat|mensag|whatsapp|sms',
     clock: 'cada|todo (?:dia|mes)|todos os|todas as|toda|diari|seman|mensal|anual|segunda|terca|quarta|quinta|sexta|sabado|domingo|fim d|prazo|as \\d',
     form: 'formular|site|web|on-?line|portal|app\\b|aplicativo|loja' },
+  // how a comment on the map begins that asks the client something, or that the client should read: "# ask: ..." and "# note: ..."
+  marks: { ask: 'pergunta|perguntas|perguntar', note: 'nota|notas|observação|obs' },
   // what a client says, or the author asks already, that changes what the kit asks for
   says: {
     call: 'ligacao|chamada|reuniao|entrevista|visita|conversa', uncounted: '(?:ninguem|nunca|nao)(?!\\p{L}).{0,24}(?:sab|sei|cont[aoe]|anot)',

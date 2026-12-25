@@ -3,7 +3,7 @@
 // not read in `errors`, and with `optional` a map that is not there is an empty one (one side of a diff). `as` can make a map of a text
 // in another language.
 const fs = require('fs'), path = require('path');
-const { parse, address, items } = require('./parse.js'), { run } = require('./time.js');
+const { parse, address, items } = require('./parse.js'), { gershayim } = require('./words.js'), { run } = require('./time.js');
 
 const there = f => { try { return !fs.statSync(f).isDirectory(); } catch { return false; } };
 const folder = f => { try { return fs.statSync(f).isDirectory(); } catch { return false; } };
@@ -13,7 +13,7 @@ const isMap = f => /\.flow$/i.test(f) && /\.flow$/i.test(fs.realpathSync(f));
 function load(file, opt = {}, seen = [], known = new Map(), outer = []) {
   const full = file === '-' ? file : path.resolve(file), name = path.basename(file); if (known.has(full)) return known.get(full);
   if (file !== '-' && !there(file) && !opt.optional) throw new Error(`flowform: there is no map at ${file}`);
-  const text = (opt.as || String)(file === '-' ? fs.readFileSync(0, 'utf8') : there(file) ? fs.readFileSync(file, 'utf8') : ''), errors = [], g = Object.assign(parse(text, errors), { outer });
+  const text = gershayim((opt.as || String)(file === '-' ? fs.readFileSync(0, 'utf8') : there(file) ? fs.readFileSync(file, 'utf8') : '')), errors = [], g = Object.assign(parse(text, errors), { outer });
   if (errors.length && !opt.tolerant) throw new Error(`flowform: ${name} line ${errors[0].line}: ${errors[0].text}`);
   const m = { file, text, g, errors, children: {}, maps: {}, missing: [], lost: [] }, dir = file === '-' ? '.' : path.dirname(file);
   const stop = t => { if (!opt.tolerant) throw new Error('flowform: ' + t); };
@@ -30,6 +30,14 @@ function load(file, opt = {}, seen = [], known = new Map(), outer = []) {
 }
 // The map this one is compared with, `baseline: ./today.flow`: null when there is none, and false when the file is not there.
 const baseline = (m, opt) => { if (!m.g.baseline) return null; const f = path.join(path.dirname(m.file), m.g.baseline); return there(f) && isMap(f) ? load(f, opt) : false; };
+// What people have to know at a step, for the panel of a page, from a JSON file: { main: { <id>: { k, loop, knows, lives, learns } } }
+function notes(file) {
+  const LIKE = 'It looks like this: { "main": { "price": { "k": "head", "loop": "broken", "knows": "What such a job costs" } } }'; let n;
+  if (!there(file)) throw new Error(`flowform: there is no file with notes at ${file}. A page needs none: leave --notes out. ${LIKE}`);
+  try { n = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`flowform: the notes in ${path.basename(file)} are not JSON that can be read (${e.message.replace(/\s+/g, ' ')}). ${LIKE}`); }
+  if (!n || typeof n !== 'object' || Array.isArray(n)) throw new Error(`flowform: the notes in ${path.basename(file)} have to name the map first, and then the step. ${LIKE}`);
+  return n;
+}
 // the typeface as a CSS rule with the font inside it, for a file that has to look right anywhere
 const face = () => `@font-face{font-family:"Hanken Grotesk";font-weight:400 800;src:url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'font/hanken-grotesk-latin.woff2'), 'base64')}) format("woff2")}`;
-module.exports = { load, baseline, face };
+module.exports = { load, baseline, notes, face };

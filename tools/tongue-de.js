@@ -38,6 +38,8 @@ module.exports = {
   starts: { mail: 'mail|brief|post(?:fach|eingang)?\\b', phone: 'telefon|anruf|ruft an|klingel', chat: 'chat|nachricht|whatsapp|sms',
     clock: 'jede[nrs]?\\b|taglich|wochentlich|monatlich|jahrlich|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|monatsende|ende (?:des|der)|frist|\\d uhr',
     form: 'formular|website|online|portal|app\\b|webshop|web\\b' },
+  // how a comment on the map begins that asks the client something, or that the client should read: "# ask: ..." and "# note: ..."
+  marks: { ask: 'frage|fragen|nachfragen', note: 'notiz|hinweis|anmerkung' },
   // what a client says, or the author asks already, that changes what the kit asks for
   says: {
     call: 'anruf|gesprach|telefonat|treffen|besuch|interview', uncounted: '(?:niemand|keiner|nie|nicht)(?!\\p{L}).{0,30}(?:weiß|wissen|zahl|gezahlt|notier|aufgeschrieben)|(?:weiß|zahlt|notiert) (?:das )?(?:niemand|keiner)',

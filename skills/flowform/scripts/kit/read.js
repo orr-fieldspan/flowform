@@ -3,18 +3,20 @@
 //   step visit "Visit the garden" by: owner ct: 90m   # "an hour and a half on site"  ask: is that with the drive?
 //   step price "Price the job"    by: owner           # note: a job for a neighbour of an old customer goes first
 //   # note: right below a line it is about that line too; after an empty line, or below the last arrow, it is about the whole
+// Somebody who writes the map in the client's language writes "# nota:" and "# pregunta:", which mean the same.
 const fs = require('fs'), path = require('path');
 const { tool } = require('./where.js');
-const { load } = tool('files.js'), { KINDS, VERBS, uncomment, facts } = tool('parse.js');
+const { load } = tool('files.js'), { KINDS, VERBS, uncomment, facts } = tool('parse.js'), { MARKS } = tool('tongue.js');
 
 const verbs = Object.keys(VERBS).join('|');
+const BEGINS = new RegExp(`(?:^|\\s+)(${MARKS.ask}|${MARKS.note})\\s?:\\s*`, 'i'), ASKS = new RegExp(`^(?:${MARKS.ask})$`, 'i');
 const quotes = s => [...String(s || '').matchAll(/["“]([^"”]+)["”]/g)].map(m => m[1].trim().replace(/[.,;]$/, ''));
 
 function lines(text) {
   const at = {}, all = [], asks = [], notes = [], seen = {}, rows = text.split('\n'), last = rows.reduce((t, raw, i) => (uncomment(raw) ? i : t), -1); let above;
   rows.forEach((raw, i) => {
-    const code = uncomment(raw), rest = (code ? raw.trim().slice(code.length) : raw).replace(/^\s*#\s?/, '').trim(), [said, ...more] = rest.split(/(?:^|\s+)(ask|note):\s*/i);
-    const keep = key => { for (let k = 0; k < more.length; k += 2) if (more[k + 1].trim()) (/^ask$/i.test(more[k]) ? asks : notes).push({ text: more[k + 1].trim(), key, no: i + 1 }); };
+    const code = uncomment(raw), rest = (code ? raw.trim().slice(code.length) : raw).replace(/^\s*#\s?/, '').trim(), [said, ...more] = rest.split(BEGINS);
+    const keep = key => { for (let k = 0; k < more.length; k += 2) if (more[k + 1].trim()) (ASKS.test(more[k]) ? asks : notes).push({ text: more[k + 1].trim(), key, no: i + 1 }); };
     if (!raw.trim()) above = undefined;
     if (!code) return keep(i > last && above && isLink(above) ? undefined : above);
     const row = { no: i + 1, raw, code, said: said.trim() };

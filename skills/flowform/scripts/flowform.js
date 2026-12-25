@@ -91,7 +91,7 @@ function against(base, m) {
 
 // Notes are found by the id of the thing they are about. A wrong id shows nothing on the page, so say it here.
 function notes(file, today, next) {
-  const { read } = require('./kit/read.js'), bad = [], n = JSON.parse(fs.readFileSync(file, 'utf8')), maps = { main: read(today), ...(next ? { proposed: read(next) } : {}) };
+  const { read } = require('./kit/read.js'), bad = [], n = tool('files.js').notes(file), maps = { main: read(today), ...(next ? { proposed: read(next) } : {}) };
   const inner = m => Object.entries(m.maps || {}).forEach(([f, c]) => { const k = f.replace(/^.*\//, '').replace(/\.flow$/, ''); if (!maps[k]) { maps[k] = c; inner(c); } });
   Object.values({ ...maps }).forEach(inner);
   for (const [k, list] of Object.entries(n)) {
