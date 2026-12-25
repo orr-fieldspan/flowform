@@ -1,0 +1,16 @@
+{
+  "title": "A call with an auction house",
+  "lines": [
+    { "who": "Ines, specialist", "says": "Gemini does the catalogue and I spend my evenings undoing it." },
+    { "who": "Gwen, office manager", "says": "He's got to lift it onto the cloth and lift it off again.", "shows": "photo" },
+    { "who": "Gwen, office manager", "says": "One looks at the photo and says what's in it.", "shows": "describe" },
+    { "who": "Ines, specialist", "says": "If I don't put the name, the machine is not to put one. Ever.", "shows": "note" },
+    { "who": "Gwen, office manager", "says": "It gets the words about the photo. And the note.", "shows": "write" },
+    { "who": "Ines, specialist", "says": "Does it? I thought it was looking.", "shows": "write" },
+    { "who": "Ines, specialist", "says": "There's a crack you can see in the photo, plain as day, and the entry says nothing about it.", "shows": "read" },
+    { "who": "Gwen, office manager", "says": "It's the one bit that never goes wrong, she says modestly.", "shows": "copy" }
+  ],
+  "found": "“Gemini does it” is three jobs, and the writer never sees the photo.",
+  "because": "A crack that anybody can see is not in the entry.",
+  "corner": "Invented example"
+}

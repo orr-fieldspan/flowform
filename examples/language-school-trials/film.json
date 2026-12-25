@@ -1,0 +1,16 @@
+{
+  "title": "A call with a language school",
+  "lines": [
+    { "who": "Alasdair, director", "says": "When Noor was off in August I gave a retired dentist to our loudest teacher." },
+    { "who": "Noor, front desk", "says": "\"I did it at school.\" That's not a level, is it.", "shows": "answer" },
+    { "who": "Noor, front desk", "says": "The rest is waiting for Henrique to come out of class and look at his phone.", "shows": "fix" },
+    { "who": "Noor, front desk", "says": "You don't give Mrs. Pauwels a teenager. You just don't.", "shows": "memory" },
+    { "who": "Noor, front desk", "says": "One in six just doesn't. The teacher sits there with the biscuits.", "shows": "noshow" },
+    { "who": "Noor, front desk", "says": "Sometimes it's a sticky note. Mostly it's the corridor.", "shows": "level" },
+    { "who": "Noor, front desk", "says": "Some say no, too expensive, wrong evening, they're moving to Lisbon.", "shows": "lost" },
+    { "who": "Noor, front desk", "says": "They don't answer, I've got the next lot. I mean to. I don't.", "shows": "silent" }
+  ],
+  "found": "19 of 48 trial lessons become a student.",
+  "because": "Whoever goes quiet gets one message, and then nobody asks again.",
+  "corner": "Invented example"
+}

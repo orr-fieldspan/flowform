@@ -137,7 +137,9 @@ function versions(texts, freshId) { let old = []; return texts.map(t => { if (!i
 const plain = t => (t || '').toLowerCase().replace(/[^\p{L}\p{N}?]+/gu, ' ').trim();
 // old: how the version before was read, as names. Each has the id of a box, its short name on the map and its text.
 function convert(text, freshId, old) {
-  const { nodes, edges, groups } = chart(text), at = new Map(nodes.map(n => [n.id, n])), used = new Set();
+  const { nodes, edges: drawn, groups } = chart(text), at = new Map(nodes.map(n => [n.id, n])), used = new Set();
+  // a lead starts steps that others do: dotted lines that say "runs", from a box that no other way leads to or from. It is somebody, and no stop
+  const led = drawn.filter(e => e.dotted && /^runs$/i.test(e.label) && drawn.every(x => x.dotted || ![x.a, x.b].includes(e.a))), edges = drawn.filter(e => !led.includes(e)); for (const e of led) at.get(e.a).kind = 'lead';
   // beside the way stand the stores, and boxes with nothing but a dotted line to a step that goes on elsewhere: something it uses
   const tool = n => { const own = edges.filter(e => e.a === n.id || e.b === n.id); return (n.shape === 'part' || (!n.shape && !works(n.name))) && own.length && own.every(e => e.dotted && (e.a === n.id ? edges.some(x => !x.dotted && x.b === e.b) : edges.some(x => !x.dotted && x.a === e.a))); };
   for (const n of nodes) if (n.shape === 'store') n.kind = 'store'; else if (tool(n)) n.kind = 'system';
@@ -174,9 +176,10 @@ function convert(text, freshId, old) {
   const short = (id, name, word = name) => {
     const w = low(id), o = kept(id, name), to = o ? o.to : /^[a-z]{3,}(?:_[a-z]+)*$/.test(w) && !GENERIC.test(w) && !taken(w) && !before.has(w) ? w : freshId(new Set([...used, ...before]), word); used.add(to); names.push({ id, to, name }); return to;
   };
-  const people = new Map(), lines = [], links = [], link = (from, ...bits) => links.push([from, line(from, ...bits)]), all = nodes.filter(n => n.kind !== 'alone'); let part = '';
+  const people = new Map(), lines = [], links = [], link = (from, ...bits) => links.push([from, line(from, ...bits)]), all = nodes.filter(n => !['alone', 'lead'].includes(n.kind)); let part = '';
   // "Order bot" is order_bot where the work is about orders
   const about = new Set(all.flatMap(n => low(n.name).split(/[^a-z]+/))), call = who => (about.has(freshId(new Set(), who)) ? low(who).replace(/[^a-z]+/g, '_') : '');
+  for (const n of nodes) if (n.kind === 'lead') { n.to = short(n.id, n.name); people.set(low(n.name), { id: n.to, kind: n.ai ? 'agent' : kindOf(n.name), name: n.name }); }
   for (const n of all) if (n.who && ['step', 'gate'].includes(n.kind)) { const k = low(n.who); if (!people.has(k)) people.set(k, { id: short(call(n.who), n.who), kind: n.ai ? 'agent' : kindOf(n.who), name: n.who }); n.by = people.get(k).id; }
   for (const n of all) n.to = short(n.id, n.name, n.kind === 'end' && /^(?:end|stop|finish)$/i.test(n.name) ? 'finished' : n.name);
   for (const n of all) {
@@ -202,7 +205,7 @@ function convert(text, freshId, old) {
   const nth = new Map(lines.map((l, i) => [l.split(' ')[1], i])), sorted = [...new Set(links.sort((p, q) => nth.get(p[0]) - nth.get(q[0])).map(l => l[1]))];
   const said = [/^\s*---\n[\s\S]*?^title:\s*(.+?)\s*$/m, /^\s*accTitle:\s*(.+?)\s*$/m, /^\s*%%\s+(\p{Lu}[^{}]{3,70}?)\s*$/mu].map(r => (String(text).match(r) || [])[1]).find(Boolean), start = all.find(n => n.kind === 'trigger');
   const out = [`title: ${said ? clean(said) : start && start.name.includes(' ') ? start.name : 'From a flowchart'}`, '# read from a Mermaid flowchart', ...nodes.filter(n => n.kind === 'alone').map(n => `# left out, because no arrow leads there: ${n.name}`), '',
-    ...[...people.values()].map(p => `${p.kind} ${p.id} ${quoted(p.name)}`), ...(people.size ? [''] : []), ...lines, '', ...sorted, ''].join('\n');
+    ...[...people.values()].map(p => `${p.kind} ${p.id} ${quoted(p.name)}`), ...(people.size ? [''] : []), ...lines, '', ...led.filter(e => at.get(e.b).to && at.get(e.b).kind === 'step').map(e => `${at.get(e.a).to} runs ${at.get(e.b).to}`), ...sorted, ''].join('\n');
   return { text: out, names };
 }
 
@@ -215,7 +218,7 @@ function toMermaid(g) {
   for (const l of g.links) if (WAY.includes(l.type)) seen.add(l.from).add(l.to);
   const links = g.links.filter(l => WAY.includes(l.type) || (BESIDE.includes(l.type) && (seen.has(l.from) || seen.has(l.to)))).map(l => {
     const [from, to] = l.type === 'reads' ? [l.to, l.from] : [l.from, l.to], p = l.a.p ?? l.a.rework, says = [l.label, known(p) && (l.label ? `(${p})` : p)].filter(Boolean).join(' ');
-    return { from, to, text: `  ${id(from)} ${BESIDE.includes(l.type) ? '-.->' : '-->'}${says ? `|"${say(says)}"|` : ''} ${id(to)}` };
+    return { from, to, text: `  ${id(from)} ${l.type === 'runs' ? '-.->|runs|' : `${BESIDE.includes(l.type) ? '-.->' : '-->'}${says ? `|"${say(says)}"|` : ''}`} ${id(to)}` };
   });
   for (const l of links) seen.add(l.from).add(l.to);
   const boxes = g.nodes.filter(n => seen.has(n.id)).map(n => {

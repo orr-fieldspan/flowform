@@ -1,0 +1,16 @@
+{
+  "title": "A call with a print shop",
+  "lines": [
+    { "who": "Marek, owner", "says": "They find their own typos and blame us." },
+    { "who": "Ayesha, prepress operator", "says": "It sits. I mean, I'm not ignoring it, there's a queue.", "shows": "check" },
+    { "who": "Ayesha, prepress operator", "says": "I just know. I've been looking at it for years.", "shows": "eye" },
+    { "who": "Ayesha, prepress operator", "says": "They've pulled a logo off their own website and it looks like porridge when you print it.", "shows": "wrong" },
+    { "who": "Ayesha, prepress operator", "says": "I can't invent a picture. So I write to them and ask for a better one.", "shows": "askpic" },
+    { "who": "Ayesha, prepress operator", "says": "Some are straight back, some I have to chase.", "shows": "newpic" },
+    { "who": "Ayesha, prepress operator", "says": "People send you a file at midnight like it's life and death, and then nothing.", "shows": "look" },
+    { "who": "Marek, owner", "says": "Two or three a year, and each costs us a print run.", "shows": "done" }
+  ],
+  "found": "4 in 10 files arrive with a fault.",
+  "because": "What will print badly is known to one person, and the customer hears it last.",
+  "corner": "Invented example"
+}

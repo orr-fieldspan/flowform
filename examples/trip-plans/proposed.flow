@@ -1,0 +1,74 @@
+title: Plan a trip made to measure
+state: proposed
+baseline: ./today.flow
+volume: Travel agency for trips made to measure, 4 people. ~30 trips a month, ~50 in January
+unit: trip
+source: our proposal after the call of 1 Dec 2026 (invented example). Numbers marked est. are targets
+
+# who does the work. The lead keeps its three helpers. What is new is that it settles the towns before they go off,
+# and that somebody who planned none of it reads the whole trip.
+# The mail is off for all of them. What a page forbids can still happen, what is not there cannot
+role      adviser   "Travel adviser"  initials: A
+external  customer  "Customer"        initials: C
+system    claude    "Claude Code"     as: adviser  model: Claude Opus
+agent     lead      "Trip lead"       runtime: claude  goal: "a trip whose parts fit together"  limits: "books nothing, pays for nothing"  tools: "its four helpers, web browser"  how: "Are dates, people and budget in the brief? Which towns go together in that time? Which helper does a remark concern?"  instructions: drafts/CLAUDE.md
+agent     routes    "Route finder"    runtime: claude  model: Claude Sonnet  goal: "a way there and a way back"  limits: "never buys a ticket"  tools: "web browser"  how: "What can they not do, or not want? What is the fastest way that fits the budget?"  instructions: setup/agents/route-finder.md
+agent     beds      "Bed finder"      runtime: claude  model: Claude Sonnet  goal: "a place to sleep for every night"  limits: "only in the towns it was given"  tools: "web browser"  how: "Is it in that town? Until when can they check in? What does the brief say about stairs, dogs, noise?"  instructions: drafts/agents/bed-finder.md
+agent     days      "Day planner"     runtime: claude  model: Claude Sonnet  goal: "two things to do on every day"  limits: "stays inside the budget"  tools: "web browser"  how: "What do they like? Is it open on that day?"  instructions: setup/agents/day-planner.md
+agent     checker   "Trip checker"    runtime: claude  goal: "no clash gets to a person"  limits: "remarks only, changes nothing"  tools: "web browser"  how: "Do they sleep where the next day starts? Is there time between landing and check-in? Is it open on that day? What does it all cost together?"  instructions: drafts/agents/trip-checker.md
+
+# what happens, in order: from the first mail to a whole trip
+trigger   ask       "Somebody wants a trip"  role: mail or phone
+step      brief     "Ring them, write the brief"  by: adviser  wait: 1d  ct: 25m
+step      split     "Choose towns and nights"  by: lead  role: before anybody looks for anything
+step      fly       "Find the way there"  by: routes
+step      sleep     "Find the beds"  by: beds
+step      see       "Plan the days"  by: days
+step      join      "Put the parts together"  by: lead  role: day by day, a remark goes to one helper
+step      check     "Read the whole trip"  by: checker  role: sees brief and trip, nothing else
+
+# from there to a booking
+step      read      "Read it, map open"  by: adviser  wait: ~4h  ct: ~20m?  review: human  role: changes what is left by hand
+step      send      "Add the price, send it"  by: adviser  ct: 15m
+step      think     "Think about it"  by: customer  wait: ~4d
+gate      says      "What do they say?"
+step      remind    "Ask once, kindly"  by: adviser  wait: ~3d?  ct: ~2m?  role: the mail comes back up by itself
+gate      later     "And now?"
+step      book      "Book all of it"  by: adviser  ct: ~1h  role: looks the flight up again first
+end       booked    "Trip is booked"  status: done
+end       away      "Customer says no"  status: aside  role: the price, or another plan
+end       quiet     "Closed after one note"  status: aside
+
+# what they use
+knowledge memory    "What goes with what"  role: one page by the adviser   # drafts/what-goes-with-what.md is a first version
+
+# the way through
+ask starts brief
+brief -> split         "brief"
+split reads memory
+split -> fly           "brief, towns"
+split -> sleep         "brief, towns"
+split -> see           "brief, towns"
+lead runs fly
+lead runs sleep
+lead runs see
+lead runs check
+fly -> join            "flights, trains"
+sleep -> join          "beds"
+see -> join            "days"
+join -> check          "whole trip"
+check reads memory
+check back join        "what clashes"    p: 20%?  max: 2
+check -> read          "trip that fits"
+read -> send           "trip to send"
+send -> think          "trip, price"
+think -> says          "answer, if any"
+says -> book           "yes"      p: 11/30
+says -> away           "no"       p: 9/30
+says -> remind         "nothing"  p: 10/30
+remind -> later        "answer, if any"
+later -> book          "yes"      p: 20%?
+later -> quiet         "no"       p: 80%?
+book -> booked
+
+# note: the checker runs on the adviser's login, as the others do, and can open the web and nothing else

@@ -1,0 +1,17 @@
+{
+  "title": "A call with a recruitment agency",
+  "lines": [
+    { "who": "Bev, owner", "says": "I can send the best shortlist in the county the week after and it's no use to anyone." },
+    { "who": "Bev, owner", "says": "What they mean is \"drivers who'll start at four in the morning and don't mind the cold store\".", "shows": "call" },
+    { "who": "Tomek, recruiter", "says": "I could do it faster but then you get rubbish.", "shows": "ad" },
+    { "who": "Tomek, recruiter", "says": "Some are one line, some are six pages with a photo of their dog.", "shows": "read" },
+    { "who": "Bev, owner", "says": "They've found someone's cousin, or the contract they were hiring for hasn't come through.", "shows": "cancel" },
+    { "who": "Tomek, recruiter", "says": "Nobody picks up. They're on shift, they're asleep, they think I'm selling broadband.", "shows": "ring" },
+    { "who": "Tomek, recruiter", "says": "Green for yes, orange for ring again. There's a lot of orange.", "shows": "list" },
+    { "who": "Tomek, recruiter", "says": "I hear it on the phone. Can't explain it.", "shows": "ear" },
+    { "who": "Tomek, recruiter", "says": "I want to read it with fresh eyes. And by then something's on fire.", "shows": "send" }
+  ],
+  "found": "A client waits about ten days for five names.",
+  "because": "Most of it is waiting: for CVs, and for people to pick up the phone.",
+  "corner": "Invented example"
+}

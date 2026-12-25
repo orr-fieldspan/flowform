@@ -1,0 +1,16 @@
+{
+  "title": "A call with a vet practice",
+  "lines": [
+    { "who": "Sunil, vet", "says": "That's a horrible call to take, because half the time it's sitting right there and I haven't looked." },
+    { "who": "Katarzyna, head nurse", "says": "Checking it's the right Bella. We have so many Bellas.", "shows": "print" },
+    { "who": "Sunil, vet", "says": "There are three of us, so three trays. In theory.", "shows": "results" },
+    { "who": "Katarzyna, head nurse", "says": "We don't know how many. That's the one that keeps me awake.", "shows": "lost" },
+    { "who": "Sunil, vet", "says": "If I'm operating all morning I'm not reading anything.", "shows": "read" },
+    { "who": "Sunil, vet", "says": "It's in my head. The other two have their own heads.", "shows": "rule" },
+    { "who": "Sunil, vet", "says": "People have questions, and they should, it's their dog.", "shows": "explain" },
+    { "who": "Katarzyna, head nurse", "says": "I leave a message, they ring back while I'm holding a cat.", "shows": "ring" }
+  ],
+  "found": "7 of 10 results are good news, and still take a day and a half.",
+  "because": "One owner in four rings first, worried.",
+  "corner": "Invented example"
+}

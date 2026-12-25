@@ -199,6 +199,11 @@ the plants\`"]:::x --> C[fa:fa-check Plants are "happy"]
     const g = parse('title: Say "hi"\nagent bot "Mail bot"\nstore end2 "A <b> & c"\ntrigger graph "New mail"\nstep end1 "Read it" by: bot ct: 2m?\nend class "Closed"\ngraph starts end1\nend1 reads end2 "rows"\nend1 -> class "answer" p: 50%', []);
     assert.equal(toMermaid(g), ['---', 'title: "Say \\"hi\\""', '---', 'flowchart TD', '  end2[("A #lt;b#gt; & c")]', '  graph_(["New mail"])', '  end1["Read it<br/>by Mail bot · 2m?"]:::ai', '  class_(["Closed"])', '  graph_ --> end1', '  end2 -.->|"rows"| end1', '  end1 -->|"answer (50%)"| class_', '  classDef ai fill:#f1ecff,stroke:#7a5af8,color:#1f1147', ''].join('\n'));
   },
+  'a lead and the steps it runs go there and back, and a dotted line on the way stays on the way'() {
+    const chart = toMermaid(parse('agent lead "Trip lead"\nagent beds "Bed finder"\nstep split "Hand out" by: lead\nstep sleep "Find the beds" by: beds\nsplit -> sleep "brief"\nlead runs sleep', [])), back = fromMermaid(chart, T.freshId);
+    assert.match(chart, /^ {2}lead\[\["Trip lead"\]\]:::ai$/m); assert.match(chart, /^ {2}lead -\.->\|runs\| sleep$/m); assert.match(back, /^agent lead "Trip lead"$/m); assert.match(back, /^step split "Hand out" by: lead$/m); assert.match(back, /^lead runs sleep$/m); assert.doesNotMatch(back, /trigger \w+ "Trip lead"|lead ->/);
+    const way = fromMermaid('flowchart TD\nA([New mail]) --> B[Read it] -.->|runs| C[Sort it] --> D([Done])', T.freshId); assert.doesNotMatch(way, / runs /); assert.match(way, /^read -> sort/m);
+  },
   'a flowchart that nobody changed changes nothing in its map'() { for (const [f, text] of examples) assert.equal(redraw(text, toMermaid(parse(text, []))), text, f); },
   'what somebody changed in the flowchart goes into the map, and all the rest of the map stays'() {
     const map = `title: Mail

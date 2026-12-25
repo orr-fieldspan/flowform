@@ -1,0 +1,16 @@
+{
+  "title": "A call with a solar installer",
+  "lines": [
+    { "who": "Declan, owner", "says": "The customer's been looking at dead panels on the roof for a fortnight, telling the neighbours we're cowboys." },
+    { "who": "Declan, owner", "says": "I sign them up and then I throw them over the wall.", "shows": "sign" },
+    { "who": "Roisin, project coordinator", "says": "He once sent me forty photos of one chimney.", "shows": "survey" },
+    { "who": "Roisin, project coordinator", "says": "One wants the fuse box photo with the cover off. Don't ask me where that's written, I just know it.", "shows": "rules" },
+    { "who": "Declan, owner", "says": "Last lot came with two cracked and they wanted me to prove it wasn't us.", "shows": "order" },
+    { "who": "Roisin, project coordinator", "says": "You don't get a date, it just turns up one day or it doesn't.", "shows": "permit" },
+    { "who": "Roisin, project coordinator", "says": "A photo, a data sheet, a signature in the wrong box.", "shows": "fix" },
+    { "who": "Roisin, project coordinator", "says": "Then it gets switched on the same day, when their man's there.", "shows": "inspect" }
+  ],
+  "found": "Five weeks for a permit, and nobody says when.",
+  "because": "So the customers ring to ask, on some days ten of them.",
+  "corner": "Invented example"
+}

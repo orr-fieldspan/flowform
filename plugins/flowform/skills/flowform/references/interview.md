@@ -31,6 +31,7 @@ Ask 3 and 4 separately, every time. People answer "about three days" and mean tw
 | "Most of them" | "Seven out of ten? Nine?" |
 | "The system does that" | "What do you do in the system?" |
 | "We always…" | "And yesterday?" |
+| "Claude does that" | "Is that one, or does one hand out the work to others? What does each of them never see?" |
 | "The AI checks that" | "Against what? Can it open the source?" |
 | "It never sends anything" | "Because you told it, or because it can't?" |
 | "Ruth handles that" | "What would Ruth say she does?" |

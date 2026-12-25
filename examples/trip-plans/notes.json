@@ -1,0 +1,30 @@
+{
+  "main": {
+    "split": { "k": "lost", "loop": "broken",
+               "knows": "That bed, flight and day have to be in the same place at the same time",
+               "lives": "Nowhere. Each helper gets the brief and never sees what the others found",
+               "learns": "After a remark all three start again, so what was right changes too" },
+    "read":  { "k": "head", "loop": "partial",
+               "knows": "Which places go together, and how long people need in between",
+               "lives": "In the head of the travel adviser, from eleven years of people coming home cross",
+               "learns": "A remark mends one trip. The next brief knows nothing of it" },
+    "send":  { "k": "head", "loop": "broken",
+               "knows": "Who has a trip in hand and has not answered",
+               "lives": "In the sent folder, which reminds nobody",
+               "learns": "Ten in thirty say nothing, and nobody knows why" }
+  },
+  "proposed": {
+    "split": { "k": "written", "loop": "closed",
+               "knows": "Which places go together",
+               "lives": "One page by the travel adviser, read before anybody looks for anything",
+               "learns": "Every clash that still gets to the adviser becomes a line on that page" },
+    "check": { "k": "written", "loop": "partial",
+               "knows": "What to hold against what: towns, times, opening days, the budget",
+               "lives": "The instructions of the trip checker, made from the list of November",
+               "learns": "What the adviser finds after it is added as a question" },
+    "remind": { "k": "written", "loop": "closed",
+                "knows": "Who has not answered after a week",
+                "lives": "The mail itself, which comes back up on the day",
+                "learns": "The answers say why people did not book" }
+  }
+}
