@@ -1,0 +1,141 @@
+// A map in another language, for somebody who does not read this one. Only its words change: names, what stands in quotes, the few words
+// about a thing, the lines at the top. Short names, numbers, times, shares, files and the order of the lines stay as they are, so it is
+// the same process, and a change between two versions is the same change. The words come from somebody else, an AI model, a chat or a
+// person: list() says which are needed, request() asks for them, read() takes the answer, and put() writes them into the map.
+// A version is { files: { name: text }, main }.
+const T = require('./text.js'), N = require('./nest.js'), { parse, same, items, VERBS } = require('./parse.js'), { volume, many } = require('./time.js'), { gershayim } = require('./words.js'), { tongue, LANGUAGES } = require('./tongue.js'), { crew, emblem } = require('./nodes.js'), { setsOff } = require('./pieces.js');
+
+// ---- what a text is, in words for whoever translates it ----
+const USES = {
+  title: 'the name of the process', unit: 'one piece of work, one / several', volume: 'how many come in', source: 'where this was learned', zone: 'a place where things run',
+  person: 'a person', role: 'a job or a team', agent: 'an AI agent, named after its job', supervisor: 'an AI agent that watches others', model: 'an AI model', system: 'a program', store: 'a place for data', knowledge: 'something people know', external: 'somebody outside', tool: 'a tool',
+  trigger: 'what starts the work', step: 'a step, what is done', gate: 'a decision, as a question', end: 'how it ends',
+  label: 'what the work is by then', answer: 'an answer to a decision', moved: 'what is read or written',
+  about: 'a few words about it', goal: 'when its job is done', limit: 'what it may not do alone', point: 'one thing it goes through', note: 'how far it may use a tool', channel: 'how it travels', mark: 'a milestone',
+};
+// Things are named in more than one place: a tool in a list is the store beside it. The same name gets the same words everywhere.
+const THINGS = 'person role agent supervisor model system store knowledge external tool zone item resource queue pool'.split(' '), group = use => (THINGS.includes(use) ? 'thing' : use), key = (use, text) => `${group(use)}|${group(use) === 'thing' ? same(text) || text : text}`;
+const LETTER = /\p{L}/u, NOTE = /^(.*?)\s*(?:\(([^()]*)\))?$/, WORD = /^\s*(none|unknown)\s*$/i;
+// a list in pieces, with what stands between them, so that it can be put together again
+const between = { points: /(\s*;\s*|(?<=[?\u061f\uff1f])\s+)/, limits: /(\s*;\s*)/, tools: /((?:,|;(?=\s))(?![^(]*\))\s*)/ };
+const parts = (v, how, each) => v.split(between[how]).map((x, i) => (i % 2 || !x.trim() ? x : each(x))).join('');
+
+// another value for a key, in quotes only where the old one had them or the new one needs them
+function swap(raw, k, v) {
+  const n = T.scan(raw), a = n.attrs.find(a => a.key === k), put = w => `${raw.slice(0, a.start)}${k}: ${w}${raw.slice(a.end)}`; if (/^[\w-]+:\s*"/.test(raw.slice(a.start, a.end))) return put(`"${v}"`);
+  const to = put(v), s = T.scan(to); return s.attrs.length === n.attrs.length && s.comment === n.comment && !/"/.test(v) && s.attrs.find(a => a.key === k).value === v ? to : T.setAttr(raw, k, v);
+}
+// Every text of one line, through say(use, text), which answers with the words to put there. Returns the line as it is then.
+function line(raw, g, say) {
+  const s = T.scan(raw), at = k => (s.attrs.find(a => a.key === k) || {}).value, word = (use, t) => (LETTER.test(t) ? say(use, t) : t); let out = raw;
+  const set = (k, make) => { const v = at(k); if (!v || WORD.test(v)) return; const to = make(v); if (to !== v) out = swap(out, k, to); };
+  if (s.type === 'header') {
+    if (!['title', 'unit', 'volume', 'source'].includes(s.key) || !s.value) return raw;
+    // a map in English may leave out how several of them are called, because the tools can tell
+    const v = s.key === 'unit' && !s.value.includes('/') && !g.language ? `${s.value} / ${many(s.value)}` : s.value, to = word(s.key, v); return to === v ? raw : raw.slice(0, s.end - s.value.length) + to + raw.slice(s.end);
+  }
+  if (!['node', 'zone', 'link'].includes(s.type)) return raw;
+  if (s.type === 'link') { const from = g.nodes.find(n => n.id === s.from), use = from && from.kind === 'gate' ? 'answer' : ['reads', 'writes', 'calls'].includes(s.verb) ? 'moved' : 'label'; if (s.label) { const to = word(use, s.label); if (to !== s.label) out = T.setLabel(out, to); } } else { const to = word(s.type === 'zone' ? 'zone' : USES[s.kind] ? s.kind : 'tool', s.name); if (to !== s.name) out = T.setName(out, to); }
+  set('role', v => word('about', v)); set('goal', v => word('goal', v)); set('channel', v => word('channel', v)); set('mark', v => word('mark', v)); set('source', v => word('source', v));
+  set('how', v => parts(v, 'points', x => word('point', x))); set('limits', v => parts(v, 'limits', x => word('limit', x)));
+  set('tools', v => parts(v, 'tools', x => { const [, name, note] = x.match(NOTE); return `${word('tool', name)}${note == null ? '' : ` (${word('note', note)})`}`; }));
+  // what runs an agent can be named by the name of a program on the map
+  for (const k of ['runtime', 'model']) set(k, v => (g.nodes.some(n => n.id !== v && ['system', 'model'].includes(n.kind) && same(n.name) === same(v)) ? word(k === 'model' ? 'model' : 'system', v) : v));
+  return out;
+}
+const walk = (text, say) => { const g = parse(text, []); return text.split('\n').map(raw => line(raw, g, say)).join('\n'); };
+
+// The texts of some versions of a map, each once: [{ key, use, text }]
+function list(versions) {
+  const all = new Map(), put = (use, text) => { const k = key(use, text), x = all.get(k); if (!x) all.set(k, { key: k, use, text }); else if (x.use === 'tool' && use !== 'tool') Object.assign(x, { use, text }); return text; }; // the name on its own line counts, not the one in a list
+  for (const m of [].concat(versions)) for (const f of [m.main, ...Object.keys(m.files).filter(f => f !== m.main)]) walk(m.files[f] || '', put); return [...all.values()];
+}
+
+// ---- asking for the words, and reading the answer ----
+const named = to => { const L = tongue(to); return L ? L.name : String(to); };
+const request = (all, to, { from, title } = {}) => `Translate the words of a business process map${from ? ` from ${named(from)}` : ''} into ${named(to)}.${title ? ` The process is called "${title}".` : ''}
+
+People see these words on a picture of the process, many of them on a phone. Write what somebody in this trade would say in ${named(to)}, not word for word.
+- As short as it is now. A step is named by what is done, in the form ${named(to)} uses for a task.
+- The same thing gets the same name everywhere.
+- Every number stays. Names of products, companies and people stay as they are.
+- A line that ends with a question mark ends with one again.
+- "one / several" means the word for one of them and for several of them, with " / " between the two.
+
+Answer with one line for each of the ${all.length} lines below: its number, a bar and the translation. No quote marks and nothing else.
+Example of an answer: 7 | ${{ es: 'Revisar la factura', de: 'Rechnung prüfen', fr: 'Vérifier la facture', pt: 'Conferir a fatura', it: 'Controllare la fattura', nl: 'Factuur controleren', he: 'לבדוק את החשבונית' }[(tongue(to) || {}).code] || 'Check the invoice'}
+
+number | what it is | the words
+${all.map((x, i) => `${i + 1} | ${USES[x.use]}${x.use === 'volume' && /\d/.test(x.text) ? `, such as "40 … ${rate(tongue(to), 'month')}"` : ''} | ${x.text}`).join('\n')}`;
+
+const CLOCK = /\b\d{1,2}[:.]\d\d\b(?:\s?[ap]\.?m\b\.?)?|\b\d{1,2}\s?[ap]\.?m\b\.?/gi, digits = t => (t.replace(CLOCK, ' ').match(/\d+(?:[.,\u00a0\u202f’' ]\d{3})*(?:[.,]\d+)?/g) || []).map(n => n.replace(/\D/g, ''));
+// what is wrong with the words for a text, or nothing
+function wrong(x, said) {
+  if (!said) return 'is empty'; const have = digits(said); for (const n of digits(x.text)) { const i = have.indexOf(n); if (i < 0) return `lost the number ${n}`; have.splice(i, 1); }
+  if (x.use === 'unit' && !/\S\s*\/\s*\S/.test(said)) return 'needs the word for one and for several, with / between them';
+  return said.length > 24 + 3 * x.text.length ? 'is much longer than it was' : '';
+}
+// marks that would take the text apart when the map is read again
+const clean = (x, t) => {
+  let v = gershayim(t).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\*\*|`/g, '').replace(/\s+/g, ' ').trim().replace(/^(["“”„«»])(.*)["“”„«»]$/, (all, a, b) => (/["“”„«»]/.test(b) ? all : b)).replace(/^«\s*|\s*»$/g, m => (t.includes('«') && t.includes('»') ? m : '')).trim().replace(/"/g, "'");
+  if (x.use === 'tool' || x.use === 'note') v = v.replace(/\s*[,;]\s*/g, ' ').replace(/[()]/g, ''); if (x.use === 'limit' || x.use === 'point') v = v.replace(/\s*;\s*/g, ', ');
+  if (x.use === 'point') { v = v.replace(/([?\u061f])\s+(?=\S)/g, ', '); if (/[?\u061f\uff1f]$/.test(x.text) && !/[?\u061f\uff1f]$/.test(v)) v += '?'; } return v;
+};
+// The words in an answer, as lines "7 | Rechnung prüfen" or "Check the invoice | Rechnung prüfen": { words: Map from the key of a text to
+// its translation, left: the texts without one, odd: [{ ...text, said, why }] }
+function read(answer, all) {
+  const words = new Map(), odd = [], by = new Map(all.flatMap(x => [[x.text, x], [x.text.toLowerCase(), x]])), got = new Map();
+  const lines = typeof answer === 'string' ? answer.split('\n').map(l => l.match(/^[\s>*-]*(.*?)\s*\|\s*(.*?)\s*\|?\s*$/)).filter(Boolean).map(m => [m[1], m[2]]) : Object.entries(answer || {});
+  for (const [n, said] of lines) { const x = (/^\d+$/.test(n) && all[+n - 1]) || by.get(n) || by.get(n.toLowerCase()); if (!x || typeof said !== 'string') continue; const t = said.split('|').pop().trim(); if (t) got.set(x.key, [x, t]); }
+  for (const [k, [x, t]] of got) { const v = clean(x, t), why = wrong(x, v); if (why) odd.push({ ...x, said: v, why }); else words.set(k, v); }
+  return { words, odd, left: all.filter(x => !words.has(x.key)) };
+}
+
+// ---- the map with other words ----
+const rate = (L, per) => (L && L.rates ? L.rates[per].split('|')[0] : `a ${per}`);
+// "~85 cars a month" is a number that the tools read; where they cannot read the translation, it is said the plain way
+function counted(was, now, to) {
+  const a = parse(was, []), b = parse(now, []), v = volume(a.volume, a.unit), w = volume(b.volume, b.units || b.unit) || volume(b.volume, b.unit); if (!v || (w && Math.abs(w.month - v.month) < .01 * v.month)) return now;
+  const rest = String(b.volume || '').split(/(?<=[.;,])\s+/).filter(s => !digits(s).includes(String(v.n).replace(/\D/g, ''))).join(' ').replace(/[,;]$/, '.').replace(/(?<![.])$/, '.'), L = tongue(to);
+  return T.setHeader(now, 'volume', `${/\S\S/.test(rest) ? `${rest} ` : ''}${v.about ? '~' : ''}${String(v.n).replace('.', L.point || '.')} ${b.units || (L.rates ? b.unit : many(b.unit))} ${rate(L, v.per)}`);
+}
+// The sign of an agent or a tool comes from a word in its name. Where the new name does not call for the same one, the line says which.
+function signs(was, now) {
+  const see = lv => { const hats = crew(lv.g), out = {}; for (const n of lv.g.nodes) out[n.id] = n.kind === 'trigger' ? setsOff(n) : ['agent', 'supervisor'].includes(n.kind) ? ((hats[n.id] || {}).hat || {}).job : (emblem(n) || {}).icon; return out; };
+  const files = { ...now.files }, level = m => N.levels(N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors: [] })), old = level(was);
+  for (const lv of level(now)) {
+    const from = old.find(l => l.file === lv.file); if (!from) continue; const a = see(from), b = see(lv), L = files[lv.file].split('\n');
+    for (const n of lv.g.nodes) if (a[n.id] && a[n.id] !== b[n.id] && !n.a.icon && !n.a.image) L[n.line - 1] = T.setAttr(L[n.line - 1], 'icon', a[n.id]);
+    files[lv.file] = L.join('\n');
+  }
+  return { ...now, files };
+}
+// words: a Map from read(), or a function that gives the words for { key, use, text }, or nothing for a text that stays
+function put(m, words, to) {
+  const L = tongue(to), say = typeof words === 'function' ? words : x => words.get(x.key), files = {};
+  for (const [f, text] of Object.entries(m.files)) {
+    const made = walk(text, (use, t) => say({ key: key(use, t), use, text: t }) || t); if (!parse(text, []).nodes.length && !/\S/.test(text)) { files[f] = L.code === 'en' ? text : T.setHeader(text, 'language', L.code); continue; }
+    const one = L.code === 'en' && parse(made, []), short = one && one.unit && one.units === many(one.unit) ? T.setHeader(made, 'unit', one.unit) : made;
+    files[f] = counted(text, T.setHeader(short, 'language', L.code === 'en' ? '' : L.code), L.code);
+  }
+  return signs(m, { ...m, files });
+}
+
+// ---- the same words in several languages ----
+// rows: [{ group, en: 'Check the invoice', de: 'Rechnung prüfen' }], as the map was translated. A text that is found there needs nobody.
+const languageOf = m => { const g = parse(m.files[m.main] || '', []), L = tongue(g.language || 'en'); return L ? L.code : g.language; };
+const hit = (rows, x, from, to) => rows.find(r => r.group === group(x.use) && r[to] && r[from] && (r.group === 'thing' ? same(r[from]) === same(x.text) : r[from] === x.text));
+const known = (rows, all, from, to) => { const words = new Map(); for (const x of all) { const r = hit(rows, x, from, to); if (r) words.set(x.key, r[to]); } return words; };
+// what two versions of a map in two languages teach: every text of the one beside that of the other
+function learn(rows, was, now, from, to) {
+  const said = t => { const out = []; walk(t, (use, text) => { out.push([use, text]); return text; }); return out; }, is = (g, a, b) => !!a && (g === 'thing' ? same(a) === same(b) : a === b);
+  for (const f of Object.keys(was.files)) {
+    const a = said(was.files[f]), b = said(now.files[f] || ''); if (a.length !== b.length) continue;
+    a.forEach(([use, x], i) => { const g = group(use), y = b[i][1], r = rows.find(r => r.group === g && is(g, r[from], x)) || rows.find(r => r.group === g && !r[from] && is(g, r[to], y)); if (!r) rows.push({ group: g, [from]: x, [to]: y }); else if (use !== 'tool' || !r[from] || !r[to]) Object.assign(r, { [from]: x, [to]: y }); });
+  }
+  return rows;
+}
+
+// the languages that the tools can speak, [{ code, name, own }], English first
+const ALL = [tongue('en'), ...LANGUAGES].map(({ code, name, own }) => ({ code, name, own }));
+module.exports = { USES, ALL, list, request, read, put, known, learn, languageOf, items };
