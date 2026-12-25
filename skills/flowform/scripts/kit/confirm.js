@@ -42,7 +42,8 @@ function draft(m) {
   const SPLIT = ['many', /how (many|often)|what share|out of|\bof (every|ten|those)/i], LIES = ['lies', /how (long|soon).*\b(wait|lie|lies|sits?|before|until|after|get back|reach)/i], TAKES = ['long', /how (long|much)/i];
 
   if (!v && !asks.some(a => hears(['many', /how many/i], a.text))) ask.push(tell('How many {} do you get in a normal month?', units));
-  const tally = [];
+  // what the map itself calls unknown: a wait like that makes the time at the top a time with a plus, so it is asked for first of all
+  const dark = (x, k) => /^unknown$/i.test(String(x.a[k] || '').trim()), lying = [], tally = [];
   for (const n of g.nodes.filter(x => x.kind === 'gate')) {
     const ways = g.links.filter(l => l.from === n.id && flow(l)), to = l => named(l.label || byId[l.to].name);
     // what is sent back is an answer too, and one answer without a share is what the others leave over
@@ -65,15 +66,16 @@ function draft(m) {
   for (const n of g.nodes) {
     if (n.kind === 'gate') continue;
     const into = g.links.filter(l => l.to === n.id && flow(l)), near = g.links.filter(l => flow(l) && (l.to === n.id || l.from === n.id)), sure = [], open = [];
-    if (n.a.wait) guess(n.a.wait) ? open.push(tell('it lies there {} first', about(n.a.wait))) : sure.push(() => `waits ${say(n.a.wait)} first`);
-    if (n.a.ct) guess(n.a.ct) ? open.push(tell('{} of work', about(n.a.ct))) : sure.push(() => `${say(n.a.ct)} of work`);
+    if (n.a.wait && !dark(n, 'wait')) guess(n.a.wait) ? open.push(tell('it lies there {} first', about(n.a.wait))) : sure.push(() => `waits ${say(n.a.wait)} first`);
+    if (n.a.ct && !dark(n, 'ct')) guess(n.a.ct) ? open.push(tell('{} of work', about(n.a.ct))) : sure.push(() => `${say(n.a.ct)} of work`);
     if (sure.length) heard.push(() => `${name(n)}: ${sure.map(f => f()).join(', ')}${from(n.id)}`);
     else if (from(n.id) && n.kind !== 'step') heard.push(() => `${n.name}${from(n.id)}`);
     // the guesses that move the totals most come first
     if (open.length) guesses.push([(guess(n.a.wait) ? mins(n.a.wait) : 0) + (guess(n.a.ct) ? 60 * mins(n.a.ct) : 0) * reach(n), `${name(n)}: ${open.join(', ')}`]);
     if (n.kind !== 'step' || n.a.drill || !into.length || asked.has(n.id)) continue;
-    const p = who(n), noWait = !n.a.wait && !into.some(l => l.a.wait) && !hears(['atonce', ATONCE], `${words(n.id)} ${n.a.role || ''}`), noWork = !n.a.ct && !near.some(l => l.a.ct);
+    const p = who(n), unknown = dark(n, 'wait') || into.some(l => dark(l, 'wait')), noWait = !n.a.wait && !into.some(l => l.a.wait) && !hears(['atonce', ATONCE], `${words(n.id)} ${n.a.role || ''}`), noWork = (!n.a.ct || dark(n, 'ct')) && !near.some(l => l.a.ct && !dark(l, 'ct'));
     const nearby = [name(n), ...before(n).map(name)];
+    if (unknown && !covered(LIES, ...nearby)) (p && p.kind === 'external' ? theirs : lying).push(name(n));
     if (p && p.kind === 'external') { if (noWait && noWork && !covered(LIES, ...nearby)) theirs.push(name(n)); }
     else if (!p || ['person', 'role'].includes(p.kind)) {
       if (noWork && !covered(TAKES, name(n))) works.push(name(n));
@@ -92,14 +94,15 @@ function draft(m) {
   else if (mute.length) ask.push(`${tell(some(mute) ? 'What do {} look at before they are done?' : 'What does {} look at before it is done?', called(mute))} ${tell('May I see the instructions?')}`);
   // about one step, or about several in one question. A question about the unit has it as its last value
   const these = (to, l, single, more, ...what) => l.length && to.push(l.length > 1 ? tell(more, l.join('; '), ...what) : `${l[0].replace(/^(.*?)( \([^()]*\))?$/, (m, a, b = '') => named(a) + b)}: ${tell(single, ...what)}`);
-  these(ask, theirs, 'how long does it usually take until this comes back?', 'How long does it usually take until each of these comes back: {}?');
-  these(minor, waits, 'how long does {} usually lie there before this starts?', 'How long does {2} usually lie there before each of these starts: {1}?', one);
+  for (const l of g.links) if (l.type === 'rework' && dark(l, 'wait') && !asked.has(key(l))) theirs.push(name(byId[l.to]));
+  these(ask, [...new Set(theirs)], 'how long does it usually take until this comes back?', 'How long does it usually take until each of these comes back: {}?');
+  for (const [to, l] of [[ask, lying], [minor, waits]]) these(to, l, 'how long does {} usually lie there before this starts?', 'How long does {2} usually lie there before each of these starts: {1}?', one);
   these(minor, works, 'how much hands-on work is this for a normal {}?', 'How much hands-on work is each of these for a normal {2}: {1}?', unit);
   for (const l of g.links) {
     const ends = [byId[l.from].name, byId[l.to].name];
     const again = l.type === 'rework' && (l.a.p ?? l.a.rework);
     if (again) guess(again) ? guesses.push([5e5, tell('From {} to {}: {} go back', ...ends, roughly(again))]) : heard.push(() => `${often(again)} go back from ${ends.join(' to ')}${from(key(l))}`);
-    else if (l.a.wait) guess(l.a.wait) ? guesses.push([mins(l.a.wait), tell('From {} to {}: it lies there {}', ...ends, about(l.a.wait))]) : heard.push(() => `From ${ends.join(' to ')}: waits ${say(l.a.wait)}${from(key(l))}`);
+    else if (l.a.wait && !dark(l, 'wait')) guess(l.a.wait) ? guesses.push([mins(l.a.wait), tell('From {} to {}: it lies there {}', ...ends, about(l.a.wait))]) : heard.push(() => `From ${ends.join(' to ')}: waits ${say(l.a.wait)}${from(key(l))}`);
   }
   const own = asks.map(a => cap(a.text)), G = guesses.sort((a, b) => b[0] - a[0]).map(x => x[1]);
   const first = [...own, ...ask.slice(0, Math.max(0, MOST - own.length))], fill = minor.slice(0, Math.max(0, ENOUGH - first.length)), start = g.nodes.find(n => n.kind === 'trigger'), end = R.main && R.main.end;

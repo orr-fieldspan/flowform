@@ -21,7 +21,9 @@ const status = p => (p.end ? p.end.status : 'done'), endOf = p => (p.end ? p.end
 // steps that nobody gave a time for; a machine needs none, and what an outsider sends back is a wait. A step where two ways meet
 // has a row for each of them, and its time stands in one
 const has = (p, x, k) => p.items.some(y => y.name === x.name && y[k]);
-const open = p => p.items.filter(x => !x.quiet && !MACHINES.includes(x.kind) && !has(p, x, 'ct') && !(x.kind === 'external' && has(p, x, 'wait'))), bare = p => open(p).filter(x => !has(p, x, 'wait'));
+const open = p => p.items.filter(x => !x.quiet && !MACHINES.includes(x.kind) && !has(p, x, 'ct') && !(x.kind === 'external' && has(p, x, 'wait'))), bare = p => open(p).filter(x => !has(p, x, 'wait')), short = p => bare(p).length + p.unwaited.length > 0;
+// why a time has a plus behind it: work without a time, and waits that the map calls unknown
+const missing = (times, waits) => [times.length && `nobody gave a time for ${times.join('; ')}`, waits.length && `nobody knows how long the work waits before ${waits.join('; ')}`].filter(Boolean).join(', and ');
 const own = p => p.steps.filter(s => PEOPLE.includes(s.kind)), add = (l, f) => l.reduce((t, x) => t + f(x), 0);
 
 // One run on average over every way it can end. Every number is [lowest, highest]; the two differ when a share is unknown.
@@ -31,18 +33,18 @@ function average(m) {
   const mean = (f, keep = () => true) => span(W => { let t = 0, s = 0; for (const p of W) if (keep(p)) { t += f(p) * (p.share ?? 0); s += p.share ?? 0; } return !s ? null : Math.abs(s - 1) < 1e-9 ? t : t / s; }), part = keep => mean(p => +keep(p));
   const who = [...new Set(P.flatMap(p => own(p).filter(s => s.work).map(s => s.who)))], names = f => [...new Set(P.flatMap(p => f(p).map(x => x.name)))];
   // the usual way to a place: the one with the time at the top of the picture, or else the most common of those that get there
-  const usual = (here, at) => { const p = here.includes(m.R.main) ? m.R.main : here.reduce((a, b) => ((b.share ?? 0) > (a.share ?? 0) ? b : a)); return { total: at(p), guessed: guessed(p), open: bare(p).length > 0 }; };
+  const usual = (here, at) => { const p = here.includes(m.R.main) ? m.R.main : here.reduce((a, b) => ((b.share ?? 0) > (a.share ?? 0) ? b : a)); return { total: at(p), guessed: guessed(p), open: short(p) }; };
   const ends = [...new Map(P.map(p => [endOf(p), p.end || { id: '', name: 'no end', status: 'done' }])).values()], roughly = P.some(p => p.branches.some(l => guess(l.a.p)));
   return {
-    known: P.every(p => p.share != null), untimed: names(bare), unworked: names(p => open(p).filter(x => PEOPLE.includes(x.kind))),
+    known: P.every(p => p.share != null), untimed: names(bare), unwaited: [...new Set(P.flatMap(p => p.unwaited))], unworked: names(p => open(p).filter(x => PEOPLE.includes(x.kind))),
     guessed: roughly || P.some(p => own(p).some(s => s.est)), people: mean(p => add(own(p), s => s.work)), outside: mean(p => add(p.steps.filter(s => s.kind === 'external'), s => s.work)),
     dropped: part(p => status(p) === 'dropped'),
-    ends: ends.map(e => { const at = p => endOf(p) === e.id, here = P.filter(at); return { ...e, share: part(at), roughly: here.some(p => p.branches.some(l => guess(l.a.p))), total: mean(p => p.total, at), guessed: here.some(guessed), open: here.some(p => bare(p).length > 0), usual: usual(here, p => p.total) }; }),
+    ends: ends.map(e => { const at = p => endOf(p) === e.id, here = P.filter(at); return { ...e, share: part(at), roughly: here.some(p => p.branches.some(l => guess(l.a.p))), total: mean(p => p.total, at), guessed: here.some(guessed), open: here.some(short), usual: usual(here, p => p.total) }; }),
     // what a step's mark: says is reached on the way, such as "Patient has them", long before the last check
     marks: [...new Set(P.flatMap(p => p.marks.map(k => k.name)))].map(name => { const at = p => (p.marks.find(k => k.name === name) || {}).at, here = P.filter(p => at(p) != null); return { name, total: mean(at, p => at(p) != null), guessed: here.some(guessed), usual: usual(here, at) }; }),
     each: who.map(w => [w, mean(p => add(own(p).filter(s => s.who === w), s => s.work))]),
     ...Object.fromEntries(['cost', 'income'].map(m => [m, [...new Set(P.flatMap(p => Object.keys(p[m])))].map(k => [k, mean(p => p[m][k] || 0)])])),
-    ways: P.map(p => ({ name: way(p, P), share: p.share, total: p.total, work: add(own(p), s => s.work), status: p.end ? p.end.status : 'no end', guessed: guessed(p), open: bare(p).length > 0 })),
+    ways: P.map(p => ({ name: way(p, P), share: p.share, total: p.total, work: add(own(p), s => s.work), status: p.end ? p.end.status : 'no end', guessed: guessed(p), open: short(p) })),
   };
 }
 const way = (p, P) => { const e = p.end ? p.end.name : 'no end'; return P.filter(q => q.end && p.end && q.end.id === p.end.id).length > 1 && p.branches.length ? `${e} (${p.branches.map(b => b.label || 'no words').join(', ')})` : e; };
@@ -119,8 +121,8 @@ function table(today, next) {
   if (twice) notes.push(`The usual way is the most common one, and its time is the one at the top of the picture. The average has every way in it that gets there, the slow ones too. Tell the client one of the two, and the same one each time.`);
   if (two.some(a => !a.known)) notes.push(`Nobody knows some of the shares${two.every(a => !a.known) ? '' : A.known ? ' in the proposal' : ' today'}. A number with "to" in it is the lowest and the highest it can be: ask for the shares before you quote it.`);
   for (const [n, a] of [['today', A], ['in the proposal', B]]) if (a && a.unworked.length) notes.push(stop(`Nobody said how much work these are ${n}, so the real total is higher: ${a.unworked.join('; ')}`));
-  const plus = [...new Set(two.filter(a => a.ends.some(e => goals.some(g => g.id === e.id) && e.open)).flatMap(a => a.untimed))];
-  if (plus.length) notes.push(stop(`+ = not all of it, because nobody gave a time for ${plus.join('; ')}`));
+  const late = two.filter(a => a.ends.some(e => goals.some(g => g.id === e.id) && e.open)), of = k => [...new Set(late.flatMap(a => a[k]))], why = missing(of('untimed'), of('unwaited'));
+  if (why) notes.push(stop(`+ = not all of it, because ${why}`));
   if (B) notes.push(...compare(today, next, A, B, v, w, goals, unit));
   return [...out, '', ...notes].join('\n');
 }
@@ -146,4 +148,4 @@ function compare(today, next, A, B, v, w, goals, unit) {
   notes.push(`Set-up time${B.cost.length ? '' : ', running cost'} and the price of a mistake are not on the map. Add them before you promise a saving.`);
   return notes;
 }
-module.exports = { table, sheet, data, average, lost, reach, per, dur, time, range, pad };
+module.exports = { table, sheet, data, average, lost, reach, missing, per, dur, time, range, pad };

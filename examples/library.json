@@ -208,6 +208,38 @@
   }
  },
  {
+  "name": "party-rentals",
+  "title": "Book chairs for a party",
+  "industry": "party rental, in Spanish",
+  "sector": "Guests, courses and members",
+  "summary": "The office rings the warehouse before every quote, and one in three quotes is never answered or asked about again.",
+  "shape": "check what is free, quote, deposit",
+  "words": "party rental hire chairs tables tent marquee event booking availability calendar notebook deposit reminder WhatsApp evening Spanish español alquiler sillas mesas fiesta reserva anticipo presupuesto",
+  "files": {
+   "call": "call.md",
+   "today": "today.flow",
+   "proposed": "proposed.flow",
+   "notes": "notes.json",
+   "message": "message.md"
+  }
+ },
+ {
+  "name": "summer-camp",
+  "title": "Sign a child up for camp",
+  "industry": "kids' summer camp, in Hebrew",
+  "sector": "Guests, courses and members",
+  "summary": "Every form is copied by hand, one in four comes without the health declaration, and one parent in five just disappears.",
+  "shape": "form, sent back when incomplete, payment, weekly batch",
+  "words": "summer camp kids children registration sign up enrolment parents form health declaration spreadsheet payment link groups after-school Hebrew עברית קייטנה רישום הורים טופס הצהרת בריאות תשלום",
+  "files": {
+   "call": "call.md",
+   "today": "today.flow",
+   "proposed": "proposed.flow",
+   "notes": "notes.json",
+   "message": "message.md"
+  }
+ },
+ {
   "name": "law-intake",
   "title": "Take on a new client",
   "industry": "family law",

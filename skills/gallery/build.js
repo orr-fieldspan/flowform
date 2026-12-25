@@ -10,6 +10,7 @@
    maps/<name>.svg    the picture of it in the list, and <name>-moving.svg the same with its work on the way
    text.js            the call, the message and the maps of every business as text
    live.html          the live page with the whole library in it
+   notation.html      how to read a map, sign by sign
    llms.txt           where an AI agent finds the text of everything
    share.png          the preview of a link, only with --site */
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
@@ -66,16 +67,18 @@ function texts(e) {
   return { call: e.files.call ? get(e.files.call) : '', message: get(e.files.message), maps, setup: folder(e.files.setup), drafts: folder(e.files.drafts) };
 }
 // A picture in the list has no room to spare: cut away what is empty around the things and the roads.
-function trim(svg) {
+// mirror: a map that is read from the right has its words turned back already, and is turned as a whole here
+function trim(svg, mirror) {
   const [W, H] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/).slice(1).map(Number), x = [], y = [];
   for (const m of svg.matchAll(/class="ff-hit" x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)" height="([\d.-]+)"/g)) { const [a, b, w, h] = m.slice(1).map(Number); x.push(a, a + w); y.push(b, b + h); }
   for (const l of svg.matchAll(/<g class="ff-link"[^>]*><path d="([^"]+)"/g)) for (const m of l[1].matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g)) { x.push(+m[1]); y.push(+m[2]); }
   const box = (v, max) => [Math.max(0, Math.floor(Math.min(...v) - 22)), Math.min(max, Math.ceil(Math.max(...v) + 22))], [l, r] = box(x, W), [t, b] = box(y, H);
-  return { svg: svg.replace(/viewBox="[^"]+" width="[^"]+" height="[^"]+"/, `viewBox="${l} ${t} ${r - l} ${b - t}" width="${r - l}" height="${b - t}"`), size: [r - l, b - t] };
+  const cut = svg.replace(/viewBox="[^"]+" width="[^"]+" height="[^"]+"/, `viewBox="${l} ${t} ${r - l} ${b - t}" width="${r - l}" height="${b - t}"`);
+  return { svg: mirror ? cut.replace(/^([\s\S]*?<\/style>)([\s\S]*)(<\/svg>)\s*$/, (m, head, all, end) => `${head}<g transform="translate(${l + r},0) scale(-1,1)">${all}</g>${end}`) : cut, size: [r - l, b - t] };
 }
 function pictures(e) {
-  const m = load(path.join(root, 'examples', e.name, e.files.today)), draw = motion => ff.flat(ff.render(m.g, { children: m.children, bare: true, motion, theme: 'auto' }), 'auto').replace('<style>', () => `<style>${face()}`);
-  const still = trim(draw(false)); put(`maps/${e.name}.svg`, still.svg); put(`maps/${e.name}-moving.svg`, trim(draw(true)).svg);
+  const m = load(path.join(root, 'examples', e.name, e.files.today)), report = {}, draw = motion => trim(ff.flat(ff.render(m.g, { children: m.children, bare: true, mirror: true, motion, theme: 'auto', report }), 'auto').replace('<style>', () => `<style>${face()}`), report.mirror);
+  const still = draw(false); put(`maps/${e.name}.svg`, still.svg); put(`maps/${e.name}-moving.svg`, draw(true).svg);
   return still.size;
 }
 async function page(e) {
@@ -103,7 +106,7 @@ const preview = () => { const pic = view(path.join(out, 'index.html'), path.join
     STYLE: `<style>\n${face()}\n:root{${vars(LIGHT)}}\n@media(prefers-color-scheme:dark){:root:not([data-theme=light]){${vars(DARK)}}}\n:root[data-theme=dark]{${vars(DARK)}}\n${own('style.css')}</style>`,
     SCRIPT: `<script>\nconst BUSINESS = ${JSON.stringify(SECTORS.flatMap(s => list.filter(e => e.sector === s)).map(e => ({ name: e.name, title: e.title, trade: trade(e) })))};\n${own('app.js')}</script>` };
   put('index.html', own('index.html').replace(/<!--([A-Z]+)-->/g, (m, k) => (k in fill ? fill[k] : m)));
-  put('llms.txt', text('llms.txt')); if (site !== '/') put('index.html', fs.readFileSync(path.join(out, 'index.html'), 'utf8').replace('</title>', () => `</title>\n${preview()}`));
+  put('notation.html', require(path.join(tools, 'notation.js')).sheet({ live: 'live.html', repo: fill.REPO })); put('llms.txt', text('llms.txt')); if (site !== '/') put('index.html', fs.readFileSync(path.join(out, 'index.html'), 'utf8').replace('</title>', () => `</title>\n${preview()}`));
   const jobs = [live, ...list.map(e => () => page(e))];
   await Promise.all([1, 2, 3, 4].map(async () => { while (jobs.length) await jobs.shift()(); }));
   const made = walk(out), mb = made.reduce((s, f) => s + fs.statSync(path.join(out, f)).size, 0) / 1e6;

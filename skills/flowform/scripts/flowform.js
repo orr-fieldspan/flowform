@@ -49,7 +49,7 @@ function look(file) {
     plain('check', file, '--fix').stdout.split('\n').filter(l => /^\s+repaired/.test(l)).forEach(l => say(l.trim().replace(/^r/, 'R')));
     repair(file).forEach(x => say(`Repaired line ${x.line}: ${x.old}   =>   ${x.new}`));
   }
-  const { average, lost, per, time, pad } = require('./kit/numbers.js'), { labour } = require('./kit/words.js');
+  const { average, lost, missing, per, time, pad } = require('./kit/numbers.js'), { labour } = require('./kit/words.js');
   const f = findings(file), g = f.m.g, stem = file.replace(/\.flow$/, ''), count = k => f.all.filter(x => x.level === k).length, fix = count('fix'), eye = count('look');
   say(`\n${file}  ${g.title ? `"${g.title}"  ` : ''}${fix ? `${fix} to fix` : 'nothing to fix'}${eye ? `, ${eye} to look at` : ''}`);
   f.all.forEach(x => say(`  ${MARK[x.level]} ${x.line ? `line ${x.line}: ` : ''}${x.text}`));
@@ -64,7 +64,7 @@ function look(file) {
     const gone = lost(f.m), good = a.ends.length > 1 && g.state !== 'proposed' ? lost(f.m, 'done').filter(x => f.m.R.main.end && x.end === f.m.R.main.end.name) : []; if (gone.length) say(`    Lost: ${gone.map(x => `${x.often} end as "${x.end}"`).join(', ')}`);
     const words = good.length && require('./kit/lint.js').counted(f.m, f.m.R.main.end.id);
     if (good.length) say(`    Got there: ${good[0].often} end as "${good[0].end}"${words ? `, and the words behind it say "${words.words}"` : '. Did they say how many it is? Write it behind that end, such as # "nine or ten a month", and look compares the two'}`);
-    if (list.some(x => x.open && x.total)) say(`    + = not all of it: nobody gave a time for ${a.untimed.join('; ')}`);
+    if (list.some(x => x.open && x.total)) say(`    + = not all of it: ${missing(a.untimed, a.unwaited)}`);
   }
   const pic = drawTo(file, stem), changes = pic && g.baseline && f.base ? drawTo(file, stem + '-changes', '--changes') : null;
   if (pic) say(/png$/.test(pic) ? `\n  Picture: ${pic}\n  Open it and look before anyone else does.` : `\n  Drawing: ${pic}\n  Nothing here can turn it into a .png, so go by the list above, and open the drawing in a browser if you can.`);

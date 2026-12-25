@@ -3,7 +3,7 @@
 // else, and it is in the language of the map. The page has a place for it below each picture: there it also stands on paper, and where
 // no script runs, as in the preview of a mail on a phone.
 const { parts } = require('./confirm.js'), { story } = require('./story.js'), { sheet } = require('./numbers.js'), { about: roundly, amount, stop } = require('./words.js'), { tool } = require('./where.js');
-const { speak, tell, estimate } = tool('tongue.js');
+const { speak, tell, spoken, listed, estimate } = tool('tongue.js');
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), cap = t => t.replace(/^[¿¡]*\p{L}/u, w => w.toUpperCase());
 
 // a note says which step it is about; one behind an arrow is about the step that the arrow leaves
@@ -24,8 +24,9 @@ function gains(today, next) {
   // on a narrow page a time takes two lines, "8 Tage" and "14 Std.", so that the names have room
   // how the hours fall on each person is for the consultant to tell, face to face
   const body = rows.slice(1).filter(r => !/^ {4}/.test(r[0])).map(r => (r.length === 1 ? `<tr><th colspan="3" scope="rowgroup">${esc(r[0])}</th></tr>` : `<tr><td>${esc(cap(r[0].trim()))}</td><td>${cell(r[1])}</td><td>${cell(r[2])}</td></tr>`)).join('');
-  const has = t => rows.some(r => r.slice(1).some(c => c.includes(t))), missing = [...new Set(two.flatMap(a => a.untimed))], month = v && amount(+v.month.toFixed(1), today.g);
-  const small = [has(estimate()) && tell('est. = rests on an estimate. New numbers are targets until somebody has measured them.'), twice && tell('The usual way is the time at the top of the picture; the average counts the slow ways too.'), v && tell('A month = {}.', v.about ? roundly(month) : month), has(' +') && missing.length && tell('+ = there is more to it: nobody has timed {} yet.', missing.join('; '))].filter(Boolean).join(' ');
+  const has = t => rows.some(r => r.slice(1).some(c => c.includes(t))), gone = k => [...new Set(two.flatMap(a => a[k]))], missing = gone('untimed'), waits = gone('unwaited'), month = v && amount(+v.month.toFixed(1), today.g);
+  const small = [has(estimate()) && tell('est. = rests on an estimate. New numbers are targets until somebody has measured them.'), twice && tell('The usual way is the time at the top of the picture; the average counts the slow ways too.'), v && tell('A month = {}.', v.about ? roundly(month) : month), has(' +') && missing.length && tell('+ = there is more to it: nobody has timed {} yet.', missing.join('; ')),
+    has(' +') && waits.length && `${missing.length ? '' : '+ = '}${stop(cap(spoken(`nobody knows how long the work waits before ${listed(waits)}`)))}`].filter(Boolean).join(' ');
   return `<div class="sums"><h2>${esc(tell('What it should bring'))}</h2><table><thead><tr><td></td><th scope="col">${esc(rows[0][1])}</th><th scope="col">${esc(rows[0][2])}</th></tr></thead><tbody>${body}</tbody></table><p>${esc(small)}</p></div>`;
 }
 

@@ -45,10 +45,12 @@ let texts = null; const loaded = () => (texts ??= new Promise((ok, no) => { cons
 // a new frame each time: a frame that goes somewhere else would add a step to the Back button
 const frame = (src, title) => { const f = el('iframe'); f.src = src; f.title = title; body.replaceChildren(f); };
 const copy = (text, say) => { const b = el('button', 'copy'); b.dataset.copy = text; b.dataset.say = say; return b; };
+// which way a text runs: a call in Hebrew from right to left, with the consultant on the other side
+const way = t => (/^[^\p{L}]*[\u0590-\u07ff]/u.test(t) ? 'rtl' : 'ltr');
 const plain = t => t.replace(/\*\*|`/g, '').replace(/^\s*[-*] /gm, '• ');
 function talk(t) {
   const [head, ...rest] = t.trim().split(/\n\s*\n/), out = [el('h3', '', head.split('\n')[0].replace(/^#+ */, '')), el('p', 'small', plain(head.split('\n').slice(1).join('\n')))];
-  for (const p of rest) { const m = p.match(/^\*\*([^*]+?):?\*\*:?\s*([\s\S]*)$/); out.push(m ? el('div', /^consultant/i.test(m[1]) ? 'line me' : 'line', el('b', '', m[1].replace(/:$/, '')), plain(m[2])) : /^#/.test(p) ? el('h3', '', p.replace(/^#+ */, '')) : el('p', '', plain(p))); }
+  for (const p of rest) { const m = p.match(/^\*\*([^*]+?):?\*\*:?\s*([\s\S]*)$/); out.push(m ? el('div', /^(consult|יועצ)/i.test(m[1]) ? 'line me' : 'line', el('b', '', m[1].replace(/:$/, '')), plain(m[2])) : /^#/.test(p) ? el('h3', '', p.replace(/^#+ */, '')) : el('p', '', plain(p))); }
   return out;
 }
 const sheet = (name, t, flow) => {
@@ -60,23 +62,23 @@ const files = (o, flow) => Object.entries(o).flatMap(([f, t]) => sheet(f, t, flo
 const TABS = [
   ['The page', () => true, b => frame(`pages/${b.name}.html`, `${b.title}: the page that the client gets`)],
   ['Change it yourself', () => true, b => frame(`live.html#${b.name}`, `${b.title}: the live page, to follow the work and to change the map`)],
-  ['The call', t => t.call, (b, t) => read(talk(t.call))],
+  ['The call', t => t.call, (b, t) => read(talk(t.call), way(t.call))],
   ['Their files', t => Object.keys(t.setup).length, (b, t) => read(files(t.setup))],
-  ['The message', t => t.message, (b, t) => read([el('h3', '', 'What the client gets with the picture, the same day'), copy(t.message, 'Copy'), ...t.message.trim().split(/\n\s*\n/).map(p => el('p', '', p))])],
+  ['The message', t => t.message, (b, t) => read([el('h3', '', 'What the client gets with the picture, the same day'), copy(t.message, 'Copy'), ...t.message.trim().split(/\n\s*\n/).map(p => { const e = el('p', '', p); e.dir = way(p); return e; })])],
   ['The maps as text', () => true, (b, t) => read(files(t.maps, true))],
   ['New skills', t => Object.keys(t.drafts).length, (b, t) => read(files(t.drafts))],
 ];
-const read = parts => { body.replaceChildren(el('div', 'read', ...parts)); body.scrollTop = 0; };
+const read = (parts, dir = 'ltr') => { const d = el('div', 'read', ...parts); d.dir = dir; body.replaceChildren(d); body.scrollTop = 0; };
 async function show(b) {
   open = b; $('view-title').replaceChildren(b.title, el('small', '', b.trade || '')); $('tabs').replaceChildren(); document.querySelector('.next').hidden = !b.trade;
   if (!view.open) { view.showModal(); view.focus(); }
-  if (!b.trade) return frame('live.html', b.title);
+  if (b.page) return frame(b.page, b.title);
   TABS[0][2](b); let t; try { t = (await loaded())[b.name]; } catch { return; } if (open !== b) return;
   const tabs = TABS.filter(x => x[1](t)).map(([name, , fill]) => { const q = el('button', '', name); q.onclick = () => { tabs.forEach(y => y.setAttribute('aria-pressed', y === q)); fill(b, t); }; return q; });
   tabs.forEach((q, i) => q.setAttribute('aria-pressed', !i)); $('tabs').replaceChildren(...tabs);
 }
 // the address says what is open, so that a business can be sent as a link; "all" is no place on the page, so nothing scrolls
-const LIVE = { name: 'live', title: 'Live editor' }, route = () => { const name = location.hash.slice(1), b = name === 'live' ? LIVE : BUSINESS.find(x => x.name === name); if (b) show(b); else if (view.open) view.close(); };
+const PAGES = [{ name: 'live', title: 'Live editor', page: 'live.html' }, { name: 'notation', title: 'How to read a map', page: 'notation.html' }], route = () => { const b = [...PAGES, ...BUSINESS].find(x => x.name === location.hash.slice(1)); if (b) show(b); else if (view.open) view.close(); };
 const step = d => { const i = BUSINESS.indexOf(open); if (i >= 0) location.hash = BUSINESS[(i + d + BUSINESS.length) % BUSINESS.length].name; };
 view.onclose = () => { body.replaceChildren(); open = null; if (location.hash.length > 1) location.hash = 'all'; };
 $('back').onclick = () => view.close(); $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);

@@ -46,7 +46,7 @@ module.exports = {
     atonce: 'en el (?:momento|acto)|enseguida|al instante|inmediat|la misma (?:llamada|visita|manana|tarde|noche)|el mismo dia|mientras espera',
     settings: 'instrucciones|prompts?|configuracion|ajustes|(?:abr|acced|acceso|usa).{0,40}(?:web|internet|correo|archivos|datos)', many: 'cuant[oa]s|con que frecuencia|que (?:parte|porcentaje)|de cada|de diez',
     lies: 'cuanto.{0,60}(?:espera|tarda|antes|hasta|parad|vuelv|llega)|cuando', long: 'cuanto',
-    secret: 'entre (?:nosotros|tu y yo|usted y yo)(?= *(?:[,.:;!]|$))|qued\\w+ entre nosotros|en confianza(?= *(?:[,.:;!]|$))|confidencial|no (?:se |me |les? |lo |la )*(?:digas?|digan|cuentes?|cuenten|repitas?|repitan|pongas?|pongan|escribas?|escriban|anotes?|anoten|menciones?|mencionen)(?![\\p{L}])|que no salga de aqui',
+    secret: 'entre (?:nosotr[oa]s|tu y yo|usted y yo)(?= *(?:[,.:;!]|$))|qued\\w+ entre nosotr[oa]s|en confianza(?= *(?:[,.:;!]|$))|confidencial|no (?:se |me |les? |lo |la )*(?:digas?|digan|cuentes?|cuenten|repitas?|repitan|pongas?|pongan|escribas?|escriban|anotes?|anoten|menciones?|mencionen)(?![\\p{L}])|que no salga de aqui',
   },
   words: {
     // who and what is on a map

@@ -29,7 +29,7 @@ Follow the paper: it is one piece of work, from the moment it comes in until it 
 | [`play/`](play) | [The live page](docs/live-editor.md): follow the work, open steps and agents, change the map, and see every change as a before/after |
 | [`templates/pr-diff/`](templates/pr-diff) | Drop-in GitHub Action that comments a before/after process picture on every pull request |
 | [`skills/flowform/`](skills/flowform) | A skill for AI agents: from a client call to today's map, the questions to ask, a proposal, and one page to show it on |
-| [`examples/`](examples/README.md) | 27 small businesses and teams of AI agents, each with the call, today's map, the message to the client and the proposal. Also a customer-service returns agent, a supplier bill process with a map inside a map, and an AI dubbing pipeline |
+| [`examples/`](examples/README.md) | 29 small businesses and teams of AI agents, each with the call, today's map, the message to the client and the proposal. Also a customer-service returns agent, a supplier bill process with a map inside a map, and an AI dubbing pipeline |
 | [`docs/`](docs) | [The visual notation](docs/notation.html), a one-page overview of the spec, and the research behind it |
 
 ## Try it
