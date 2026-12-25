@@ -60,13 +60,14 @@ const LENT = ['person', 'agent', 'model', 'store', 'outside', 'system', 'added',
 const style = () => `${face()}\n:root{${lend(LIGHT)}}\n.dark{${lend(DARK)}}\n${text('play/style.css')}\n${css('light', '.pic,.gl')}\n${css('dark', '.dark .pic,.dark .gl')}`;
 
 // What a reader sees where no script runs, as in the previews of mail programs and chats on a phone: the map as still pictures. Where
-// scripts run, the first one turns all of this into a comment, so it is not even read.
+// scripts run, the first one turns all of this into a comment, so it is not even read. A browser too old for the page keeps it: the drawing
+// code looks back in texts, which Safari can since 16.4.
 function still({ after, before }) {
   const N = require('./nest.js'), [a, b] = [after, before].map(m => m && N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors: [] })), nodes = m => (m ? m.g.nodes.length : 0);
   const draw = (m, uid) => N.draw(m, { portrait: true, motion: false, theme: 'page', uid }).svg, pictures = !nodes(a) || nodes(a) + nodes(b) > 200 ? [] : [draw(a, 's1'), ...(nodes(b) ? [draw(N.compare(b, a), 's2')] : [])];
-  const { speak, tr, rtl } = require('./tongue.js'), [say, dir] = speak(a ? a.g : {}, () => [pictures.length ? tr`This is a still copy. Open the file in a browser to follow the work and to change it.` : tr`This preview cannot run the page. Open it in a browser to see its maps.`, rtl() ? ' dir="rtl"' : '']);
+  const { speak, tr, rtl } = require('./tongue.js'), [say, dir] = speak(a ? a.g : {}, () => [pictures.length ? tr`This is a still copy. Open the file in an up-to-date browser to follow the work and to change it.` : tr`This page cannot run here. Open it in an up-to-date browser to see its maps.`, rtl() ? ' dir="rtl"' : '']);
   const look = `${css('auto', '#still')}#app,.toast{display:none}html,body{height:auto;overflow:auto}#still{background:var(--floor);color:var(--ink);min-height:100vh}#still p{margin:0;padding:14px 20px;background:var(--floor3);text-align:center}#still svg{display:block;width:100%;max-width:640px;height:auto;margin:0 auto 24px}`;
-  return `<script>document.write('<!--')</script>\n<main id="still"><style>${look}</style><p${dir}>${say}</p>\n${pictures.join('\n')}</main>\n`.replace(/--(!?)>/g, '--$1&gt;') + '<!-- -->';
+  return `<script>try{new RegExp('(?<!a)b');document.write('<!--')}catch(e){}</script>\n<main id="still"><style>${look}</style><p${dir}>${say}</p>\n${pictures.join('\n')}</main>\n`.replace(/--(!?)>/g, '--$1&gt;') + '<!-- -->';
 }
 
 // start: a map to open with, { title, after, before }. live: { main, ask } when the page is served and linked to files (see play.js).

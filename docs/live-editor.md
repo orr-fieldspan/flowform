@@ -18,6 +18,8 @@ For a page that you send, add `--repo https://github.com/you/repo/blob/main`: it
 
 **To a phone, send a link.** A phone shows a page that comes as an attachment in a preview, and a preview runs no script: the reader sees the map as still pictures, but cannot follow or change it. A link opens in the browser, with everything in it. **Copy a link to it** in the menu, or **Send it** on a phone, puts the whole map with its proposal into the address of a page that stands on a server, in about 1,600 to 4,000 letters. The part behind the `#` never reaches the server, and a link that was cut off on the way says so. Without the page, the last command above prints the same link; `write()` in `tools/link.js` makes the code behind `#z=`. An agent that can run nothing writes `#flow=` and the text of the map, URL-encoded.
 
+**Browsers.** It is tried in Chromium, in Firefox and in WebKit, the engine of Safari and of every browser on an iPhone. One from before 2023 shows the map as still pictures.
+
 Pasting works too, straight from a chat, with other text around the map. In the editor with the examples, an address that ends in `#garage-approvals` opens the example of that name, `#newsletter-he` opens the newsletter in Hebrew and `#summer-camp-en` the Hebrew summer camp in English.
 
 A **Mermaid flowchart** becomes a map when you paste it. `node tools/cli.js mermaid chart.mmd map.flow` does the same without the page, and `node tools/cli.js mermaid map.flow` makes a flowchart of a map, for a README or a wiki. Paste two versions of a flowchart, and the page shows what changed.
@@ -111,5 +113,7 @@ The page draws with the same code as `flowform render`, so a map looks the same 
 **An example that is there in other languages** has a file for each, such as `examples/newsletter/words.de.txt`: a line for every text, the English, a bar, the German. When you change such an example, the tests say which lines are missing and which are not needed any more.
 
 **A map that is read from the right** is drawn like every other, with its words and signs turned round, and shown in a mirror. All places in `play/stage.js` are places on the screen; what a picture says about its own is turned once, in `pictures()`.
+
+**The keyboard of a phone** makes the window lower in Chrome. An iPhone leaves the window as it is and pushes the page up behind the keyboard, so `clear()` in `play/app.js` moves the page into the part that can be seen, and `keep()` keeps the field in sight. Whatever stands at an edge of the window leaves room for `--above` and `--below`.
 
 `node tools/test-play.js` tests what stands behind the page, also with hundreds of broken maps, and `node tools/test-mermaid.js` the flowcharts. In another project copy `play/` into the folder of `cli.js`.

@@ -291,10 +291,16 @@ const tests = {
     const at = f => path.join(__dirname, '../examples/supplier-bills', f), url = await link(at('proposed.flow'), 'https://you.example/live.html#old', { before: at('today.flow') }); assert.match(url, /^https:\/\/you\.example\/live\.html#z=[\w-]+$/); assert(T.unpack(await read(url.split('#z=')[1])).before);
   },
   'where no script runs, a page shows its map as still pictures'() {
-    const { page } = require('./bundle.js'), still = html => html.match(/<script>document\.write\('<!--'\)<\/script>([\s\S]*?)-->/)[1];
+    const { page } = require('./bundle.js'), still = html => html.match(/document\.write\('<!--'\)[^\n]*<\/script>([\s\S]*?)-->/)[1];
     const start = { after: map(ORDER), before: map(ORDER.replace(/ct: \d+m/, 'ct: 45m')) }, all = still(page({ title: 'T', start })), one = still(page({ title: 'T', start: { after: start.after } })); assert.equal((all.match(/<svg /g) || []).length, 2); assert.equal((one.match(/<svg /g) || []).length, 1);
     for (const n of parse(ORDER).nodes.filter(n => n.kind === 'step')) assert(one.includes(n.name.split(' ')[0]), n.name); assert.match(all, /This is a still copy/); assert.match(all, /<\/main>\s*<!-- $/, 'nothing in it ends the comment early'); assert.doesNotMatch(all, /<(animate|script)/);
     for (const none of [page(), page({ start: { after: map('') } })]) assert.doesNotMatch(still(none), /<svg/); assert.doesNotMatch(page({ live: { main: 'a.flow', state: { after: map(ORDER) } } }), /id="still"/);
+    const first = page({ title: 'T', start }).match(/<script>([^\n]*)<\/script>\n<main id="still">/)[1], wrote = more => { let out = ''; vm.runInNewContext(first, { document: { write: t => { out += t; } }, ...more }); return out; };
+    assert.equal(wrote(), '<!--'); assert.equal(wrote({ RegExp: function () { throw new SyntaxError('look back'); } }), '', 'a browser too old for the page keeps the pictures');
+  },
+  'what stands at an edge of the window leaves room for the keyboard of an iPhone, and nothing needs a browser of this year'() {
+    const css = fs.readFileSync(path.join(__dirname, '../play/style.css'), 'utf8'), edge = css.match(/[^{}]+\{[^{}]*\}/g).filter(r => /position:fixed|^\s*dialog\{.*max-height/.test(r)); assert(edge.length > 2); for (const r of edge) assert.match(r, /var\(--below\)/, r.slice(0, 90));
+    const late = require('./bundle.js').page().match(/Promise\.withResolvers|Array\.fromAsync|\.(union|intersection|difference|isSubsetOf|isSupersetOf|isDisjointFrom)\(|\.(values|keys|entries)\(\)\.(map|filter|some|every|find|forEach|reduce|flatMap|toArray|take|drop)\(|light-dark\(|@starting-style|field-sizing/g); assert.equal(late, null, `Safari 16.4 does not know ${late}`);
   },
   async 'the page on this computer opens only with its key, writes only files of its map, and hears of every change'() {
     const { serve } = require('./play.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), at = f => path.join(dir, f), s = (fs.writeFileSync(at('map.flow'), ORDER), serve(at('map.flow'), { port: 4700 }));

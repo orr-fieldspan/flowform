@@ -33,7 +33,9 @@ function createStage(root, on = {}) {
     const dot = 24 * cam.k * (cam.k < .3 ? 4 : cam.k < .62 ? 2 : 1); floor.backgroundPosition = `${cam.x}px ${cam.y}px`; floor.backgroundSize = `${dot}px ${dot}px`; // on the ground alone: what the stage hands down, every piece of the map would have to look up again
     near(); if (on.camera) on.camera(cam);
   };
-  const size = () => { for (const s of world.querySelectorAll('.scene')) { s.style.width = s.w * laid + 'px'; s.style.height = s.h * laid + 'px'; if (s.shift) s.style.transform = `translate(${s.shift[0] * laid}px,${s.shift[1] * laid}px)`; } };
+  // Safari paints all of a picture again for every movement in it, unless the picture has an edge that cuts it off. It gets one a little way outside, where nothing is drawn: whole pixels, so that the picture stays where it was
+  const brim = () => Math.ceil(40 * laid), edge = svg => { const [x, y, w, h] = svg.whole ??= svg.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number), m = brim() / laid; svg.setAttribute('viewBox', [x - m, y - m, w + 2 * m, h + 2 * m].join(' ')); };
+  const size = () => { for (const s of world.querySelectorAll('.scene')) { s.style.width = s.w * laid + 'px'; s.style.height = s.h * laid + 'px'; s.style.setProperty('--brim', brim() + 'px'); s.querySelectorAll(':scope>.pic').forEach(edge); if (s.shift) s.style.transform = `translate(${s.shift[0] * laid}px,${s.shift[1] * laid}px)`; } };
   // at rest the picture is laid out at its real size, so lines and letters are sharp
   const relay = () => { settle = 0; if (!els || pts.size || flight) return; near(true); motion(true); if (Math.abs(cam.k / laid - 1) > .01) { laid = cam.k; size(); paint(); } };
   const later = () => { clearTimeout(settle); settle = setTimeout(relay, 140); if (on.moved) on.moved(); };
@@ -153,7 +155,7 @@ function createStage(root, on = {}) {
     const ways = svg.ways = {}, same = {}; svg.kin = {};
     for (const e of svg.querySelectorAll('.ff-link')) { const p = e.querySelector('path'), k = e.dataset.key; if (!p) continue; const d = p.getAttribute('d'), w = ways[k] ??= { parts: [], half: 0 }; if (!w.parts.some(q => q.getAttribute('d') === d)) w.parts.push(p); for (const x of e.querySelectorAll('[stroke-width]')) w.half = Math.max(w.half, Math.min(24, x.getAttribute('stroke-width')) / 2); (same[d] ??= new Set()).add(k); }
     for (const l of Object.values(same)) for (const k of l) svg.kin[k] = [...new Set([...(svg.kin[k] || []), ...l])];
-    for (const a of ['width', 'height', 'role']) svg.removeAttribute(a);
+    for (const a of ['width', 'height', 'role']) svg.removeAttribute(a); edge(svg);
     svg.setAttribute('aria-hidden', 'true'); svg.classList.add('pic', 'pic-' + name); wrap.append(svg); out[name] = svg; svg.moves = createMoves(svg, clock);
   }
   // A line from end to end, as something to move along. One that takes a detour past a tool is drawn as two.
@@ -271,7 +273,7 @@ function createStage(root, on = {}) {
 
   // ---- what is under a finger ----
   function under(cx, cy, touch) {
-    if (!els) return null; const svg = lead(els), r = svg.getBoundingClientRect(), k = r.width / scene.w, x = (cx - r.left) / k, y = (cy - r.top) / k, slack = touch ? 22 : 12, boxes = scene.boxes[leadName()] || scene.box;
+    if (!els) return null; const svg = lead(els), r = svg.parentNode.getBoundingClientRect(), k = r.width / scene.w, x = (cx - r.left) / k, y = (cy - r.top) / k, slack = touch ? 22 : 12, boxes = scene.boxes[leadName()] || scene.box;
     let best = null; const try_ = (d, hit) => { if (d < slack && (!best || d < best.d)) best = { d, ...hit }; };
     for (const e of svg.querySelectorAll('.ff-plus')) { const b = e.getBoundingClientRect(); if (b.width) try_(Math.hypot(cx - (b.left + b.right) / 2, cy - (b.top + b.bottom) / 2) - b.width / 2, { type: 'open', id: e.closest('.ff-node').dataset.id }); }
     for (const e of svg.querySelectorAll('.ff-minus')) { const b = e.getBoundingClientRect(); if (b.width) try_(Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top - cy, 0, cy - b.bottom)), { type: 'close', id: e.dataset.id }); }

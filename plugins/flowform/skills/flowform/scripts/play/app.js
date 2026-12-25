@@ -225,16 +225,17 @@ const sideEl = $('#side'), app0 = $('#app'); let dragged = false;
 $('#tabs').addEventListener('click', e => { const t = pressed(e, 'tab'); if (!t || dragged) return; if (!wide() && S.sheet !== 'low' && !S.sel && S.tab === t) return sheet('low'); show(t); });
 $('#tabs').addEventListener('keydown', e => { const d = ({ ArrowRight: 1, ArrowLeft: -1 }[e.key] || 0) * ahead(); if (!d) return; const B = $$('#tabs button'), i = (B.indexOf(document.activeElement) + d + B.length) % B.length; B[i].focus(); show(B[i].dataset.tab); });
 const tallOf = e => (e.hidden || !e.offsetParent ? 0 : e.offsetHeight), low = () => { const a = $('#ask'); return $('#grab').offsetHeight + tallOf($('#tabs')) + tallOf($('#offer')) + (a.hidden ? 10 : tallOf(a)); };
-const heights = () => { const h = app0.clientHeight - 50; return { low: Math.min(h * .8, low()), half: Math.round(h * .5), tall: Math.round(h * .72), full: h - 6 }; };
+// in a low window, as with the keyboard of a phone up, there is no room for a piece of the map next to a tall sheet
+const tight = () => app0.clientHeight < 450, heights = () => { const h = app0.clientHeight - 50; return { low: Math.min(h * .8, low()), half: Math.round(h * .5), tall: tight() ? h - 6 : Math.round(h * .72), full: h - 6 }; };
 function sheet(to) {
-  const root = document.documentElement.style; S.sheet = to; app0.classList.toggle('raised', to !== 'low'); app0.classList.toggle('tall', to === 'tall' || to === 'full'); sideEl.classList.toggle('low', to === 'low'); if (wide()) { root.removeProperty('--sh'); sideEl.style.height = ''; return inset(); }
+  const root = document.documentElement.style; S.sheet = to; app0.classList.toggle('raised', to !== 'low'); app0.classList.toggle('tight', tight()); app0.classList.toggle('tall', to === 'tall' || to === 'full'); sideEl.classList.toggle('low', to === 'low'); if (wide()) { root.removeProperty('--sh'); sideEl.style.height = ''; return inset(); }
   const H = heights(); root.setProperty('--sh', Math.min(H[to], Math.max(H.half, H.low)) + 'px'); root.setProperty('--tb', (to === 'full' ? 90 : H[to] + (to === 'low' ? 74 : 14)) + 'px'); sideEl.style.height = H[to] + 'px'; inset();
 }
 // how much of the map the things on top of it hide
 function inset() {
   if (!M) return; const t = $('#top').hidden || (!wide() && ['tall', 'full'].includes(S.sheet)) ? 8 : Math.max(8, $('#top').offsetHeight - 18), card = $('#player'), race = card.hidden ? 0 : card.offsetHeight + 12;
   const beside = trip.on && LOW.matches, ride = trip.on && !beside ? $('#trip').offsetHeight : 0;
-  stage.insets({ t, b: wide() ? (race || (ride && ride + 14) || (tour.on || beside ? 0 : 56)) + 14 : tour.on || ride ? ride || $('#tour').offsetHeight : race ? heights().low + race + 12 : Math.min(heights()[S.sheet], heights().tall) + (S.sheet === 'low' && !app0.classList.contains('deciding') && side().g.nodes.length ? 62 : 8) }); looked();
+  stage.insets({ t, b: wide() ? (race || (ride && ride + 14) || (tour.on || beside ? 0 : 56)) + 14 : tour.on || ride ? ride || $('#tour').offsetHeight : race ? heights().low + race + 12 : Math.min(heights()[S.sheet], Math.round((app0.clientHeight - 50) * .72)) + (S.sheet === 'low' && !app0.classList.contains('deciding') && side().g.nodes.length ? 62 : 8) }); looked();
 }
 {
   let d = null; const start = e => { if (wide()) return; d = { y: e.clientY, h: sideEl.offsetHeight, id: e.pointerId, t: performance.now(), v: 0, last: e.clientY }; dragged = false; };
@@ -245,6 +246,18 @@ function inset() {
 // while a field has the keyboard up, only the field and what belongs to it stay
 sideEl.addEventListener('focusin', e => { const p = e.target.closest('.pane'); if (p && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'checkbox') { app0.classList.add('typing'); app0.classList.toggle('form', p.id === 'p-item'); if (!wide() && p.id === 'p-item' && S.sheet === 'half') sheet('tall'); } });
 sideEl.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!(a && a.closest && a.closest('.pane') && /^(INPUT|TEXTAREA)$/.test(a.tagName))) app0.classList.remove('typing', 'form'); }, 60));
+// An iPhone leaves the window as high as it was when its keyboard comes up, and pushes the page up behind it to show the field. So the
+// page moves into the part that can be seen. (Chrome makes the window lower by itself.)
+const eye = window.visualViewport; let covered = '0 0';
+function clear() {
+  const up = eye.scale < 1.05 && innerHeight - eye.height > 90, above = up ? Math.max(0, Math.round(eye.offsetTop)) : 0, below = up ? Math.max(0, Math.round(innerHeight - eye.height - above)) : 0, now = `${above} ${below}`; if (now === covered) return; covered = now;
+  const root = document.documentElement.style; root.setProperty('--above', above + 'px'); root.setProperty('--below', below + 'px'); if (!up) scrollTo(0, 0); sheet(S.sheet);
+}
+// and what is being typed in stays in sight when its pane gets lower. In a menu it goes to the top, because what it finds or does stands below
+function keep() {
+  const f = document.activeElement, box = f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && f.closest('.scroll,.pane,.blank,dialog'); if (!box) return; const b = box.getBoundingClientRect(), top = b.top + (box.open ? $('header', box).offsetHeight : 0) + 6, end = b.bottom - 10;
+  const text = f.id === 'text', R = [text ? panels.ed.line : f.closest('.f'), f].filter(Boolean).map(e => e.getBoundingClientRect()), r = R.find(r => r.height <= end - top); if (r) box.scrollTop += (box.open && !wide()) || r.top < top ? r.top - top : Math.max(0, r.bottom - end); else if (text) box.scrollTop += R[0].bottom - end;
+}
 const looked = () => { const f = $('#fit'), on = !!stage.scene && !stage.allIn; if (f.hidden === on) f.hidden = !on; };
 
 // ---- keyboard and screen readers ----
@@ -275,7 +288,11 @@ $('#blank').addEventListener('click', e => {
 });
 
 // ---- small things ----
-async function copy(t, say, on) { try { await navigator.clipboard.writeText(t); toast(say, '', null, on); } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; (on || document.body).append(a); a.select(); const ok = document.execCommand && document.execCommand('copy'); a.remove(); toast(ok ? say : tr`Copying is blocked here`, '', null, on); } }
+async function copy(t, say, on) {
+  try { await navigator.clipboard.writeText(t); toast(say, '', null, on); } catch { // the old way: a field that nobody sees. It cannot be written in, so no keyboard comes up, and an iPhone wants to be told what is chosen in it
+    const a = document.createElement('textarea'), was = document.activeElement; a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'; (on || document.body).append(a); a.select(); a.setSelectionRange(0, t.length); const ok = document.execCommand && document.execCommand('copy'); a.remove(); if (was) was.focus({ preventScroll: true }); toast(ok ? say : tr`Copying is blocked here`, '', null, on);
+  }
+}
 // a dialog that shows a message may be filled anew, and then the message is not in the page any more
 const bubble = $('#toast'); let bye = 0; const hideToast = () => { const e = bubble; if (e.contains(document.activeElement)) { bye = setTimeout(hideToast, 1500); return; } e.classList.remove('up'); bye = setTimeout(() => { e.innerHTML = ''; }, 300); };
 // `on` puts the message over an open dialog, which would cover it otherwise
@@ -318,7 +335,7 @@ function lost() { if (broken) maps.menu('cut'); broken = false; }
 function begin() {
   sheet(S.sheet); talk.ask.start(); if (window.claude && window.claude.use) Promise.resolve().then(() => window.claude.use('downloads')).then(x => { maps.saver = x; }, () => {});
   SIDE.addEventListener('change', () => sheet(wide() ? 'low' : S.sheet)); addEventListener('resize', () => sheet(S.sheet));
-  const vv = window.visualViewport; if (vv) vv.addEventListener('resize', () => { const up = innerHeight - vv.height > 90 && vv.scale < 1.05; app0.style.setProperty('--vh', up ? vv.height + 'px' : '100%'); sheet(S.sheet); });
+  if (eye) for (const t of ['resize', 'scroll']) eye.addEventListener(t, clear); const lower = new ResizeObserver(keep); for (const e of [$('.panes'), $('#blank'), $('#menu'), $('#palette')]) lower.observe(e);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { panels.ed.paint(); inset(); });
 }
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(state);

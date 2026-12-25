@@ -22,7 +22,7 @@ function createMaps(app) {
   const cards = q => { const w = (q || '').toLowerCase().split(/\s+/).filter(Boolean), hit = data.examples.filter(e => w.every(x => `${e.title} ${e.industry} ${e.summary}`.toLowerCase().includes(x))), few = !all && !w.length && hit.length > 7 ? hit.slice(0, 6) : hit; return (few.map(card).join('') || `<p class="muted">${tr`No example has these words.`}</p>`) + (few.length < hit.length ? `<button type="button" class="btn" data-a="all">${tr`Show all ${hit.length}`}</button>` : ''); };
   // A page on a server can be sent with the map in its address; the part behind the # never reaches the server. The address is made when
   // the menu opens, because a phone copies and sends only in the moment of a tap.
-  const sent = /^https?:$/.test(location.protocol) && !window.claude && !data.live, phone = matchMedia('(pointer: coarse)').matches; let link = { text: '', at: '' };
+  const sent = /^https?:$/.test(location.protocol) && !window.claude && !data.live, phone = matchMedia('(pointer: coarse)').matches, APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); let link = { text: '', at: '' };
   const address = async () => { const text = bothText(true), page = location.href.split('#')[0]; if (link.text !== text) link = { text, at: `${page}#${window.CompressionStream ? 'z=' + await FF('link').write(text) : 'flow=' + encodeURIComponent(text)}` }; return link.at; };
   const linked = use => (link.at && link.text === bothText(true) ? use(link.at) : address().then(use));
   const act = (a, i, t) => `<button type="button" class="btn" data-a="${a}">${icon(i)}<span>${t}</span></button>`;
@@ -111,7 +111,9 @@ function createMaps(app) {
     let blob = null, ext = 'png'; try { blob = await png(flat); } catch { blob = new Blob([flat], { type: 'image/svg+xml' }); ext = 'svg'; }
     if (saver) try { await saver.save({ filename: `${name}.${ext}`, data: blob }); return app.toast(tr`Picture saved`); } catch (e) { if (e && e.code === 'dismissed') return; }
     if (window.claude) return app.copy(flat, tr`Saving is blocked here, so the picture was copied as SVG`);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); app.toast(tr`Picture saved`);
+    const file = new File([blob], `${name}.${ext}`, { type: blob.type }), down = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); app.toast(tr`Picture saved`); };
+    // An iPhone puts what is saved where few people look. Its own sheet puts the picture among the photos, or sends it. It opens only right after a tap, so a picture that took long asks for another one
+    if (!APPLE || !navigator.canShare || !navigator.canShare({ files: [file] })) return down(); const hand = late => navigator.share({ files: [file] }).catch(e => { if (e.name === 'AbortError') return; if (late || e.name !== 'NotAllowedError') down(); else app.toast(tr`The picture is ready`, tr`Send it`, () => hand(true)); }); return hand();
   }
 
   return { menu, PAGES, DO, head, act, example, named, fresh, openText, keep, mine, kept, asText, OLD, png, set saver(x) { saver = x; } };

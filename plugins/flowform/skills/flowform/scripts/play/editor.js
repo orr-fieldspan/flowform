@@ -68,6 +68,6 @@ function createEditor(root, T, on) {
       const to = pos => (pos <= i ? pos : pos >= was.length - j ? text.length - (was.length - pos) : Math.min(pos, text.length - j)), a = to(ta.selectionStart), b = to(ta.selectionEnd); ta.value = text; ta.setSelectionRange(a, b); paint(); offers();
     },
     info(e, m = {}) { errors = e; marks = m; paint(); fault(); },
-    go, paint, get text() { return ta.value; }, get active() { return document.activeElement === ta; }, blur: () => ta.blur(), focus: () => ta.focus(),
+    go, paint, get line() { return back.children[here - 1]; }, get text() { return ta.value; }, get active() { return document.activeElement === ta; }, blur: () => ta.blur(), focus: () => ta.focus(),
   };
 }
