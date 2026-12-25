@@ -2,7 +2,7 @@
 // who has it, how long it lies and takes, and what it has become. On the map it is the same sheet of paper that stands on the road:
 // it gets a line in the colour of everybody who has done something to it.
 function createTrip(app) {
-  const { S, stage, Story } = app, { linkKey } = app.P, say = Story.time, card = $('#trip'), over = $('#over'), ease = t => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2), unit = () => app.M.B.g.unit || 'run';
+  const { S, stage, Story } = app, { linkKey } = app.P, say = Story.time, card = $('#trip'), over = $('#over'), ease = t => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2), unit = () => Story.unitOf(app.M.B.g);
   let T = null, run = 0, turns = [];
 
   // ---- which way it goes ----
@@ -39,7 +39,7 @@ function createTrip(app) {
     const step = now => { if (me !== run) return ok(false); if (last && !T.paused) t += Math.min(60, now - last); last = now; f(Math.min(1, t / ms)); if (t < ms) requestAnimationFrame(step); else ok(true); }; requestAnimationFrame(step);
   });
   // exact where it stops; on the way there no seconds that nobody can read
-  const clock = (m, exact = true) => { T.at = m; const e = $('.clk', card), t = m < .5 / 60 ? '' : exact || m < 1 ? say(m) : m < 120 ? say(Math.floor(m)) : m < 2880 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} days`; if (e && e.textContent !== t) e.textContent = t; }, phase = p => { card.dataset.on = p; };
+  const clock = (m, exact = true) => { T.at = m; const e = $('.clk', card), t = m < .5 / 60 ? '' : exact || m < 1 ? say(m) : m < 120 ? say(Math.floor(m)) : m < 2880 ? spoken(`${Math.floor(m / 60)} h`) : spoken(`${Math.floor(m / 1440)} days`); if (e && e.textContent !== t) e.textContent = t; }, phase = p => { card.dataset.on = p; };
   // everything it has passed stays lit, the rest of the map steps back
   function light(uses = 99) {
     const past = T.list.slice(0, T.i + 1), s = past[T.i], used = s.uses.slice(0, uses), staff = (s.leads || []).map(x => x.id);
@@ -69,31 +69,31 @@ function createTrip(app) {
   const EMPTY = { wait: 0, ways: [], turns: 1 }; // the card shows these in its own way
   function draw() {
     const { list, i } = T, s = list[i], n = list.length, end = i === n - 1, two = app.pair() && S.view !== 'before', u = unit(), alone = s.who === s.name, wasIt = s.was, M = app.M, at = !s.opens && !S.opened.has(s.id) && app.locate(s.id), inside = at && at.lv.inside[at.n.id] && at.lv.inside[at.n.id].g.nodes, inner = inside ? inside.filter(n => n.kind === 'step').length : 0;
-    const by = [s.runtime && `runs on ${bdi(s.runtime)}`, s.model && `thinks with ${bdi(s.model)}`].filter(Boolean).join(', '), was = !wasIt ? '' : [wasIt.other && `by ${iso(wasIt.who)}`, wasIt.longer && [wasIt.ct && say(wasIt.ct), wasIt.wait && `${wasIt.ct ? 'after ' : ''}waiting ${say(wasIt.wait)}`].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    const took = [s.wait && `<li class="lies">${icon('time')}waits ${s.waitText ? `${bdi(FF('nodes').days(s.waitText))} <small>about ${say(s.wait)}</small>` : `${say(s.wait)}${s.estWait ? ' <small>est.</small>' : ''}`}</li>`, s.ct && `<li class="does">${say(s.ct / s.turns)} of work${s.est ? ' <small>est.</small>' : ''}</li>`, Story.lacks(way(), s) && '<li class="none">no time yet</li>', s.ct && !s.back.length && Math.round(s.turns * 10) > 10 && `<li>${Math.round(s.turns * 10) / 10} rounds on average</li>`].filter(Boolean).join('');
-    const sub = s.kind === 'trigger' ? [s.role, M.B.g.volume].filter(Boolean).map(t => esc(cap(t))).join('. ') || `This is where one ${bdi(u)} begins` : s.kind === 'gate' ? 'The work goes one way or the other' : s.kind === 'end' ? '' : [alone ? esc(app.form.KIND[s.by] || '') : `<b>${bdi(s.who)}</b>`, by].filter(Boolean).join(', ');
+    const by = [s.runtime && tr`runs on ${bdi(s.runtime)}`, s.model && tr`thinks with ${bdi(s.model)}`].filter(Boolean).join(', '), was = !wasIt ? '' : [wasIt.other && tr`by ${iso(wasIt.who)}`, wasIt.longer && [wasIt.ct && say(wasIt.ct), wasIt.wait && (wasIt.ct ? tr`after waiting ${say(wasIt.wait)}` : tr`waiting ${say(wasIt.wait)}`)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    const took = [s.wait && `<li class="lies">${icon('time')}${tr`waits ${s.waitText ? bdi(Story.until(s.waitText)) : say(s.wait)}`}${s.waitText ? ` <small>${tr`about ${say(s.wait)}`}</small>` : s.estWait ? ` <small>${tr`est.`}</small>` : ''}</li>`, s.ct && `<li class="does">${tr`${say(s.ct / s.turns)} of work`}${s.est ? ` <small>${tr`est.`}</small>` : ''}</li>`, Story.lacks(way(), s) && `<li class="none">${tr`no time yet`}</li>`, s.ct && !s.back.length && Math.round(s.turns * 10) > 10 && `<li>${tr`${Math.round(s.turns * 10) / 10} rounds on average`}</li>`].filter(Boolean).join('');
+    const sub = s.kind === 'trigger' ? [s.role, M.B.g.volume].filter(Boolean).map(t => esc(cap(t))).join('. ') || tr`This is where one ${bdi(u)} begins` : s.kind === 'gate' ? tr`The work goes one way or the other` : s.kind === 'end' ? '' : [alone ? esc(spoken(app.form.KIND[s.by] || '')) : `<b>${bdi(s.who)}</b>`, by].filter(Boolean).join(', ');
     const more = Story.tell({ ...s, ...EMPTY, waitText: s.wait ? '' : s.waitText, meets: s.meets.length > 1 ? s.meets : [] }, u), ways = s.kind === 'gate' && s.ways.length > 1 ? s.ways : [], turnsInto = !['gate', 'end', 'trigger'].includes(s.kind) && s.gives && s.gives !== s.work;
     // a word at the start on which of the ways this is
     // (several ways can lead to the same end, and the map counts them together there)
     const alike = !i && way().end ? app.side().R.paths.filter(w => w.end && w.end.id === way().end.id).reduce((t, w) => (t == null || w.share == null ? null : t + w.share), 0) : null;
-    const sort = alike != null && alike < .995 ? `This one ends with ${iso(way().end.name)}, as ${Story.often(alike)} do` : '';
+    const sort = alike != null && alike < .995 ? tr`This one ends with ${iso(way().end.name)}, as ${Story.often(alike)} do` : '';
     const others = end && s.kind === 'end' ? app.side().R.paths.filter(w => w.end && w.end.id !== s.id.split('/').pop() && w.share !== 0) : [], h = M.h, faster = end && two && h.A.now && h.B.now && h.A.now !== h.B.now && way() === app.side().R.main;
-    card.innerHTML = `<div class="at">${dashes(n, i)}<span class="sr">Stop ${i + 1} of ${n}.</span><b class="clk" title="Since the start"></b><button type="button" class="ib" data-f="stop" aria-label="Close" title="Close">${icon('close')}</button></div>
-      <div class="said"${T.first ? '' : ' aria-live="polite"'}><div class="who"><span class="face">${app.form.portrait(s.id)}${app.form.bead(s)}</span><div>${s.aside ? '<em>Meanwhile</em>' : ''}<h2 dir="auto">${s.mark ? mark(s.mark) : ''}<span>${esc(s.name)}</span></h2>${sub ? `<p>${sub}</p>` : ''}${was ? `<p class="was" dir="auto">Before: ${tied(was)}</p>` : ''}</div></div>
-        ${end && s.leave ? `<p class="huge${faster && (h.A.now + h.B.now).length > 14 ? ' long' : ''}">${faster ? `<s>${esc(h.A.now)}</s>${icon('arrow')}<span>${esc(h.B.now)}</span>` : `<span>${Story.least(way())}</span>`}</p><p class="${faster && h.B.first ? 'fx' : 'muted'}" dir="auto">${faster && h.B.first ? tied(h.B.first) : `from start to end${way().total - way().wait > .01 && way().wait ? `, ${say(way().total - way().wait)} of it work` : ''}`}</p>` : took ? `<ul class="took">${took}</ul>` : ''}
-        ${end && s.leave && Story.gaps(way()) ? `<p class="more" dir="auto">${esc(Story.gaps(way()))}</p>` : ''}
-        ${sort ? `<p class="more" dir="auto">${esc(sort)}</p>` : ''}
+    card.innerHTML = `<div class="at">${dashes(n, i)}<span class="sr">${tr`Stop ${i + 1} of ${n}.`}</span><b class="clk" title="${tr`Since the start`}"></b><button type="button" class="ib" data-f="stop" aria-label="${tr`Close`}" title="${tr`Close`}">${icon('close')}</button></div>
+      <div class="said"${T.first ? '' : ' aria-live="polite"'}><div class="who"><span class="face">${app.form.portrait(s.id)}${app.form.bead(s)}</span><div>${s.aside ? `<em>${tr`Meanwhile`}</em>` : ''}<h2 dir="auto">${s.mark ? mark(s.mark) : ''}<span>${esc(s.name)}</span></h2>${sub ? `<p>${sub}</p>` : ''}${was ? `<p class="was">${tr`Before: ${tied(was)}`}</p>` : ''}</div></div>
+        ${end && s.leave ? `<p class="huge${faster && (h.A.now + h.B.now).length > 14 ? ' long' : ''}">${faster ? `<s>${esc(h.A.now)}</s>${icon('arrow')}<span>${esc(h.B.now)}</span>` : `<span>${Story.least(way())}</span>`}</p><p class="${faster && h.B.first ? 'fx' : 'muted'}">${faster && h.B.first ? tied(h.B.first) : way().total - way().wait > .01 && way().wait ? tr`from start to end, ${say(way().total - way().wait)} of it work` : tr`from start to end`}</p>` : took ? `<ul class="took">${took}</ul>` : ''}
+        ${end && s.leave && Story.gaps(way()) ? `<p class="more">${esc(Story.gaps(way()))}</p>` : ''}
+        ${sort ? `<p class="more">${esc(sort)}</p>` : ''}
         ${turnsInto ? `<p class="into"><span dir="auto">${esc(s.work)}</span>${icon('arrow')}<b dir="auto">${esc(s.gives)}</b></p>` : ''}
-        ${more.length ? `<ul class="more">${more.map(l => `<li dir="auto">${tied(l)}</li>`).join('')}</ul>` : ''}
+        ${more.length ? `<ul class="more">${more.map(l => `<li>${tied(l)}</li>`).join('')}</ul>` : ''}
         ${at && at.n.kind === 'step' ? app.how.short(s.id, T.all === s.id) : ''}
-        ${inside && inside.length ? `<button type="button" class="chip dive" data-f="dive">${icon('inside')}<span>${inner > 1 ? `Follow it through the ${inner} steps inside` : 'Follow it inside'}</span></button>` : ''}
+        ${inside && inside.length ? `<button type="button" class="chip dive" data-f="dive">${icon('inside')}<span>${inner > 1 ? tr`Follow it through the ${inner} steps inside` : tr`Follow it inside`}</span></button>` : ''}
         ${ways.length ? `<ul class="fork">${ways.map((w, k) => `<li><button type="button" data-w="${k}"${w.taken ? ' class="on" aria-current="true"' : ''}${s.depth ? ' disabled' : ''}><b>${w.p == null ? '?' : esc(Story.often(w.p))}</b><span dir="auto">${esc(w.words || w.name)}</span>${w.words ? `<small dir="auto">${esc(w.name)}</small>` : ''}</button></li>`).join('')}</ul>` : ''}
         ${others.length ? `<ul class="fork ends">${others.slice(0, 4).map(w => `<li><button type="button" data-end="${esc(taken(w).join(' '))}"><b>${w.share == null ? '?' : esc(Story.often(w.share))}</b><span dir="auto">${esc(w.end.name)}</span>${w.total ? `<small>${Story.least(w)}</small>` : ''}</button></li>`).join('')}</ul>` : ''}</div>
-      <div class="go2">${i ? `<button type="button" class="btn sq" data-f="back" aria-label="Back" title="Back">${icon('back')}</button>` : ''}${end ? `${two && M.beats.length ? '<button type="button" class="btn main" data-f="changes">What changed</button>' : ''}<button type="button" class="btn${two && M.beats.length ? '' : ' main'}" data-f="stop">Done</button>` : `${calm() ? '' : `<button type="button" class="btn sq" data-f="pause"></button>`}<button type="button" class="btn main" data-f="next">Next${icon('go')}</button>`}</div>`;
+      <div class="go2">${i ? `<button type="button" class="btn sq" data-f="back" aria-label="${tr`Back`}" title="${tr`Back`}">${icon('back')}</button>` : ''}${end ? `${two && M.beats.length ? `<button type="button" class="btn main" data-f="changes">${tr`What changed`}</button>` : ''}<button type="button" class="btn${two && M.beats.length ? '' : ' main'}" data-f="stop">${tr`Done`}</button>` : `${calm() ? '' : `<button type="button" class="btn sq" data-f="pause"></button>`}<button type="button" class="btn main" data-f="next">${tr`Next`}${icon('go')}</button>`}</div>`;
     hold(T.paused); clock(T.at || 0); app.inset(); fade($('.said', card));
   }
   // stands still, or goes on
-  function hold(v = true) { if (!T) return; T.paused = v; const b = $('[data-f=pause]', card), t = v ? 'Go on' : 'Pause'; if (b) { b.innerHTML = icon(v ? 'play' : 'pause'); b.setAttribute('aria-label', t); b.title = t; } }
+  function hold(v = true) { if (!T) return; T.paused = v; const b = $('[data-f=pause]', card), t = v ? tr`Go on` : tr`Pause`; if (b) { b.innerHTML = icon(v ? 'play' : 'pause'); b.setAttribute('aria-label', t); b.title = t; } }
 
   // ---- setting off and ending ----
   async function start({ first = false, id } = {}) {
@@ -126,6 +126,6 @@ function createTrip(app) {
   let x0 = null; card.addEventListener('pointerdown', e => { x0 = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; }); card.addEventListener('pointerup', e => { if (!x0 || !T) return; const dx = e.clientX - x0[0], dy = e.clientY - x0[1]; x0 = null; if (Math.abs(dx) > 48 && Math.abs(dx) > 1.6 * Math.abs(dy)) DO[dx < 0 ? 'next' : 'back'](); });
 
   // what the button on the map says
-  function offer() { if (S.view === 'changes' && app.pair()) return 'What changes'; const t = `Follow one ${iso(unit())}`; return t.length < 24 ? t : 'Follow it'; }
+  function offer() { if (S.view === 'changes' && app.pair()) return tr`What changes`; const t = tr`Follow one ${iso(unit())}`; return t.length < 24 ? t : tr`Follow it`; }
   return { start, stop, hold, tap, jump, place, again, choose, take, way, stops, offer, clear() { turns = []; }, get on() { return !!T; }, get resting() { return !!T && T.paused; }, get i() { return T ? T.i : -1; }, get list() { return T && T.list; } };
 }

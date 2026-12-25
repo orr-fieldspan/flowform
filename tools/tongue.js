@@ -30,10 +30,10 @@ const VALUE = {
 const SLOT = { ...VALUE, no: NO, nos: `${NO}(?:, ${NO})* (?:and|to) ${NO}`, s: `step ${NO}|“[^”]*”`, x: '.+?', k: '[^,]+', w: '.+?', who: '.+?', list: '.+?', one: '.+?', units: '.+?' };
 const WHOLE = Object.fromEntries(Object.entries(VALUE).map(([k, r]) => [k, new RegExp(`^${r}$`)])), HARD = 'x w who list one units'.split(' ');
 
-const NB = '\u00a0', number = (s, L) => { const [n, d] = String(s).replace(/,/g, '').split('.'); return (n.length > (L.group4 ? 3 : 4) ? n.replace(/\B(?=(\d{3})+$)/g, L.group) : n) + (d ? L.point + d : ''); };
+const NB = '\u00a0', bare = v => String(v).replace(/^(?:<[^>]*>|[\u0001\u2066-\u2069])+/, ''), number = (s, L) => { const [n, d] = String(s).replace(/,/g, '').split('.'); return (n.length > (L.group4 ? 3 : 4) ? n.replace(/\B(?=(\d{3})+$)/g, L.group) : n) + (d ? L.point + d : ''); };
 const guessed = (v, L) => { const m = String(v).match(/^(.*?) est\.$/); return m ? [m[1], `${NB}${L.est}`] : [v, '']; };
 const forms = (n, u, L, more = '') => { const v = +String(n).replace(/,/g, ''), all = L.units[u], w = (L.single ? L.single(v) : v === 1) ? all[0] : (v === 2 && all[2]) || all[1] || all[0]; const say = w.includes('#') && v === 0 ? all[1] || all[0] : w; return say.includes('#') ? say.replace('#', number(n, L) + more) : say + more; };
-const range = L => L.range || '–', behind = (to, at, v, L) => (L.rtl && at && /[\u05d0-\u05ea]/.test(to[at - 1]) && !/^\u0001?[\u05d0-\u05ea\u05f4“]/.test(v) ? `\u05be${v}` : v); // in Hebrew a short word such as "to" is a letter in front of the next word, with a dash when that is no Hebrew word
+const range = L => L.range || '–', behind = (to, at, v, L) => (L.rtl && at && /[\u05d0-\u05ea]/.test(to[at - 1]) && !/^[\u05d0-\u05ea\u05f4“]/.test(bare(v)) ? `\u05be${v}` : v); // in Hebrew a short word such as "to" is a letter in front of the next word, with a dash when that is no Hebrew word
 const say = {
   n: (v, L) => { const [t, est] = guessed(v, L); return t.replace(/ ?\.\. ?/, range(L)).replace(new RegExp(NUM, 'g'), n => number(n, L)) + est; },
   p: (v, L) => { const [t, est] = guessed(v, L), m = t.match(/^(under|over|up to|about) (.*)$/); return m ? L.words[`${m[1]} {p}`].replace('{p}', (_, at, to) => behind(to, at, say.p(m[2], L), L)) + est : t.replace(/%? ?\.\. ?/, range(L)).replace(new RegExp(NUM, 'g'), n => number(n, L)).replace('%', L.percent || '%') + est; },
@@ -149,6 +149,27 @@ function spoken(t) {
   if (L.quotes[0] !== '“') out = out === s && now.own.has(plain(s).trim()) ? out : out.replace(/“([^“”]*)”/g, (m, w) => quoted(w, L));
   seen.set(s, out); seen.set(out, out); return out;
 }
+
+// A sentence around the picture, with finished values in it: tr`Follow one ${name}` looks for "Follow one {}" in `live`, where a language has the words
+// of the live page, and then in `words`, whatever the slots are called there. In a translation {} are the values in their order; {1} and {2} change it.
+const HOLE = /\{(\w*)(?::(\w+))?\}/g;
+function sentences(L) {
+  if (L.told) return L.told; const all = new Map(), keys = t => [...t.matchAll(HOLE)].map(m => m[1]), put = (en, to, names) => { const k = en.replace(HOLE, '{}'); if (!all.has(k)) all.set(k, { to, names }); };
+  for (const [en, to] of Object.entries(L.live || {})) { let n = 0; put(en, to.replace(/\{(?=[:}])/g, () => `{${++n}`), keys(en).map((_, i) => String(i + 1))); }
+  for (const [en, to] of Object.entries(L.words)) put(en, to, keys(en)); return Object.defineProperty(L, 'told', { value: all }).told;
+}
+function wording(en, L) {
+  const all = sentences(L); if (all.has(en)) return all.get(en); const o = all.get(flip(en)); if (!o || !/^\p{L}/u.test(en)) return null;
+  const small = en[0] === en[0].toLowerCase(), noun = L.nouns && !L.small.split(' ').includes(o.to.split(/[ ,:]/)[0]); return { ...o, to: small && noun ? o.to : o.to.replace(/^\p{L}/u, c => (small ? c.toLowerCase() : c.toUpperCase())) };
+}
+function tr(en, ...values) {
+  const parts = typeof en === 'string' ? [en] : en; if (!now) return parts.reduce((s, p, i) => s + values[i - 1] + p); const { L } = now, key = parts.join('{}'), said = v => (typeof v === 'number' ? number(v, L) : String(v ?? ''));
+  const o = /\p{L}/u.test(key.replace(/\{\}/g, '')) ? wording(key, L) : { to: arrow(parts.reduce((s, p, i) => `${s}{${i}}${p}`), L), names: values.map((_, i) => String(i + 1)) }; if (!o) { lost(key); return kept(parts.reduce((s, p, i) => s + said(values[i - 1]) + p)); }
+  const val = Object.fromEntries(o.names.map((k, i) => [k, said(values[i])])); if ('units' in val) val.of = typeof L.of === 'function' ? L.of(val.units) : `${L.of}${/[\s־]$/.test(L.of) || L.rtl ? '' : ' '}${val.units}`;
+  const out = o.to.replace(HOLE, (m, k, form, at) => behind(o.to, at, form ? L[form](val[k]) : val[k] ?? m, L)).replace(STOPS, '.'); return kept(L.quotes[0] === '“' ? out : out.replace(/“([^“”]*)”/g, (m, w) => quoted(w, L)));
+}
+const foreign = () => !!now, leftward = () => !!(now && now.L.rtl), runs = () => (now ? now.L.run : ['run', 'runs']); // whether a map in another language speaks, and in one that is read from right to left; one and several of what goes through it when it does not say what
+
 // several names in one line: "a, b and c"
 const listed = l => (now ? kept(list(l, now.L)) : l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
 const between = (a, b) => (now ? kept(`${a} ${arrow('→', now.L)} ${b}`) : `${a} to ${b}`); // from one to the other
@@ -167,4 +188,4 @@ function cue(kind, words, task) {
 // numbers, and the word between two of them
 const RATES = LANGUAGES.map(({ rates, group, point, to }) => ({ ...rates, group, point, to }));
 
-module.exports = { speak, spoken, kept, ended, listed, between, tongue, sounds, estimate, rtl, back, cue, missed, LANGUAGES, RATES, SLOT };
+module.exports = { speak, spoken, tr, wording, foreign, leftward, runs, kept, ended, listed, between, tongue, sounds, estimate, rtl, back, cue, missed, LANGUAGES, RATES, SLOT };

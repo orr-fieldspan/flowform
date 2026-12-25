@@ -4,7 +4,9 @@ function createHow(app) {
   const { S, N, P, Story } = app, { facts, online, AGENTS } = P, { beside: list, manner, toolNote: note } = Story, known = new WeakMap(), of = (lv, id) => { if (!known.has(lv)) known.set(lv, facts(lv.g)); return known.get(lv)[id] || {}; };
   // what a tool looks like: by what it is on the map, else by the words in its name
   const SHAPE = { store: 'data', knowledge: 'book', external: 'team' }, WORDS = [['find', /search|look ?up/i], ['globe', /brows|web|internet|site/i], ['mail', /mail|inbox|message|chat|sms/i], ['image', /image|picture|photo|video|draw|design/i], ['time', /calendar|schedul/i], ['data', /data|table|sheet|record|crm|list|issues/i], ['new', /file|folder|doc|pdf|drive|note/i], ['text', /code|terminal|shell|script/i]];
-  const shape = (t, lv) => { const n = t.id && lv.g.nodes.find(n => n.id === t.id); return (n && SHAPE[n.kind]) || (WORDS.find(([, r]) => r.test(t.name)) || ['tool'])[0]; };
+  // the same for names in another language, by the words that the language has for them
+  const SIGN = { search: 'find', browser: 'globe', mail: 'mail', picture: 'image', calendar: 'time', chat: 'mail', terminal: 'text', table: 'data', folder: 'new', book: 'book', user: 'team' };
+  const shape = (t, lv) => { const n = t.id && lv.g.nodes.find(n => n.id === t.id); return (n && SHAPE[n.kind]) || SIGN[within(() => Tongue.cue('tools', t.name))] || (WORDS.find(([, r]) => r.test(t.name)) || ['tool'])[0]; };
 
   // A file beside the map opens from this computer when the page is linked to it, or from where the maker of the page said that the
   // maps stand on the web. The map itself can only name an https address: it may come from a stranger.
@@ -20,26 +22,26 @@ function createHow(app) {
   }
   // The same in the earlier version, to mark what is new about it and what is gone. When somebody else does the job now, that is the news.
   const earlier = (h, path, all) => { const o = h && app.pair() && (all || S.view !== 'before') ? read(path, app.M.A) : null; return o && (o.who || {}).id === (h.who || {}).id ? o : null; };
-  const NONE = { none: 'Works only with what it gets', unknown: 'Nobody knows yet what it can use' };
-  const asks = way => way.length > 0 && way.every(p => p.question), said = m => (m ? `<span class="sr">${m === 'added' ? 'New: ' : 'Gone: '}</span>` : ''), sign = m => (m ? mark(m) : ''), cl = (m, more = '') => (m || more ? ` class="${[more, m].filter(Boolean).join(' ')}"` : '');
+  const none = k => ({ none: tr`Works only with what it gets`, unknown: tr`Nobody knows yet what it can use` })[k];
+  const asks = way => way.length > 0 && way.every(p => p.question), said = m => (m ? `<span class="sr">${marked(m)}: </span>` : ''), sign = m => (m ? mark(m) : ''), cl = (m, more = '') => (m || more ? ` class="${[more, m].filter(Boolean).join(' ')}"` : '');
   const points = l => `<ol class="way">${l.map(([p, m]) => `<li dir="auto"${cl(m)}>${said(m)}${esc(p.text)}</li>`).join('')}</ol>`;
   const link = ([l, m]) => (l.at && m !== 'removed' ? `<a${cl(m)} href="${esc(l.at)}" target="_blank" rel="noopener noreferrer">${sign(m)}${icon('book')}<span>${bdi(l.name)}</span>${icon('out')}</a>` : `<span${cl(m, 'as')}>${sign(m)}${icon('book')}<span>${bdi(l.file || l.name)}</span></span>`);
   const tool = ([t, m], h, still) => { const s = `${sign(m)}${icon(shape(t, h.lv))}<span>${bdi(t.name)}${note(t) ? ` <em>${esc(note(t))}</em>` : ''}</span>`; return `<li>${t.id && m !== 'removed' && !still ? `<button type="button"${cl(m)} data-go="${esc(t.id)}">${s}</button>` : `<span${cl(m, 'as')}>${s}</span>`}</li>`; };
   // the part of a card that says it all; `free` when the person can fill in what is missing
   function card(path, free) {
     const h = read(path), o = earlier(h, path); if (!h || !(h.ai || h.way.length || h.links.length)) return '';
-    if (!h.way.length && !h.links.length && !h.uses) return free ? `<div class="unsaid"><p>The map does not say how ${bdi(h.who.name)} does this: what it checks, what it can use and which skill it follows.</p><button type="button" class="btn" data-do="how">${icon('pen')}Say how</button></div>` : '';
+    if (!h.way.length && !h.links.length && !h.uses) return free ? `<div class="unsaid"><p>${tr`The map does not say how ${bdi(h.who.name)} does this: what it checks, what it can use and which skill it follows.`}</p><button type="button" class="btn" data-do="how">${icon('pen')}${tr`Say how`}</button></div>` : '';
     const u = h.uses, can = list(h, o, 'uses'), skill = h.links.every(l => l.skill);
-    return `<section class="how">${h.way.length ? `<h3>${asks(h.way) ? 'What it checks' : 'How it is done'}</h3>${points(list(h, o, 'way'))}` : ''}
-      ${h.ai ? `<h3>What it can use</h3>${u && can.length ? `<ul class="kit">${can.map(t => tool(t, h)).join('')}</ul>` : ''}${!u ? '<p class="muted">Not on the map yet</p>' : !u.all.length ? `<p class="muted">${NONE[u.said]}</p>` : u.said === 'unknown' ? '<p class="muted">Nobody knows yet what else</p>' : ''}` : ''}
-      ${h.links.length ? `<h3>${!skill ? 'Its instructions' : h.links.length > 1 ? 'Its skills' : 'Its skill'}</h3><ul class="kit">${list(h, o, 'links').map(l => `<li>${link(l)}</li>`).join('')}</ul>` : ''}</section>`;
+    return `<section class="how">${h.way.length ? `<h3>${asks(h.way) ? tr`What it checks` : tr`How it is done`}</h3>${points(list(h, o, 'way'))}` : ''}
+      ${h.ai ? `<h3>${tr`What it can use`}</h3>${u && can.length ? `<ul class="kit">${can.map(t => tool(t, h)).join('')}</ul>` : ''}${!u ? `<p class="muted">${tr`Not on the map yet`}</p>` : !u.all.length ? `<p class="muted">${none(u.said)}</p>` : u.said === 'unknown' ? `<p class="muted">${tr`Nobody knows yet what else`}</p>` : ''}` : ''}
+      ${h.links.length ? `<h3>${!skill ? tr`Its instructions` : h.links.length > 1 ? tr`Its skills` : tr`Its skill`}</h3><ul class="kit">${list(h, o, 'links').map(l => `<li>${link(l)}</li>`).join('')}</ul>` : ''}</section>`;
   }
   // the same in a few lines, for somebody on the way; every point after a press on "more". What is only an arrow on the map stays with
   // the arrows, which the card tells by itself.
   function short(path, all) {
     const h = read(path), o = earlier(h, path), u = h && h.ai && h.uses, can = u ? list(h, o, 'uses').filter(([t]) => !t.how || t.note) : [], tells = can.length || (u && u.said && u.said !== 'listed'); if (!h || !(tells || h.way.length || h.links.length)) return '';
-    const way = list(h, o, 'way'), n = all || way.length < 5 ? way.length : 3, end = [way.length - n && `<button type="button" class="link" data-f="all">${way.length - n} more</button>`, ...list(h, o, 'links').map(link)].filter(Boolean);
-    return `<section class="how">${tells ? `<p class="can">${can.length ? `<span class="k">Can use</span>${can.map(([t, m]) => `<span${cl(m, 't')}>${sign(m)}${icon(shape(t, h.lv))}<span>${bdi(t.name)}${note(t) ? ` <em>${esc(note(t))}</em>` : ''}</span></span>`).join('')}` : ''}${u.said !== 'listed' && u.said ? `<span class="k">${can.length ? 'and nobody knows yet what else' : NONE[u.said]}</span>` : ''}</p>` : ''}${way.length ? points(way.slice(0, n)) : ''}${end.length ? `<div class="row">${end.join('')}</div>` : ''}</section>`;
+    const way = list(h, o, 'way'), n = all || way.length < 5 ? way.length : 3, end = [way.length - n && `<button type="button" class="link" data-f="all">${tr`${way.length - n} more`}</button>`, ...list(h, o, 'links').map(link)].filter(Boolean);
+    return `<section class="how">${tells ? `<p class="can">${can.length ? `<span class="k">${tr`Can use`}</span>${can.map(([t, m]) => `<span${cl(m, 't')}>${sign(m)}${icon(shape(t, h.lv))}<span>${bdi(t.name)}${note(t) ? ` <em>${esc(note(t))}</em>` : ''}</span></span>`).join('')}` : ''}${u.said !== 'listed' && u.said ? `<span class="k">${can.length ? tr`and nobody knows yet what else` : none(u.said)}</span>` : ''}</p>` : ''}${way.length ? points(way.slice(0, n)) : ''}${end.length ? `<div class="row">${end.join('')}</div>` : ''}</section>`;
   }
   // Only what is new and what is gone, for the story of a change; and the lines of that story, which the marks say as well.
   const LINE = { uses: 'tools', way: 'how', links: 'instructions' };
