@@ -250,7 +250,7 @@ module.exports = {
     'Here is the map you pasted, compared with the one on the page.': 'זו המפה שהודבקה, בהשוואה לזו שבדף.', 'Pasted from a chat': 'הודבק מצ׳אט', 'Read from a Mermaid flowchart.': 'נקרא מתרשים Mermaid.',
     'It does not say who does {} of the steps': 'לא כתוב בו מי עושה {} מהשלבים', 'It does not say who does one of the steps': 'לא כתוב בו מי עושה אחד מהשלבים', 'Before and after': 'לפני ואחרי',
     'One map': 'מפה אחת', '{} maps inside': '{} מפות בפנים', '1 map inside': 'מפה אחת בפנים', '{} lines need a look': '{} שורות דורשות מבט', '1 line needs a look': 'שורה אחת דורשת מבט',
-    'left out: {}': 'נשארו בחוץ: {}', 'Files': 'קבצים', 'Picture saved': 'התמונה נשמרה', 'Saving is blocked here, so the picture was copied as SVG': 'השמירה חסומה כאן, ולכן התמונה הועתקה כ־SVG',
+    'left out: {}': 'נשארו בחוץ: {}', 'Picture saved': 'התמונה נשמרה', 'Saving is blocked here, so the picture was copied as SVG': 'השמירה חסומה כאן, ולכן התמונה הועתקה כ־SVG',
     'Both versions are the same': 'שתי הגרסאות זהות', 'Nothing has changed yet': 'עדיין לא השתנה דבר',
     'Change one of them and the difference shows up here and on the map.': 'אחרי שינוי באחת מהן ההבדל יופיע כאן ועל המפה.',
     'Once there is a map, every change to it is listed here and marked on the picture.': 'כשתהיה מפה, כל שינוי בה יופיע כאן ויסומן בתמונה.',

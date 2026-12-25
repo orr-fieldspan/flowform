@@ -278,7 +278,7 @@ module.exports = {
     'Read from a Mermaid flowchart.': 'Aus einem Mermaid-Flussdiagramm gelesen.', 'It does not say who does {} of the steps': 'Bei {} Schritten steht nicht, wer sie macht',
     'It does not say who does one of the steps': 'Bei einem Schritt steht nicht, wer ihn macht', 'Before and after': 'Vorher und nachher', 'One map': 'Eine Karte', '{} maps inside': '{} Karten im Inneren',
     '1 map inside': '1 Karte im Inneren', '{} lines need a look': '{} Zeilen brauchen einen Blick', '1 line needs a look': '1 Zeile braucht einen Blick', 'left out: {}': 'weggelassen: {}',
-    'Files': 'Dateien', 'Picture saved': 'Bild gespeichert', 'Saving is blocked here, so the picture was copied as SVG': 'Speichern ist hier gesperrt, deshalb wurde das Bild als SVG kopiert',
+    'Picture saved': 'Bild gespeichert', 'Saving is blocked here, so the picture was copied as SVG': 'Speichern ist hier gesperrt, deshalb wurde das Bild als SVG kopiert',
     'Both versions are the same': 'Beide Versionen sind gleich', 'Nothing has changed yet': 'Noch hat sich nichts geändert',
     'Change one of them and the difference shows up here and on the map.': 'Ändern Sie eine davon, dann erscheint der Unterschied hier und auf der Karte.',
     'Once there is a map, every change to it is listed here and marked on the picture.': 'Sobald es eine Karte gibt, steht jede Änderung hier und ist im Bild markiert.',

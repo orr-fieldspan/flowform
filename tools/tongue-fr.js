@@ -283,7 +283,7 @@ module.exports = {
     'Here is the map you pasted, compared with the one on the page.': 'Voici la carte que vous avez collée, comparée à celle de la page.', 'Pasted from a chat': 'Collé depuis un chat',
     'Read from a Mermaid flowchart.': 'Lu dans un diagramme Mermaid.', 'It does not say who does {} of the steps': 'On ne sait pas qui fait {} des étapes',
     'It does not say who does one of the steps': 'On ne sait pas qui fait l’une des étapes', 'Before and after': 'Avant et après', 'One map': 'Une carte', '{} maps inside': '{} cartes à l’intérieur',
-    '1 map inside': '1 carte à l’intérieur', '{} lines need a look': '{} lignes à regarder', '1 line needs a look': '1 ligne à regarder', 'left out: {}': 'laissé de côté : {}', 'Files': 'Fichiers',
+    '1 map inside': '1 carte à l’intérieur', '{} lines need a look': '{} lignes à regarder', '1 line needs a look': '1 ligne à regarder', 'left out: {}': 'laissé de côté : {}',
     'Picture saved': 'Image enregistrée', 'Saving is blocked here, so the picture was copied as SVG': 'L’enregistrement est bloqué ici, l’image a donc été copiée en SVG',
     'Both versions are the same': 'Les deux versions sont identiques', 'Nothing has changed yet': 'Rien n’a encore changé',
     'Change one of them and the difference shows up here and on the map.': 'Modifiez l’une d’elles et la différence apparaîtra ici et sur la carte.',

@@ -94,7 +94,7 @@ function createMaps(app) {
     const idle = app.levels(app.side()).flatMap(l => l.g.nodes.filter(n => n.kind === 'step' && !n.a.by)).length;
     if (wrong || (u.charts && idle && !before)) app.show('check'); else if (u.charts && before) app.show('changes'); app.toast(u.charts ? `${tr`Read from a Mermaid flowchart.`} ${idle > 1 ? tr`It does not say who does ${idle} of the steps` : idle ? tr`It does not say who does one of the steps` : ''}`.trim() : [before ? tr`Before and after` : tr`One map`, inner > 1 ? tr`${inner} maps inside` : inner ? tr`1 map inside` : '', wrong > 1 ? tr`${wrong} lines need a look` : wrong ? tr`1 line needs a look` : '', rest.length ? tr`left out: ${rest.map(iso).join(', ')}` : ''].filter(Boolean).join(', '));
   }
-  for (const t of ['dragover', 'drop']) document.addEventListener(t, e => { if (!e.dataTransfer || ![...e.dataTransfer.types].includes(tr`Files`)) return; e.preventDefault(); if (t === 'drop') openFiles([...e.dataTransfer.files]); });
+  for (const t of ['dragover', 'drop']) document.addEventListener(t, e => { if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); if (t === 'drop') openFiles([...e.dataTransfer.files]); });
 
   // ---- the picture, as PNG for slides and chats ----
   async function png(svg) {
