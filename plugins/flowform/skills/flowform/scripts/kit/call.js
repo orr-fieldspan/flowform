@@ -232,4 +232,4 @@ or in a comment behind that step as # note: or # ask:. Look for a work time, a r
   return out.join('\n\n');
 }
 
-module.exports = { numbers, rates, turns, missed, tell };
+module.exports = { numbers, rates, turns, missed, tell, words, flat };

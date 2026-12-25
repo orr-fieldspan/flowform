@@ -28,7 +28,8 @@ function plain(svg) {
 // The browser draws what is on the disk and reaches no network, so a client's map stays on this machine.
 const OFFLINE = ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND', '--disable-background-networking', '--disable-component-update', '--disable-domain-reliability', '--disable-client-side-phishing-detection', '--disable-default-apps', '--disable-sync', '--no-pings', '--disable-features=OptimizationHints,MediaRouter,Translate'];
 const url = f => 'file://' + (process.platform === 'win32' ? '/' : '') + f.replace(/\\/g, '/');
-const chrome = (b, tmp, ...more) => spawnSync(b, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--force-prefers-reduced-motion', ...OFFLINE, ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []), `--user-data-dir=${path.join(tmp, 'profile')}`, '--virtual-time-budget=1500', ...more], { timeout: 45000, encoding: 'utf8', maxBuffer: 1 << 28 });
+const FLAGS = ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-extensions', ...OFFLINE, ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : [])];
+const chrome = (b, tmp, ...more) => spawnSync(b, [...FLAGS, '--force-prefers-reduced-motion', `--user-data-dir=${path.join(tmp, 'profile')}`, '--virtual-time-budget=1500', ...more], { timeout: 45000, encoding: 'utf8', maxBuffer: 1 << 28 });
 function shoot(page, png, w, h, scale, tmp) {
   const fresh = () => { try { return fs.statSync(png).size > 1000; } catch { return false; } };
   for (const b of browsers().slice(0, 3)) {
@@ -71,4 +72,4 @@ function picture(svg, png, { scale = 1 } = {}) {
     return null;
   });
 }
-module.exports = { picture, pagePicture, pdf, view, browsers };
+module.exports = { picture, pagePicture, pdf, view, browsers, which, url, FLAGS };

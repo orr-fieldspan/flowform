@@ -21,16 +21,17 @@ No call at hand? Say: "Show me a finished example from a trade like mine." The k
 - **A message to the client** with the open questions and the guesses that need a yes or a no, short enough to answer on a phone.
 - **A proposal**, measured against today.
 - **One page to show**, as a PDF for the mail and as a web page where every step can be opened. There is a live version too, for a meeting, in which you take a step out and see what that does to the time.
+- **A film of the call**, if you want one: 40 seconds, upright, with what somebody said on top and what it became on the map below. For the start of a meeting or, with the client's yes, for a post.
 
 What the client counted, what somebody guessed and what nobody knows look different on the map. Claude does not fill a gap with a number.
 
-The map, the page and the message can be in English, Spanish, German, French, Portuguese, Italian, Dutch or Hebrew. The words in the other languages were translated with the help of an AI, so read them once before you send them.
+The map, the page and the message can be in English, Spanish, German, French, Portuguese, Italian, Dutch or Hebrew. If you don't read your client's language, ask for the same maps in yours. The words in the other languages were translated with the help of an AI, so read them once before you send them.
 
 ## What it runs, and where your data goes
 
 - One skill with its own scripts. They need Node.js 18 or newer and nothing else, and they install nothing.
 - **The scripts send nothing anywhere.** No account, no key, no tracking. They read the files that you or Claude hand them, and write the maps and pages into your folder.
-- To look at a map as a picture and to make the PDF, they start a program that is on the computer already: Chrome, Edge or another browser, without a window, or a converter such as Inkscape. Without one you still get the map and the page. They call git only to compare a map with an earlier version of it.
+- To look at a map as a picture and to make the PDF, they start a program that is on the computer already: Chrome, Edge or another browser, without a window, or a converter such as Inkscape. A video of the film needs `ffmpeg`, if that is there. Without them you still get the map and the pages. They call git only to compare a map with an earlier version of it.
 - Ask for the live page with a link to your files, and a small server runs on your own computer until you close it. Only that computer can reach it.
 - Claude itself reads what you give it, as in any other chat. Ask the client before you record a call, and follow your own rules for what may go to an AI.
 

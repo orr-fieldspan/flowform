@@ -7,7 +7,7 @@ To look through them, run `npm run gallery` and open `out/gallery/index.html`: o
 `node plugins/flowform/skills/flowform/scripts/flowform.js examples garage` finds the ones for a trade or a kind of work, and `examples garage-approvals` prints one in full.
 
 ## Small businesses: from a call to a proposal
-Each folder follows one piece of work through a business. It holds the call as it was spoken (`call.md`), today's map, the message that went back to the client (`message.md`), the proposal, and what each important step has to know (`notes.json`).
+Each folder follows one piece of work through a business. It holds the call as it was spoken (`call.md`), today's map, the message that went back to the client (`message.md`), the proposal, and what each important step has to know (`notes.json`). Nine of them also hold the lines of [a film of the call](../plugins/flowform/skills/flowform/references/film.md) (`film.json`).
 
 <!-- people -->
 | Business | What goes through | What the map shows | Read |

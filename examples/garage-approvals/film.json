@@ -1,0 +1,18 @@
+{
+  "title": "A call with a garage",
+  "lines": [
+    { "who": "Gareth, owner", "says": "And that car is sat on my lift." },
+    { "who": "Sunniva, service advisor", "says": "I take the key, write down what they say is wrong", "shows": "checkin" },
+    { "who": "Sunniva, service advisor", "says": "Then it sits. It goes in the book and whoever's free picks it up", "shows": "inspect" },
+    { "who": "Gareth, owner", "says": "You say \"clonk on the left over speed bumps\" and I'll tell you it's a drop link before it's out of the car park.", "shows": "ear" },
+    { "who": "Sunniva, service advisor", "says": "I get a scrap of paper, or Deano shouts it across.", "shows": "estimate" },
+    { "who": "Sunniva, service advisor", "says": "Phone. And nobody picks up.", "shows": "call" },
+    { "who": "Sunniva, service advisor", "says": "I'll think about it, or my brother-in-law can do it.", "shows": "refit" },
+    { "who": "Sunniva, service advisor", "says": "I order, parts come next morning.", "shows": "order" },
+    { "who": "Sunniva, service advisor", "says": "So maybe one time in six, they're halfway through and they find something else.", "shows": "again" },
+    { "who": "Sunniva, service advisor", "says": "I ring or text to say it's ready, they come in", "shows": "done" }
+  ],
+  "found": "The car waits five hours for a yes.",
+  "because": "Sometimes on the lift, with its wheels off.",
+  "corner": "Invented example"
+}

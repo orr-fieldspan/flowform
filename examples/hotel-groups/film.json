@@ -1,0 +1,16 @@
+{
+  "title": "A call with a small hotel",
+  "lines": [
+    { "who": "Matteo, owner", "says": "We were not full. We had rooms with nobody in them." },
+    { "who": "Ines, front office manager", "says": "First I look if we have the rooms.", "shows": "check" },
+    { "who": "Ines, front office manager", "says": "I leave a note on the pass, and it gets flour on it.", "shows": "price" },
+    { "who": "Matteo, owner", "says": "The cyclists came three years running and they drink a lot of beer, so they get a good price.", "shows": "head" },
+    { "who": "Ines, front office manager", "says": "When the offer goes out I block them in the system, so we don't sell them twice.", "shows": "offer" },
+    { "who": "Ines, front office manager", "says": "Ten days, roughly, before something comes back. If something comes back.", "shows": "think" },
+    { "who": "Ines, front office manager", "says": "Eight sign. Six write and say no, thank you, too expensive, we found something else.", "shows": "lost" },
+    { "who": "Ines, front office manager", "says": "Nothing. Silence.", "shows": "silent" }
+  ],
+  "found": "Half of the groups never answer the offer.",
+  "because": "Their rooms stay blocked, because nobody looks at the date.",
+  "corner": "Invented example"
+}

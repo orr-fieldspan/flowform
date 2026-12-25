@@ -31,6 +31,7 @@ node "$KIT" language                                 # the whole language on one
 | `map.pdf` | the page to send: today, proposed, what changes, and how each AI job is done. Below the pictures it says what they leave out, your estimates, the open questions, and what the change should bring. It opens on every phone, stays sharp when they zoom in, and prints |
 | `map.html` | the same page to show in a browser, where every step can be tapped. Do not count on it in a mail: some filters hold web pages back, and on a phone it is a still copy |
 | `live.html` | for a meeting, or whoever wants to try things: the same maps to click through. They follow one request stop by stop, take a step out, and see what that does to the time (`node "$KIT" play proposed.flow live.html`). For that it needs a browser: opened from a mail on a phone it shows the maps as still pictures |
+| `film.mp4` | only if they want one, for the start of a meeting, a post or your website: a line that somebody said on the call, and below it what these words became on the map, line by line, in 40 seconds (`node "$KIT" film today.flow call.md film.mp4`). Read `references/film.md` first: it says how to choose the lines, and what has to be out of them before anybody else looks |
 
 If they only asked for the map, stop after today's map, the message and the page, and offer the proposal.
 
@@ -196,6 +197,7 @@ unit: solicitud / solicitudes
 - In the draft of the message, whatever stands in [brackets] or below the line is for you, in English. Write your own sentences in their language.
 - `missed` finds numbers in words, such as "five days", only in English. It says so, leaves nothing out, and you go through the call once more for the numbers yourself.
 - The words that the tools add were translated with the help of an AI. Read the message and the page once the way the client will.
+- **Somebody on your side reads another language than the client?** The map stays in the client's, because their words and the message come from it. `node "$KIT" translate proposed.flow --to en` prints the words of both maps, with the rules. Write your answer to a file, and `translate proposed.flow answer.txt --to en` puts the same maps into `en/`, to read, to show and to talk about. After a change it asks for the new words only. The message still comes from the client's own map: notes and questions are not translated.
 - Any other language: write the map in it without `language:`, and the message yourself. What the tools add, such as "waits 3 days", is then in English.
 
 ## The picture arranges itself
