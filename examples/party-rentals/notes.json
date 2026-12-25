@@ -1,0 +1,12 @@
+{
+  "main": {
+    "mirar":    { "k": "written", "loop": "broken", "knows": "Qué días quedan sillas", "lives": "Una libreta de papel en la bodega: \"La libreta es sagrada, nadie más la toca\"", "learns": "Quien contesta al cliente no la puede ver, y tiene que llamar cada vez" },
+    "precio":   { "k": "head", "loop": "partial", "knows": "Cuándo hace falta un segundo camión", "lives": "La regla de las 200 sillas; el resto, en la cabeza de la dueña", "learns": "Nadie apunta cuántos pedidos grandes hay al mes" },
+    "silencio": { "k": "lost", "loop": "broken", "knows": "24 de 72 presupuestos terminan aquí", "lives": "En el WhatsApp de la oficina, cada día más abajo", "learns": "Se contaron una vez, en noviembre" }
+  },
+  "proposed": {
+    "recibir":  { "k": "written", "loop": "partial", "knows": "Qué hay que preguntar para hacer un presupuesto", "lives": "Una lista corta que escribe la oficina", "learns": "Lo que no sabe contestar pasa a la oficina, y la lista crece" },
+    "mirar":    { "k": "written", "loop": "closed", "knows": "Qué días quedan sillas", "lives": "Un calendario que ven las dos, bodega y oficina", "learns": "Cada anticipo pagado ocupa su fecha" },
+    "insistir": { "k": "written", "loop": "partial", "knows": "Quién no ha contestado, y desde cuándo", "lives": "El mismo WhatsApp, con fecha", "learns": "A los tres meses se ve cuántos contestan al segundo mensaje" }
+  }
+}

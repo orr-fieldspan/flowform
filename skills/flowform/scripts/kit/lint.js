@@ -56,7 +56,14 @@ function lint(file) {
   if (!g.unit) say('look', 'title:', 'no unit: line. Say what one run of the process is about, such as unit: request, unit: order, unit: patient');
   if (!g.source) say('look', 'title:', 'no source: line. Say where the facts come from, such as source: call with the owner, 3 Dec 2026');
   if (!g.volume) say('note', 'title:', 'no volume: line. "~40 requests a month" lets numbers work out hours a month');
-  else if (g.unit && /\d/.test(g.volume) && !volume(g.volume, g.unit)) say('look', 'volume:', `volume: does not say how many ${many(g.unit)} there are in a day, a week or a month, so nothing can be worked out for a month. ${new RegExp(`\\d.*\\b(${many(g.unit)}|${g.unit})\\b`, 'i').test(g.volume) ? `The number has to stand right before "${many(g.unit)}", and "a month" right behind it; what else you know goes behind a #` : 'Use the word of the unit: line'}: volume: ~40 ${many(g.unit)} a month`);
+  // "40 pedidos a week" in a Spanish map: counted all the same, and half in English on the picture. "per week" is Dutch too
+  const theirs = (tool('tongue.js').tongue(g.language) || {}).rates, rhythm = k => (theirs ? theirs[k].split('|')[0] : `a ${k}`), foreign = theirs && String(g.volume).match(/\b(?:(?:a|an|per|each|every) (day|week|month|quarter|year)|(daily|weekly|monthly|quarterly|yearly))\b/i);
+  const beat = foreign && (foreign[1] || foreign[2].replace(/ly$/, '').replace('dai', 'day')).toLowerCase();
+  if (beat && !new RegExp(`^(?:${theirs[beat]})$`, 'i').test(foreign[0])) {
+    const turned = g.volume.replace(foreign[0], () => rhythm(beat)), size = (g.volume.match(/~?\d[\d.,]*/) || ['~40'])[0];
+    say('look', 'volume:', `"${foreign[0]}" stands in English on a picture in another language: write "${rhythm(beat)}", as in volume: ${!g.unit || volume(turned, g.unit) ? turned : `${size} ${many(g.unit)} ${rhythm(beat)}`}`);
+  }
+  else if (g.volume && g.unit && /\d/.test(g.volume) && !volume(g.volume, g.unit)) say('look', 'volume:', `volume: does not say how many ${many(g.unit)} there are in a day, a week or a month, so nothing can be worked out for a month. ${new RegExp(`\\d.*\\b(${many(g.unit)}|${g.unit})\\b`, 'i').test(g.volume) ? `The number has to stand right before "${many(g.unit)}", and "${rhythm('month')}" right behind it; what else you know goes behind a #` : 'Use the word of the unit: line'}: volume: ~40 ${many(g.unit)} ${rhythm('month')}`);
 
   // ---- who stands on the picture ----
   const touched = new Set(g.links.flatMap(l => [l.from, l.to])), performs = new Set(g.nodes.map(n => n.a.by).concat(g.links.map(l => l.a.via)).filter(Boolean));

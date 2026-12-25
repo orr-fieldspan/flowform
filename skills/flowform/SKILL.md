@@ -130,7 +130,7 @@ People forgive a gap. They do not forgive a number they never said.
 
 - **Said.** Write it, and end the line with their words: `ct: 90m  # "an hour and a half"`. Worked out from what was said is also said; show the sum: `# "3 hours for about ten", so 18m each`. A number they put as an estimate themselves ("I'd say one in ten") gets a `~`: `p: ~10%`.
 - **Hinted** ("quick", "most of them", "it drags on"): words, and the number is yours. Write your best reading with a `?`, which prints as *est.*: `wait: 7d?  # "it drags on"`. A wrong guess gets corrected in seconds.
-- **Silent**, or so vague that you could be wrong by more than double ("sometimes", "a while"). Leave the time out, or write `p: unknown`. It becomes a question to the client.
+- **Silent**, or so vague that you could be wrong by more than double ("sometimes", "a while"). Leave the time out, or write `p: unknown`. It becomes a question to the client. Work that lies there, and nobody could say how long, is `wait: unknown`: then the time at the top gets a plus behind it, so nobody takes it for the whole.
 
 To put a question into your own words, or to ask about anything else that stayed open, write `ask:` in a comment, like `note:`: `# ask: how long does a request lie there before you ring back?`. Right below a line, or behind it, both are about that line; after an empty line they are about the whole. `confirm` puts your questions first.
 
@@ -191,7 +191,7 @@ language: es
 unit: solicitud / solicitudes
 ```
 
-`unit:` has one and several here; English needs only the one. The picture, the page, its PDF and the message then come in that language too, Hebrew from right to left. What a map is written with stays as it is: kinds, verbs, keys, ids, `90m`, `status: done`. Only `# note:` and `# ask:` may be in their word as well, such as `# nota:` and `# pregunta:`.
+`unit:` has one and several here; English needs only the one. The picture, the page, the live page, the PDF and the message then come in that language too, Hebrew from right to left. What a map is written with stays as it is: kinds, verbs, keys, ids, `90m`, `status: done`. Only `# note:` and `# ask:` may be in their word as well, such as `# nota:` and `# pregunta:`. Two examples show it all, from the call to the message: `node "$KIT" examples party-rentals` in Spanish and `examples summer-camp` in Hebrew.
 
 - In the draft of the message, whatever stands in [brackets] or below the line is for you, in English. Write your own sentences in their language.
 - `missed` finds numbers in words, such as "five days", only in English. It says so, leaves nothing out, and you go through the call once more for the numbers yourself.

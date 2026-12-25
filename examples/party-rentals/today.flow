@@ -1,0 +1,60 @@
+title: Reservar sillas para una fiesta
+state: as-is
+language: es
+# "Lo normal son ochenta"; "cien fue en mayo, con las comuniones"
+volume: Alquiler de sillas y mesas. 80 pedidos al mes, más en mayo
+unit: pedido / pedidos
+source: llamada con la dueña y la oficina, 9 dic 2026 (invented example)
+
+# quién hace el trabajo
+role      oficina   "Oficina"                initials: O
+role      bodega    "Bodega"                 initials: B
+external  cliente   "Cliente"                initials: C
+
+# qué pasa, en orden
+trigger   llega     "Llega un pedido"        role: casi siempre por WhatsApp   # "Entró por WhatsApp, como casi todos"
+step      llamar    "Llamar a la bodega"     by: oficina  wait: 2h          role: la oficina mira el teléfono a ratos   # "el mensaje espera, no sé, unas dos horas"
+step      mirar     "Mirar la libreta"       by: bodega   wait: 4h  ct: 5m  role: cuando vuelve del camión   # "Ahí se van otras cuatro horas"; "son cinco minutos"
+gate      hay       "¿Hay sillas ese día?"
+step      precio    "Hacer el presupuesto"   by: oficina  ct: 15m  channel: WhatsApp  role: más de 200 sillas, lo ve antes la dueña   # "Hago el presupuesto en Excel, un cuarto de hora"
+# nota: con más de 200 sillas hace falta otro camión. La dueña los mira por la noche, así que ese presupuesto sale al día siguiente
+step      pensar    "Pensarlo"               by: cliente  wait: 2d          # "Un par de días"
+gate      dice      "¿Qué contesta?"
+step      anticipo  "Pedir el anticipo"      by: oficina  ct: 2m   role: el 30 por ciento   # "Les paso la cuenta, eso son dos minutos"
+step      pagar     "Pagar el anticipo"      by: cliente  wait: 3d          # "en tres días suele estar pagado"
+# nota: hasta mayo salía un recordatorio automático a las 48 horas; dejó de funcionar al cambiar de banco
+gate      pago      "¿Lo paga?"
+step      anotar    "Anotar la fecha"        by: bodega
+end       reserva   "Fecha reservada"        status: done
+end       nohay     "Ese día no hay"         status: done
+end       no        "Dice que no"            status: done     role: le parece caro
+end       silencio  "Nadie le vuelve a escribir"  status: dropped  role: el mensaje se pierde en el WhatsApp
+end       nopaga    "Nunca paga"             status: dropped  role: nadie se lo recuerda
+
+# lo que usan
+store     libreta   "Libreta de papel"       role: en la bodega; nadie más la toca   # "La libreta es sagrada, nadie más la toca"
+
+# el camino
+llega starts llamar
+llamar -> mirar      "día y cantidad"
+mirar reads libreta
+mirar -> hay         "sí o no"
+hay -> precio        "sí"       p: 90%      # los otros nueve de cada diez
+hay -> nohay         "no"       p: 10%      # "Será uno de cada diez"
+precio -> pensar     "presupuesto"
+pensar -> dice       "su respuesta"
+dice -> anticipo     "sí"       p: 36/72    # "treinta y seis que sí", contados en noviembre; la dueña habría dicho que casi todos
+dice -> no           "no"       p: 12/72    # "doce que no"
+dice -> silencio     "nada"     p: 24/72    # "veinticuatro no contestaron"
+anticipo -> pagar    "cuenta del banco"
+pagar -> pago        "anticipo"
+pago -> anotar       "sí"       p: 5/6      # los otros cinco de cada seis
+pago -> nopaga       "no"       p: 1/6      # "Uno de cada seis no lo paga nunca"
+# nota: a la semana sin pago, la oficina avisa a la bodega de que la fecha está libre otra vez
+anotar writes libreta "fecha"
+anotar -> reserva
+
+# nota: la gente escribe a las once de la noche, y cuando la oficina lo ve por la mañana algunos ya llamaron a otro
+# pregunta: ¿cuántos pedidos al mes son de más de 200 sillas?
+# pregunta: de los que escriben por la noche, ¿a cuántos se los lleva otro antes de que contesten?
+# pregunta: cuando el anticipo está pagado, ¿cuánto tarda la fecha en estar en la libreta?

@@ -1,0 +1,52 @@
+title: רישום ילד לקייטנה
+state: proposed
+baseline: ./today.flow
+language: he
+volume: קייטנת ילדים. 60 פניות בחודש בעונה, 40 בחורף
+unit: פנייה / פניות
+source: ההצעה שלנו אחרי השיחה מ-10 בדצמבר 2026 (invented example). מספר "בהערכה" הוא יעד
+
+# מי עושה את העבודה
+agent     reply   "מענה לפניות"         goal: "כל הורה מקבל תשובה מיד, גם בערב"  limits: "לא מבטיח מקום; שאלה אחרת עוברת למשרד"  tools: "WhatsApp (לענות ולשלוח טופס), מחירים ותאריכים (קריאה בלבד)"  how: "בן כמה הילד, ולאילו תאריכים? מה המחיר, ומה עוד פנוי? האם הטופס נשלח?"   # "כל עוד הוא לא מבטיח מקום. מקומות רק אנחנו מאשרים"
+role      office  "משרד"               initials: מ
+role      owner   "בעלים"              initials: ב
+external  parent  "הורים"              initials: ה
+system    remind  "תזכורת"             icon: clock
+
+# מה קורה, לפי הסדר
+trigger   ask     "הורה כותב"           role: כמעט תמיד בוואטסאפ
+step      answer  "לענות ולשלוח טופס"    by: reply   channel: WhatsApp  role: גם בתשע בערב
+step      fill    "למלא את הטופס"       by: parent  wait: 2d   role: הטופס לא נשלח בלי הצהרת בריאות
+step      nudge   "להזכיר פעמיים"       by: remind  channel: WhatsApp  role: "רק למי שלא מילא: אחרי יומיים? ואחרי שבוע?"
+gate      came    "הטופס הגיע?"
+step      check   "לאשר ולשלוח קישור"    by: office  wait: 3h?  ct: 3m?  review: human  role: רק המשרד מאשר מקום   # "מקומות רק אנחנו מאשרים"; ההמתנה כמו היום, "בערך אחרי שלוש שעות"
+step      pay     "לשלם"                by: parent  wait: ~4d  role: תזכורת אחרי יומיים?
+gate      paid    "שילמו?"
+step      group   "לשבץ לקבוצה"         by: owner   wait: until sun  role: חבר קודם לגיל
+step      tell    "להודיע להורים"       by: office  wait: 1d  ct: 1m  role: הקבוצה ושם המדריך
+end       done    "הילד רשום"           status: done
+end       gone    "נסגר, בלי תשובה"     status: aside    role: אחרי שתי תזכורות
+end       unpaid  "לא שילמו"            status: dropped  role: המקום מתפנה אחרי שבועיים
+
+# במה משתמשים
+store     sheet   "האקסל של הקייטנה"    icon: table  role: מתמלא לבד אחרי האישור
+knowledge memory  "מי לא מסתדר עם מי"   role: רשימה קצרה, רק הבעלים רואה
+
+# הדרך
+ask starts answer
+answer -> fill       "קישור לטופס"
+fill -> nudge        "טופס, או שקט"
+nudge -> came        "טופס מלא"
+came -> check        "כן"       p: 51/60?    # יעד: 3 מתוך ה-12 שנעלמים היום ממלאים אחרי תזכורת
+came -> gone         "לא"       p: 9/60?     # השאר
+check writes sheet   "פרטי הילד"
+check -> pay         "קישור"
+pay -> paid          "תשלום"
+paid -> group        "כן"       p: 90%?      # יעד: היום 42 מתוך 48, בלי תזכורת
+paid -> unpaid       "לא"       p: 10%?      # השאר
+group reads sheet    "גיל, חברים"
+group reads memory
+group -> tell        "קבוצה ומדריך"
+tell -> done
+
+# לשאול: מי כותב את שתי התזכורות, הבעלים או המשרד?

@@ -3,7 +3,7 @@
 // left in them. The words stand under `page` in tools/tongue-*.js; the pictures have a test of their own, tools/test-tongue.js.
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
 const kit = path.join(__dirname, 'flowform', 'scripts', 'kit'), tools = path.join(__dirname, '..', 'tools'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), file = path.join(tmp, 'map.flow');
-const { read } = require(path.join(kit, 'read.js')), { confirm, reply } = require(path.join(kit, 'confirm.js')), { table } = require(path.join(kit, 'numbers.js')), { dress } = require(path.join(kit, 'page.js')), { missed: held, tell } = require(path.join(kit, 'call.js')), { story, text } = require(path.join(kit, 'story.js'));
+const { read } = require(path.join(kit, 'read.js')), { lint } = require(path.join(kit, 'lint.js')), { confirm, reply } = require(path.join(kit, 'confirm.js')), { table } = require(path.join(kit, 'numbers.js')), { dress } = require(path.join(kit, 'page.js')), { missed: held, tell } = require(path.join(kit, 'call.js')), { story, text } = require(path.join(kit, 'story.js'));
 const { LANGUAGES, missed, besides } = require(path.join(tools, 'tongue.js')), { WORDS } = require(path.join(tools, 'book.js')), { go } = require(path.join(tools, 'test-eyes.js'));
 
 // Maps whose own words are in another alphabet, so that whatever is left in Latin letters comes from the tools: one where nobody said
@@ -18,7 +18,7 @@ const MAPS = {
   silent: [...HEAD, ...steps({}), ...road({}), '# note: загальне', '# ask: що далі?'],
   guessed: ['volume: ~40 заявки a month', ...HEAD, ...steps({ one: 'ct: 15m? wait: 2d?', two: 'tools: unknown', tre: 'wait: 3d', fou: 'ct: 5m wait: 1h', fiv: 'cost: 5 USD', eig: 'ct: 1h?', nin: 'ct: 10m' }), ...road({ yes: 'p: 30%?', no: 'p: 70%?', good: 'p: 1/4?', again: 'p: 20%?', more: 'wait: 1d?' })],
   known: ['volume: 40 заявки a month', ...HEAD, ...steps({ one: 'ct: 15m wait: 2d mark: "видно"', fou: 'ct: 5m wait: 1h', fiv: 'ct: unknown' }, noAI), ...road({ yes: 'p: 60%', no: 'p: 40%', good: 'p: 3/4', maybe: 'p: 1/4' })],
-  uncounted: ['volume: 40 заявки a week', ...HEAD, ...steps({ one: 'ct: 15m wait: 1d mark: "видно"', two: 'how: "добре?"', fou: 'ct: 5m wait: 1h' }, { six: 'bot' }), ...road({ yes: 'p: 60%', no: 'p: 40%', good: 'p: unknown', maybe: 'p: unknown' })],
+  uncounted: ['volume: 40 заявки a week', ...HEAD, ...steps({ one: 'ct: 15m wait: 1d mark: "видно"', two: 'how: "добре?"', fou: 'ct: 5m wait: 1h', nin: 'wait: unknown' }, { six: 'bot' }), ...road({ yes: 'p: 60%', no: 'p: 40%', good: 'p: unknown', maybe: 'p: unknown' })],
 };
 const open = (code, more = {}) => Object.fromEntries(Object.entries(MAPS).map(([k, l]) => { fs.writeFileSync(file, [`language: ${code}`, ...(more.bare ? l.map(t => t.replace(/^(volume: ~?\d+) заявки/, '$1')) : ['unit: заявка / заявки', ...l])].join('\n').replace(/(gag -> (?:don|asi).*p: unknown)/g, `$1 # "${more.nobody || ''}"`)); return [k, read(file)]; }));
 const none = { new: [], gone: [], changed: [] }, page = (...m) => dress('<style></style><main></main>', ...m);
@@ -53,12 +53,21 @@ go({
     const HUSH = { es: ['Que quede entre nosotros.', 'Entre nosotros dos no lo anotamos.'], de: ['Das bleibt bitte unter uns.', 'Das kann ich nicht sagen.'], fr: ['Ne le lui dites pas.', 'Entre nous deux, je ne le note pas.'], pt: ['Cá entre nós, ele vai sair.', 'Entre nós dois, não anoto nada.'],
       it: ['Non lo scriva, per favore.', 'Tra noi due, non lo scrivo mai.'], nl: ['Zeg dat maar niet tegen haar.', 'Dat schrijf ik niet op.'], he: ['שיישאר בינינו.', 'המעבר בינינו לוקח יום.'] };
     for (const L of LANGUAGES) { const [yes, no] = HUSH[L.code]; assert.notEqual(besides('secret', yes), null, yes); assert.equal(besides('secret', no), null, no); }
+    assert.notEqual(besides('secret', 'Oye, y que quede entre nosotras: se va.'), null, 'two women say it in another way');
     const call = ['**Ana:** ¿Qué pasa cuando alguien pide un presupuesto?', '**Luis:** Me escriben o llaman, y yo voy a ver el jardín. Son 90 minutos con las medidas.', '**Ana:** ¿Y después?', '**Luis:** Hago el precio el domingo por la noche. Marta tarda 20 minutos en mandarlo por correo.',
       '**Marta:** Entre nosotros, con el señor de la plaza no queremos volver a trabajar.', '**Ana:** ¿Y en verano?', '**Marta:** Entonces no sale ningún presupuesto en dos semanas.'].join('\n');
     fs.writeFileSync(file, 'title: Presupuesto\nlanguage: es\nrole d "Dueño"\ntrigger t "Llega"\nstep v "Ver el jardín" by: d ct: 1h 30m # "son 90 minutos"\nstep p "Precio" by: d # el señor de la plaza\nend f "Listo" status: done\nt starts v\nv -> p "medidas"\np -> f');
     const r = held([read(file)], call), out = tell([{ call: 'call.md', ...r }], 'map.flow');
     assert(r.foreign); assert.equal(r.secrets.length, 1); assert.equal(r.secrets[0].line, 5); assert(r.leaks.some(l => l.word === 'plaza'), JSON.stringify(r.leaks)); assert.match(out, /This call is not in English/); assert.doesNotMatch(out, /small talk|is talk/);
     const lost = r.missed.flatMap(x => x.numbers); assert(lost.some(n => /^20/.test(n)) && !lost.some(n => /^90/.test(n)), `20 minutes are nowhere on the map, 90 are: ${lost}`);
+  },
+  'a volume that is half in English is named, with the words of the language'() {
+    const says = (code, volume) => { fs.writeFileSync(file, `title: Т\nstate: as-is\nlanguage: ${code}\nvolume: ${volume}\nunit: заявка / заявки\nsource: розмова\nrole a "Оля"\ntrigger t "Лист"\nstep s "Крок" by: a\nend e "Кінець" status: done\nt starts s\ns -> e`); return lint(file).out.filter(x => /volume|stands in English/.test(x.text)).map(x => x.text); };
+    for (const L of LANGUAGES) {
+      const own = L.rates.week.split('|')[0], [half, ...more] = says(L.code, '40 заявки a week'); assert.equal(more.length, 0); assert(half.includes(`"a week" stands in English`) && half.endsWith(`volume: 40 заявки ${own}`), half); assert.deepEqual(says(L.code, `40 заявки ${own}`), [], L.name);
+      assert(says(L.code, '40 orders weekly')[0].endsWith(`volume: 40 заявки ${own}`), L.name); assert(says(L.code, '40 заявки')[0].endsWith(`volume: ~40 заявки ${L.rates.month.split('|')[0]}`), L.name);
+    }
+    assert.deepEqual(says('en', '40 заявки a week'), []);
   },
   'what the consultant reads stays in English, and so does everything about a map in English'() {
     const he = open('he').guessed, below = confirm(he).split('-----').pop(); assert.match(below, /How one заявка moves; the numbers are the ones on the picture/); assert.match(below, /waits 3 days first/); assert.match(table(he), /Time from the start until/);

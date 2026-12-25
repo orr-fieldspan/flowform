@@ -1,0 +1,59 @@
+title: Reservar sillas para una fiesta
+state: proposed
+baseline: ./today.flow
+language: es
+volume: Alquiler de sillas y mesas. 80 pedidos al mes, más en mayo
+unit: pedido / pedidos
+source: nuestra propuesta tras la llamada del 9 dic 2026 (invented example). Los números con est. son metas
+
+# quién hace el trabajo
+agent     recepcion "Recepción de pedidos"   goal: "que todo el que escribe tenga respuesta enseguida, también de noche"  limits: "no promete fechas ni precios; lo que no sabe lo pasa a la oficina"  tools: "WhatsApp (solo contestar)"  how: "¿Para qué día es, y dónde? ¿Cuántas sillas y cuántas mesas? ¿Falta algo para hacer el presupuesto?"
+role      oficina   "Oficina"                initials: O
+role      bodega    "Bodega"                 initials: B
+external  cliente   "Cliente"                initials: C
+system    aviso     "Recordatorio"           icon: clock
+
+# qué pasa, en orden
+trigger   llega     "Llega un pedido"        role: casi siempre por WhatsApp
+step      recibir   "Contestar y preguntar"  by: recepcion  channel: WhatsApp  role: a cualquier hora
+step      mirar     "Mirar el calendario"    by: oficina  wait: 2h?  ct: 2m?   # "Si la libreta estuviera en la computadora, yo misma lo vería"
+gate      hay       "¿Hay sillas ese día?"
+step      precio    "Hacer el presupuesto"   by: oficina  ct: 15m  channel: WhatsApp  role: más de 200 sillas, lo ve antes la dueña   # "Los precios los decimos nosotras"
+step      pensar    "Pensarlo"               by: cliente  wait: 2d
+step      insistir  "Preguntar otra vez"     by: aviso    channel: WhatsApp  role: "solo a quien no contestó: ¿a los 3 y a los 7 días?"
+gate      dice      "¿Qué contesta?"
+step      anticipo  "Pedir el anticipo"      by: oficina  ct: 2m   role: el 30 por ciento
+step      pagar     "Pagar el anticipo"      by: cliente  wait: 3d   role: vuelve el recordatorio a las 48 horas
+gate      pago      "¿Lo paga?"
+step      anotar    "Anotar la fecha"        by: bodega
+end       reserva   "Fecha reservada"        status: done
+end       nohay     "Ese día no hay"         status: done
+end       no        "Dice que no"            status: done     role: le parece caro
+end       silencio  "Cerrado, sin respuesta" status: aside    role: después de dos recordatorios
+end       nopaga    "Nunca paga"             status: dropped  role: la fecha queda libre a la semana
+
+# lo que usan
+store     libreta   "Calendario compartido"  role: lo lleva la bodega, la oficina lo ve
+# nota: la bodega pasa la libreta al calendario una sola vez y sigue siendo quien anota
+
+# el camino
+llega starts recibir
+recibir -> mirar     "día y cantidad"
+mirar reads libreta
+mirar -> hay         "sí o no"
+hay -> precio        "sí"       p: 90%
+hay -> nohay         "no"       p: 10%
+precio -> pensar     "presupuesto"
+pensar -> insistir   "respuesta, o silencio"
+insistir -> dice     "su respuesta"
+dice -> anticipo     "sí"       p: 40/72?   # meta: de los 24 que hoy no contestan, 4 dicen que sí
+dice -> no           "no"       p: 14/72?   # meta: y otros 2, que no
+dice -> silencio     "nada"     p: 18/72?   # el resto
+anticipo -> pagar    "cuenta del banco"
+pagar -> pago        "anticipo"
+pago -> anotar       "sí"       p: 9/10?    # meta: hoy pagan 5 de cada 6, y nadie se lo recuerda
+pago -> nopaga       "no"       p: 1/10?    # el resto
+anotar writes libreta "fecha"
+anotar -> reserva
+
+# pregunta: ¿quién escribe los mensajes del recordatorio, la dueña o la oficina?
