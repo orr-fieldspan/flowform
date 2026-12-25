@@ -164,7 +164,7 @@ function describe(g, nodes, ctx) {
   const story = turn.sort((a, b) => place[a].localeCompare(place[b], 'en', { numeric: true })).map(id => {
     const n = by[id], who = n.kind === 'step' && by[n.a.by], cost = takes(n, ctx), gate = n.kind === 'gate', out = leads(id);
     // arrows that all come in one run: here it goes on when the last of them is done
-    const into = way.segments.filter(s => s.to === id), met = into.length > 1 && R.paths.map(p => into.filter(s => p.items.some(x => x.key === s.key))).find(q => q.length > 1);
+    const into = way.segments.filter(s => s.to === id), met = into.length > 1 && R.paths.map(p => into.filter(s => way.along(p).some(q => q[1] === s))).find(q => q.length > 1);
     const goes = out.map(s => { const l = gate && s.first ? s.first : s.l; return `${mark('l:' + s.key)}${gate ? `${say(`if ${l.label || 'so'}`)}${odds(l.a.p)} ` : ''}${say(`it goes to ${nm(s.to)}${!gate && s.name ? ` as "${s.name}"` : ''}`)}`; });
     const again = back.filter(l => l.from === id).map(l => { const p = l.a.p ?? l.a.rework; return `${mark('l:' + linkKey(l))}${gate || l.label ? `${say(`if ${l.label || 'not'}`)}${odds(p)} ` : p ? `${say(`in ${show(p)} of cases`)} ` : ''}${say(`it goes back to ${nm(l.to)}`)}`; });
     return `${mark('n:' + id)}${nm(id)}${met ? `, ${say(`once ${listed(met.map(s => at[s.from] || by[s.from].name))} are done`)}` : ''}${at[id] ? also([who && `by ${who.name}`, cost.work, cost.price, cost.wait && pause(cost.wait)]) : ''}: ${[...goes, ...again].join('; ')}${!gate && new Set(out.map(s => s.to)).size > 1 ? `; ${say('all at the same time')}` : ''}.`;

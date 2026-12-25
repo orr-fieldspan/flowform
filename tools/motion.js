@@ -25,28 +25,32 @@ const turned = r => finish(r.pts.slice().reverse());
 const along = (r, a, b) => { const p = r.pts.map(q => q.slice()), n = p.length - 1, short = (i, j, by) => { const L = dist(p[i], p[j]) || 1, f = Math.min(.95, by / L); p[i] = [0, 1].map(k => p[i][k] + (p[j][k] - p[i][k]) * f); }; if (a) short(0, 1, a); if (b) short(n, n - 1, b); return finish(p, TURN, LIE); };
 const place = (way, v) => { let i = 1; while (i < way.length - 1 && way[i][0] < v) i++; const a = way[i - 1], b = way[i] || a, f = b[0] > a[0] ? Math.min(1, Math.max(0, (v - a[0]) / (b[0] - a[0]))) : 1; return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; };
 
-// links: [{ key, l, from, to, road }] and routes, their paths; art: { id: { x, y, mid, desk, piece } }; words: rectangles with text.
+// way: what path() returns; links: [{ key, l, from, to, road }] and routes, their paths; art: { id: { x, y, mid, desk, piece } }; words: rectangles with text.
 // fills(link): the lines that the card has on this stretch of the road; all: how many it has in the end; size: how large it is.
 // Returns { parcels, busy: { id: [[from, to]] }, land: { id: [when] }, loop }, or null when nothing can move.
-function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 }) {
+function play({ g, R, way, links, routes, art, k, words = [], fills, all, size = 1 }) {
   // the end of a map that is opened inside another one is no end here: the work goes on
   const on = new Set(R.paths.flatMap(p => p.items.map(x => x.link && x.from))), by = byId(g.nodes, n => (n.kind === 'end' && on.has(n.id) ? { ...n, kind: 'trigger' } : n)), legs = {}; links.forEach((q, i) => { for (const key of q.s ? each(q.s).map(t => t.key) : [q.key]) (legs[key] ??= []).push(i); });
   const abs = (id, p) => [art[id].x + p[0] * (art[id].side || 1), art[id].y + p[1]], mid = id => abs(id, art[id].mid), desk = id => (art[id].desk ? abs(id, art[id].desk) : mid(id));
 
   // ---- the rows of a way as stretches of a journey: what the sender does, the wait, what the receiver does ----
-  const some = x => x.often < .999; // only part of the runs that go this way do it
+  const some = x => x.often < .999, passed = new Set(way.segments.flatMap(s => s.via.map(linkKey))); // only part of the runs that go this way do it
   const stretches = p => {
-    const out = [];
+    const out = [], row = byId(), ends = byId();
     for (const x of p.items) {
       const l = x.link, last = out[out.length - 1], ct = x.ct / x.times, wait = x.wait / x.turns, gives = l && l.a.ct && senders(by, l);
       if (last && l && last.key === x.key) Object.assign(last, { ct, wait }); // the second row of an arrow is the work at its other end
-      else out.push({ l, key: x.key, to: x.to, gives: gives ? ct : 0, wait, ct: gives ? 0 : ct, often: x.times });
+      else { out.push({ l, key: x.key, from: l && l.from, to: x.to, gives: gives ? ct : 0, wait, ct: gives ? 0 : ct, often: x.times }); if (l) row[x.key] ??= out.at(-1); }
     }
-    return out;
+    // Past a conductor the work goes when the last of the arrows says so, and all the waiting on them comes before that. Several can
+    // bring it to the same one
+    for (const [x, s] of way.along(p)) if (!(ends[x.key] ??= []).includes(s)) ends[x.key].push(s);
+    const all = (s, what) => s.via.reduce((t, l) => t + (row[linkKey(l)] ? row[linkKey(l)][what] : 0), 0);
+    return out.flatMap(o => (!o.l || !passed.has(o.key) ? [o] : (ends[o.key] || []).map((s, i, list) => ({ ...o, s, key: s.key, from: s.from, gives: all(s, 'gives'), wait: all(s, 'wait'), ct: i < list.length - 1 ? 0 : o.ct }))));
   };
 
   // ---- who goes where: as many as the shares say, taking turns ----
-  const ways = R.paths.slice().sort((a, b) => b.mass - a.mass).slice(0, 10).filter(p => p.items.some(x => legs[x.key])).map(p => ({ mass: p.mass, items: stretches(p) })); if (!ways.length) return null;
+  const ways = R.paths.slice().sort((a, b) => b.mass - a.mass).slice(0, 10).map(p => ({ mass: p.mass, items: stretches(p) })).filter(q => q.items.some(x => legs[x.key])); if (!ways.length) return null;
   const whole = ways.reduce((s, p) => s + p.mass, 0) || 1, deal = J => ways.map(p => Math.max(1, Math.round(J * p.mass / whole))), sum = n => n.reduce((a, b) => a + b, 0);
   let J = 6; while (J < 24 && Math.max(...deal(J).map((n, i, all) => Math.abs(n / sum(all) - ways[i].mass / whole))) > .02) J++;
   const n = deal(J), turn = n.map(() => 0), list = []; J = sum(n);
@@ -56,17 +60,17 @@ function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 })
   const detour = new Set();
   for (const l of g.links) if (l.type === 'rework') {
     const key = linkKey(l), can = !legs[key] ? [] : list.map(q => {
-      const via = []; let from = l.from; for (let x; (x = q.items.find(y => y.l && some(y) && y.to === from && !via.includes(y))); from = x.l.from) via.unshift(x);
+      const via = []; let from = l.from; for (let x; (x = q.items.find(y => y.l && some(y) && y.to === from && !via.includes(y))); from = x.from) via.unshift(x);
       let at = -1; q.items.forEach((x, j) => { if (!some(x) && x.to === from) at = j; });
-      let start = q.items.findIndex(x => x.to === l.to); if (start < 0) start = q.items.findIndex(x => x.l && x.l.from === l.to) - 1;
+      let start = q.items.findIndex(x => x.to === l.to); if (start < 0) start = q.items.findIndex(x => x.l && x.from === l.to) - 1;
       via.forEach(x => detour.add(x)); return { q, l, key, at, start, via };
     }).filter(b => b.at > b.start && b.start >= -1), n = can.length && can[0].via.length ? can[0].via[can[0].via.length - 1].often : 0, r = n ? n / (1 + n) : share(l.a.p ?? l.a.rework) ?? .1, m = r && can.length ? Math.max(1, Math.round(can.length * r)) : 0;
     for (let i = 0; i < m; i++) { const b = can[Math.floor((i + .5) * can.length / m)]; if (!b.q.again.some(o => o.at === b.at)) b.q.again.push(b); }
   }
 
   // ---- one sheet on its way: its path, and what happens along it ----
-  function sheet() {
-    const P = pen(), S = [], T = { here: null }; let stop = null, from = 0;
+  function sheet(late = 0) {
+    const P = pen(), S = late ? [{ hold: late }] : [], T = { here: null }; let stop = null, from = 0;
     const go = (d, s = HOP(d - from)) => { if (d > from + .5) S.push({ go: d, s }); from = d; };
     const leave = () => { if (stop && art[stop.id].desk) S.push({ hold: Math.max(WORK(stop.ct), .45 + 1.1 * stop.data.length), id: stop.id, data: stop.data }); stop = null; };
     const at = (id, ct = 0) => { T.here = id; stop = { id, ct, data: [] }; };
@@ -121,16 +125,17 @@ function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 })
     const todo = [], main = sheet(), all = [main], left = new Map(), there = id => all.find(t => !t.over && t.here === id), home = x => links[legs[x.key][0]].from;
     q.items.forEach((x, i) => {
       if (!some(x) || (!detour.has(x) && (no * .618 + .3) % 1 < x.often)) todo.push(x);
-      for (const b of q.again) if (b.at === i) todo.push(...b.via, { l: b.l, key: b.key, to: b.l.to, gives: 0, wait: 0, ct: 0 }, ...q.items.slice(b.start + 1, i + 1).filter(y => !some(y)));
+      for (const b of q.again) if (b.at === i) todo.push(...b.via, { l: b.l, key: b.key, from: b.l.from, to: b.l.to, gives: 0, wait: 0, ct: 0 }, ...q.items.slice(b.start + 1, i + 1).filter(y => !some(y)));
     });
     todo.forEach((x, i) => {
-      const { l } = x; if (!l) { if (art[x.to]) (there(x.to) || main).stay(x); return; }
-      if (!legs[x.key] || !art[l.from] || !art[l.to]) return;
-      const off = ['step', 'trigger'].includes(by[l.from].kind) && !WITHIN.includes(l.type), kids = off ? left.get(l.from) : null, t = kids ? sheet() : there(home(x)) || (main.over ? all.find(o => !o.over) : main); if (!t) return;
-      if (kids) { kids.push(t); all.push(t); t.follow(x, todo[i + 1]); } else { const own = off ? [] : null; if (off) left.set(l.from, own); t.follow(x, todo[i + 1], own); }
+      const { l, from } = x; if (!l) { if (art[x.to]) (there(x.to) || main).stay(x); return; }
+      if (!legs[x.key] || !art[from] || !art[l.to]) return;
+      // a conductor has them start one after the other
+      const off = ['step', 'trigger'].includes(by[from].kind) && !WITHIN.includes(l.type), kids = off ? left.get(from) : null, t = kids ? sheet(x.s && kids.first && way.inTurn(x.s, kids.first) ? 1.6 * (kids.length + 1) : 0) : there(home(x)) || (main.over ? all.find(o => !o.over) : main); if (!t) return;
+      if (kids) { kids.push(t); all.push(t); t.follow(x, todo[i + 1]); } else { const own = off ? Object.assign([], { first: x.s }) : null; if (off) left.set(from, own); t.follow(x, todo[i + 1], own); }
       left.delete(l.to); if (t !== main && all.some(o => o !== t && !o.over && o.here === t.here)) t.done();
     });
-    all.forEach(t => t.over || t.done()); const { d, len, way, stages } = main; return Object.assign(q, { d, len, way, stages });
+    all.forEach(t => t.over || t.done()); return Object.assign(q, { d: main.d, len: main.len, way: main.way, stages: main.stages });
   }
   list.forEach(journey);
   const sheets = q => [q, ...q.stages.flatMap(s => (s.fork || []).flatMap(sheets))], every = list.flatMap(sheets);

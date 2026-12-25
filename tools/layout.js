@@ -29,7 +29,7 @@ function turns(g, way, pos, near = [.5, .5]) {
 // is cut out of the chain, so that it hangs below it.
 function spine(R, way, nodes) {
   const ids = new Set(nodes.map(n => n.id)), items = [], ends = new Set(nodes.filter(n => n.kind === 'end').map(n => n.id));
-  for (const x of R.main.items) { const s = x.key && way.roads.find(s => takes(s, x.key)); if (s && !items.includes(s) && ids.has(s.from) && ids.has(s.to)) items.push(s); }
+  for (const [, o] of way.along(R.main)) { const s = way.roads.find(s => takes(s, o.key)); if (s && !items.includes(s) && ids.has(s.from) && ids.has(s.to)) items.push(s); }
   const back = k => {
     const out = [items[k].to];
     for (let j = k; j >= 0; ) {
@@ -123,7 +123,7 @@ function place(g, opt) {
     chain.forEach((id, k) => { if (!on[by[id]]) stay(id, col[k], row[k] * F); });
   }
   // ---- what makes a picture hard to read, as one number ----
-  const met = table(); for (const p of R.paths) for (const x of p.items) { const q = x.key && way.roads.find(s => takes(s, x.key)); for (const i of q ? [q.from, q.to] : [x.from, x.to]) if (i && !(i in met)) met[i] = Object.keys(met).length; }
+  const met = table(); for (const p of R.paths) for (const x of p.items) { const own = way.along(p).filter(q => q[0] === x); for (const i of own.length ? own.flatMap(([, s]) => [s.from, s.to]) : [x.from, x.to]) if (i && !(i in met)) met[i] = Object.keys(met).length; }
   // home: a way back to somebody the run has already met, which has to go against the reading direction
   const dim = l => gone(l.from, opt) || gone(l.to, opt) || (opt.status || {})['l:' + linkKey(l)] === 'removed';
   const links = [...way.roads.map(s => ({ from: s.from, to: s.to, flow: true, w: dim(s.l) ? .2 : 1 })), ...(way.gone || []).map(s => ({ from: s.from, to: s.to, flow: true, w: .3 })), ...g.links.filter(l => !mine.has(linkKey(l))).flatMap(l => (l.a.via ? [{ ...l, to: l.a.via }, { ...l, from: l.a.via }] : [l])).map(l => ({ from: l.from, to: l.to, flow: dim(l) && FLOW.includes(l.type), w: dim(l) ? .2 : l.type === 'rework' ? .4 : 1 }))]
@@ -220,9 +220,10 @@ function layout(g, opt = {}) {
     for (const side of 'lr') if (x && [from, to].every(id => bends.has(`${side} ${id}`))) for (const id of [from, to]) wider(id, side, x);
   }
   for (const l of g.links) if (l.type === 'rework' && C[l.from] && C[l.to] && l.from !== l.to && C[l.from][1] === C[l.to][1]) for (const id of ids) if (C[id][1] === C[l.to][1] && (C[id][0] - C[l.from][0]) * (C[id][0] - C[l.to][0]) <= 0) wider(id, 't', opt.back || 0);
-  // room for the head of a stage above the first row it takes, and for the rim around it
-  const stages = way.stages.map(q => { const on = q.on.filter(i => C[i]); return { id: q.id, on, top: Math.min(...on.map(i => C[i][1])), ...(opt.head ? opt.head(q) : { w: 260, h: 84, x: 46, y: 12, up: 0 }) }; }).filter(q => q.on.length);
-  for (const q of stages) for (const i of q.on) { const s = S[i]; S[i] = { l: s.l + RIM, r: s.r + RIM, t: s.t + RIM + (C[i][1] === q.top ? q.h + q.up : 0), b: s.b + RIM }; }
+  // room for the head of a stage above the first row it takes, and for the rim around it. A stage that stands on another one gets its
+  // own first. row: who stands right below the head, and how far the stage reaches there
+  const stages = way.stages.map(q => { const on = q.on.filter(i => C[i]); return { id: q.id, in: q.in, on, top: Math.min(...on.map(i => C[i][1])), ...(opt.head ? opt.head(q) : { w: 260, h: 84, x: 46, y: 12, up: 0 }) }; }).filter(q => q.on.length);
+  for (const q of stages.slice().reverse()) { for (const i of q.on) { const s = S[i]; S[i] = { l: s.l + RIM, r: s.r + RIM, t: s.t + RIM + (C[i][1] === q.top ? q.h + q.up : 0), b: s.b + RIM }; } q.row = q.on.filter(i => C[i][1] === q.top).map(id => ({ id, ...S[id] })); }
   // rows given by hand that nearly agree become one line, as long as nobody stands in the same column
   const lines = []; for (const r of [...new Set(ids.map(i => C[i][1]))].sort((p, q) => p - q)) {
     const here = ids.filter(i => C[i][1] === r), last = lines[lines.length - 1];
@@ -232,7 +233,7 @@ function layout(g, opt = {}) {
   const roads = [...way.roads, ...(way.gone || []), ...g.links], facing = {}; for (const l of roads) { const a = C[l.from], b = C[l.to]; if (!a || !b || a[1] !== b[1] || Math.abs(a[0] - b[0]) > 1.6) continue; const c = Math.min(a[0], b[0]); facing[c] = Math.max(facing[c] || 0, opt.room ? opt.room(l, round).w : 0); }
   const X = {}, cs = [...new Set(ids.map(i => C[i][0]))].sort((p, q) => p - q), margin = 36;
   const widest = (c, k) => Math.max(...ids.filter(i => C[i][0] === c).map(i => S[i][k]));
-  cs.forEach((c, i) => {
+  const spread = () => cs.forEach((c, i) => {
     if (!i) { X[c] = up(widest(c, 'l') + margin); return; }
     let x = 0;
     for (let j = 0; j < i; j++) {
@@ -242,6 +243,15 @@ function layout(g, opt = {}) {
     }
     X[c] = up(x) + (more[0][c] || 0);
   });
+  spread();
+  // A head can be wider than the tiles below it: whoever stands further on in that row makes room for it. far: how far it goes, by the last
+  // one of those tiles
+  const at = i => X[C[i][0]], ends = q => Math.min(...q.row.map(s => at(s.id) - s.l)) + q.w, tip = q => q.row.map(s => s.id).reduce((a, b) => (at(b) > at(a) ? b : a)), far = table();
+  for (const q of stages.slice().reverse()) {
+    const next = ids.filter(i => C[i][1] === q.top && at(i) > at(tip(q))).sort((a, b) => at(a) - at(b))[0], lack = next ? up(ends(q) + 12 + S[next].l - at(next)) : 0;
+    if (lack > 0) { more[0][C[next][0]] = (more[0][C[next][0]] || 0) + lack; spread(); }
+  }
+  for (const q of stages) far[tip(q)] = Math.max(far[tip(q)] || 0, ends(q));
   const between = {}; if (opt.room) for (const l of roads) between[[l.from, l.to].sort()] = Math.max(between[[l.from, l.to].sort()] || 0, opt.room(l, round).h);
   // A road to the next row that finds somebody in its way along either row goes between the two, on a lane of its own. For each row: how far
   // down it has to be for that, once the row above has its place. Where another way out of the same place goes straight on down, that one
@@ -256,14 +266,14 @@ function layout(g, opt = {}) {
   const Y = {}; lines.forEach((ln, i) => {
     let y = Math.max(...ln.ids.map(k => S[k].t)) + margin - 8; for (const f of lane[i]) y = Math.max(y, f(Y[lines[i - 1].r]));
     for (let j = 0; j < i; j++) for (const a of lines[j].ids) for (const b of ln.ids) {
-      const near = Math.abs(X[C[a][0]] - X[C[b][0]]) < S[a].r + S[b].l + 24;
+      const [p, q] = [X[C[a][0]], X[C[b][0]]], near = Math.abs(p - q) < S[a].r + S[b].l + 24 || (p > q && p - S[a].l < far[b] + 12);
       y = Math.max(y, Y[lines[j].r] + (near ? S[a].b + Math.max(gapY, between[[a, b].sort()] || 0) + S[b].t : 36 + (j === i - 1 ? 60 : 0)));
     }
     Y[ln.r] = up(y) + Math.max(0, ...ln.ids.map(id => more[1][C[id][1]] || 0));
   });
   const row = table(); for (const ln of lines) for (const i of ln.ids) row[i] = Y[ln.r];
-  const P = table(); for (const id of ids) P[id] = [X[C[id][0]], row[id]];
-  for (const q of stages) { const row = q.on.filter(i => C[i][1] === q.top); P[q.id] = [Math.min(...row.map(i => P[i][0] - S[i].l)) + q.x, Math.min(...row.map(i => P[i][1] - S[i].t)) + q.up + q.h - q.y]; S[q.id] = { l: q.x, r: q.w - q.x, t: q.h - q.y, b: q.y }; }
-  return { P, S, tall, bent: views[0].turn, W: Math.max(...ids.map(i => P[i][0] + S[i].r), ...stages.map(q => P[q.id][0] - q.x + q.w)) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin };
+  const P = table(), deep = q => (q.in ? 1 + deep(stages.find(o => o.id === q.in) || {}) : 0); for (const id of ids) P[id] = [X[C[id][0]], row[id]];
+  for (const q of stages) { P[q.id] = [Math.min(...q.row.map(s => P[s.id][0] - s.l)) + q.x, Math.min(...q.row.map(s => P[s.id][1] - s.t)) + q.up + q.h - q.y]; S[q.id] = { l: q.x, r: q.w - q.x, t: q.h - q.y, b: q.y }; }
+  return { P, S, tall, bent: views[0].turn, W: Math.max(...ids.map(i => P[i][0] + S[i].r), ...stages.map(q => P[q.id][0] - q.x + q.w + RIM * deep(q))) + margin, H: Math.max(...ids.map(i => P[i][1] + S[i].b)) + margin };
 }
 module.exports = { layout, cells, drawn, turns, U, RIM, BEND };

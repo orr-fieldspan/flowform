@@ -2,7 +2,7 @@
 // Words and lines are ink. Only two kinds of line have a colour of their own: instructions (ask) and data. Green marks what is
 // new or done, red what is lost. All other colour belongs to the pieces.
 const LIGHT = {
-  sheet: '#fdfdfd', stage: '#e9edfc', 'stage-side': '#bcc5ef', 'stage-line': '#d3daf6', floor: '#f7f7f6', floor2: '#eff1f3', floor3: '#e2e6ec', glow: '#ffffff', shade: '#1b1f36',
+  sheet: '#fdfdfd', stage: '#e9edfc', stage2: '#f5f7ff', 'stage-side': '#bcc5ef', 'stage-line': '#d3daf6', floor: '#f7f7f6', floor2: '#eff1f3', floor3: '#e2e6ec', glow: '#ffffff', shade: '#1b1f36',
   card: '#ffffff', card2: '#f6f7fa', side: '#d9dee9', side2: '#b7bfd0', edge: '#dde1e9', line: '#dfe2e8', bed: '#f3f4f5',
   ink: '#16171d', mute: '#5b606e', flow: '#20222c', flow2: '#4a5062', flow3: '#747b8e', ask: '#3a46dc', data: '#985d06', wait: '#6d6a64',
   person: '#b8391c', agent: '#3a46dc', model: '#0b7467', system: '#565a68', store: '#8a5706', book: '#8a4b1c', outside: '#4f5d76',
@@ -11,7 +11,7 @@ const LIGHT = {
   added: '#15803d', changed: '#1f5fd0', same: '#747b8e', removed: '#6f7687', lost: '#c52b1c', drill: '#4f46e5',
 };
 const DARK = {
-  sheet: '#20232e', stage: '#1e2341', 'stage-side': '#39427a', 'stage-line': '#3d477e', floor: '#1b1e28', floor2: '#13151d', floor3: '#0b0c11', glow: '#2f3449', shade: '#000000',
+  sheet: '#20232e', stage: '#1e2341', stage2: '#293058', 'stage-side': '#39427a', 'stage-line': '#3d477e', floor: '#1b1e28', floor2: '#13151d', floor3: '#0b0c11', glow: '#2f3449', shade: '#000000',
   card: '#353b53', card2: '#2d3247', side: '#5c6690', side2: '#20243a', edge: '#5a6284', line: '#2f3342', bed: '#151720',
   ink: '#f3f4f8', mute: '#adb2c3', flow: '#e3e7f5', flow2: '#a9b0c8', flow3: '#7e86a2', ask: '#9aa5ff', data: '#e3a63f', wait: '#a09c94',
   person: '#ff9b7f', agent: '#a0aaff', model: '#4fd0be', system: '#b4b9c7', store: '#f0bd4f', book: '#e2a672', outside: '#a9b6c8',

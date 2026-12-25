@@ -5,17 +5,19 @@
 // - Arrows out of a step or a trigger all go at the same time. What the step does itself (calls, asks, reads, writes) comes first.
 // - A person, an agent or a system does one thing after another, in file order.
 // - Where several arrows meet, the next step waits for all of them that are still on their way.
+// - Whoever runs others can order something that is done with the work of somebody else. When a run takes another way at a gate, so
+//   that this work never comes, the order comes to nothing.
 // - A `back` line sends the run to a step it has already passed. What goes on at the same time because of that step is still done,
 //   up to the place where it would wait for the branch that was sent back. A run that came in further on, so that it has not been
 //   at that step, goes on from there like any other.
 const { FLOW, DATA, byId, facts, endsAs, readTime, readShare, readCount, readMoney } = require('./parse.js');
 
 const PEOPLE = ['person', 'role', 'external'], QUIET = ['trigger', 'gate', 'end'], THINGS = ['store', 'knowledge', 'item', 'queue'];
-const WITHIN = ['calls', 'asks', ...DATA];
+const WITHIN = ['calls', 'asks', ...DATA], ORDERS = ['runs', 'assigns'];
 // A map with more ways than this is walked again, and choices that fewer runs than that take are counted with the most common one
 // beside them, until the ways can be counted. The last time only the most common ones are left.
 const LIMIT = 1024, RARE = [0, 1 / 64, 1 / 16, 1 / 4, 1];
-const isFlow = l => FLOW.includes(l.type), isData = l => DATA.includes(l.type);
+const isFlow = l => FLOW.includes(l.type), isData = l => DATA.includes(l.type), isOrder = l => ORDERS.includes(l.type);
 const timed = l => !!(l.a.ct || l.a.wait);
 const share = p => readShare(p).v ?? null;
 const sum = l => l.reduce((t, x) => t + (x || 0), 0);
@@ -29,12 +31,13 @@ const starts = g => {
 
 // How the map hangs together: the arrows out of each node, and who can still be reached over arrows that are not used yet.
 function wiring(g) {
-  const by = byId(g.nodes), out = byId(), into = byId(), back = byId();
+  const by = byId(g.nodes), out = byId(), into = byId(), brings = byId(), back = byId();
   g.links.forEach((l, i) => {
     if (l.type === 'rework') (back[l.from] ??= []).push({ l, i });
     else if (isFlow(l) || (isData(l) && by[l.from].kind !== 'gate' && (timed(l) || l.a.cost || l.type === 'writes'))) (out[l.from] ??= []).push({ l, i });
     if (isFlow(l)) into[l.to] = (into[l.to] || 0) + 1;
   });
+  for (const e of Object.values(out).flat()) if (e.l.type !== 'reads') (brings[e.l.to] ??= []).push(e);
   const free = (id, used) => (out[id] || []).filter(e => !used || !used.has(e.i));
   const reach = (id, used, wall) => {
     const seen = new Set([id]), todo = [id];
@@ -50,7 +53,7 @@ function wiring(g) {
     const same = trigger && groups.find(q => q.trigger && ([...all].some(x => q.all.has(x)) || (end && q.end)));
     if (same) { same.ids.push(id); all.forEach(x => same.all.add(x)); } else groups.push({ ids: [id], all, trigger, end });
   }
-  return { by, out, into, back, free, reach, leads, groups };
+  return { by, out, into, brings, back, free, reach, leads, groups };
 }
 
 // everything that depends on the stretch `start`, itself included
@@ -89,11 +92,12 @@ function stretches(by, drills, known) {
     const x = empty({ l, ...more }); if (!senders(l)) return put(x, { wait: l.a.wait, times: l.a.times, parallel: l.a.parallel }, NOBODY);
     const who = performer(by, by[l.from]); return pay(put(x, l.type === 'money' && who.kind === 'external' ? { ...l.a, cost: undefined } : l.a, who), who);
   };
-  const onNode = (n, l, more) => {
+  // What stands on the arrows that bring the work counts as if it stood on the line of the node
+  const onNode = (n, ls, more) => {
     const x = empty({ at: n, ...more }), who = performer(by, n), child = drills[(known[n.id] || {}).drill];
     if (n.kind === 'step' && n.a.status === 'absent') return x;
     put(x, n.a, who);
-    if (l && !isData(l) && !senders(l)) { const had = x.work; put(x, { ...l.a, wait: undefined }, who); if (readMoney(n.a.cost).hourly) cost(x, n.a.cost, null, x.work - had); }
+    for (const l of ls) if (!isData(l) && !senders(l)) { const had = x.work; put(x, { ...l.a, wait: undefined }, who); if (readMoney(n.a.cost).hourly) cost(x, n.a.cost, null, x.work - had); }
     if (child) { // the map inside: its waiting always counts, its work unless this map states its own
       const o = many(n.a), e = child.expected, own = !!x.ct;
       x.inside = e.wait * o.turns; x.wait += x.inside; x.estWait ||= child.guesses.wait; x.estWork ||= !own && child.guesses.work; x.rolled = !own;
@@ -115,7 +119,7 @@ function walk(g, drills = {}) {
   for (const rare of RARE) { const all = every(g, w, s, rare); if (all) return { ...all, cut: rare > 0, w, worker: s.worker }; }
 }
 function every(g, w, { empty, onArrow, onNode, onBack }, rare) {
-  const { by, into, back, free, leads, reach } = w;
+  const { by, into, brings, back, free, leads, reach } = w;
   const reached = new Set(), seen = new Set(), ways = [], todo = [];
   const odd = { again: [], twice: [], astray: [], unsure: [], partly: [], followed: new Set(), starts: null }, note = (list, l) => { if (!list.includes(l)) list.push(l); };
 
@@ -123,8 +127,9 @@ function every(g, w, { empty, onArrow, onNode, onBack }, rare) {
   // `slot` the place in that list where the branch at hand goes on; `holds` are people with more to do once the branch
   // they sent off has come to rest, `first` is the first stretch at each node, `route` the choices made so far. A run that was sent
   // back has `back`, where and by which line, `behind`, the nodes that would wait for that branch, and `left`, what it broke off and where.
-  const fresh = { place: [], tokens: [], slot: 0, holds: [], used: new Set(), first: new Map(), items: [], visits: [], route: [], ends: [], branches: [], later: [], rest: [], anew: [], left: [], back: null, behind: null, p: 1, mass: 1, unknown: false };
-  const copy = s => ({ ...s, tokens: s.tokens.map(t => ({ ...t })), holds: s.holds.map(h => ({ ...h, rest: h.rest.slice() })), used: new Set(s.used), first: new Map(s.first), ...Object.fromEntries(['items', 'visits', 'route', 'ends', 'branches', 'later', 'rest', 'anew', 'left'].map(k => [k, s[k].slice()])) });
+  // `moot` are the orders that came to nothing.
+  const fresh = { place: [], tokens: [], slot: 0, holds: [], used: new Set(), first: new Map(), items: [], visits: [], route: [], ends: [], branches: [], later: [], rest: [], anew: [], left: [], moot: [], back: null, behind: null, p: 1, mass: 1, unknown: false };
+  const copy = s => ({ ...s, tokens: s.tokens.map(t => ({ ...t })), holds: s.holds.map(h => ({ ...h, rest: h.rest.slice() })), used: new Set(s.used), first: new Map(s.first), ...Object.fromEntries(['items', 'visits', 'route', 'ends', 'branches', 'later', 'rest', 'anew', 'left', 'moot'].map(k => [k, s[k].slice()])) });
   // the run splits here: `p` is the share that takes this way, null when the map does not say, `mass` the same with a fair guess for null
   const split = (s, k, p, mass, l) => { const c = copy(s); c.place = [...s.place, k]; if (p == null) c.unknown = true; else c.p *= p; c.mass *= mass; if (l) c.branches.push(l); return c; };
   const add = (s, x) => { s.items.push(x); return x; };
@@ -202,18 +207,27 @@ function every(g, w, { empty, onArrow, onNode, onBack }, rare) {
     const hold = up(c.hold), stays = t => !ahead.has(t.at), slot = s.tokens.slice(0, s.slot).filter(stays).length; s.tokens = s.tokens.filter(stays).map(t => ({ ...t, hold: up(t.hold) })); s.holds.forEach(h => { if (ahead.has(h.id)) h.done = true; });
     s.tokens.splice(slot, 0, { at: b.l.to, x: null, after: [D], hold, n: c.n });
   }
+  // Where the work was last handed to whoever gives an order, or to whoever gave them theirs
+  const given = (s, id) => { for (let k = s.visits.length; k--;) { const { node, xs, N } = s.visits[k]; if (node.id !== id || !N) continue; if (!xs.length || !xs.every(x => isOrder(x.l))) return N; id = xs[0].l.from; } };
+  // The work was to come to `at` by a way that this run has not taken at a gate, since `boss` got it to give orders
+  function moot(s, at, boss) {
+    const from = given(s, boss), run = from && since(s.items, from), seen = new Set([at]), other = e => !s.used.has(e.i) && !(e.l.to === at && isOrder(e.l));
+    const missed = id => brings[id] && brings[id].filter(other).some(({ l: { from: f } }) => (by[f].kind === 'gate' && run.has(s.first.get(f))) || (!seen.has(f) && !!seen.add(f) && missed(f)));
+    return !!run && missed(at);
+  }
   function arrive(s, t) {
     const at = t.at, node = by[at], here = together(s, t), xs = here.map(t => t.x).filter(Boolean), l = xs.length ? xs[0].l : null, max = k => Math.max(...here.map(o => o[k]));
     const c = { after: xs.length ? xs : here[0].after, n: max('n'), hold: max('hold') }, some = here.filter(o => o.side && o.n < c.n - 1e-9);
     if (some.length) some.forEach(o => note(odd.partly, o.side)); else c.side = here[0].side;
     s.slot = s.tokens.indexOf(here[0]); s.tokens = s.tokens.filter(o => !here.includes(o)); seen.add(at);
     if (xs.length && xs.every(x => isData(x.l))) { s.visits.push({ node, xs, data: true }); return l.type === 'reads' ? rest(s, c.hold, xs) : leave(s, node, c); }
+    if (xs.length && xs.every(x => isOrder(x.l)) && !s.first.has(at) && moot(s, at, l.from)) { s.moot.push(...xs); return rest(s, c.hold, xs); }
     if (s.first.has(at) && ['step', 'gate', 'end'].includes(node.kind)) {
       // an answer that comes back to a step that is still busy is fine; anything else leads back to what is already over
       if (node.kind !== 'end' && !open(s).some(h => h.id === at)) xs.forEach(x => note(leads(at, x.l.from) ? odd.again : odd.twice, x.l));
       s.visits.push({ node, xs, again: true }); return rest(s, c.hold, xs);
     }
-    const N = add(s, onNode(node, l, { after: c.after, n: c.n }));
+    const N = add(s, onNode(node, xs.map(x => x.l), { after: c.after, n: c.n }));
     c.after = [N]; if (!s.first.has(at)) s.first.set(at, N);
     s.visits.push({ node, xs, N });
     if (node.kind === 'end') { N.away = endsAs(node) === 'aside'; s.ends.push({ node, N }); return rest(s, c.hold, [N]); }
@@ -226,6 +240,8 @@ function every(g, w, { empty, onArrow, onNode, onBack }, rare) {
   function resume(s, h) {
     const mine = s.tokens.filter(t => t.hold === s.holds.indexOf(h)), after = settled([...new Set([...h.rest, ...mine.map(t => t.x)])], h.sent);
     h.done = true; s.slot = s.tokens.length; mine.forEach(t => { t.hold = h.parent; });
+    // on this way the work has ended, and only another answer would have brought it back to them
+    if (!mine.length && after.length && after.every(N => s.ends.some(e => e.N === N)) && moot(s, h.id, h.id)) return rest(s, h.parent, after);
     return leave(s, by[h.id], { after: after.length ? after : h.after, n: h.n, hold: h.parent });
   }
   const begin = (s, ids, after) => ids.forEach(id => s.tokens.push({ at: id, x: null, after, hold: -1, n: 1 }));

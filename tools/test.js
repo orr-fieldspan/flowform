@@ -87,6 +87,15 @@ a -> g\ng -> b "yes" p: 50%\nb -> c\ng -> c "no" p: 50%\nc calls s\nc -> d`));
     near(r.main.total, 25); near(r.main.work, 25 + .2 * 120);
     const asked = run(parse(`trigger t "T"\nperson boss "Boss"\nstep a "A" ct: 10m\nstep b "B" ct: 10m\nend e "E"\nt starts a\na asks boss p: 20% wait: 2h ct: 5m\na -> b\nb -> e`)); near(asked.main.total, 20 + .2 * 125, 'an answer is waited for');
   },
+  'an order comes to nothing when the work for it takes another way, and its time counts when the work comes'() {
+    const map = (more, on = '') => run(parse(`trigger m "Mail"\nagent lead "Lead"\nstep sort "Sort" ct: 1m\ngate kind "What is it?"\nstep draft "Write"\nend done "Answered"\nend no "No answer" status: aside\nm starts lead\nlead runs sort\nlead runs draft ct: 4m wait: 1h\nsort -> kind\nkind -> draft p: 60%\n${more}\ndraft -> done`)), ways = R => R.paths.map(p => [p.end.id, p.share, p.total, p.work]);
+    assert.deepEqual(ways(map('kind -> no p: 40%')), [['done', .6, 65, 5], ['no', .4, 1, 1]]);
+    // here the lead gets the work back and gives it to the next one
+    assert.deepEqual(ways(map('kind -> lead p: 40%')), [['done', .6, 65, 5], ['done', .4, 65, 5]]);
+    // two teams: the second one has nothing to do when the first one says no
+    const two = run(parse('trigger m "Mail"\nagent boss "Boss"\nagent a "A"\nagent b "B"\nstep sort "Sort" ct: 1m\ngate kind "What is it?"\nstep draft "Write" ct: 4m\nstep send "Send" ct: 2m\nend done "Answered"\nend no "No answer" status: aside\nm starts boss\nboss runs a\nboss runs b\na runs sort\nb runs draft\nb runs send\nsort -> kind\nkind -> draft p: 60%\nkind -> no p: 40%\ndraft -> send\nsend -> done'));
+    assert.deepEqual(ways(two), [['done', .6, 7, 7], ['no', .4, 1, 1]]);
+  },
   'a map with very many ways is counted in a moment, and says that it is not exact'() {
     const n = 30, mid = Array.from({ length: n }, (_, i) => `step s${i} "S${i}" ct: 1m\ngate g${i} "G${i}"\nstep x${i} "X${i}" ct: 1m\ns${i} -> g${i}\ng${i} -> x${i} p: 90%\ng${i} -> s${i + 1} p: 10%\nx${i} -> s${i + 1}`).join('\n');
     const t = Date.now(), r = run(parse(`trigger t "T"\nend e "E"\nt starts s0\n${mid}\nstep s${n} "Last" ct: 1m\ns${n} -> e`)); assert(Date.now() - t < 3000); assert(r.cut); assert(Math.abs(r.expected.work - (n * 1.9 + 1)) < 5); assert.deepEqual([r.unseen, r.missed], [[], []]);

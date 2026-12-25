@@ -135,12 +135,15 @@ function takes(n, { opt, known, time }) {
 // several steps by their numbers: "step 3", "steps 2 and 3", "steps 1 to 5". of: the numbers of all steps, for from one to another is
 // only true when nobody in between is left out
 function span(nos, of = nos) {
-  const all = [...new Set(nos)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })), whole = q => parseInt(q, 10), [v, w] = [all[0], all.at(-1)].map(whole), row = new Set(all.map(whole)).size > w - v && of.every(q => whole(q) < v || whole(q) > w || all.includes(q));
+  const all = [...new Set(nos)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })), whole = q => parseInt(q, 10), [v, w] = [all[0], all.at(-1)].map(whole), row = new Set(all.map(whole)).size > w - v && of.every(q => whole(q) < v || whole(q) > w || all.some(n => q === n || q.startsWith(`${n}.`)));
   return all.length < 2 ? `step ${all[0]}` : all.length > 2 && row && v !== w ? `steps ${v} to ${w}` : all.length > 6 ? `${all.length} steps` : `steps ${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 }
-const runs = (nos, of) => (nos.length ? `runs ${span(nos, of)}` : 'runs the steps on this stage');
-// Which of those on its stage a conductor has do something itself, and not only somebody whom they hand on to
-const charged = (n, { g, heads }) => { const all = heads[n.id].on, his = all.filter(id => g.links.some(l => l.from === n.id && l.to === id && l.type !== 'rework')); return his.length ? his : all; };
+// What a conductor has others do: the steps by their numbers, and by their names those who conduct a team themselves. Only what it has
+// them do itself, and not what they hand on to somebody
+function runs(n, { g, by, at, heads }) {
+  const all = heads[n.id].runs, his = all.filter(id => g.links.some(l => l.from === n.id && (l.to === id || l.to.startsWith(`${id}/`)) && l.type !== 'rework')), mine = his.length ? his : all, nos = mine.map(id => at[id]).filter(Boolean), leads = mine.filter(id => heads[id]).map(id => by[id].name);
+  return `runs ${[nos.length && span(nos, Object.values(at)), leads.length > 3 ? `${leads.length} teams` : leads.join(', ').replace(/, (?=[^,]*$)/, ' and ')].filter(Boolean).join(' and ') || 'the steps on this stage'}`;
+}
 // what is written under a piece; z enlarges the type, for phones. lead: it runs others. On a card that says what is used there: verb,
 // what is done with it, [words, colour], what: the words of its arrow, state: what became of that arrow, and again: another card has introduced it already
 function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, state, again } = {}) {
@@ -154,14 +157,14 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   // the old value follows the new one, in the same line where it fits
   const and = (t, o, k, what) => { const old = k in was && ago(was[k], what), tail = old && `, ${old}`, w = width(t, 12 * z, o.w) + width(tail || '', 12 * z, 700); if (tail && w <= space) rows.push({ t, size: 12 * z, h: 15.34 * z, w, o: { ...o, tail: [tail, blue.c] } }); else { small(t, o); if (old) small(old, blue, 3); } };
   if (st && !again) pills.push({ first: 1, t: STATUS[st][0], o: gone ? { icon: STATUS[st][1], fill: 'var(--card)', ink: 'var(--removed)' } : { icon: STATUS[st][1], fill: `var(--${st})`, ink: 'var(--card)', line: `var(--${st})` } });
-  const own = { w: 700, c: gone ? 'var(--removed)' : loud, strike: gone }, from = rows.length, does = verb ? spoken(verb[0]) : ''; line(verb ? kept(`${does} ${n.name}`) : n.name, big, own, lead && space < INNER ? 7 : 4);
+  const own = { w: 700, c: gone ? 'var(--removed)' : loud, strike: gone }, from = rows.length, does = verb ? spoken(verb[0]) : ''; line(verb ? kept(`${does} ${n.name}`) : n.name, big, own, lead && space < INNER ? 7 : 4); const last = rows.at(-1);
   if (verb) { const r = rows[from]; r.o = { ...own, w: 600, c: gone || calm ? own.c : verb[1], tail: [kept(r.t.slice(does.length)), own.c] }; r.t = kept(does); }
   if (what) small(what[0], { w: 600, ...what[1] }, 4);
   if (was.name) small(`was “${was.name}”`, blue, 3);
   if (p && !free) { small(p.name + (a.channel ? `, by ${a.channel}` : ''), { w: 600 }); if (was.who) small(`was ${was.who}`, blue, 2); }
   // the piece already says person or role; what it cannot say is how many, or that a system belongs to somebody else
   const over = n.kind === 'end' && a.status === 'dropped' && ENDNAME.dropped, kind = n.kind === 'end' ? (over && !n.name.toLowerCase().includes(over.toLowerCase()) ? over : '') : n.kind === 'trigger' ? (ctx.way.segments.some(s => s.to === n.id) ? '' : KIND.trigger) : free || (n.kind === 'step' && p) || PEOPLE.includes(n.kind) ? '' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : verb ? '' : KIND[n.kind];
-  small([lead ? runs(charged(n, ctx).map(i => ctx.at[i]).filter(Boolean), Object.values(ctx.at)) : kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
+  small([lead ? runs(n, ctx) : kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
   if (full) small(a.role || (a.goal && `Goal: ${a.goal}`), {}, brief ? 2 : 4);
   if (free && p) { small(`decided by ${p.name}`); if (was.who) small(`was ${was.who}`, blue, 2); }
   const share = ctx.share && ctx.share(n);
@@ -195,8 +198,8 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   // pills share a row while they fit
   const size = q => (q.say ? width(q.say, 12 * z, 700) : pillW(q.wait || q.t, z, q.wait || q.o.icon)), group = list => { const out = []; for (const q of list) { const r = out[out.length - 1], w = size(q); if (r && r.w + 5 + w <= Math.max(INNER, room || 0)) { r.w += 5 + w; r.q.push(q); } else out.push({ w, q: [q], h: q.say ? 16.5 * z : 19 * z + 5 }); } return out; };
   const all = [...group(pills.filter(q => q.first)), ...rows, ...group(pills.filter(q => !q.first))];
-  // x is their middle, or where they all begin or end
-  return { cut, h: all.reduce((s, r) => s + r.h, 0) + (all.some(r => r.q && !r.q[0].first) ? 3 : 0), w: Math.max(0, ...all.map(r => r.w)), draw(k, x, y) {
+  // x is their middle, or where they all begin or end. name: where the name ends, and the middle of its last line
+  return { cut, name: last && [last.w, all.slice(0, all.indexOf(last) + 1).reduce((s, r) => s + r.h, 0) - 4.4 * z - last.size * .34], h: all.reduce((s, r) => s + r.h, 0) + (all.some(r => r.q && !r.q[0].first) ? 3 : 0), w: Math.max(0, ...all.map(r => r.w)), draw(k, x, y) {
     const from = r => (side === 'start' ? x : side === 'end' ? x - r.w : x - r.w / 2); let s = '', yy = y, low = 0;
     for (const r of all) {
       if (r.q) { if (!r.q[0].first && !low) { low = 1; yy += 4; } let l = from(r); for (const q of r.q) { const w = size(q), v = q.wait ? waits(k, q.wait, z) : q; s += q.say ? text(l, yy + (r.h < 18 * z ? 10.4 : 13.6) * z, q.say, n1(12 * z), blue) : pill(l + w / 2, n1(yy), v.t, { ...v.o, ...(q.calm ? { ink: 'var(--mute)' } : {}), z }); l += w + 5; } yy += r.h; continue; }
@@ -227,9 +230,10 @@ function outline(bands, r = 20) {
     return `${i ? 'L' : 'M'}${n1(s[0])},${n1(s[1])}A${n1(rx)},${n1(ry)} 0 0 ${turn > 0 ? 1 : 0} ${n1(e[0])},${n1(e[1])}`;
   }).join('') + 'Z';
 }
-function stage(k, bands) {
+// deep: how many others it stands on
+function stage(k, bands, deep = 0) {
   const d = outline(bands), t = 6;
-  return `<path d="${d}" fill="var(--shade)" fill-opacity=".05" transform="translate(7,${t + 9})"/><path d="${d}" fill="var(--shade)" fill-opacity=".07" transform="translate(3,${t + 4})"/><path d="${d}" fill="var(--stage-side)" transform="translate(0,${t})"/><path d="${d}" fill="var(--stage)" stroke="var(--stage-line)" stroke-width="1.2"/>`;
+  return `<path d="${d}" fill="var(--shade)" fill-opacity=".05" transform="translate(7,${t + 9})"/><path d="${d}" fill="var(--shade)" fill-opacity=".07" transform="translate(3,${t + 4})"/><path d="${d}" fill="var(--stage-side)" transform="translate(0,${t})"/><path d="${d}" fill="var(--stage${deep % 2 ? 2 : ''})" stroke="var(--stage-line)" stroke-width="1.2"/>`;
 }
 
 // ---- small signs on a tile ----
@@ -317,10 +321,10 @@ function figure(n, who) {
 const HEAD = { x: 54, y: 14, words: 52, up: 30 }; // where it stands, seen from the left end and the lower edge of the head; how far it reaches over the edge
 function head(n, ctx, { p, st, stand, tint }) {
   // on a phone its words end where the cards below it end
-  const span = (ctx.span || {})[n.id], w = words(n, ctx, { room: span ? Math.min(300, span - HEAD.words - 4) : 300, big: 16, side: 'start', lead: 1 }), [pw, ph, pd, s0] = reach(p, 1), s = s0 * 1.08, h = Math.max(ph * s + HEAD.y - HEAD.up, w.h + 26), wide = HEAD.x + HEAD.words + w.w + 16, top = HEAD.y - h, x1 = wide - HEAD.x, body = stand(p.kind, p.a, 0, 0, s);
-  return { cut: w.cut, l: HEAD.x, r: x1, t: -top, b: HEAD.y, head: { w: wide, h, x: HEAD.x, y: HEAD.y, up: Math.max(0, ph * s + HEAD.y - h) }, mid: [0, n1(-ph * s / 2)], hit: [[-HEAD.x, top, x1, HEAD.y], [-pw * s, -ph * s, pw * s, top]], centre: [0, 0], half: HEAD.x, piece: [-pw * s, -ph * s, pw * s, pd * s], text: [HEAD.words - 2, top + 8, x1, HEAD.y], card: null, st, tint,
+  const span = (ctx.span || {})[n.id], more = ctx.known[n.id].drill ? 26 : 0, w = words(n, ctx, { room: (span ? Math.min(300, span - HEAD.words - 4) : 300) - more, big: 16, side: 'start', lead: 1 }), [pw, ph, pd, s0] = reach(p, 1), s = s0 * 1.08, h = Math.max(ph * s + HEAD.y - HEAD.up, w.h + 26), high = HEAD.y - h + (h - w.h) / 2 + 1, wide = HEAD.x + HEAD.words + Math.max(w.w, more && w.name[0] + more) + 16, top = HEAD.y - h, x1 = wide - HEAD.x, body = stand(p.kind, p.a, 0, 0, s);
+  return { cut: w.cut, l: HEAD.x, r: x1, t: -top, b: HEAD.y, head: { w: wide, h, x: HEAD.x, y: HEAD.y, up: Math.max(0, ph * s + HEAD.y - h) }, mid: [0, n1(-ph * s / 2)], hit: [[-HEAD.x, top, x1, HEAD.y], [-pw * s, -ph * s, pw * s, top]], centre: [0, 0], half: HEAD.x, piece: [-pw * s, -ph * s, pw * s, pd * s], text: [HEAD.words - 2, top + 8, x1, HEAD.y], card: null, st, tint, sign: [HEAD.words + w.name[0] + 19, high + w.name[1]],
     ports: [{ x: 0, y: -ph * s - 1, dx: 0, dy: -1, tuck: 4 }, { x: 60, y: top - 1, dx: 0, dy: -1, tuck: 4 }, { x: 120, y: top - 1, dx: 0, dy: -1, tuck: 4 }, { x: -HEAD.x, y: -24, dx: -1, dy: 0, tuck: 8 }, { x: x1, y: -24, dx: 1, dy: 0, tuck: 8, cost: 20 }],
-    tile: () => '', draw: k => body(k) + w.draw(k, HEAD.words, HEAD.y - h + (h - w.h) / 2 + 1) };
+    tile: () => '', draw: k => body(k) + w.draw(k, HEAD.words, high) };
 }
 // lights up while a parcel is worked on
 const glow = (beat, shape) => `<g class="anim" opacity="0"><animate attributeName="opacity" repeatCount="indefinite" ${beat}/>${shape}</g>`;

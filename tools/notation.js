@@ -500,7 +500,7 @@ ${pics ? `<div class="show"><figure class="pic">${pics.map(shown).join('')}</fig
     'Thin lines': { data: 'data', 'questions and tools': 'ask', checks: 'flow2' },
     'Who and what': { people: 'person', agents: 'agent', 'outside the business': 'outside', software: 'system', 'stored data': 'store', knowledge: 'book', models: 'model' },
     'Ends and changes': { 'done, new': 'added', changed: 'changed', 'passed on, gone': 'removed', 'dropped, a risk': 'lost', 'a map inside': 'drill' },
-    'What lies on the floor': { 'the floor, far away': 'floor', 'the floor, close by': 'floor3', 'a step': 'card', 'its edge': 'side', 'the stage of a captain': 'stage', 'an opened map': 'sheet' },
+    'What lies on the floor': { 'the floor, far away': 'floor', 'the floor, close by': 'floor3', 'a step': 'card', 'its edge': 'side', 'the stage of a captain': 'stage', 'a stage on a stage': 'stage2', 'an opened map': 'sheet' },
   };
   const colours = Object.entries(COLOUR).map(([name, list]) => `<div><h3>${name}</h3><ul>${Object.entries(list).map(([what, c]) => `<li><i style="background:linear-gradient(90deg,${LIGHT[c]} 50%,${DARK[c]} 50%)"></i><b>${what}</b> <code>${LIGHT[c]}</code> <code>${DARK[c]}</code></li>`).join('')}</ul></div>`).join('');
   const vars = t => Object.entries(t).map(([n, v]) => `--${n}:${v}`).join(';'), figure_ = (kind, a) => sign(one(kind, a)), me = `<svg viewBox="-32 -30 64 68">${at(0, 27, 1.35, card(k, COLOURS, 12)).replace(/<rect (?=[^>]*rx=[^>]*fill="#)/g, '<rect class="n" ')}</svg>`;
