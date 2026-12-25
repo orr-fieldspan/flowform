@@ -18,7 +18,7 @@ function createMaps(app) {
 
   // ---- the menu ----
   const head = (t, back) => `<header>${back ? `<button type="button" class="ib" data-a="home" aria-label="Back" title="Back" style="margin-left:-12px">${icon('back')}</button>` : ''}<h2 style="margin-right:auto">${t}</h2><button type="button" class="ib" data-a="close" aria-label="Close" title="Close">${icon('close')}</button></header>`;
-  const card = e => `<button type="button" data-ex="${esc(e.id)}"><strong>${esc(e.title)}</strong>${e.was && e.now ? `<em>${esc(e.was)} → ${esc(e.now)}</em>` : ''}<small>${esc([e.industry, e.summary].filter(Boolean).join('. '))}</small></button>`;
+  const card = e => `<button type="button" data-ex="${esc(e.id)}"><strong>${esc(e.title)}</strong>${e.short ? `<em>${tied(e.short)}</em>` : ''}<small>${esc([e.industry, e.summary].filter(Boolean).map(cap).join('. '))}</small></button>`;
   const cards = q => { const w = (q || '').toLowerCase().split(/\s+/).filter(Boolean), hit = data.examples.filter(e => w.every(x => `${e.title} ${e.industry} ${e.summary}`.toLowerCase().includes(x))), few = !all && !w.length && hit.length > 7 ? hit.slice(0, 6) : hit; return (few.map(card).join('') || '<p class="muted">No example has these words.</p>') + (few.length < hit.length ? `<button type="button" class="btn" data-a="all">Show all ${hit.length}</button>` : ''); };
   // A page on a server can be sent with the map in its address; the part behind the # never reaches the server. The address is made when
   // the menu opens, because a phone copies and sends only in the moment of a tap.

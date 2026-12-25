@@ -2,7 +2,7 @@
 // usage: node tools/test-play.js    checks what stands behind the live page: the way of one piece of work, who does what, maps inside
 // maps, edits to the text, the page itself, its link to the files, and that odd and broken maps never stop it
 const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), vm = require('vm'), { spawnSync } = require('child_process');
-const A = require('./api.js'), N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), Jobs = require('./jobs.js'), { team, shares } = require('./team.js'), { parse, facts } = require('./parse.js');
+const A = require('./api.js'), N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), Jobs = require('./jobs.js'), { team, shares } = require('./team.js'), { parse, facts, linkKey } = require('./parse.js');
 const map = (text, more = {}) => ({ files: { 'map.flow': text, ...more }, main: 'map.flow' }), level = (text, more) => A.load(map(text, more)).lv, folder = path.join(__dirname, '../examples');
 const example = (dir, main) => ({ main, files: Object.fromEntries(fs.readdirSync(path.join(folder, dir)).filter(f => f.endsWith('.flow')).map(f => [f, fs.readFileSync(path.join(folder, dir, f), 'utf8')])) });
 
@@ -333,8 +333,33 @@ const tests = {
     const x = h(month, some); assert.deepEqual([x.first, x.kept], Array(2).fill('“Told no”: 40% of orders → about 10%')); assert.match(x.gain, /^Takes about \d+ more hours/, 'more gets done, so there is more to do');
     assert.equal(h(month, none).first, '“Told no”: 40% of orders → none'); assert.equal(h(none, month).first, '“Told no”: none → 40% of orders'); assert.equal(h(open, none).kept, '“Told no”: nobody knows how often → none');
     const y = h(month, few); assert.equal(y.first, y.gain, 'two points are not the news'); assert.equal(y.kept, '“Told no”: 40% of orders → 38%'); assert.equal(h(month, month).first, '');
+    assert.deepEqual([[month, some], [month, none], [none, month], [month, month], [month, month.replace('ct: 5m', 'ct: 2m')], [month.replace('ct: 5m', 'ct: 2m'), month], [month, month.replace('ct: 10m wait: 1h', 'ct: 10m wait: 20m')]].map(p => h(...p).short), ['40% lost → about 10%', '40% lost → none', '', '', '1 h 15 min → 1 h 12 min', '', '1 h 15 min → 35 min'], 'a card in a list shows no number that is no gain');
     assert.deepEqual([month, none, open].map(t => A.times(level(t)).dropped), [.4, 0, null]);
+    // where nothing gets lost and nobody has less to do, the end that more or fewer of them come to is the news
+    const kind = t => t.replace('status: dropped', 'status: done'); assert.deepEqual([h(kind(month), kind(some)).kept, h(kind(month).replace(/ ct: \d+m/g, ''), kind(some).replace(/ ct: \d+m/g, '')).first], ['', '“Sent”: 60% of orders → about 90%']);
+    assert.deepEqual([[43200, 43201], [240, 239], [240, 230], [10, 10.4], [10, 11]].map(p => Story.even(...p)), [true, true, false, true, false]);
     const two = month.replace('end no "Told no" status: dropped', 'end no "Told no" status: dropped\nend lost "Lost" status: dropped').replace('p: 40%', 'p: 30%\nok -> lost "gone" p: 10%'); assert.equal(h(two, none).kept, 'Never finished: 40% of orders → none');
+  },
+  'where 100 of them end, before and after, adds up to 100'() {
+    const flat = ORDER.replace(/^pack back .*\n/m, ''), at = (a, b) => Story.outcomes(level(b), level(a)), p = (yes, no) => flat.replace('p: 80%', `p: ${yes}`).replace('p: 20%', `p: ${no}`), sum = (l, k) => l.reduce((s, x) => s + x[k], 0);
+    assert.deepEqual(at(flat, p('90%', '10%')).map(x => [x.id, x.status, x.before, x.after, x.mark]), [['sent', 'done', 80, 90, ''], ['no', 'dropped', 20, 10, '']]);
+    const three = flat.replace('end no', 'end late "Too late" status: aside\nend no').replace('p: 80%', 'p: 33.4%').replace('ok -> no "no" p: 20%', 'ok -> no "no" p: 33.3%\nok -> late "late" p: 33.3%'), x = at(flat, three);
+    assert.deepEqual(x.map(r => [r.id, r.before, r.after, r.mark]), [['sent', 80, 34, ''], ['late', 0, 33, 'added'], ['no', 20, 33, '']]); assert.deepEqual([sum(x, 'before'), sum(x, 'after')], [100, 100]); assert.deepEqual(at(three, flat).map(r => r.mark), ['', 'removed', '']);
+    // another name and another kind of end is news too, and nothing is said while a share is unknown
+    const y = at(flat, flat.replace('end no "Told no" status: dropped', 'end no "Told the same day" status: aside'))[1]; assert.deepEqual([y.name, y.was, y.old, y.status, y.before, y.after], ['Told the same day', 'Told no', 'dropped', 'aside', 20, 20]);
+    for (const [a, b] of [[flat, flat], [flat, p('unknown', 'unknown')], [p('unknown', 'unknown'), flat]]) assert.deepEqual(at(a, b), []);
+    assert.deepEqual(A.changes(map(flat), map(p('90%', '10%'))).where_100_end[1], { id: 'no', name: 'Told no', status: 'dropped', before: 20, after: 10 }); assert(!('where_100_end' in A.changes(map(flat), map(flat))));
+  },
+  'the change is told in a few stops, and a risk is always one of them'() {
+    const told = (a, b) => { const c = Story.chapters(Story.change(N.compare(level(a), level(b)))); return Object.fromEntries(Object.entries(c).map(([k, l]) => [k, l.map(x => x.id).join()]).filter(x => x[1])); };
+    const more = ORDER.replace('step read "Read the order"', 'step read "Read and check it"').replace('step pack "Pack it" by: clerk ct: 10m', 'step pack "Pack it" by: clerk ct: 5m').replace('store stock "Stock list"', 'store stock "Live stock list"\nsystem scan "Scanner"').replace('read reads stock', 'read reads stock\npack calls scan').replace('p: 80%', 'p: 85%').replace('p: 20%', 'p: 15%');
+    assert.deepEqual(told(ORDER, more), { stops: 'pack', needs: 'scan,stock', minor: 'read,ok' }, 'what they need comes in one go, new things first; a new name and five points are said in passing');
+    assert.deepEqual(told(ORDER, ORDER.replace('"Read the order"', '"Read it"')), { stops: 'read' }, 'unless there is nothing else to tell'); assert.deepEqual(told(ORDER, ORDER.replace('p: 80%', 'p: 95%').replace('p: 20%', 'p: 5%')), { stops: 'ok' });
+    const few = ORDER.replace('p: 80%', 'p: 91%').replace('p: 20%', 'p: 9%'), scan = t => t.replace('by: clerk ct: 5m', 'by: clerk ct: 4m'); assert.deepEqual(told(few, scan(few.replace('p: 91%', 'p: 98%').replace('p: 9%', 'p: 2%'))), { stops: 'read,ok' }, 'from 9% to 2% is a lot less');
+    const signed = ORDER.replace('step pack "Pack it" by: clerk', 'agent packer "Packer" limits: "never ships"\nstep pack "Pack it" by: packer'), free = signed.replace(' limits: "never ships"', '').replace('p: 80%', 'p: 70%').replace('p: 20%', 'p: 30%'), risk = Story.change(N.compare(level(signed), level(free))).find(x => x.risk);
+    assert.match(risk.risk.join(), /limit gone: .never ships./); assert(told(signed, free).stops.split(',').includes(risk.id));
+    // whoever works with a list lights up together with it
+    const list = Story.change(N.compare(level(ORDER), level(more))).find(x => x.id === 'scan'); assert.deepEqual([list.nodes, list.links], [['scan', 'pack'], [linkKey({ from: 'pack', type: 'calls', to: 'scan' })]]);
   },
   'two shares side by side are in one kind of number'() {
     const said = (a, b) => Story.change(N.compare(level(ORDER.replace('p: 80%', `p: ${a}`)), level(ORDER.replace('p: 80%', `p: ${b}`)))).flatMap(x => x.lines);

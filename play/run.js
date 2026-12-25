@@ -50,7 +50,7 @@ function createRun(app) {
     };
     const finish = () => {
       cancelAnimationFrame(raf); live = false; done = true; clock = longest; for (const r of runs) { r.moves.forEach(m => { m.f = 1; }); r.all.forEach(s => { s.gone = s !== r.all[r.all.length - 1]; s.in = s.need; }); } show(); place();
-      const d = runs[0].total - runs[1].total, gain = M.h.B.first; box.insertAdjacentHTML('beforeend', `<p class="won" role="status">${Math.abs(d) < .5 ? 'Both take the same time' : `${esc(runs[1].name)} is ${say(Math.abs(d))} ${d > 0 ? 'faster' : 'slower'}`}${runs[0].gaps === runs[1].gaps ? '' : ', as far as the map has the times'}${gain ? `<span dir="auto">${tied(gain)}</span>` : ''}</p>`);
+      const d = runs[0].total - runs[1].total, gain = M.h.B.first; box.insertAdjacentHTML('beforeend', `<p class="won" role="status">${Story.even(runs[0].total, runs[1].total) ? 'Both take the same time' : `${esc(runs[1].name)} is ${say(Math.abs(d))} ${d > 0 ? 'faster' : 'slower'}`}${runs[0].gaps === runs[1].gaps ? '' : ', as far as the map has the times'}${gain ? `<span dir="auto">${tied(gain)}</span>` : ''}</p>`);
       const p = $('[data-p=pause]', box); p.innerHTML = icon('play'); p.setAttribute('aria-label', 'Play again'); p.title = 'Play again'; app.inset(); stage.reveal([...new Set(runs.map(r => r.end.id))]);
     };
     const still = stage.still; now = { place, stop() { live = false; cancelAnimationFrame(raf); over.innerHTML = ''; box.hidden = true; $('#app').classList.remove('busy'); now = null; stage.quiet(false); app.inset(); if (still) stage.fit(500, true); } };

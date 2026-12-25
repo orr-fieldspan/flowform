@@ -288,6 +288,26 @@ h3 small{font-weight:600;color:var(--mute);margin-left:8px}
 .no{font-size:13px;font-weight:750;min-width:28px;text-align:center;border-radius:11px;line-height:22px;background:var(--soft);justify-self:center;padding:0 5px}
 .tm{text-align:right;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}.tm small{display:block;font-weight:500}
 
+.tour .risks{margin:4px 0 8px}
+/* several things on one card, each with its place on the map */
+.tour .said{margin:0 -8px;padding:0 8px}
+.tour .kin{margin:6px -8px 0}
+.tour .said .kin li{margin:0}
+.kin button{display:grid;grid-template-columns:23px 1fr;gap:0 10px;width:100%;min-height:44px;align-items:center;text-align:left;padding:7px 8px;border-radius:12px;transition:background .15s}
+.kin button.lit{background:var(--tint)}
+.kin strong{font-weight:700;line-height:21px;overflow-wrap:anywhere}
+.kin small:empty{display:none}.kin small{grid-column:2;color:var(--mute);line-height:19px;overflow-wrap:anywhere}
+/* where 100 of them end, before and after */
+.ends button{grid-template-columns:1fr auto;gap:3px 12px}
+.ends em{font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}.ends em b{color:var(--ink);font-weight:750}
+.ends i{grid-column:1/-1;height:7px;border-radius:4px;min-width:2px;justify-self:start}
+.ends .old{width:var(--a);background:var(--o);opacity:.32}
+.ends .new{width:var(--b);background:var(--c);animation:become .9s .3s cubic-bezier(.3,.7,.2,1) both}
+@keyframes become{from{width:var(--a)}}
+.ends small{grid-column:1/-1}
+.keyline .old,.keyline .new{background:var(--ink)}.keyline .old{opacity:.32}
+@media (prefers-reduced-motion:reduce){.ends .new{animation:none}}
+
 /* lists */
 .list{list-style:none;margin:0;padding:0}
 .list li{border-top:1px solid var(--hair)}.list li:first-child{border-top:0}
