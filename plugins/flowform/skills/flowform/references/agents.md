@@ -25,13 +25,13 @@ agent  finder  "Bug finder"    runtime: claude_code  goal: "the cause, with the 
 agent  writer  "Fix writer"    runtime: claude_code  goal: "the smallest change that passes the tests"  limits: "a branch, never main"
 agent  critic  "Fix reviewer"  runtime: claude_code  model: Gemini 3 Pro  goal: "nothing merged that breaks something else"  limits: "comments only"
 ```
-Whatever several agents share is said once, on the line of the runtime: where it runs (`on:`), whose login it uses (`as:`), the model. An agent's own line wins over that. Nobody needs a `system` line for it, though: `runtime: Claude Code` with the plain name is enough.
+Whatever several agents share is said once, on the line of the runtime: where it runs (`on:`), whose login it uses (`as:`), the model. An agent's own line wins over that, and what holds for only one of them, such as the login to one portal, stands only there. Nobody needs a `system` line for it, though: `runtime: Claude Code` with the plain name is enough.
 
 | Key on an agent | Write |
 |---|---|
 | `goal` | what is true when the job is done, not what it does: "every invoice matched or explained" |
 | `limits` | what it never does alone, in under 50 letters. The picture shows it on each of its steps |
-| `runtime`, `model` | the name, or the short name of a `system` or `model` line |
+| `runtime`, `model` | the name, or the short name of a `system` or `model` line. Nobody knows it? Leave it out and ask |
 | `tools` | everything it can open or use, and in brackets what it may do there: `"web browser, mail (drafts only)"`. Or `none`, or `unknown` |
 | `how` | what it goes through, in order: `"Does the source exist? Does it say this?"`. A question mark or a semicolon ends each point |
 | `instructions` | where its prompt or its skill stands: `./skills/fact-check/SKILL.md`, or an https address. Several with commas |
@@ -81,6 +81,7 @@ A team of agents can be mapped without a call, because it is written down. Treat
 | one file per sub-agent, such as `.claude/agents/*.md` | usually one job per file: its name, what it may use, what it must return |
 | code that calls a model | one job per prompt with an aim of its own, not one per call. The same prompt run on 20 items is one job |
 | a workflow in n8n, Zapier or Make | the AI blocks are jobs; the other blocks are fixed rules, so `system` |
+| what such a file leaves out | In Claude Code, an agent without a `model` runs on the model of whoever starts it, so write that one. Without `tools` it can use everything there is. Nothing about what it may not do is `limits: none`. These are findings: say them when you hand over. What nobody said on a call is `unknown`, and a question |
 | tool lists, connected accounts, permissions | `tools:`, with what it may do there in brackets |
 | the numbered list in a prompt or a skill, "look at", "make sure" | `how:`, in its order |
 | "never", "do not", "ask before" | `limits:` |
@@ -123,7 +124,7 @@ split -> sleep   "brief"
 fly -> join      "flights"
 sleep -> join    "beds"
 ```
-A lead runs steps, not agents: with `lead runs routes` the route finder would stand on the map twice. The picture puts the lead, in a captain's hat, at the head of a stage with everybody who works for it, and the work keeps its own road through them. An agent that only picks what comes next, such as the next bug, needs no `runs`. That is a step of its own, and the work moves on from there.
+A lead runs steps, not agents: with `lead runs routes` the route finder would stand on the map twice. Its own steps, such as handing out, need no `runs`. The picture puts the lead, in a captain's hat, at the head of a stage with everybody who works for it, and the work keeps its own road through them. An agent that only picks what comes next, such as the next bug, needs no `runs`. That is a step of its own, and the work moves on from there.
 
 It goes wrong between the lead and its helpers, so ask about that:
 - **What does each helper get, and what does it never see?** Helpers do not see each other's results. If the bed has to be where the train arrives, one of them goes first, or somebody reads the whole.
