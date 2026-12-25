@@ -210,7 +210,8 @@ function commons(routes) {
 // much longer that is), and the words stand under it; half: how far the road reaches to either side, across and along the page.
 // rise: how much taller the work is that comes by than the card that stands there. Early ones stand near the beginning, late ones near
 // the end, all others in the middle, and spare ones only where there is room. right: that side of a road that runs down is better.
-// above: how far down the page they may stand at most. all: every tag of the picture, for how wide the roads are; others: words that would read on in one line with those of a tag beside
+// above: how far down the page they may stand at most. with: the routes that all bring this, so it stands on the part that they share,
+// or none, when it stands with another of them. all: every tag of the picture, for how wide the roads are; others: words that would read on in one line with those of a tag beside
 // them. Returns for each tag { card: [x, y of its foot], flat, head: [x, y of the top, anchor], meta: same, boxes, hit, over, left } with
 // nothing covering anything else; over: a line runs under the words, so they need a ground of their own; left: it is left out.
 function placeTags(tags, routes, blocked, frame, rims = [], all = tags, others = []) {
@@ -218,6 +219,7 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags, others =
   const lines = routes.flatMap((r, k) => (r.own || r).seg.map(s => { const [v, h] = half[k] ? half[k].map(q => q + 4) : [3, 3], flat = s[1] === s[3]; return { k, b: [Math.min(s[0], s[2]) - (flat ? 3 : h), Math.min(s[1], s[3]) - (flat ? v : 3), Math.max(s[0], s[2]) + (flat ? 3 : h), Math.max(s[1], s[3]) + (flat ? v : 3)] }; }));
   const tips = routes.map((r, k) => { const [x, y] = r.e; return half[k] ? null : [x - 13, y - 9, x + 13, y + 9]; }).filter(Boolean);
   for (const [t, nth] of tags.map((t, n) => [t, n]).sort(([a], [b]) => routes[a.i].len - routes[b.i].len)) {
+    if (t.with && !t.with.length) { out[nth] = { hit: 0, left: 1, boxes: [] }; continue; }
     // only what is near this line can be in the way of its words
     const far = [t.head.w, t.meta.w, t.head.h, t.meta.h, t.half, t.sign, t.card, t.card && t.card.row, t.rise].flat().reduce((s, v) => s + (+v || 0), 90), X = routes[t.i].pts.map(p => p[0]), Y = routes[t.i].pts.map(p => p[1]), zone = [Math.min(...X) - far, Math.min(...Y) - far, Math.max(...X) + far, Math.max(...Y) + far];
     const near = list => list.filter(o => { const b = o.b || o; return b[0] <= zone[2] && b[2] >= zone[0] && b[1] <= zone[3] && b[3] >= zone[1]; }), here = { blocked: near(blocked), taken: near(taken), lines: near(lines), tips: near(tips), rims: near(rims), others: near(others) };
@@ -226,10 +228,11 @@ function placeTags(tags, routes, blocked, frame, rims = [], all = tags, others =
     // an answer that has no room beside the work that waits behind it stands where its road still runs with others
     const row = t.early && !t.card && r.fork ? Math.max(0, ...all.filter(q => q.i === t.i && q.card && q.card.row[0]).map(q => q.card[0] + q.card.row[0])) : 0, tight = row && r.len - (r.under || 0) - r.fork < w + row + 24;
     const till = (t.above == null ? null : r.seg.reduce(([len, end], [, y1, , y2, L]) => [len + L, end ?? (y2 > t.above ? len + Math.max(0, t.above - y1) : null)], [0, null])[1]) ?? 1e9;
+    const part = t.with ? Math.min(...t.with.map(i => (routes[i].stem ? routes[i].stem.len - 12 : 1e9))) : 0;
     for (const [x1, y1, x2, y2, L] of r.seg) {
       const flat = y1 === y2, before = run; run += L; if (L < 22) continue;
       // where several lines still run as one, words would belong to all of them; and nothing stands where a road runs under a tile
-      const free = Math.max(tight ? 0 : r.fork || 0, r.tuck || 0), open = Math.max(0, before ? (flat ? 17 : 10) : r.tuck || 0), last = Math.min(r.len - (r.under || 0), (r.last ?? 1e9) - 10, till), lo = Math.max(0, free + (r.fork && !tight ? 9 : 0) - before) / L, hi = Math.min(1, (last - before) / L); if (lo > .96 || hi < .04) continue;
+      const fork = tight || part ? 0 : r.fork || 0, free = Math.max(fork, r.tuck || 0), open = Math.max(0, before ? (flat ? 17 : 10) : r.tuck || 0), last = Math.min(r.len - (r.under || 0), (r.last ?? 1e9) - 10, till, part || 1e9), lo = Math.max(0, free + (fork ? 9 : 0) - before) / L, hi = Math.min(1, (last - before) / L); if (lo > .96 || hi < .04) continue;
       for (const g of t.late ? [.5, .58, .66, .74, .8, .86, .92, .97, .34] : t.early ? [.5, .42, .58, .34, .66, .26, .74, .2, .15, .1, .05, .85, ...(t.right ? [.03, .075] : [])] : [.5, .42, .58, .34, .66, .26, .74, .15, .85]) {
         const f = lo + (hi - lo) * g, cx = x1 + (x2 - x1) * f, cy = y1 + (y2 - y1) * f, spots = [], end = before + L * f;
         // a row of cards is longer than one card, along the road

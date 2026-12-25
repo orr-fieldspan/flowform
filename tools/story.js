@@ -58,7 +58,7 @@ function placed(way, by) { const met = new Set(); return way.items.map(x => { co
 //   split                    how many ways the work goes from here at the same time
 //   leads                    [{ id, name }] whom a conductor has do something. It is met once, before the first of them. From then on
 //                            the work goes from one of them to the next, and only what the conductor needs in between is told:
-//   led                      { id, name, ct, wait, est }
+//   led                      [{ id, name, ct, wait, est }]
 //   helpers                  [{ id, name }] whoever gets work from here and does it for the one who has this stop: a lead that keeps its
 //                            own steps, and those it `runs` or `assigns`
 //   aside                    it goes on beside the longest way, so it does not hold the run up
@@ -79,16 +79,19 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
     const s = here[id] = {
       id: pre + id, no: num != null && P.at[id] ? num + P.at[id] : '', name: n.name, kind: n.kind, role: n.a.role || '', who: p.name, doer: p.id, by: p.kind, runtime: (f.runtime || {}).name, model: (f.model || {}).name, limits: f.limits, review: n.a.review,
       key: null, from: null, how: '', gets: '', gives: '', arrive: 0, start: 0, leave: 0, wait: 0, ct: 0, est: false, estWait: false, waitText: raw(n.a.wait), ctText: raw(n.a.ct), turns: 1, aside: false, left: false,
-      uses: first ? mine.filter(use).map(l => ({ ...say(l), ct: 0 })) : [], side: [], meets: [], split: 0, depth, opens: false,
+      uses: first ? mine.filter(use).map(l => ({ ...say(l), ct: 0 })) : [], side: [], meets: [], led: [], split: 0, depth, opens: false,
       ways: n.kind === 'gate' ? mine.filter(l => FLOW.includes(l.type)).map(l => ({ ...say(l), p: share(l.a.p), guess: rough(l.a.p), taken: taken.has(linkKey(l)), ends: ends(linkKey(l)) })) : [],
       back: mine.filter(l => l.type === 'rework').map(l => ({ ...say(l), p: share(l.a.p ?? l.a.rework), guess: rough(l.a.p ?? l.a.rework), max: l.a.max })),
     };
     out.push(s); return s;
   };
   // a stop is aside when all its time runs while the run waits for something else
+  const taking = P.along(way), over = new Set(taking.map(([x]) => x.key));
   const chain = (s, x) => { s[x.meanwhile ? 'off' : 'on'] = true; }, spend = (s, x) => { s.ct += x.ct; s.est ||= x.est; s.turns = Math.max(s.turns, x.times); if (x.ct) chain(s, x); };
   for (const x of placed(way, by)) {
     const l = x.link; if (!l) { const s = here[x.to] || stop(x.to); s.wait += x.wait; s.estWait ||= x.estWait; if (x.wait) chain(s, x); spend(s, x); s.start = Math.max(s.arrive, x.begin) + x.wait; s.leave = x.over; continue; }
+    // the work came by on its own, so the order to do what is done by now is no second stop
+    if (LEADS.includes(l.type) && staff[l.from] && !over.has(x.key) && here[x.to] && here[x.to].left && !x.wait && !x.ct) continue;
     const s = here[l.from] || stop(l.from), host = s.host || s; if (num != null && !s.host && !s.no && P.on[x.key]) s.no = num + P.on[x.key]; if (x.mine && !s.host) s.ctText ||= raw(l.a.ct);
     if (l.type === 'rework') { const b = host.back.find(b => b.key === under(pre, x.key)); if (b && x.times) Object.assign(b, { who: x.who, ct: x.ct / x.times, wait: x.wait / x.times }); continue; }
     if (use(l)) { const key = under(pre, x.key), u = host.uses.find(u => u.key === key); if (u) u.ct += x.ct; spend(host, x); host.leave = Math.max(host.leave, x.over); continue; }
@@ -108,10 +111,10 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
   out.forEach((s, i) => { const f = s.from && out.slice(0, i).reverse().find(q => q.id === s.from), choice = f && f.kind === 'gate'; s.work = choice ? f.work : s.gets || (f ? f.work : s.name); s.answer = choice ? s.gets : ''; s.aside = s.off ? !s.on : !s.on && s.aside; s.leave = Math.max(s.leave, s.arrive); s.start = Math.min(Math.max(s.start, s.arrive), s.leave); });
   // Past a conductor: whoever it starts has the work from whoever had it last, or from several of them. brought: { arrow: the stretches
   // of the road that end with it on this way }
-  const brought = index(); for (const [x, q] of P.along(way)) { const l = (brought[under(pre, x.key)] ??= []); if (!l.includes(q)) l.push(q); }
+  const brought = index(); for (const [x, q] of taking) { const l = (brought[under(pre, x.key)] ??= []); if (!l.includes(q)) l.push(q); }
   const met = new Set(), stops = out.filter(s => {
     const id = s.id.slice(pre.length); if (!staff[id]) return true; const onward = out.some(d => d.meets.some(m => m.from === s.id) && out.indexOf(d) > out.indexOf(s)), first = !met.has(id); met.add(id); s.split = Math.min(1, s.split);
-    if (first) s.leads = P.stages.find(q => q.id === id).runs.filter(i => by[i].kind !== 'gate').map(i => ({ id: pre + i, name: by[i].name })); else if (onward) { const next = out.slice(out.indexOf(s)).find(d => d.meets.some(m => m.from === s.id)); if (s.ct || s.wait) next.led = { id: s.id, name: s.name, ct: s.ct, wait: s.wait, est: s.est || s.estWait }; return false; }
+    if (first) s.leads = P.stages.find(q => q.id === id).runs.filter(i => by[i].kind !== 'gate').map(i => ({ id: pre + i, name: by[i].name })); else if (onward) { const next = out.slice(out.indexOf(s)).find(d => d.meets.some(m => m.from === s.id)); next.led.push(...s.led, ...(s.ct || s.wait ? [{ id: s.id, name: s.name, ct: s.ct, wait: s.wait, est: s.est || s.estWait }] : [])); return false; }
     return true;
   });
   for (const s of stops) if (!s.leads && s.meets.length) {
@@ -166,7 +169,7 @@ function tell(s, unit = runs()[0]) {
   const out = [], n = Math.round(s.turns * 10) / 10, help = (s.helpers || []).map(x => iso(x.name)), once = s.split > 1 && s.split === help.length;
   if (s.meets.length > 1) out.push(tr`Starts when everything is in: ${list(s.meets.map(m => iso(m.words || m.name)))}`);
   if (s.leads) out.push(tr`Directs ${list(s.leads.map(x => iso(x.name)))}`);
-  if (s.led) out.push(tr`${iso(s.led.name)} needs ${about(s.led.ct + s.led.wait, s.led.est)} before that`);
+  out.push(...s.led.map(q => tr`${iso(q.name)} needs ${about(q.ct + q.wait, q.est)} before that`));
   if (s.wait) out.push(s.waitText ? tr`Waits ${iso(until(s.waitText))}: ${time(s.wait)} on average` : tr`Waits ${about(s.wait, s.estWait)}`); else if (s.waitText) out.push(tr`Nobody knows how long it waits`);
   if (s.ctText && !s.ct) out.push(tr`Nobody knows how long the work takes`);
   if (s.uses.length) out.push(...s.uses.map(u => cap(used(u)) + (u.ct ? `, ${about(u.ct, s.est)}` : '')));

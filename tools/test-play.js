@@ -137,7 +137,7 @@ const tests = {
   },
   'an agent that directs others is met once, and the work goes from one of them to the next'() {
     const lv = level(REPORT, { 'lead.flow': LEAD }), way = Story.journey(lv), at = id => way.find(s => s.id === id); assert.deepEqual(way.map(s => s.no + s.id), ['monday', 'lead', '1find', '2write', 'sent']);
-    assert.deepEqual(at('lead').leads.map(x => x.name), ['Find the news', 'Write the draft']); assert.deepEqual([at('write').from, at('write').led.name, at('write').led.ct, at('sent').from], ['find', 'Report lead', 3, 'write']);
+    assert.deepEqual(at('lead').leads.map(x => x.name), ['Find the news', 'Write the draft']); assert.deepEqual([at('write').from, at('write').led[0].name, at('write').led[0].ct, at('sent').from], ['find', 'Report lead', 3, 'write']);
     const open = Story.journey(lv, lv.R.main, { opened: new Set(['lead']) }); assert.deepEqual(open.map(s => s.id), ['monday', 'lead', 'lead/go', 'lead/plan', 'lead/brief', 'lead/ok', 'find', 'write', 'sent']); assert.equal(open.at(-1).leave, way.at(-1).leave, 'opening a map takes no time');
   },
   'a time that is no number is told as it stands, an extra round with its own time, and where each answer ends'() {
