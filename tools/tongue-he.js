@@ -352,6 +352,11 @@ module.exports = {
     'Every arrow out of “{}” has a share, but nobody chooses there. Put a decision behind it': 'לכל דרך שיוצאת מ״{}״ יש חלק, אבל אף אחד לא מחליט שם. כדאי להוסיף אחריו החלטה',
     '“{}” is an end, but work goes on after it': '״{}״ הוא סיום, אבל העבודה ממשיכה אחריו', 'Nothing leads to “{}”, so it never happens': 'שום דבר לא מוביל אל ״{}״, ולכן זה לא קורה אף פעם',
     'Nobody knows how long the work waits before {}': 'לא ידוע כמה זמן העבודה מחכה לפני {}', 'at least {} of waiting': 'לפחות {} המתנה', '{} of {}': '{} {2:of}', 'by {}': 'על ידי {}', 'none': '0%',
-    '{} go back to {}': '{} חוזרים אל {}',
+    '{} go back to {}': '{} חוזרים אל {}', 'Another language': 'שפה אחרת', '{} texts are still as they were': '{} טקסטים נשארו כמו שהיו', 'One text is still as it was': 'טקסט אחד נשאר כמו שהיה',
+    'Only the words have changed': 'רק המילים השתנו', 'Claude is translating: {} of {}': 'Claude מתרגם: {} מתוך {}',
+    'Only the words change. The process stays the same.': 'רק המילים משתנות. התהליך נשאר אותו תהליך.', 'Claude translates it': 'Claude יתרגם', 'with any AI chat': 'עם כל צ׳אט AI',
+    '{} of {} are there. Copy the rest, paste them into any AI chat, then bring the whole answer back.': 'יש כבר {} מתוך {}. מעתיקים את השאר, מדביקים בכל צ׳אט AI ומחזירים לכאן את כל התשובה.',
+    'Any AI chat can translate the map. Copy its words, paste them into your chat, then bring the whole answer back.': 'כל צ׳אט AI יכול לתרגם את המפה. מעתיקים את המילים, מדביקים בצ׳אט ומחזירים לכאן את כל התשובה.',
+    'Copy the words': 'העתקת המילים', 'The answer from your chat': 'התשובה מהצ׳אט', 'Show it as it is': 'להציג בכל זאת', 'There are no translated words in this text': 'אין מילים מתורגמות בטקסט הזה',
   },
 };

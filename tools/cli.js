@@ -10,6 +10,9 @@
   flowform mermaid in.flow|chart.mmd [out]                   a map as a Mermaid flowchart, for a README or a wiki, or the other way round: a flowchart as a map.
                                                              Where the map is there already, only what is new in the flowchart goes into it
                                                              (render, read, diff and book also take a flowchart as it is)
+  flowform translate in.flow --to he [--with before.flow]    the map in another language, for somebody who does not read this one: prints its words for whoever
+                                                             translates them, you or any AI. The baseline: or the map after --with comes along
+  flowform translate in.flow words.txt [outdir] --to he      puts the answer in and writes the maps to outdir, or to he/ beside them. Only the words change
   flowform model in.flow                                     the map as a document in the model of the spec (JSON, which is also YAML), to add bindings, policies and evals to
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
                 [--json]                                     the changes as data instead, each with its file and line, and the times of both; no outdir needed
@@ -23,9 +26,9 @@
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow)
                 [--repo https://github.com/you/repo/blob/main]  diff, book and play with out.html: where the folder you are in stands on the web, so that skill files become links */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, baseline, notes, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { parse, linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), { asMaps, unpack } = require('./text.js'), { isFlowchart } = require('./mermaid.js'), N = require('./nest.js');
+const { load, baseline, notes, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { parse, linkKey, facts, online, items, address, AGENTS } = require('./parse.js'), { using } = require('./words.js'), { asMaps, unpack } = require('./text.js'), { isFlowchart } = require('./mermaid.js'), N = require('./nest.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
-const valued = ['notes', 'with', 'theme', 'for', 'repo', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
+const valued = ['notes', 'with', 'theme', 'for', 'repo', 'since', 'ask', 'port', 'to'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
 
 // where a map stands on the web, for links to the files that it names
@@ -113,6 +116,17 @@ const DO = {
     const out = u.charts ? u.files[u.main] : require('./mermaid.js').toMermaid(m.g);
     if (to) { fs.writeFileSync(to, out); console.log(`Wrote ${to}`); } else console.log(out.trimEnd());
     if (u.charts) console.error(`A flowchart seldom says who does a step and how long it takes. This lists what is missing: flowform check ${to || 'map.flow'}`);
+  }],
+  translate: [[1, 2, 3], (f, said, out) => {
+    const X = require('./translate.js'), T = require('./text.js'), { versions } = require('./play.js'), to = value('to'), L = X.ALL.find(l => l.code === to) || stop(`--to needs a language: ${X.ALL.map(l => `${l.code} for ${l.name}`).join(', ')}`);
+    const { after, before, dir } = versions(f, { before: value('with') }), maps = [after, before].filter(Boolean), from = X.languageOf(after), all = X.list(maps); if (from === to) stop(`${f} is in ${L.name} already`);
+    const n = l => `${l.length} of its ${all.length} texts`; if (!said) return console.log(X.request(all, to, { from, title: parse(after.files[after.main], []).title }));
+    const { words, odd, left } = X.read(fs.readFileSync(said === '-' ? 0 : said, 'utf8'), all); if (left.length) stop(`${n(left)} have no words yet, so nothing was written:\n${left.map(x => `  ${all.indexOf(x) + 1} | ${x.text}${(o => (o ? `   "${o.said}" ${o.why}` : ''))(odd.find(o => o.key === x.key))}`).join('\n')}`);
+    // the maps keep their places to one another, and what they name beside them, such as a skill, stays where it is
+    const made = Object.assign({}, ...maps.map(m => Object.fromEntries(Object.entries(X.put(m, words, to).files).map(([k, t]) => [path.resolve(dir, k), t])))), names = Object.keys(made), root = names.map(p => path.dirname(p)).reduce((a, b) => { while (path.relative(a, b).startsWith('..')) a = path.dirname(a); return a; }), goal = path.resolve(out || path.join(root, to));
+    const moved = (raw, was, now) => { const s = T.scan(raw), a = ['node', 'link'].includes(s.type) && s.attrs.find(a => a.key === 'instructions'); return a ? T.setAttr(raw, 'instructions', items(a.value).map(x => { const w = address(x); return w.file ? path.relative(path.dirname(now), path.resolve(path.dirname(was), w.file)).split(path.sep).join('/').replace(/^(?!\.)/, './') : x; }).join(', ')) : raw; };
+    const put = names.map(p => [p, path.join(goal, path.relative(root, p))]); for (const [, q] of put) if (fs.existsSync(q) && X.languageOf({ files: { q: fs.readFileSync(q, 'utf8') }, main: 'q' }) !== to) stop(`${path.relative('.', q)} is there already and not in ${L.name}; name another folder`);
+    for (const [p, q] of put) { fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, made[p].split('\n').map(l => moved(l, p, q)).join('\n')); } console.log(`Wrote ${put.map(([, q]) => path.relative('.', q)).join(', ')}`);
   }],
   model: [1, f => console.log(JSON.stringify(require('./model.js').model(open(f).g), null, 2))],
   language: [0, () => console.log(require('./language.js').sheet())],

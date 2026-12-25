@@ -54,14 +54,15 @@ function list(versions, twin) {
 
 // ---- asking for the words, and reading the answer ----
 const named = to => { const L = tongue(to); return L ? L.name : String(to); };
-const request = (all, to, { from, title, odd = [] } = {}) => `Translate the words of a business process map${from ? ` from ${named(from)}` : ''} into ${named(to)}.${title ? ` The process is called "${title}".` : ''}
-
-People see these words on a picture of the process, many of them on a phone. Write what somebody in this trade would say in ${named(to)}, not word for word.
+const rules = to => `People see these words on a picture of the process, many of them on a phone. Write what somebody in this trade would say in ${named(to)}, not word for word.
 - As short as it is now. A step is named by what is done, in the form ${named(to)} uses for a task.
 - The same thing gets the same name everywhere.
 - Every number stays. Names of products, companies and people stay as they are.
 - A line that ends with a question mark ends with one again.
-- "one / several" means the word for one of them and for several of them, with " / " between the two.
+- "one / several" means the word for one of them and for several of them, with " / " between the two.`;
+const request = (all, to, { from, title, odd = [] } = {}) => `Translate the words of a business process map${from ? ` from ${named(from)}` : ''} into ${named(to)}.${title ? ` The process is called "${title}".` : ''}
+
+${rules(to)}
 
 Answer with one line for each of the ${all.length} lines below: its number, a bar and the translation. No quote marks and nothing else.
 Example of an answer: 7 | ${{ es: 'Revisar la factura', de: 'Rechnung prüfen', fr: 'Vérifier la facture', pt: 'Conferir a fatura', it: 'Controllare la fattura', nl: 'Factuur controleren', he: 'לבדוק את החשבונית' }[(tongue(to) || {}).code] || 'Check the invoice'}
@@ -145,4 +146,4 @@ function twins(same, from, to) {
 
 // the languages that the tools can speak, [{ code, name, own }], English first
 const ALL = [tongue('en'), ...LANGUAGES].map(({ code, name, own }) => ({ code, name, own }));
-module.exports = { USES, ALL, list, request, read, put, known, learn, twins, languageOf };
+module.exports = { USES, ALL, list, rules, request, read, put, known, learn, twins, languageOf };

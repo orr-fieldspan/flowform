@@ -4,7 +4,7 @@
 // and S.bare the languages in which a person wants to see it although some words are missing.
 function createTongues(app) {
   const { S, maps } = app, X = FF('translate'), KEYS = ['before', 'start', 'after', 'pending'], btn = $('#tongue'), ASKED = 'flowform-words';
-  const own = code => (X.ALL.find(l => l.code === code) || {}).own || code, codeOf = l => (Tongue.tongue(l || 'en') || { code: l }).code, now = (d = S) => (d === S && app.M ? codeOf(app.M.B.g.language) : X.languageOf(d.pending || d.after)), name = code => `<span lang="${code}" dir="auto">${esc(own(code))}</span>`;
+  const own = code => (X.ALL.find(l => l.code === code) || {}).own || code, name_ = code => (X.ALL.find(l => l.code === code) || {}).name || code, codeOf = l => (Tongue.tongue(l || 'en') || { code: l }).code, now = (d = S) => (d === S && app.M ? codeOf(app.M.B.g.language) : X.languageOf(d.pending || d.after)), name = code => `<span lang="${code}" dir="auto">${esc(own(code))}</span>`;
   const alike = (a, b) => a === b || (a.main === b.main && JSON.stringify(a.files) === JSON.stringify(b.files)), each = d => [...new Set(KEYS.map(k => d[k]).filter(Boolean))];
   // words that came back and are not on the map yet, so that nobody is asked twice
   const heard = new Map(), at = (p, key) => `${p.from}>${p.to}|${key}`;
@@ -46,6 +46,13 @@ function createTongues(app) {
     app.talk.show(''); if (S.pending) app.talk.offer(); await show(plan(S, code));
   }, () => go(code));
 
+  // The same for an agent, which translates by itself: the texts without words, or the map with them
+  async function serve(code, given) {
+    if (code === now()) return { error: `The map is in ${name_(code)} already.` }; const got = given && take(plan(S, code), given), p = plan(S, code);
+    if (p.left.length) return { shown: false, language: code, texts: p.left.map(x => ({ text: x.text, what: X.USES[x.use] })), ...(got && { wrong: got.odd.map(({ text, said, why }) => ({ text, said, why })) }), rules: X.rules(code) };
+    app.talk.show(''); if (S.pending) app.talk.offer(); await show(p); return { shown: true, language: code, title: app.M.B.g.title };
+  }
+
   // ---- the pages of the menu ----
   const { PAGES, DO, head, act } = maps;
   PAGES.tongues = () => `${head(tr`Another language`, true)}<p class="muted">${tr`Only the words change. The process stays the same.`}</p><div class="tongues">${X.ALL.map(({ code }) => { const here = code === now(); return `<button type="button" data-l="${code}"${here ? ' aria-current="true"' : ''}><strong>${name(code)}</strong>${here ? icon('check') : plan(S, code).left.length ? `<small>${app.ask.on ? tr`Claude translates it` : tr`with any AI chat`}</small>` : ''}</button>`; }).join('')}</div>`;
@@ -73,5 +80,5 @@ function createTongues(app) {
   btn.onclick = () => (near ? go(near) : maps.menu('tongues'));
   // what is kept with a map: of the lines only those of the versions on the table
   const memo = () => { const is = now(), was = each(S); return { rows: S.rows, same: S.same.filter(e => e[is] && was.some(m => alike(e[is], m))), first: S.first, last: S.last, bare: S.bare }; };
-  return { go, dress, label, hear, memo, now, alike };
+  return { go, serve, dress, label, hear, memo, now, alike };
 }

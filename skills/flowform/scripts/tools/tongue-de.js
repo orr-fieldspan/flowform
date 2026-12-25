@@ -400,6 +400,12 @@ module.exports = {
     'Every arrow out of “{}” has a share, but nobody chooses there. Put a decision behind it': 'Jeder Weg ab „{}“ hat einen Anteil, aber dort wird nichts entschieden. Setzen Sie eine Entscheidung dahinter',
     '“{}” is an end, but work goes on after it': '„{}“ ist ein Ende, aber danach geht die Arbeit weiter', 'Nothing leads to “{}”, so it never happens': 'Zu „{}“ führt nichts, also geschieht es nie',
     'Nobody knows how long the work waits before {}': 'Niemand weiß, wie lange die Arbeit vor {} wartet', 'at least {} of waiting': 'mindestens {} Wartezeit', '{} of {}': '{} {2:of}', 'by {}': 'von {}',
-    'none': 'keine', '{} go back to {}': '{} gehen zurück zu {}',
+    'none': 'keine', '{} go back to {}': '{} gehen zurück zu {}', 'Another language': 'Andere Sprache', '{} texts are still as they were': '{} Texte sind noch wie vorher',
+    'One text is still as it was': 'Ein Text ist noch wie vorher', 'Only the words have changed': 'Nur die Wörter haben sich geändert', 'Claude is translating: {} of {}': 'Claude übersetzt: {} von {}',
+    'Only the words change. The process stays the same.': 'Nur die Wörter ändern sich. Der Ablauf bleibt derselbe.', 'Claude translates it': 'Claude übersetzt', 'with any AI chat': 'mit jedem KI-Chat',
+    '{} of {} are there. Copy the rest, paste them into any AI chat, then bring the whole answer back.': '{} von {} sind da. Kopieren Sie den Rest, fügen Sie ihn in einen KI-Chat ein und bringen Sie die ganze Antwort hierher zurück.',
+    'Any AI chat can translate the map. Copy its words, paste them into your chat, then bring the whole answer back.': 'Jeder KI-Chat kann die Karte übersetzen. Kopieren Sie die Wörter, fügen Sie sie in Ihren Chat ein und bringen Sie die ganze Antwort hierher zurück.',
+    'Copy the words': 'Wörter kopieren', 'The answer from your chat': 'Die Antwort aus Ihrem Chat', 'Show it as it is': 'Trotzdem zeigen',
+    'There are no translated words in this text': 'In diesem Text sind keine übersetzten Wörter',
   },
 };

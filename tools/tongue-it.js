@@ -389,6 +389,12 @@ module.exports = {
     'Every arrow out of “{}” has a share, but nobody chooses there. Put a decision behind it': 'Ogni via che parte da “{}” ha la sua parte, ma lì nessuno decide. Mettete dopo una decisione',
     '“{}” is an end, but work goes on after it': '“{}” è una fine, ma il lavoro continua dopo', 'Nothing leads to “{}”, so it never happens': 'Niente porta a “{}”, quindi non succede mai',
     'Nobody knows how long the work waits before {}': 'Nessuno sa quanto il lavoro attende prima di {}', 'at least {} of waiting': 'almeno {} di attesa', '{} of {}': '{} {2:of}', 'by {}': 'da {}',
-    'none': '0%', '{} go back to {}': '{} tornano a {}',
+    'none': '0%', '{} go back to {}': '{} tornano a {}', 'Another language': 'Un’altra lingua', '{} texts are still as they were': '{} testi sono ancora come prima',
+    'One text is still as it was': 'Un testo è ancora come prima', 'Only the words have changed': 'Sono cambiate solo le parole', 'Claude is translating: {} of {}': 'Claude sta traducendo: {} di {}',
+    'Only the words change. The process stays the same.': 'Cambiano solo le parole. Il processo resta lo stesso.', 'Claude translates it': 'Lo traduce Claude', 'with any AI chat': 'con qualsiasi chat IA',
+    '{} of {} are there. Copy the rest, paste them into any AI chat, then bring the whole answer back.': 'Ce ne sono già {} su {}. Copiate il resto, incollatelo in una chat IA e riportate qui tutta la risposta.',
+    'Any AI chat can translate the map. Copy its words, paste them into your chat, then bring the whole answer back.': 'Qualsiasi chat IA può tradurre la mappa. Copiate le parole, incollatele nella vostra chat e riportate qui tutta la risposta.',
+    'Copy the words': 'Copia le parole', 'The answer from your chat': 'La risposta della vostra chat', 'Show it as it is': 'Mostrala comunque',
+    'There are no translated words in this text': 'In questo testo non ci sono parole tradotte',
   },
 };
