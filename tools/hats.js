@@ -1,6 +1,6 @@
 // Hats. An agent is a job, not a product: one Claude Code can plan, write and check, and one model can serve six agents. So all
 // agents are the same robot, and the hat says what each of them does. What runs it is a small coin on its shoulder.
-const { mix, ramp, apart, n1, diamond } = require('./solid.js'), { IC, glyph } = require('./icons.js');
+const { mix, ramp, apart, n1, diamond } = require('./solid.js'), { IC, glyph } = require('./icons.js'), { cue } = require('./tongue.js');
 
 // job: [colour, words that call for it, as the beginnings of words]. A job is named after its icon, which stands on the front
 // of a cap. The first five wear what everybody knows them by.
@@ -35,6 +35,7 @@ const JOBS = {
 const CALLS = Object.entries(JOBS).map(([job, [, words]]) => [job, new RegExp(`\\b(?:${words})`, 'gi')]);
 // The job that some words speak of. In a name the last word tells ("order checker"), in a task the first one ("check the order").
 function jobOf(words, task) {
+  const own = cue('hats', words, task); if (own || (own === null && task)) return own; // a map in another language has its own words; a name can be English there too
   let best = null, at = -1;
   for (const [job, re] of CALLS) for (const m of String(words || '').matchAll(re)) if (at < 0 || (task ? m.index < at : m.index > at)) { best = job; at = m.index; }
   return best;

@@ -2,7 +2,7 @@
 // One kind is one shape and one colour, so a reader who learns a piece once knows it on every map.
 // The tool's own mark sits on the object (a screen, a chip, a label). An agent wears the hat of its job, and carries the mark of
 // what runs it as a coin.
-const S = require('./solid.js'), { Q, tone, mix, ramp, contrast, luminance, apart, rgb, disc, diamond, block, n1 } = S, { IC, SOLID } = require('./icons.js'), { wear } = require('./hats.js');
+const S = require('./solid.js'), { Q, tone, mix, ramp, contrast, luminance, apart, rgb, disc, diamond, block, n1 } = S, { IC, SOLID } = require('./icons.js'), { wear } = require('./hats.js'), { back, cue } = require('./tongue.js');
 
 // five tones each, from deep shade to catch-light
 const C = {
@@ -40,7 +40,7 @@ function appIcon(c, shell) {
 // what identifies one actor: a brand mark, an icon, a picture or initials, fitted to a square of side s
 function emblem(k, m, x, y, s, on, squash = 1, min = 2.4) {
   if (!m) return '';
-  const place = z => `transform="translate(${n1(x)},${n1(y)})${squash === 1 ? '' : ` scale(1,${squash})`} scale(${+z.toFixed(3)})`;
+  const place = z => `transform="translate(${n1(x)},${n1(y)})${back()}${squash === 1 ? '' : ` scale(1,${squash})`} scale(${+z.toFixed(3)})`;
   if (m.d) return `<path d="${m.d}" ${place(s / 24)} translate(-12,-12)" fill="${legible(m.c, on, min)}"/>`;
   if (m.image) { const r = s * .22, q = s / 2; return `<g ${place(1)}"><rect x="${-q - 1.5}" y="${-q - 1.5}" width="${s + 3}" height="${s + 3}" rx="${r + 1.5}" fill="#fff"/><image href="${m.image}" x="${-q}" y="${-q}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet" clip-path="${k.clip(`M${-q + r},${-q}h${s - 2 * r}a${r},${r} 0 0 1 ${r},${r}v${s - 2 * r}a${r},${r} 0 0 1 ${-r},${r}h${2 * r - s}a${r},${r} 0 0 1 ${-r},${-r}v${2 * r - s}a${r},${r} 0 0 1 ${r},${-r}Z`)}"/></g>`; }
   const c = legible(m.c || (contrast('#ffffff', on) > 4 ? '#ffffff' : '#23252e'), on, Math.max(3, min));
@@ -196,7 +196,7 @@ const BOLT = 'M4.6,-22L-10.4,3.2H-1.2L-5,22L11.4,-5.2H1.6Z';
 // what sets a run off, when its words say so: a letter, a call, the clock, a message. Otherwise a spark.
 const SETS_OFF = [['mail', /\b(?:e-?)?mails?\b|\bmailbox\b|\binbox\b|\bletter\b|\bpost\b/i], ['phone', /\b(phone|calls?|called|rings?)\b/i], ['chat', /\b(whatsapp|chat|sms|texts?|messages?|slack|dm)\b/i],
   ['clock', /\b(every|each|daily|nightly|weekly|monthly|yearly|hourly|schedule|deadline|monday|tuesday|wednesday|thursday|friday|month end|end of (the )?(day|week|month|year)|\d{1,2}(:\d\d)? ?(am|pm))\b/i], ['form', /\b(form|website|web shop|online|portal|app)\b/i]];
-const setsOff = n => (n.a.icon && SETS_OFF.some(s => s[0] === n.a.icon) ? n.a.icon : (SETS_OFF.find(s => s[1].test(`${n.name} ${n.a.role || ''}`)) || ['spark'])[0]);
+const setsOff = n => { const says = `${n.name} ${n.a.role || ''}`; return n.a.icon && SETS_OFF.some(s => s[0] === n.a.icon) ? n.a.icon : cue('starts', says) || (SETS_OFF.find(s => s[1].test(says)) || ['spark'])[0]; };
 const SIGN = {
   spark: k => `<ellipse cx="1" cy="1" rx="9" ry="4.4" fill="${C.spark[0]}" fill-opacity=".45"/><g transform="translate(0,-25)">${[-4, -2].map(y => `<path d="${BOLT}" transform="translate(0,${y})" fill="${C.spark[y < -3 ? 1 : 0]}" stroke="${C.spark[y < -3 ? 1 : 0]}" stroke-width="3" stroke-linejoin="round"/>`).join('')}<path d="${BOLT}" fill="${k.linear([[0, C.spark[4]], [.35, C.spark[3]], [1, C.spark[2]]], 0, 0, 1, 1)}" stroke="${C.spark[2]}" stroke-width="2.4" stroke-linejoin="round"/></g>`,
   mail: k => plate(k, 50, 34, 4, 3.6, ['#7c86a4', '#a7b0c9', '#c7cede', '#e3e7f0', '#ffffff'], (W, H) => `<rect width="${W}" height="${H}" rx="3.6" fill="${k.linear([[0, '#ffffff'], [1, '#dbe1ee']], 0, 0, .6, 1)}" stroke="#7c86a4" stroke-opacity=".5" stroke-width=".7"/><path d="M2,${H - 2}L18,16M${W - 2},${H - 2}L${W - 18},16" stroke="#b4bcd0" stroke-width="1.6" stroke-linecap="round"/><path d="M1.6,2.4L${W / 2},20.5L${W - 1.6},2.4" fill="#fff" stroke="#7583a6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${W / 2}" cy="19" r="4.6" fill="${C.person[1]}"/>`),
@@ -210,7 +210,7 @@ const trigger = (k, sign = 'spark') => k.shade(0, 0, 28) + k.solid(disc(28), 0, 
 function gate(k, m) {
   const r = C.ink, a = 38, y = -33, face = poly([[0, y - a * UP], [a, y], [0, y + a * UP], [-a, y]], 9, y);
   return k.shade(1, -2, 20, .85, .6) + stand(k, face, 8, k.linear([[0, '#565c72'], [.4, '#30343f'], [1, '#191b23']], .2, 0, .8, 1), ['#c9cfe0', '#7b829b', '#3a3e4c'],
-    m ? emblem(k, m, 0, y, 25, r[1], UP) : `<g transform="translate(0,${y}) scale(1,.9)"><path d="M-7.8,-7C-7.8,-17.4 9.2,-17.8 9.2,-7.2C9.2,-.2 .6,-1 .6,6.6" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round"/><circle cx=".6" cy="15.4" r="3.4" fill="#fff"/></g>`);
+    m ? emblem(k, m, 0, y, 25, r[1], UP) : `<g transform="translate(0,${y})${back()} scale(1,.9)"><path d="M-7.8,-7C-7.8,-17.4 9.2,-17.8 9.2,-7.2C9.2,-.2 .6,-1 .6,6.6" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round"/><circle cx=".6" cy="15.4" r="3.4" fill="#fff"/></g>`);
 }
 // Three ways to end, told apart by outline: a round tick, an eight-sided stop, and a road sign that points elsewhere. Where one of
 // several good ends is what the whole thing is for, the others are ticked off as well, but in a low voice.
@@ -221,7 +221,7 @@ const ENDS = {
 };
 function end(k, m, status, quiet) {
   const e = ENDS[status] || ENDS.done, r = C[e.c], low = quiet && e === ENDS.done;
-  return k.shade(1, -2, 23, .85, .55) + stand(k, e.shape(e.y), 8, k.linear(low ? [[0, '#fafffb'], [1, '#d9efe1']] : [[0, r[3]], [.45, r[2]], [1, r[1]]], .15, 0, .8, 1), low ? ['#ffffff', '#b5dcc4', '#4f9a6b'] : [r[4], r[3], r[0]], `<path d="${e.d}" transform="translate(0,${e.y}) scale(1,.9)" fill="none" stroke="${low ? r[1] : '#fff'}" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+  return k.shade(1, -2, 23, .85, .55) + stand(k, e.shape(e.y), 8, k.linear(low ? [[0, '#fafffb'], [1, '#d9efe1']] : [[0, r[3]], [.45, r[2]], [1, r[1]]], .15, 0, .8, 1), low ? ['#ffffff', '#b5dcc4', '#4f9a6b'] : [r[4], r[3], r[0]], `<path d="${e.d}" transform="translate(0,${e.y})${e === ENDS.done ? back() : ''} scale(1,.9)" fill="none" stroke="${low ? r[1] : '#fff'}" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>`);
 }
 const step = k => k.shade(0, 0, 32) + k.solid(diamond(29, 4), 0, 0, 28, C.paper, { hi: .95, lo: .8 });
 

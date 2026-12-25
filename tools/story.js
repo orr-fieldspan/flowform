@@ -1,6 +1,6 @@
 // A map in plain words: how one piece of work moves from start to end, how long that takes, and what a new version changes. The
 // page, the pull request and an agent all get their sentences here. Everything said is read off the map, and a guess stays one.
-const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND, days, risky } = require('./nodes.js');
+const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, plural, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND, days, risky } = require('./nodes.js');
 
 // ---- numbers, the way people say them ----
 const time = m => {
@@ -15,7 +15,7 @@ const labour = m => (m < 1440 ? time(m) : `${Math.round(m / 60)} hours`), effort
 // a Hebrew or Arabic name inside an English sentence keeps its own direction, and the numbers after it stay where they belong
 const iso = s => (/[\u0590-\u08ff]/.test(s) ? `\u2068${s}\u2069` : String(s ?? ''));
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : ''), rough = v => guess(v) || /^\s*~/.test(v); // "~75%" and "75%?" are both said as "about"
-const many = u => (/[^s]s$/i.test(u) && !/(us|is|as)$/i.test(u) ? u : /[a-z]$/i.test(u) ? u.replace(/([^aeiou])y$/i, '$1ie').replace(/(s|x|ch|sh)$/i, '$1e') + 's' : u); // only words in Latin letters get an s, and only when they have none
+const many = u => plural(u) || (/[^s]s$/i.test(u) && !/(us|is|as)$/i.test(u) ? u : /[a-z]$/i.test(u) ? u.replace(/([^aeiou])y$/i, '$1ie').replace(/(s|x|ch|sh)$/i, '$1e') + 's' : u); // only words in Latin letters get an s, and only when they have none
 const percent = p => `${+(p * 100).toFixed(p < .1 ? 1 : 0)}%`;
 const often = p => { const n = Math.round(p * 10), k = Math.round(p * 8); return Math.abs(p * 10 - n) < .25 && n > 0 && n < 10 ? (n === 5 ? 'half' : `${n} in 10`) : k % 2 && Math.abs(p * 8 - k) < .01 ? `${k} in 8` : p > .995 ? 'all' : percent(p); };
 const counted = (s, unit) => s + (s.endsWith('%') ? ' of ' : s === 'half' ? ' the ' : ' ') + iso(many(unit)), of = (p, unit) => counted(often(p), unit);

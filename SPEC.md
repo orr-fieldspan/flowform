@@ -165,8 +165,9 @@ An arrow straight from one participant to the next is the short form: `clerk -> 
 |---|---|
 | `title:` | the name of the process |
 | `state:` | `as-is` or `proposed` |
-| `unit:` | what one run handles, such as bill |
+| `unit:` | what one run handles, such as bill. In a language other than English with its plural: Rechnung / Rechnungen |
 | `volume:` | how many there are, such as 400 bills a month |
+| `language:` | the language that the names are in, such as es or German, so that what a tool adds to them is in it too. English when nothing is said |
 | `source:` | where the numbers come from |
 | `baseline:` | the map this one is compared with, such as ./today.flow |
 
@@ -288,6 +289,15 @@ A map can come from a stranger. Tools MUST make a link only of an https address 
 **Who decides.** `by:` on a gate names who answers its question. Without it that is whoever did the step before the gate, or a fixed rule when the gate says `mode: deterministic`.
 
 **Where data goes.** `data: personal` on a store or a system says what kind of data it holds, and on an arrow what kind it carries. `on:` says where somebody works, and `region:` on a zone where that is. `flowform check` then lists every place where such data goes to another zone or to somebody outside. What an agent gets, its model gets as well: when that runs somewhere else, give the model a line with an `on:` of its own.
+
+**Maps in any language.** Names, labels and everything in quotes can be in any language and script. `language:` says which one it is, as a code (`es`, `pt-BR`) or by its name, and a tool that adds words of its own to a map, such as times, shares or "nobody knows yet", SHOULD write them in it. What the map says itself MUST stay as it is. Kinds, verbs, keys and the ids of things stay as they are in every language, so every tool reads every map, and numbers and times are written as above.
+```flow
+title: Presupuesto para un jardín
+language: es
+unit: solicitud / solicitudes
+volume: ~40 solicitudes al mes
+```
+A tool that has no words for a language SHOULD say so and use English.
 
 **What tools do with a mistake.** `flowform check` lists every mistake of a file at once, each with its line and what to write instead, and `--json` gives the same as data with a ready-made edit. An edit marked `alone` can change what the other mistakes are about: make it on its own, then check again. `--fix` makes the edits that way until none is left. A tool MUST NOT skip a line it cannot read, or a key it does not know, without saying so. Older spellings are still read: `hands` and `waits` for `->`, `rework:` for `p:` on a `back` line, `step: check` and `step: judge` for `review: rule` and `review: human`.
 

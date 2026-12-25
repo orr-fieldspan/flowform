@@ -1,6 +1,6 @@
 // One actor on the map: the tile it stands on, the piece, its words, and where lines may touch it. Everything is measured from
 // the actor's place: x in the middle, y where the main line passes.
-const { Q, contrast, n1 } = require('./solid.js'), { piece, coin, pile, FLAT, setsOff, C } = require('./pieces.js'), { width, wrap, esc, text } = require('./type.js');
+const { Q, contrast, n1 } = require('./solid.js'), { piece, coin, pile, FLAT, setsOff, C } = require('./pieces.js'), { width, measure, wrap, esc, text } = require('./type.js'), { speak, spoken, kept, back } = require('./tongue.js');
 const { IC, SOLID, glyph } = require('./icons.js'), { jobOf, isHat, suit } = require('./hats.js'), { signOf } = require('./gear.js'), brands = require('./brands.js');
 const { facts, byId, AGENTS: AI, readCount } = require('./parse.js'), { fmt, labour, guess } = require('./time.js');
 
@@ -48,7 +48,7 @@ const mark = ({ id, name }, by) => {
 };
 // For every agent, and for every step that an agent does: { hat: { job, c }, runs, model, host }.
 // runs and model are { id, name, mark }; host is the one of them on its coin. c is the colour of the hat, one of its own for everybody.
-function crew(g, heads = []) {
+const crew = (g, heads = []) => speak(g, () => {
   const by = byId(g.nodes), known = facts(g), out = byId(), worn = byId(), others = [...new Set(g.nodes.map(n => (n.kind === 'step' && by[n.a.by] || {}).kind))].filter(k => ['model', 'system'].includes(k)).map(kind => hue({ kind })), chip = q => (q ? { ...q, mark: mark(q, by) } : null), set = n => (isHat(n.a.icon) ? n.a.icon : null);
   for (const n of g.nodes) {
     const p = n.kind === 'step' ? by[n.a.by] : n; if (!p || !AI.includes(p.kind)) continue;
@@ -60,7 +60,7 @@ function crew(g, heads = []) {
     out[n.id] = { hat: job && { job, c: worn[as] }, runs, model: thinks, host: runs || own || thinks };
   }
   return out;
-}
+});
 // The colour of whoever does a step: an agent's is that of its hat. The number of the step and its line on the work have it too.
 const HUE = { person: ['person', 2], role: ['person', 2], agent: ['agent', 2], supervisor: ['agent', 2], model: ['model', 2], system: ['system', 1], store: ['store', 2], knowledge: ['book', 2], external: ['outside', 2] };
 const hue = (p, who) => { if (who && who.hat) return who.hat.c; const [c, i] = pick(HUE, p && p.kind) || HUE.system; return C[c][i]; };
@@ -82,7 +82,7 @@ function gear(n, ctx) {
 }
 const alike = (a, b) => (a.icon || a.id || a.image || a.text) === (b.icon || b.id || b.image || b.text);
 // one such sign with its middle at (x, y)
-const token = (k, { as, sign, kind }, x, y, r = 10) => (as === 'place' ? placeTag(x, y, kind, r / 11) : as === 'model' ? `<g class="ff-model">${coin(k, sign, x, y - .5, r * .92)}</g>` : `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="var(--chip)"/>` + (sign.icon && IC[sign.icon] ? glyph(sign.icon, x, y, r * 1.22, 'var(--mute)', 1.8) : sign.d ? `<path d="${sign.d}" transform="translate(${n1(x)},${n1(y)}) scale(${n1(r * 5.2) / 100}) translate(-12,-12)" fill="var(--mute)"/>` : coin(k, sign, x, y, r * .8)));
+const token = (k, { as, sign, kind }, x, y, r = 10) => (as === 'place' ? placeTag(x, y, kind, r / 11) : as === 'model' ? `<g class="ff-model">${coin(k, sign, x, y - .5, r * .92)}</g>` : `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="var(--chip)"/>` + (sign.icon && IC[sign.icon] ? glyph(sign.icon, x, y, r * 1.22, 'var(--mute)', 1.8) : sign.d ? `<path d="${sign.d}" transform="translate(${n1(x)},${n1(y)})${back()} scale(${n1(r * 5.2) / 100}) translate(-12,-12)" fill="var(--mute)"/>` : coin(k, sign, x, y, r * .8)));
 
 // how far each piece reaches from its foot: half its width, up, down, and how large it is drawn on a tile
 function reach({ kind, a }, copies = 1) {
@@ -134,8 +134,8 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   // the old value follows the new one, in the same line where it fits
   const and = (t, o, old) => { const tail = old && `, was ${old}`, w = width(t, 12 * z, o.w) + width(tail || '', 12 * z, 700); if (tail && w <= space) rows.push({ t, size: 12 * z, h: 15.34 * z, w, o: { ...o, tail: [tail, blue.c] } }); else { small(t, o); if (old) small(`was ${old}`, blue, 3); } };
   if (st && !again) pills.push({ first: 1, t: STATUS[st][0], o: gone ? { icon: STATUS[st][1], fill: 'var(--card)', ink: 'var(--removed)' } : { icon: STATUS[st][1], fill: `var(--${st})`, ink: 'var(--card)', line: `var(--${st})` } });
-  const own = { w: 700, c: gone ? 'var(--removed)' : loud, strike: gone }, from = rows.length; line(`${verb ? verb[0] + ' ' : ''}${n.name}`, big, own, 4);
-  if (verb) { const r = rows[from]; r.o = { ...own, w: 600, c: gone || calm ? own.c : verb[1], tail: [r.t.slice(verb[0].length), own.c] }; r.t = verb[0]; }
+  const own = { w: 700, c: gone ? 'var(--removed)' : loud, strike: gone }, from = rows.length, does = verb ? spoken(verb[0]) : ''; line(verb ? kept(`${does} ${n.name}`) : n.name, big, own, 4);
+  if (verb) { const r = rows[from]; r.o = { ...own, w: 600, c: gone || calm ? own.c : verb[1], tail: [kept(r.t.slice(does.length)), own.c] }; r.t = kept(does); }
   if (what) small(what[0], { w: 600, ...what[1] }, 4);
   if (was.name) small(`was “${was.name}”`, blue, 3);
   if (p && !free) { small(p.name + (a.channel ? `, by ${a.channel}` : ''), { w: 600 }); if (was.who) small(`was ${was.who}`, blue, 2); }
@@ -209,10 +209,10 @@ function stage(k, bands) {
 
 // ---- small signs on a tile ----
 // the number of a step, in the colour of whoever does it
-const beadW = (no, z = 1) => Math.max(13 * z, width(no, 14 * z, 800) / 2 + 6 * z);
+const beadW = (no, z = 1) => Math.max(13 * z, measure(no, 14 * z, 800) / 2 + 6 * z);
 function bead(x, y, no, c, z = 1) {
   const w = beadW(no, z), h = 13 * z, ink = c.startsWith('var(') ? 'var(--card)' : contrast(c, '#ffffff') > 2.9 ? '#ffffff' : '#16171d', r = (d, f) => `<rect x="${n1(x - w - d)}" y="${n1(y - h - d)}" width="${n1(2 * (w + d))}" height="${n1(2 * (h + d))}" rx="${n1(h + d)}" ${f}/>`;
-  return `<g transform="translate(1,2.4)">${r(1.5, 'fill="var(--shade)" fill-opacity=".2"')}</g>` + r(2, 'fill="var(--card)"') + r(0, `fill="${c}"`) + text(x, y + 5 * z, no, n1(14 * z), { w: 800, c: ink, a: 'middle' });
+  return `<g transform="translate(1,2.4)">${r(1.5, 'fill="var(--shade)" fill-opacity=".2"')}</g>` + r(2, 'fill="var(--card)"') + r(0, `fill="${c}"`) + text(x, y + 5 * z, no, n1(14 * z), { w: 800, c: ink, a: 'middle', is: 1 });
 }
 // where somebody works: in the cloud, on a machine in the house, at somebody else's
 const PLACE = { cloud: ['cloud', 'cloud'], local: ['local', 'laptop'], vendor: ['theirs', 'building'], customer: ['theirs', 'user'] };

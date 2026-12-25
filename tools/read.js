@@ -33,7 +33,7 @@ function read(m) {
   const ends = g.nodes.filter(n => n.kind === 'end').map(n => { const ps = R.paths.filter(p => p.end && p.end.id === n.id), most = ps.length && ps.reduce((a, b) => (b.mass > a.mass ? b : a)); return pick({ id: n.id, name: n.name, status: endsAs(n), share: ps.length && ps.every(p => p.share != null) ? +ps.reduce((s, p) => s + p.share, 0).toFixed(4) : null, ...(most ? spent(most) : { never: true }) }); });
   const gaps = new Set(R.paths.flatMap(p => p.untimed));
   return pick({
-    title: g.title, state: g.state, unit: g.unit, volume: g.volume, source: g.source, baseline: g.baseline, file: m.file,
+    title: g.title, state: g.state, unit: g.unit, units: g.units, volume: g.volume, language: g.language, source: g.source, baseline: g.baseline, file: m.file,
     run: R.main.total || R.main.end ? { ...spent(R.main), end: R.main.end && R.main.end.id } : null, average: R.average ? spent(R.average) : null,
     // what all runs of a day, a week or a month add up to, and whose work has no time on the map
     all: R.load && sums(R.load).length ? pick({ per: R.load.per, runs: R.load.n, people: +R.load.staff.toFixed(2), cost: money(R.load.cost) && R.load.cost, income: money(R.load.income) && R.load.income }) : null,
