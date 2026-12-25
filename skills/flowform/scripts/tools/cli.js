@@ -118,7 +118,7 @@ const DO = {
   language: [0, () => console.log(require('./language.js').sheet())],
   book: [2, (from, to) => {
     const { book } = require('./book.js'), m = open(from), w = value('with'), n = value('notes'), p = w && open(w);
-    fs.writeFileSync(to, book({ main: m, proposed: p, changes: p && (o => compare(m, p, { security: false, ...o }).svg), notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, home, draw: one, face: face(), theme }));
+    fs.writeFileSync(to, book({ main: m, proposed: p, changes: p && (o => compare(m, p, { security: false, ...o }).svg), notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, home, draw: (m, o) => one(m, { home: home(m), ...o }), face: face(), theme }));
   }],
   play: [[1, 2], (...files) => {
     const { write, link, serve } = require('./play.js'), opt = { before: value('with'), since: value('since') }, last = files[files.length - 1], to = /^https?:\/\//i.test(last) && files.pop(), out = !to && /\.html?$/i.test(last) && files.pop();

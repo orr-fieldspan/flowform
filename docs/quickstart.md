@@ -34,8 +34,10 @@ Ask two questions at every stop, and always apart: *how long does that take you?
 2. **Look at the picture for a minute.** Can you tell from it how one job moves, from the start to the end? Is there anything on it that they did not say?
 3. **Send the message with the picture, the same day.** People correct a picture faster than they fill in a form.
 4. **"They say it is three days, not five, and the office sends the invoices."** Pass on their answers as they come. The map and all its sums change with them.
-5. **"Now write the proposal and the page."** You get a PDF to send: today, proposed, what changes. Below the pictures it says what they leave out, how each AI job is done, which numbers are estimates, and what the change should bring. It opens on every phone, and it prints. The same page comes for a browser too, where every step can be tapped.
+5. **"Now write the proposal and the page."** You get a PDF to send: today, proposed, what changes, and how each AI job is done. Below the pictures it says what they leave out, which numbers are estimates, and what the change should bring. It opens on every phone, and it prints. The same page comes for a browser too, where every step can be tapped.
 6. **"Make the live page for our meeting."** One more file, to open in the browser on the screen that you share. Press **Follow one request** and go through it together, stop by stop. When the client says "what if we skip that?", press the step, then **Edit** and **Delete**, and see what it does to the time.
+
+**Does your client speak another language?** Say so once: *"Write it in Spanish."* The map, the page, the PDF and the message then speak Spanish. German, French, Portuguese, Italian, Dutch and Hebrew work the same way. The words were translated with the help of an AI, so read them once before you send them.
 
 ## How to read a map
 
@@ -58,7 +60,7 @@ The next question is always the same: *how does it do that?* So ask your client 
 | **What does it look at before it is done?** | It checks facts, and has nothing to look them up in |
 | **May I see its instructions?** | Half of what the owner thinks it does is not in there |
 
-The page shows the answers below the picture, one block for each job, with a link to its instructions. [This newsletter](../examples/newsletter/newsletter.flow) has them all.
+The picture shows the answers at its foot, one block for each job, and a tap on the page opens its instructions. [This newsletter](../examples/newsletter/newsletter.flow) has them all.
 
 ## What to know before you rely on it
 

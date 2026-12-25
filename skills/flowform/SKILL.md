@@ -1,6 +1,6 @@
 ---
 name: flowform
-description: Turn what people say about their work into a correct, good-looking process map, then into a proposal a business owner can say yes to. Use it whenever there is a client call transcript, discovery notes, an SOP, a voice memo or a description of how something gets done, and someone wants it mapped, drawn, charted, documented, audited or improved. Triggers include process map, workflow, flowchart, swimlane, value stream, as-is and to-be, current and future state, "how do they do it today", "where would AI help", "what should we automate", hours saved, and showing a client a before and after. Use it even if nobody says Flowform and even if a transcript is all there is. Use it too for work done by AI agents, such as mapping which agent does which job from their prompts and settings, splitting "Claude does everything" into jobs with limits, or finding out from a map what your own job in it is. Also use it to read, fix, redraw or compare .flow files, or to make a map of a Mermaid flowchart.
+description: Turn what people say about their work into a correct, good-looking process map, then into a proposal a business owner can say yes to. Use it whenever there is a client call transcript, discovery notes, an SOP, a voice memo or a description of how something gets done, and someone wants it mapped, drawn, charted, documented, audited or improved. Triggers include process map, workflow, flowchart, swimlane, value stream, as-is and to-be, current and future state, "how do they do it today", "where would AI help", "what should we automate", hours saved, and showing a client a before and after. Use it even if nobody says Flowform and even if a transcript is all there is, in any language. Use it too for work done by AI agents, such as mapping which agent does which job from their prompts and settings, splitting "Claude does everything" into jobs with limits, or finding out from a map what your own job in it is. Also use it to read, fix, redraw or compare .flow files, or to make a map of a Mermaid flowchart.
 license: Apache-2.0
 compatibility: Needs Node.js 18 or newer. With Chrome, Edge or an SVG converter on the machine, the map can also be looked at as a picture.
 ---
@@ -28,7 +28,7 @@ node "$KIT" language                                 # the whole language on one
 | `today.flow` | how it works today, as text, with the words behind every number |
 | message to the client | how you understood it, the open questions and your guesses, short enough to answer on a phone (`node "$KIT" confirm today.flow` drafts it). `today.png` goes with it: `look today.flow --big` draws it sharp enough to zoom in on that phone |
 | `proposed.flow` | how it could work, measured against today |
-| `map.pdf` | the page to send: today, proposed, what changes. Below the pictures it says how each AI job is done, what the picture leaves out, your estimates, the open questions, and what the change should bring. It opens on every phone, stays sharp when they zoom in, and prints |
+| `map.pdf` | the page to send: today, proposed, what changes, and how each AI job is done. Below the pictures it says what they leave out, your estimates, the open questions, and what the change should bring. It opens on every phone, stays sharp when they zoom in, and prints |
 | `map.html` | the same page to show in a browser, where every step can be tapped. Do not count on it in a mail: some filters hold web pages back, and on a phone it is a still copy |
 | `live.html` | for a meeting, or whoever wants to try things: the same maps to click through. They follow one request stop by stop, take a step out, and see what that does to the time (`node "$KIT" play proposed.flow live.html`). For that it needs a browser: opened from a mail on a phone it shows the maps as still pictures |
 
@@ -52,7 +52,7 @@ Other ways in:
 
    Where the call has no answer, you have found a question for the client. Only when the story stands, add what each stop needs: lists, programs, know-how. Starting from who and what is there gives you a wiring plan.
 4. **Look at a finished map like yours:** `node "$KIT" examples <industry or kind of work>`. Borrow its shape. Never borrow its facts.
-5. **Write `today.flow`:** every stop of the story is a step, in order, using the example and the rules below.
+5. **Write `today.flow`:** every stop of the story is a step, in order, using the example and the rules below. When the call was not in English, the map is not either: see "In their language".
 6. **Run `node "$KIT" look today.flow`.** It tells the story back as the map has it: if that is not what they told you, the map is wrong, however neat the picture. It names every problem at once, with its line and what to write instead. When lines cannot be read, run it with `--fix` first: that makes every repair that leaves no doubt, also in a map written the way YAML, JSON or another diagram language would have it. Then repair each `FIX` and judge each `look`. Then **open the picture it saves and look at it** with the list under "Before you show it".
 7. **Hold the map against the call:** `node "$KIT" missed today.flow call.md` lists what was said and left nothing on the map, line by line: the numbers first, because a missing one makes the sums wrong, then what is most like a fact of this work, then the rest in short. (Was the call pasted into the chat? Save it to a file first.) It also names what sounds as if it was said in confidence. Take the lists one by one. They hold what gets lost without anybody noticing: the rule they decide by, the exception, the reminder that stopped working in the summer, what happens when somebody is away, the list nobody looks at. Give each of those a place: on the picture, in the `role:` of its step, or on a line of its own right below that step, `# note: a test coming up goes first`. The page shows the notes under the picture, with the number of their step, so write them for the client to read. Leave out only what belongs to another process or was said in confidence. Then read the call once more yourself, for what no list can find: a number on the wrong step, two steps in the wrong order, a time that holds for only some of them.
 8. **Ask the client:** `node "$KIT" confirm today.flow` drafts the message, and below a line, for you only, it lists how the work moves, what it left out and what stands behind each number. Open with how one request moves, in two or three sentences of your own and not as a list, so that they can say "no, first we…" without opening the picture. Under 200 words in all: they read it on a phone. Keep the questions that would change it, six at most, and look for the answer in the call before you ask: to ask again for something they told you costs more trust than a gap. Where the map goes against what one of them believes ("I'd have said eight"), say so kindly, and what you went by. Greet the person by name, say "they" of anybody whose "he" or "she" you did not hear, and make every sentence sound like you. Keep the map as they get it, `cp today.flow sent.flow`: the reply to their corrections starts from there.
@@ -181,6 +181,22 @@ agent   checker  "Quote checker"  runtime: claude_code  model: Gemini 3 Pro  goa
 - `instructions:` is where its prompt or its skill stands, a file or an address. On the page it becomes a link.
 
 You find all three in its settings and its prompt. When nobody told you, leave them out of today's map, and `confirm` asks the client. In a proposal they are yours to decide. More in `references/agents.md`.
+
+## In their language
+
+A client corrects a map sooner when it speaks as they do. Was the call in Spanish, German, French, Portuguese, Italian, Dutch or Hebrew? Then write every name, every answer, what the work becomes, your notes and your questions in that language, with the words they used, and say so at the top:
+
+```
+language: es
+unit: solicitud / solicitudes
+```
+
+`unit:` has one and several here; English needs only the one. The picture, the page, its PDF and the message then come in that language too, Hebrew from right to left. What a map is written with stays as it is: kinds, verbs, keys, ids, `90m`, `status: done`.
+
+- In the draft of the message, whatever stands in [brackets] or below the line is for you, in English. Write your own sentences in their language.
+- `missed` finds numbers in words, such as "five days", only in English. It says so, leaves nothing out, and you go through the call once more for the numbers yourself.
+- The words that the tools add were translated with the help of an AI. Read the message and the page once the way the client will.
+- Any other language: write the map in it without `language:`, and the message yourself. What the tools add, such as "waits 3 days", is then in English.
 
 ## The picture arranges itself
 

@@ -137,8 +137,7 @@ try {
     const r = plain('book', ...argv);
     if (r.status) { console.error(r.stderr.trim()); process.exit(r.status); }
     const page = files.find(f => /\.html?$/.test(f)) || files[1], { read } = require('./kit/read.js');
-    const root = val('repo'), home = m => { const dir = path.relative('.', path.dirname(path.resolve(m.file))); return root && !dir.startsWith('..') ? { root, dir } : undefined; };
-    fs.writeFileSync(page, require('./kit/page.js').dress(fs.readFileSync(page, 'utf8'), read(files[0]), next && read(next), home));
+    fs.writeFileSync(page, require('./kit/page.js').dress(fs.readFileSync(page, 'utf8'), read(files[0]), next && read(next)));
     const paper = require('./kit/picture.js').pdf(page, page.replace(/\.html?$/, '') + '.pdf');
     console.log(`Page: ${path.resolve(page)}\n${paper ? `The same on paper, to send by mail: ${paper}` : 'No browser here to make a PDF of it, for the mail: open the page and print it as a PDF.'}`); lookPage(page);
   } else if (cmd === 'play' && !files.some(f => /\.flow$/i.test(f))) throw new Error('play needs a map: play today.flow live.html');

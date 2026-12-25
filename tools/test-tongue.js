@@ -3,7 +3,7 @@
 // When a drawing says something new in English, the first tests name it: it needs its words in every tools/tongue-*.js.
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { parse, fits, KEYS } = require('./parse.js'), { run, volume } = require('./time.js'), { check } = require('./check.js'), { load, baseline } = require('./files.js'), { width } = require('./type.js'), T = require('./tongue.js'), ff = require('./flowform.js');
-const { jobOf } = require('./hats.js'), { signOf } = require('./gear.js'), { setsOff } = require('./pieces.js'), { rows } = require('./diff.js');
+const { book, WORDS } = require('./book.js'), { jobOf } = require('./hats.js'), { signOf } = require('./gear.js'), { setsOff } = require('./pieces.js'), { rows } = require('./diff.js');
 const { root, words, placed, real, sound, go } = require('./test-eyes.js');
 const { LANGUAGES, missed, speak, spoken } = T, map = (code, more = '') => parse(`title: Тест\nlanguage: ${code}\nunit: заявка / заявки\ntrigger a "А"\nend b "Б"\na -> b\n${more}`), says = (code, t) => speak(map(code), () => spoken(t)).replace(/\u00a0/g, ' ');
 const flat = l => l.map(t => `“${t}”`).join(', ');
@@ -70,7 +70,7 @@ one reads que
 one reads poo`].map(t => t.split('\n'));
 function sample(code, turn, base) {
   const g = parse(base.join('\n')), rows = [...base]; if (turn) for (const x of [...g.zones, ...g.nodes, ...g.links]) for (const [k, v] of Object.entries(VALUE)) if (fits(k, x.type || x.a ? x : { ...x, kind: undefined, zone: true }) && !(x.a && k in x.a) && !(k === 'model' && x.id === 'bob')) rows[x.line - 1] += ` ${k}: ${v[(turn - 1) % v.length]}`;
-  const m = parse([`language: ${code}`, ...rows].join('\n')); return { g: m, R: run(m), children: {} };
+  const m = parse([`language: ${code}`, ...rows].join('\n')); return { g: m, R: run(m), children: {}, maps: {} };
 }
 
 // what some names call for: hats of names and of tasks, signs of tools, marks of starts
@@ -99,8 +99,14 @@ go({
     const slots = t => [...t.matchAll(/\{(\w+)/g)].map(m => (m[1] === 'of' ? 'units' : m[1])).sort().join(' '), [first, ...rest] = LANGUAGES, all = Object.keys(first.words); assert(all.length > 300 && rest.length > 4);
     for (const L of LANGUAGES) {
       const own = Object.keys(L.words); assert.deepEqual(own.filter(k => !(k in first.words)), [], `only ${L.name} has these`); assert.deepEqual(all.filter(k => !(k in L.words)), [], `${L.name} has no words for these`);
-      for (const [en, to] of Object.entries(L.words)) assert.equal(slots(to), slots(en), `${L.name}: ${en}`); for (const k of ['hats', 'tools', 'starts', 'units', 'rates']) assert.deepEqual(Object.keys(L[k]).sort(), Object.keys(first[k]).sort(), `${L.name}: ${k}`);
+      for (const [en, to] of Object.entries(L.words)) assert.equal(slots(to), slots(en), `${L.name}: ${en}`); for (const k of ['hats', 'tools', 'starts', 'says', 'units', 'rates', 'page']) assert.deepEqual(Object.keys(L[k]).sort(), Object.keys(first[k]).sort(), `${L.name}: ${k}`);
       for (const k of [L.code, L.name, L.own, L.own.toUpperCase(), `${L.code}-XX`]) assert.equal(T.tongue(k), L, k);
+    }
+    // what stands around the pictures: a sentence can leave a value out and can put them in another order, and it says no value twice
+    const open = t => [...t.matchAll(/\{(\d?)(?::(\w+)|(of))?\}/g)].reduce((l, [, k, form, of]) => [...l, { n: of ? 1 : +k || l.length + 1, form }], []);
+    for (const L of LANGUAGES) for (const [en, to] of Object.entries(L.page)) {
+      const had = open(en).length, got = open(to); assert(got.every(s => s.n <= had && (!s.form || typeof L[s.form] === 'function')) && new Set(got.map(s => s.n)).size === got.length, `${L.name}: ${to}`);
+      const out = speak(map(L.code), () => T.tell(en, ...Array(had).fill('заявки'))); assert(!/[{}]/.test(out) && out.includes('заявки') === got.length > 0, `${L.name}: ${out}`);
     }
     assert.equal(T.tongue('Klingon'), undefined); assert.equal(T.tongue('en-GB').code, 'en');
   },
@@ -122,6 +128,13 @@ go({
       assert.deepEqual(found, [], `${L.name}: ${flat(found)}`);
     });
     const DRAWN = 'name icon image initials tint bg fg accent photo at scale drill status step rework orchestrator'.split(' '), rest = Object.keys(KEYS).filter(k => !(k in VALUE) && !DRAWN.includes(k)); assert.deepEqual(rest, [], `not tried here: ${rest}`);
+  },
+  'the page around the pictures is in the language too, down to what a tap shows'() {
+    for (const [i, L] of LANGUAGES.entries()) {
+      const [today, next] = [0, 1].map(n => sample(L.code, 1 + (i + n) % 4, BASES[(i + n) % 2])), notes = Object.fromEntries([['main', today], ['proposed', next]].map(([k, m]) => [k, Object.fromEntries(m.g.nodes.filter(n => n.kind === 'step').map((n, j) => [n.id, { k: ['written', 'head', 'lost', 'external'][j % 4], loop: ['closed', 'partial', 'broken'][j % 3], knows: 'знати', lives: 'тут', learns: 'так' }]))]));
+      let html; const blank = () => '<svg viewBox="0 0 10 10"></svg>', found = left(() => { html = book({ main: today, proposed: next, changes: blank, draw: blank, notes }); }).filter(t => !/\.md$/.test(t)); assert.deepEqual(found, [], `${L.name}: ${flat(found)}`);
+      assert(html.includes(`<html lang="${L.code}"${L.rtl ? ' dir="rtl"' : ''}`), html.slice(0, 200)); for (const w of [WORDS.today, WORDS.proposed, WORDS.changes, WORDS.close]) assert(html.includes(L.page[w]) && !html.includes(`>${w}<`), `${L.name}: ${w}`);
+    }
   },
   'times, numbers and sentences read as people write them'() {
     for (const [en, all] of SAID) for (const [code, t] of Object.entries(all)) assert.equal(says(code, en), t);
@@ -157,6 +170,10 @@ go({
     const signs = svg.replace(/<text[^>]*>/g, '').match(/ scale\(-1,1\)/g); assert(signs.length > 15, `${signs.length} signs are turned back`);
     // a page that works with the places in the picture gets it from left to right, with the same words
     const bare = one(m, { bare: true, minW: 0 }); assert(!bare.includes('scale(-1,1)') && /[\u05d0-\u05ea]/.test(bare)); assert(!one(foreign(load(path.join(root, 'landscaping-quotes/proposed.flow')), 'es')).includes('scale(-1,1)'));
+  },
+  'what a tool may be used for is in the language of the map, also when it was left in English'() {
+    const g = parse('title: Ein Angebot\nlanguage: de\nagent bot "Schreiber"  tools: "Postfach (read only), Liste (read and write), Archiv (nur alte)"  how: "Stimmt alles?"');
+    speak(g, () => { for (const [t, to] of [['Postfach (read only)', 'Postfach (nur lesen)'], ['Liste (read and write)', 'Liste (lesen und schreiben)'], ['Archiv (nur alte)', 'Archiv (nur alte)'], ['read only', 'nur lesen'], ['read only, writes', 'nur lesen, schreibt']]) assert.equal(spoken(t), to); });
   },
   'a map in English is drawn as if there were no other language'() {
     const text = fs.readFileSync(path.join(root, 'landscaping-quotes/today.flow'), 'utf8'), svg = t => { const g = parse(t); return placed(ff.render(g, { ribbons: [{ R: run(g) }] })); }; assert(svg(text).length > 40); assert.deepEqual(svg(text.replace(/^title:/m, 'language: en\ntitle:')), svg(text));
