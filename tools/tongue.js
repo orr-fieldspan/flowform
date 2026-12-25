@@ -98,7 +98,8 @@ function pieces(t, at, whole) {
 const CUTS = [[/(?<! est)\. (?=\S)/, '. '], [/; /, '; '], [/ · /, ' · '], [/ → /, ' → '], [/, /, ', '], [/: /, ': '], [/ and /, null]];
 const missed = { all: null }; // a Set in here collects the English that has no words in the language, for the tests
 const latin = t => /[A-Za-z]{2}/.test(t);
-const and = (a, b, L) => (typeof L.and === 'function' ? L.and(a, b) : `${a} ${L.and} ${b}`);
+// some languages look at how the next word begins; on a page there can be a mark in front of it
+const and = (a, b, L) => { if (typeof L.and !== 'function') return `${a} ${L.and} ${b}`; const w = shown(b), t = L.and(a, w); return t.slice(0, t.length - w.length) + b; };
 const list = (l, L) => (l.length < 2 ? l.join('') : and(l.slice(0, -1).join(', '), l[l.length - 1], L));
 const cased = (t, up) => t.replace(/^([^\p{L}\d]*)(\p{L})/u, (m, a, c) => a + (up ? c.toUpperCase() : c.toLowerCase())), raised = t => { const m = t.match(/^[^\p{L}\d]*(\p{L})/u); return !!m && m[1] !== m[1].toLowerCase(); }, flip = t => cased(t, !raised(t));
 
@@ -216,8 +217,10 @@ function heard(v) {
   }
   return out.length ? [...out.map(x => x.n + x.u), n ?? ''].join(' ').trim() : v;
 }
+// How a comment begins that asks the client something, or that the client should read, in any of the languages: { ask: 'ask|question|pregunta|...', note }
+const MARKS = { ask: ['ask', 'question', ...LANGUAGES.map(l => l.marks.ask)].join('|'), note: ['note', ...LANGUAGES.map(l => l.marks.note)].join('|') };
 // How a language says how many come in: { about, day, week, month, quarter, year }, each a few words with | between them, how it writes
 // numbers, and the word between two of them
 const RATES = LANGUAGES.map(({ rates, group, point, to }) => ({ ...rates, group, point, to }));
 
-module.exports = { speak, speaking, spoken, tell, tr, wording, foreign, leftward, runs, kept, ended, listed, between, often, toward, tongue, sounds, heard, estimate, rtl, back, cue, says, besides, bare, missed, LANGUAGES, RATES, SLOT };
+module.exports = { speak, speaking, spoken, tell, tr, wording, foreign, leftward, runs, kept, ended, listed, between, often, toward, tongue, sounds, heard, estimate, rtl, back, cue, says, besides, bare, missed, LANGUAGES, MARKS, RATES, SLOT };

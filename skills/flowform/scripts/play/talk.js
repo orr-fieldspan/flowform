@@ -2,10 +2,10 @@
 function createTalk(app) {
   const { S, stage, N, T, data } = app, form = $('#ask'), q = $('#q'), mic = $('#mic'), box = $('#offer');
   const ask = createAsk({ data, FF, look: () => { form.hidden = !ask.on; mic.hidden = !ask.speech; ideas(); app.sheet(S.sheet); app.blank(); } });
-  const IDEAS = [['Where would AI help most?', 'Where in this process would an AI agent save the most time? Change the map to show it, with clear limits on what the agent may not do alone and a person who signs off.'], ['Add a human check', 'Add a check by a person at the riskiest point of this process.'], ['Show what happens inside', 'Pick the step that hides the most work and draw the map inside it.'], ['What can go wrong?', 'Add the ways this process can fail in real life, with where each case ends.'], ['Halve the waiting', 'Change the process so that the waiting time drops by at least half, without adding people.']];
-  const FIRST = [['An invoice from a supplier', 'Draw how a small company usually handles an invoice from a supplier, from the email to the payment. Mark every number as a guess.'], ['A new customer', 'Draw how a small service company usually takes on a new customer, from the first call to the first delivery. Mark every number as a guess.'], ['A complaint', 'Draw how a small online shop usually handles a complaint, from the message to the refund or the answer. Mark every number as a guess.']];
+  const IDEAS = () => [[tr`Where would AI help most?`, 'Where in this process would an AI agent save the most time? Change the map to show it, with clear limits on what the agent may not do alone and a person who signs off.'], [tr`Add a human check`, 'Add a check by a person at the riskiest point of this process.'], [tr`Show what happens inside`, 'Pick the step that hides the most work and draw the map inside it.'], [tr`What can go wrong?`, 'Add the ways this process can fail in real life, with where each case ends.'], [tr`Halve the waiting`, 'Change the process so that the waiting time drops by at least half, without adding people.']];
+  const FIRST = () => [[tr`An invoice from a supplier`, 'Draw how a small company usually handles an invoice from a supplier, from the email to the payment. Mark every number as a guess.'], [tr`A new customer`, 'Draw how a small service company usually takes on a new customer, from the first call to the first delivery. Mark every number as a guess.'], [tr`A complaint`, 'Draw how a small online shop usually handles a complaint, from the message to the refund or the answer. Mark every number as a guess.']];
   let thinking = null, warm = 0, list = [];
-  function ideas() { const empty = !!app.M && !app.M.B.g.nodes.length; list = empty ? FIRST : IDEAS; $('#ideas').innerHTML = list.map(([t], i) => `<button type="button" data-i="${i}">${esc(t)}</button>`).join(''); q.placeholder = empty ? 'Who does what, step by step?' : 'Ask Claude for a change'; q.setAttribute('aria-label', empty ? 'Tell Claude how the work gets done' : 'Ask Claude to change this map'); }
+  function ideas() { const empty = !!app.M && !app.M.B.g.nodes.length; list = empty ? FIRST() : IDEAS(); $('#ideas').innerHTML = list.map(([t], i) => `<button type="button" data-i="${i}">${esc(t)}</button>`).join(''); q.placeholder = empty ? tr`Who does what, step by step?` : tr`Ask Claude for a change`; q.setAttribute('aria-label', empty ? tr`Tell Claude how the work gets done` : tr`Ask Claude to change this map`); }
   const hot = on => { if (form.classList.contains('hot') === on) return; form.classList.toggle('hot', on); if (!wide() && S.sheet === 'low') app.sheet('low'); };
   form.addEventListener('focusin', () => { clearTimeout(warm); hot(true); }); form.addEventListener('focusout', () => { clearTimeout(warm); warm = setTimeout(() => hot(false), 180); });
   $('#ideas').addEventListener('mousedown', e => e.preventDefault());
@@ -16,26 +16,26 @@ function createTalk(app) {
 
   // what stands above the question box: progress, an answer, or a suggestion with its two buttons
   function show(html, { deciding = false } = {}) { box.innerHTML = html || ''; box.hidden = !html; $('#app').classList.toggle('deciding', deciding); app.sheet(!wide() && (deciding || html) ? 'low' : S.sheet); }
-  const busy = on => { const b = $('#send'), t = on ? 'Stop' : 'Send'; b.innerHTML = icon(on ? 'stop' : 'send'); b.setAttribute('aria-label', t); b.title = t; };
+  const busy = on => { const b = $('#send'), t = on ? tr`Stop` : tr`Send`; b.innerHTML = icon(on ? 'stop' : 'send'); b.setAttribute('aria-label', t); b.title = t; };
   async function send(text, short) {
     if (thinking || !ask.on) return; const asked = short || text, s = S.sel, at = s && (s.node ? app.locate(s.node) : app.locateLink(s.link)), line = at && (has(app.cur().files, at.file) || '').split('\n')[at.line - 1];
     if (!wide()) { q.blur(); app.select(null); } hot(false); app.cut(true); app.tour.stop(); app.run.stop();
     const ctx = { now: app.now(), was: S.before && !S.pending ? S.before : null, picked: line && `${at.file}: ${line.trim()}` }; thinking = new AbortController(); busy(true);
-    show(`<p class="asked" dir="auto">${esc(asked)}</p><div class="think"><i></i><span id="live" aria-live="off">Claude is reading the map</span></div>`, { deciding: !!S.pending });
+    show(`<p class="asked" dir="auto">${esc(asked)}</p><div class="think"><i></i><span id="live" aria-live="off">${tr`Claude is reading the map`}</span></div>`, { deciding: !!S.pending });
     let again = false;
     try {
-      const r = await ask.ask(text, ctx, { signal: thinking.signal, onText: ({ text: t }) => { const live = $('#live'), said = t.split('```')[0].trim(); if (live) live.textContent = /```/.test(t) ? 'Drawing the change' : said ? '…' + said.slice(-90) : 'Claude is thinking'; } });
-      if (r.next) propose(r.next, r.say, asked); else { show(`<p class="asked" dir="auto">${esc(asked)}</p><p dir="auto">${esc(r.say || 'Claude had no change to suggest.')}</p><div class="btns"><button type="button" class="btn" data-o="ok">Close</button></div>`); if (S.pending) offer(); }
-      if (r.cut) app.toast('The answer was cut short. Try a smaller change.');
+      const r = await ask.ask(text, ctx, { signal: thinking.signal, onText: ({ text: t }) => { const live = $('#live'), said = t.split('```')[0].trim(); if (live) live.textContent = /```/.test(t) ? tr`Drawing the change` : said ? '…' + said.slice(-90) : tr`Claude is thinking`; } });
+      if (r.next) propose(r.next, r.say, asked); else { show(`<p class="asked" dir="auto">${esc(asked)}</p><p dir="auto">${esc(r.say || tr`Claude had no change to suggest.`)}</p><div class="btns"><button type="button" class="btn" data-o="ok">${tr`Close`}</button></div>`); if (S.pending) offer(); }
+      if (r.cut) app.toast(tr`The answer was cut short. Try a smaller change.`);
     } catch (e) {
-      if (thinking.signal.aborted) { show(''); if (S.pending) offer(); } else if (e && e.code === 'not_granted') { show(''); ask.off(); app.toast('Claude is not available on this page'); } else { again = true; show(`<p class="asked" dir="auto">${esc(asked)}</p><p>${e && e.code === 'rate_limited' ? 'Claude is busy. Wait a minute, then try again.' : 'That did not work. Try again, or word it another way.'}</p><div class="btns"><button type="button" class="btn main" data-o="again">Try again</button><button type="button" class="btn" data-o="ok">Close</button></div>`); }
+      if (thinking.signal.aborted) { show(''); if (S.pending) offer(); } else if (e && e.code === 'not_granted') { show(''); ask.off(); app.toast(tr`Claude is not available on this page`); } else { again = true; show(`<p class="asked" dir="auto">${esc(asked)}</p><p>${e && e.code === 'rate_limited' ? tr`Claude is busy. Wait a minute, then try again.` : tr`That did not work. Try again, or word it another way.`}</p><div class="btns"><button type="button" class="btn main" data-o="again">${tr`Try again`}</button><button type="button" class="btn" data-o="ok">${tr`Close`}</button></div>`); }
     }
     thinking = null; busy(false); retry = again ? () => send(text, short) : null;
   }
   let retry = null;
   // A suggestion is shown as before and after until the person decides. An agent that waits for the answer can also get a word with it.
   const waits = () => S.agent || (!!data.live && data.live.ask != null);
-  const offer = () => show(`${S.said && S.said.q ? `<p class="asked" dir="auto">${esc(S.said.q)}</p>` : ''}<p dir="auto">${esc((S.said && S.said.text) || 'Claude changed the map.')}</p>${risks(app.risks(), 3)}${waits() ? '<input id="why" type="text" maxlength="4000" dir="auto" autocomplete="off" enterkeyhint="done" aria-label="What your agent should know" placeholder="What your agent should know" hidden>' : ''}<div class="btns"><button type="button" class="btn main" data-o="keep">${icon('check')}Keep it</button><button type="button" class="btn" data-o="drop">Discard</button>${waits() ? '<button type="button" class="btn" data-o="why">Say why</button>' : ''}</div>`, { deciding: true });
+  const offer = () => show(`${S.said && S.said.q ? `<p class="asked" dir="auto">${esc(S.said.q)}</p>` : ''}<p dir="auto">${esc((S.said && S.said.text) || tr`Claude changed the map.`)}</p>${risks(app.risks(), 3)}${waits() ? `<input id="why" type="text" maxlength="4000" dir="auto" autocomplete="off" enterkeyhint="done" aria-label="${tr`What your agent should know`}" placeholder="${tr`What your agent should know`}" hidden>` : ''}<div class="btns"><button type="button" class="btn main" data-o="keep">${icon('check')}${tr`Keep it`}</button><button type="button" class="btn" data-o="drop">${tr`Discard`}</button>${waits() ? `<button type="button" class="btn" data-o="why">${tr`Say why`}</button>` : ''}</div>`, { deciding: true });
   async function propose(next, text, asked, agent) {
     app.suggest(next, { q: asked, text }, agent); offer(); const two = app.pair(); if (two) for (const p of N.changedInside(app.M.D)) S.opened.add(p);
     if (!two) return app.refresh({ fit: 'fit', mix: 1 });
@@ -48,7 +48,7 @@ function createTalk(app) {
     if (o === 'ok') return show(''); if (o === 'again') return retry && retry(); const why = $('#why'), word = why ? why.value.trim() : '';
     if (o === 'why') { why.hidden = false; e.target.closest('button').hidden = true; app.sheet('low'); return why.focus(); }
     // the card goes at once, and a big map follows in the next frame
-    show(''); await breath(); app.decide(o === 'keep', word); back(); if (app.live && app.live.asks) return; if (o === 'keep') app.toast('Kept', 'Undo', app.undo); else app.toast('Discarded', 'Bring it back', () => propose(was, said && said.text, said && said.q, agent));
+    show(''); await breath(); app.decide(o === 'keep', word); back(); if (app.live && app.live.asks) return; if (o === 'keep') app.toast(tr`Kept`, tr`Undo`, app.undo); else app.toast(tr`Discarded`, tr`Bring it back`, () => propose(was, said && said.text, said && said.q, agent));
   });
 
   // ---- speaking instead of typing ----
@@ -56,7 +56,7 @@ function createTalk(app) {
   mic.onclick = () => {
     const d = ask.speech; if (!d) return; if (mic.classList.contains('live')) { d.stop(); return; } heard = q.value ? q.value.trimEnd() + ' ' : '';
     const go = d.start(); // straight from the click, or the browser refuses
-    if (wired !== d) { wired = d; d.onPartial(({ text }) => { q.value = heard + text; grow(); }); d.onFinal(({ text }) => { heard += text.trim() + ' '; q.value = heard; grow(); }); d.onState(({ state }) => { const on = state === 'listening', t = on ? 'Stop listening' : 'Speak'; mic.classList.toggle('live', on); mic.setAttribute('aria-label', t); mic.title = t; }); }
+    if (wired !== d) { wired = d; d.onPartial(({ text }) => { q.value = heard + text; grow(); }); d.onFinal(({ text }) => { heard += text.trim() + ' '; q.value = heard; grow(); }); d.onState(({ state }) => { const on = state === 'listening', t = on ? tr`Stop listening` : tr`Speak`; mic.classList.toggle('live', on); mic.setAttribute('aria-label', t); mic.title = t; }); }
     Promise.resolve(go).catch(e => { if (!e || e.code !== 'dismissed') mic.hidden = true; });
   };
   return { ask, ideas, send, offer, propose, show, get open() { return !box.hidden; } };

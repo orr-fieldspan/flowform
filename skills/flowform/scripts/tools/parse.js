@@ -30,7 +30,7 @@ const KEYS = {
   // who, where, how
   by: ['step gate', 'who does it: the short name of an actor, or nobody'],
   on: ['actor step', 'the zone it runs in'],
-  as: ['actor step arrow', 'whose login it uses'],
+  as: ['actor step arrow', 'the person whose login it uses'],
   holders: ['role', 'how many people fill the seat'],
   review: ['node arrow', 'how the work is checked: rule, model or human'],
   mode: ['system step gate model agent', 'how it decides: deterministic, reasoning or human'],
@@ -211,7 +211,7 @@ function blocks(rows, { repair, thing, kind }) {
   return out;
 }
 function parse(text, errors) {
-  const g = { title: '', zones: [], nodes: [], links: [] }, rows = (text || '').split('\n'), found = [], lost = [];
+  const g = { title: '', zones: [], nodes: [], links: [] }, given = W.gershayim(text || '').split('\n'), plain = W.plainly(given.map(uncomment), KINDS.concat('zone'), verbs), rows = given.map(raw => { const line = uncomment(raw), to = plain(line); return to === line ? raw : raw.replace(line, () => to); }), found = [], lost = [];
   const fail = (line, e) => found.push({ line, text: e.message.replace(/^flowform: /, ''), ...(e.lost ? { lost: true } : {}), ...(e.whole ? { whole: true } : {}), ...(e.fix ? { fix: { line, ...e.fix } } : {}) });
   // a whole flowchart in Mermaid: one thing to say about it, not one for each line
   const chart = rows.findIndex(l => CHART.test(l));
@@ -248,14 +248,25 @@ function parse(text, errors) {
     }
     throw oops('cannot read line: ' + raw.trim(), { rest: true });
   };
-  rows.forEach((raw, i) => { try { read(raw, i + 1); } catch (e) { if (e.rest) lost.push([i + 1, raw, e]); else fail(i + 1, Object.assign(e, { lost: true })); } });
+  // a short name with other letters is read all the same, so that nothing else is wrong because of it
+  rows.forEach((raw, i) => {
+    if (raw === given[i]) return; const [was, now] = [given[i], raw].map(t => t.match(/[\p{L}\p{M}\d_]+/gu)), k = was.findIndex((t, j) => t !== now[j]);
+    fail(i + 1, oops(`"${was[k]}" cannot be a short name${found.length ? '' : ', which has only the letters a to z, digits and _; the name in quotes can be in any language'}. Write: ${uncomment(raw)}`, { fix: { old: given[i], new: raw } }));
+  });
+  const mark = raw => { const to = W.paired(raw, Object.keys(KEYS), t => reads(uncomment(t))); return to && { text: `. A quote mark is missing. Write: ${uncomment(to)}`, fix: { old: raw, new: to } }; };
+  rows.forEach((raw, i) => {
+    try { read(raw, i + 1); } catch (e) { if (e.rest) lost.push([i + 1, raw, e]); else fail(i + 1, Object.assign(e, { lost: true })); return; }
+    const open = /:\s*"[^"]*$/.test(uncomment(raw)) && mark(raw); if (open) fail(i + 1, oops(uncomment(raw) + open.text, { fix: open.fix })); // the last value of a line
+  });
   // what to write instead of a line that cannot be read, now that all names are known
   const ids = g.nodes.map(n => n.id), names = new Map(g.nodes.map(n => [same(n.name), n.id]).reverse()), find = name => names.get(same(name)), kind = id => (g.nodes.find(n => n.id === id) || {}).kind, all = Object.keys(KEYS);
   const repair = line => W.repair(line, { kinds: KINDS, verbs, keys: all, reads, find, kind, untitled: !g.title }), told = new Set(), inside = lost.length ? blocks(rows, { repair, thing: x => (ids.includes(x) ? x : find(x)), kind }) : [];
   for (const [no, raw, e] of lost) {
     const line = uncomment(raw), w = line.split(/\s+/), say = (t, fix) => fail(no, oops(`${e.message.replace(/^flowform: /, '')}${t}`, { fix, lost: true })), out = { old: raw, new: '' };
     const block = inside[no - 1], better = block ? null : repair(line);
-    if (/^(\/\/|--(?!>)|%%|<!--)/.test(line)) say('. A comment starts with #', { old: raw, new: '# ' + line.replace(/^(\/\/|--|%%|<!--)\s*/, '').replace(/\s*-->$/, '') });
+    const open = mark(raw);
+    if (open) say(open.text, open.fix);
+    else if (/^(\/\/|--(?!>)|%%|<!--)/.test(line)) say('. A comment starts with #', { old: raw, new: '# ' + line.replace(/^(\/\/|--|%%|<!--)\s*/, '').replace(/\s*-->$/, '') });
     else if (/^(```|~~~)/.test(line) || W.NEEDLESS.test(line)) say('. Leave this line out', out);
     // ready to use only when it joins something that is on the map
     else if (block) { // told once for all of its lines

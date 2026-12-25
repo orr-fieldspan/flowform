@@ -102,12 +102,21 @@ function lint(file) {
   if (placed.length) say('look', placed[0].id, `${placed.length === drawn.length ? 'everything has' : `${placed.length} of ${drawn.length} things have`} a fixed place (at:), and one is enough to switch off the arranging for the whole map. Delete every at: and look at the picture again; it is nearly always better`);
 
   // ---- what the client will ask about first ----
+  // the big time at the top counts to the first good ending on the map: "nothing free that day" after ten minutes is not what they work for
+  const to = id => { const all = R.paths.filter(p => p.end && p.end.id === id); return { id, share: all.reduce((t, p) => t + p.share, 0), steps: Math.max(...all.map(p => p.steps.length)) }; }, goal = R.main && R.main.end && R.paths.every(p => p.share != null) && to(R.main.end.id);
+  const real = goal && g.nodes.filter(n => n.kind === 'end' && (n.a.status || 'done') === 'done' && R.paths.some(p => p.end && p.end.id === n.id)).map(n => to(n.id)).filter(e => e.steps > goal.steps && e.share > goal.share).sort((a, b) => b.share - a.share)[0], of = e => `${Math.round(100 * e.share)}%`;
+  if (real) say('look', goal.id, `the big time at the top of the picture counts to "${nm(goal.id)}", because that ending comes first on the map. Only ${of(goal)} end there, and ${of(real)} go further, to "${nm(real.id)}". Is that the one they work for? Then put its line in front of the other endings`);
   for (const n of drawn) if (n.kind === 'end' && n.a.status === 'dropped' && !n.a.role) say('look', n.id, `"${n.name}" does not say why work gets lost there. Put the reason in role:, in their words, such as role: nothing shows which ones are still open`);
   for (const n of steps) { const p = byId[n.a.by], t = p && p.kind === 'system' && !guess(n.a.ct) && mins(n.a.ct); if (t >= 10) say('look', n.id, `"${p.name}" works on "${n.name}" by itself, so for the business that is waiting and nobody's work: wait: ${n.a.ct}. ct: is right only if somebody has to stand there`); }
   // a limit that stands only in the instructions is a request; one that stands in what it can open is a lock
   for (const n of g.nodes) {
     const own = /\b(never|not|nothing|no)\b[^,;.]*\bsend|\bsends? (nothing|no)\b|\bdrafts? only\b/i.test(n.a.limits || ''), can = own && ((m.facts[n.id] || {}).uses || { all: [] }).all.find(t => /\b(e-?mail|mail|mailbox|gmail|outlook|inbox|whatsapp|sms|telegram|slack|teams)\b/i.test(t.name) && !/\b(drafts?|read|only|never|no|not|cannot|can't)\b/i.test(t.note || ''));
     if (can) say('look', n.id, `"${n.name}" must not send, and it can use "${can.name}". If it is able to send there, only its instructions hold it back. Write what it is really allowed to do, such as tools: "${can.name} (drafts only)", and ask when nobody knows`);
+  }
+  // the picture of a change shows a login in red, as a risk, and an account of its own is none
+  for (const x of [...g.nodes, ...g.links]) {
+    const w = x.a.as && byId[x.a.as]; if (!w || PEOPLE.includes(w.kind)) continue;
+    say('look', x.id || keyOf(x), `as: names the person whose login ${x.id ? `"${x.name}"` : 'this'} uses, and "${w.name}" is nobody. Does it have an account of its own? Then leave as: out, and say in tools: what it can open there. Does it use somebody's? Then write as: with that person`);
   }
   // two arrows out of a step: both happen. A run is counted once, at the end that it reaches last
   const on = id => g.links.filter(l => l.from === id && l.type === 'hand').map(l => l.to), ends = (id, seen = new Set()) => { if (!seen.has(id)) { seen.add(id); on(id).forEach(i => ends(i, seen)); } return new Set([...seen].filter(i => byId[i].kind === 'end')); };
@@ -272,8 +281,15 @@ function findings(file, plain) {
     : /^"\w+" is declared twice$/.test(x.text) ? `${x.text}. Steps, agents, people and ends share one list of short names. Rename one of the two, here and on every arrow that means it`
     : /^nobody knows how often a run takes each way out of/.test(x.text) ? `${x.text}${known(x)}` : /^the limits on /.test(x.text) ? `${x.text}. Keep the one or two things it must never do alone; the rest belongs in its instructions` : x.text);
   // a line that cannot be read takes its short name with it; every arrow that uses the name would be reported as well
-  const lines = fs.readFileSync(file, 'utf8').split('\n'), gone = new Set(own.filter(x => x.level === 'error' && x.line).map(x => (lines[x.line - 1].match(/^\s*[a-z]+\s+(\w+)\s+"/) || [])[1]).filter(Boolean));
+  const lines = r.m.text.split('\n'), gone = new Set(own.filter(x => x.level === 'error' && x.line).map(x => (lines[x.line - 1].match(/^\s*[a-z]+\s+(\w+)\s+"/) || [])[1]).filter(Boolean));
   const after = x => gone.has((x.text.match(/^link names unknown actor "(\w+)"/) || [])[1]);
+  // and so would every way out, ending or step that has its arrow there: "needs at least two ways out", "nothing leads to it"
+  const dead = r.m.errors.filter(e => e.lost && (/^link names /.test(e.text) || !/ names (unknown actor )?"/.test(e.text))).map(e => e.line), there = new Set(dead.flatMap(n => (lines[n - 1] || '').replace(/"[^"]*"/g, ' ').match(/\w+/g) || []));
+  const follows = x => {
+    const by = x.text.match(/ names .* cannot be read: line (\d+)$/), wrong = r.m.errors.filter(e => e.line === x.line); if (by) return dead.includes(+by[1]);
+    if (!dead.length || !x.line || wrong.some(e => e.text === x.text)) return false; if (/^nothing leads to /.test(x.text)) return true; if (/has no performer/.test(x.text) && wrong.some(e => / names /.test(e.text))) return true;
+    return (lines[x.line - 1].replace(/"[^"]*"/g, ' ').match(/\w+/g) || []).slice(0, 3).some(w => byId[w] && there.has(w));
+  };
   // by: owner? is a guess at who does it. A name takes no question mark, and the step has somebody after all
   const maybe = x => (x.text.match(/^by: on "\w+" names unknown actor "(\w+)\?"/) || [])[1], unsure = own.filter(maybe).map(x => x.line);
   for (const x of own) if (maybe(x)) x.text = `a name takes no question mark. Write who it most likely is, and ask right below the line: by: ${maybe(x)}, and then # ask: who does this?`;
@@ -282,7 +298,7 @@ function findings(file, plain) {
   const rule = x => /has a time in its words/.test(x.text) && g.links.some(l => byId[l.from] && byId[l.from].kind === 'gate' && here(linkKey(l), x));
   // said better above: how to put the verb between the two
   const turned = new Set(r.m.errors.length ? r.out.filter(x => x.fix).map(x => x.line) : []); own = own.filter(x => !(turned.has(x.line) && x.level === 'error'));
-  for (const x of own) if ((!SAID.test(x.text) || !r.out.length) && !free(x) && !rule(x) && !after(x) && !(HOW.test(x.text) && !ours && asksHow(r.m))) r.out.push({ level: SERIOUS.test(x.text) ? 'fix' : level(x), ...(x.line ? { line: x.line } : {}), text: named(more(x)), ...(x.fix ? { fix: x.fix } : {}) });
+  for (const x of own) if ((!SAID.test(x.text) || !r.out.length) && !free(x) && !rule(x) && !after(x) && !follows(x) && !(HOW.test(x.text) && !ours && asksHow(r.m))) r.out.push({ level: SERIOUS.test(x.text) ? 'fix' : level(x), ...(x.line ? { line: x.line } : {}), text: named(more(x)), ...(x.fix ? { fix: x.fix } : {}) });
   // while a line cannot be read, whatever is said about the rest of the map is a guess
   const broken = r.m.errors.length > 0, all = broken && r.out.some(x => x.level === 'fix') ? r.out.filter(x => x.level === 'fix') : r.out;
   return { ...r, broken, all: all.sort((x, y) => 'fln'.indexOf(x.level[0]) - 'fln'.indexOf(y.level[0]) || (x.line || 0) - (y.line || 0)) };

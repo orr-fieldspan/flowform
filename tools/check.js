@@ -289,7 +289,7 @@ function due(text, findings) {
   return (mend(text, early) === text ? all : early).filter(x => !x.fix.alone || (!one && (one = true)));
 }
 function mend(text, findings) {
-  const rows = text.split('\n'), more = [], made = new Set(); let turned = false;
+  const rows = W.gershayim(text).split('\n'), more = [], made = new Set(); let turned = false;
   for (const { fix: f } of findings) {
     const one = JSON.stringify(f); if (!f || (f.alone && turned) || made.has(one)) continue; made.add(one); // two mistakes can have one repair
     turned ||= !!f.alone;

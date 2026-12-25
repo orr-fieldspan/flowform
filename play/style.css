@@ -476,6 +476,7 @@ ul.cards{margin:0;padding:0}
 [dir=rtl] .token.sheet i{left:-23px;transform-origin:23px 47px}[dir=rtl] .token.sheet i svg{transform:scaleX(-1)}
 [dir=rtl] .thumb{transform:translateX(calc(var(--t,1)*-200%))}
 [dir=rtl] :is(.race s i,.trip [data-f=next]::before){transform-origin:100% 0}
+[dir=rtl] :is(input,textarea):placeholder-shown:not(#text){direction:rtl;unicode-bidi:normal}
 [dir=rtl] .f select{background-position:13px 50%,18px 50%}
 [dir=rtl] .i:has(>use:is([href="#i-go"],[href="#i-back"],[href="#i-arrow"],[href="#i-undo"],[href="#i-redo"])){transform:scaleX(-1)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important}}

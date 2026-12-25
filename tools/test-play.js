@@ -292,7 +292,7 @@ const tests = {
     const { page } = require('./bundle.js'), still = html => html.match(/<script>document\.write\('<!--'\)<\/script>([\s\S]*?)-->/)[1];
     const start = { after: map(ORDER), before: map(ORDER.replace(/ct: \d+m/, 'ct: 45m')) }, all = still(page({ title: 'T', start })), one = still(page({ title: 'T', start: { after: start.after } })); assert.equal((all.match(/<svg /g) || []).length, 2); assert.equal((one.match(/<svg /g) || []).length, 1);
     for (const n of parse(ORDER).nodes.filter(n => n.kind === 'step')) assert(one.includes(n.name.split(' ')[0]), n.name); assert.match(all, /This is a still copy/); assert.match(all, /<\/main>\s*<!-- $/, 'nothing in it ends the comment early'); assert.doesNotMatch(all, /<(animate|script)/);
-    for (const none of [page(), page({ start: { after: map('') } })]) assert.doesNotMatch(still(none), /<svg/); assert.doesNotMatch(page({ live: { main: 'a.flow', state: { after: map(ORDER) } } }), /still copy|id="still"/);
+    for (const none of [page(), page({ start: { after: map('') } })]) assert.doesNotMatch(still(none), /<svg/); assert.doesNotMatch(page({ live: { main: 'a.flow', state: { after: map(ORDER) } } }), /id="still"/);
   },
   async 'the page on this computer opens only with its key, writes only files of its map, and hears of every change'() {
     const { serve } = require('./play.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), at = f => path.join(dir, f), s = (fs.writeFileSync(at('map.flow'), ORDER), serve(at('map.flow'), { port: 4700 }));

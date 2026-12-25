@@ -240,7 +240,7 @@ function draw(level, { opened, like, where, ...opt } = {}) {
 }
 
 // What to look at twice in a change, in this map and in those inside it
-const risks = d => [...told(d.g, drawn(d.g), d.status || {}), ...Object.values(d.inside).flatMap(risks)].filter((t, i, all) => all.indexOf(t) === i);
+const risks = (d, say) => [...told(d.g, drawn(d.g), d.status || {}, undefined, say), ...Object.values(d.inside).flatMap(x => risks(x, say))].filter((t, i, all) => all.indexOf(t) === i);
 // What changed, in Markdown, for a pull request or a message
 function summary(d, notes = []) {
   const line = R => { const m = R.main; return `${fmt(m.total)} (${fmt(m.work)} work, ${fmt(m.wait)} waiting)`; }, dl = d.R.main.total - d.before.main.total;

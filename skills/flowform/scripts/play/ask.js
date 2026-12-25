@@ -10,13 +10,14 @@ IN THIS PAGE
 - Never state a number as fact unless the map or the person says it. Mark your own guess with ?, such as ct: 10m?
 - Keep every id, name, place (at:) and line that does not need to change, so the before and after picture shows only the real change. Give new nodes an at: only when their neighbours have one, on a free spot.
 - To show detail inside a step, write another file and put drill: ./that-file.flow on the step.
-- Names are short: people read them on a phone.`;
+- Names are short: people read them on a phone.
+- A map says in its header which language its names are in, such as language: he, unless it is English. Write every name in that language, and unit: with its plural.`;
   const rules = `You help people draw and improve business process maps written in the .flow language. They read maps, not code.
 
 ${language}
 
 HOW TO ANSWER
-First one to three plain sentences for a busy owner: what changes and why it helps. No jargon and no headings.
+First one to three plain sentences for a busy owner: what changes and why it helps. No jargon and no headings. Say them in the language that the request is written in.
 If the map changes, then give every changed or new file in full, each in its own \`\`\` block with its file name on the line before the block. If only an answer is needed, give no file.`;
   const files = m => Object.entries(m.files).map(([f, t]) => `${f}${f === m.main ? ' (the main map)' : ''}\n\`\`\`\n${t.trim() || '# nothing drawn yet: start with title:, state: and unit:'}\n\`\`\``).join('\n\n');
   const prompt = (q, { now, was, picked }) => `${rules}\n\nTHE MAP NOW\n${files(now)}${was && was.files[was.main] !== now.files[now.main] ? `\n\nTHE MAP BEFORE (for comparison, do not change it)\n${files(was)}` : ''}${picked ? `\n\nTHE PERSON HAS SELECTED\n${picked}` : ''}\n\nTHE REQUEST\n${q}`;

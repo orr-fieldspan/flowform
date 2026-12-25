@@ -199,6 +199,11 @@ c -> d`), f = facts(g);
     put('in.flow', 'agent t "Translator" runtime: cc\nstep a "A" by: t ct: 1m'); const m = load(put('out.flow', 'system cc "Claude Code" model: opus as: owner\nmodel opus "Claude Opus"\ntrigger t "T"\nstep s "S" drill: ./in.flow\nt starts s'));
     const f = facts(m.maps['./in.flow'].g).t; assert.deepEqual([f.runtime, f.model, f.as], [{ name: 'Claude Code' }, { name: 'Claude Opus' }, 'owner']);
   },
+  'notes that are not there, or are no notes, are named with what they should look like'() {
+    const { notes } = require('./files.js'), f = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'flowform-')), 'n.json'), says = t => { if (t != null) fs.writeFileSync(f, t); try { return notes(f); } catch (e) { return e.message; } };
+    for (const [t, want] of [[null, /^flowform: there is no file with notes at .*n\.json\. A page needs none: leave --notes out\. It looks like this: \{ "main"/], ['{ main: 1 }', /^flowform: the notes in n\.json are not JSON that can be read \(.*\)\. It looks like this/], ['[]', /have to name the map first/]]) assert.match(says(t), want);
+    assert.deepEqual(says('{"main":{}}'), { main: {} });
+  },
   'an agent named after a product is asked for its job'() {
     const { check } = require('./check.js'), say = t => { const g = parse(t); return check({ g, R: run(g), text: t }).map(x => x.text).join('\n'); };
     assert.match(say('title: T\nagent claude "Claude Code" limits: "x"\nend e "E"\nclaude -> e'), /named after a product.*write runtime: Claude Code/);

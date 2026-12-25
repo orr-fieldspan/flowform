@@ -6,7 +6,7 @@ const { guess, share, mins, volume, fmt } = tool('time.js'), { FLOW, AGENTS, lin
 
 // a message holds six questions at most, and those that would hardly change the picture only fill it up to four
 const MOST = 6, ENOUGH = 4;
-const say = v => spell(String(v).replace(/\?$/, ''), '').trim(), about = v => roundly(say(v)), cap = t => t.charAt(0).toUpperCase() + t.slice(1), often = v => part(String(v).replace(/\?$/, '')), roughly = v => roundly(part(String(v).replace(/^~\s*|\s*\?$/g, '')));
+const say = v => spell(String(v).replace(/\?$/, ''), '').trim(), about = v => roundly(say(v)), cap = t => t.replace(/^[¿¡]*\p{L}/u, w => w.toUpperCase()), often = v => part(String(v).replace(/\?$/, '')), roughly = v => roundly(part(String(v).replace(/^~\s*|\s*\?$/g, '')));
 const named = t => tell('"{}"', t);
 // What is heard in English stands here, and in every other language under `says` in its file.
 // "nobody knows", "I've never counted": asking again gives nothing, a tally does

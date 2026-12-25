@@ -1,6 +1,6 @@
 // Working on .flow text itself, for editors and chats: colour it, suggest what comes next, change one value and leave the
 // rest of the line alone, say in plain words why a line cannot be read, and find the maps in a pasted chat answer.
-const { parse, facts, fits, KINDS, VERBS, HEADERS, KEYS, VALUES, AGENTS } = require('./parse.js'), { duration, portion } = require('./words.js'), { isFlowchart, versions } = require('./mermaid.js');
+const { parse, facts, fits, KINDS, VERBS, HEADERS, KEYS, VALUES, AGENTS } = require('./parse.js'), { duration, portion } = require('./words.js'), { isFlowchart, versions } = require('./mermaid.js'), { tr } = require('./tongue.js');
 
 // a few words each, short enough for a button on a phone; the full meaning stands in language.js and parse.js
 const WHAT = {
@@ -127,7 +127,7 @@ function suggest(text, pos) {
   const actor = n => ({ text: n.id, label: n.name, find: n.id, hint: n.id });
   const last = text.slice(0, start).trimEnd().split('\n').pop() || '';
   if (!t.length) {
-    const kinds = KINDS.filter(k => k !== 'pool' && k !== 'item' && k !== 'queue').map(k => { const id = freshId(used, k === 'agent' ? 'agent' : k), name = { agent: 'AI agent', trigger: 'What starts it', end: 'Done', gate: 'A question?', store: 'Where data lives', external: 'Outside party', step: 'What is done' }[k] || k[0].toUpperCase() + k.slice(1); return { text: `${k} ${id === k ? k[0] + (used.size + 1) : id} "${name}"`, label: k, find: k, hint: WHAT.kind[k], select: name, tail: '' }; });
+    const kinds = KINDS.filter(k => k !== 'pool' && k !== 'item' && k !== 'queue').map(k => { const id = freshId(used, k === 'agent' ? 'agent' : k), name = { agent: tr`AI agent`, trigger: tr`What starts it`, end: tr`Done`, gate: tr`A question?`, store: tr`Where data lives`, external: tr`Outside party`, step: tr`What is done` }[k] || tr(k[0].toUpperCase() + k.slice(1)); return { text: `${k} ${id === k ? k[0] + (used.size + 1) : id} "${name}"`, label: k, find: k, hint: WHAT.kind[k], select: name, tail: '' }; });
     const heads = HEADERS.filter(h => !g[h]).map(h => ({ text: h + ':', label: h + ':', hint: WHAT.head[h] }));
     const linking = scan(last).type === 'link' || (scan(last).type === 'node' && g.nodes.length > 2);
     return give([...(linking ? ids.map(actor) : []), ...(g.title ? [] : heads.slice(0, 1)), ...kinds, ...(linking ? [] : ids.map(actor)), { text: 'zone', hint: WHAT.kind.zone }, ...heads.slice(g.title ? 0 : 1)]);

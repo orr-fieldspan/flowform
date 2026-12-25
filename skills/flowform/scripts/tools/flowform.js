@@ -307,7 +307,7 @@ function render(g, opt = {}) {
   // one. store: a studio that several pictures of one page share, so that the page writes down once what they have in common
   if (opt.bare) {
     const h = Math.ceil(top + H);
-    if (opt.report) Object.assign(opt.report, report, { h, legend: legend(g, all, links, ctx, opt.legendW || W, k, { said: slim ? 9 : asides.length, signs: true }) }, opt.foot && { times: times(opt.foot), cast: cast(k, all, ctx, opt.foot) });
+    if (opt.report) Object.assign(opt.report, report, { h, mirror: rtl(), legend: legend(g, all, links, ctx, opt.legendW || W, k, { said: slim ? 9 : asides.length, signs: true }) }, opt.foot && { times: times(opt.foot), cast: cast(k, all, ctx, opt.foot) });
     return `${open(h)}${scene}${opt.store ? '' : k.defs()}</svg>`;
   }
   let y = top + H, foot = ''; const zoom = big === 1 ? '' : ` scale(${big})`, add = t => { foot += `<g transform="translate(0,${n1(y)})${zoom}">${t.svg}</g>`; y += t.h * big; };
@@ -321,6 +321,7 @@ function render(g, opt = {}) {
   return `${open(h)}${rtl() ? `<g transform="translate(${w},0)${back()}">${all_}</g>` : all_}${k.defs()}</svg>`;
 }
 // Whatever they measure or write is in the language of the map. The bare picture is for a page that works with its places, so that one
-// always runs from left to right.
-const voiced = draw => (g, opt) => speak(g, () => draw(g, opt), !!(opt && opt.bare));
+// always runs from left to right. mirror: the page can show it in a mirror itself, so for a language that is read from the right its
+// words and signs are turned back; whether they are stands in the report.
+const voiced = draw => (g, opt) => speak(g, () => draw(g, opt), !!(opt && opt.bare && !opt.mirror));
 module.exports = { parse, layout: voiced(layout), render: voiced(render), path, conductors, diff, run, fmt, pct, many, mins, ST, esc, css: theme.css, flat: theme.flat, icons: [...new Set([...Object.keys(JOBS), ...Object.keys(IC), 'none', ...brands.names])] };

@@ -20,13 +20,13 @@ function createEditor(root, T, on) {
   // the first line that cannot be read, said in words, with the fix when it is clear; a line still being typed is left in peace
   function fault() {
     const e = errors.find(e => e.line === here && !hush) || errors.find(e => e.line !== here);
-    note.hidden = !e; const key = e ? [e.line, e.text].join() : ''; if (note.dataset.key === key) return; note.dataset.key = key; if (!e) return; // said again only when it is news
-    note.innerHTML = `<button type="button" class="at">Line ${e.line}</button><span>${esc(e.text)}</span>${e.fix ? `<button type="button" class="fix">${e.fix.after != null ? 'Add it' : 'Fix it'}</button>` : ''}`;
+    note.hidden = !e; const key = e ? [e.line, e.text, document.documentElement.lang].join() : ''; if (note.dataset.key === key) return; note.dataset.key = key; if (!e) return; // said again only when it is news
+    note.innerHTML = `<button type="button" class="at">${tr`Line ${e.line}`}</button><span>${esc(e.text)}</span>${e.fix ? `<button type="button" class="fix">${e.fix.after != null ? tr`Add it` : tr`Fix it`}</button>` : ''}`;
     note.querySelector('.at').onclick = () => go(e.line, { focus: true }); const f = note.querySelector('.fix'); if (f) f.onclick = () => on.fix(e);
   }
   function offers() {
-    offer = document.activeElement === ta && ta.selectionStart === ta.selectionEnd ? T.suggest(ta.value, ta.selectionStart) : null;
-    chips.innerHTML = offer && offer.items.length ? offer.items.map((x, i) => `<button type="button" data-i="${i}" tabindex="-1">${esc(x.label)}${x.hint ? `<small>${esc(x.hint)}</small>` : ''}</button>`).join('') : `<span class="idle">${ta.readOnly ? 'This version can be read, not changed.' : document.activeElement !== ta ? 'Tap a line to edit. What can come next shows up here.' : offer && offer.say ? esc(offer.say) : 'Enter starts a new line.'}</span>`;
+    offer = document.activeElement === ta && ta.selectionStart === ta.selectionEnd ? within(() => T.suggest(ta.value, ta.selectionStart)) : null;
+    chips.innerHTML = offer && offer.items.length ? offer.items.map((x, i) => `<button type="button" data-i="${i}" tabindex="-1">${esc(x.label)}${x.hint ? `<small>${esc(tr(x.hint))}</small>` : ''}</button>`).join('') : `<span class="idle">${ta.readOnly ? tr`This version can be read, not changed.` : document.activeElement !== ta ? tr`Tap a line to edit. What can come next shows up here.` : offer && offer.say ? esc(tr(offer.say)) : tr`Enter starts a new line.`}</span>`;
     chips.scrollLeft = 0;
   }
   function take(i) {

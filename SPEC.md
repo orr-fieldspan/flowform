@@ -136,7 +136,7 @@ There is no conformance suite yet (section 13). Until then a claim is a self-dec
 Canonical JSON with JSON Schema 2020-12; YAML equivalent; `.flow` text syntax (6.1), which covers the map, not the contract. Header: `flowform: 0.0.2`, `id`, `version`. Repo layout is a SHOULD; a document may point at an existing agent folder (Unity, AGENTS.md, Agent Script) instead.
 
 ### 6.1 Text syntax
-One statement per line. `#` starts a comment, except inside quotes and colours.
+One statement per line. `#` starts a comment, except inside quotes and colours. A quote mark between two Hebrew letters is part of the word, as in מע"מ.
 ```
 title: <text>
 zone <id> "<Name>" [key: value ...]
@@ -224,7 +224,7 @@ A `zone` line says where things run, and `on:` puts a participant there.
 |---|---|---|
 | `by` | step, gate | who does it: the short name of an actor, or nobody |
 | `on` | who and what, step | the zone it runs in |
-| `as` | who and what, step, arrow | whose login it uses |
+| `as` | who and what, step, arrow | the person whose login it uses |
 | `holders` | role | how many people fill the seat |
 | `review` | any line with a name, arrow | how the work is checked: rule, model or human |
 | `mode` | system, step, gate, model, agent, supervisor | how it decides: deterministic, reasoning or human |

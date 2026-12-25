@@ -23,7 +23,7 @@
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow)
                 [--repo https://github.com/you/repo/blob/main]  diff, book and play with out.html: where the folder you are in stands on the web, so that skill files become links */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, baseline, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { parse, linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), { asMaps, unpack } = require('./text.js'), { isFlowchart } = require('./mermaid.js'), N = require('./nest.js');
+const { load, baseline, notes, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { parse, linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), { asMaps, unpack } = require('./text.js'), { isFlowchart } = require('./mermaid.js'), N = require('./nest.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
 const valued = ['notes', 'with', 'theme', 'for', 'repo', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
@@ -118,7 +118,7 @@ const DO = {
   language: [0, () => console.log(require('./language.js').sheet())],
   book: [2, (from, to) => {
     const { book } = require('./book.js'), m = open(from), w = value('with'), n = value('notes'), p = w && open(w);
-    fs.writeFileSync(to, book({ main: m, proposed: p, changes: p && (o => compare(m, p, { security: false, ...o }).svg), notes: n ? JSON.parse(fs.readFileSync(n, 'utf8')) : {}, home, draw: (m, o) => one(m, { home: home(m), ...o }), face: face(), theme }));
+    fs.writeFileSync(to, book({ main: m, proposed: p, changes: p && (o => compare(m, p, { security: false, ...o }).svg), notes: n ? notes(n) : {}, home, draw: (m, o) => one(m, { home: home(m), ...o }), face: face(), theme }));
   }],
   play: [[1, 2], (...files) => {
     const { write, link, serve } = require('./play.js'), opt = { before: value('with'), since: value('since') }, last = files[files.length - 1], to = /^https?:\/\//i.test(last) && files.pop(), out = !to && /\.html?$/i.test(last) && files.pop();
