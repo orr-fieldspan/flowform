@@ -1,0 +1,16 @@
+{
+  "title": "A call with a gym",
+  "lines": [
+    { "who": "Philippa, owner", "says": "I reckon if somebody just talked to them we could keep half." },
+    { "who": "Leandro, front desk lead", "says": "And whoever's on says, no problem, fill in the form.", "shows": "take" },
+    { "who": "Leandro, front desk lead", "says": "They'll come up and go, actually, rip that up, I'm staying.", "shows": "stays" },
+    { "who": "Leandro, front desk lead", "says": "Monday. Mondays I go through the lot.", "shows": "proc" },
+    { "who": "Leandro, front desk lead", "says": "The booking system and the payment system don't talk.", "shows": "pay" },
+    { "who": "Leandro, front desk lead", "says": "I go in and stop each one by hand.", "shows": "stop" },
+    { "who": "Leandro, front desk lead", "says": "If the date falls on my day off, or it's mad at the desk.", "shows": "charged" },
+    { "who": "Leandro, front desk lead", "says": "Then they ring, and they're livid, and fair enough, and I do the refund.", "shows": "refund" }
+  ],
+  "found": "Five of 60 people who want to leave are charged again.",
+  "because": "And nobody asks them why they go.",
+  "corner": "Invented example"
+}

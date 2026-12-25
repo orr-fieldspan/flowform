@@ -1,0 +1,16 @@
+{
+  "title": "A call with a dental practice",
+  "lines": [
+    { "who": "Delroy, practice manager", "says": "Most of them get filled." },
+    { "who": "Aoife, receptionist", "says": "Phone mostly. Or the answering machine", "shows": "cancel" },
+    { "who": "Aoife, receptionist", "says": "It's a pad beside the phone, with people who want to come in sooner.", "shows": "pad" },
+    { "who": "Aoife, receptionist", "says": "And I ring them. One after another until somebody says yes.", "shows": "ring" },
+    { "who": "Aoife, receptionist", "says": "Some of it. Mostly I just know.", "shows": "memory" },
+    { "who": "Aoife, receptionist", "says": "Then I change it in the booking system, and I cross out their note on the pad.", "shows": "rebook" },
+    { "who": "Aoife, receptionist", "says": "Thirty-five cancelled. I filled thirteen.", "shows": "filled" },
+    { "who": "Aoife, receptionist", "says": "Twenty-two stayed empty.", "shows": "empty" }
+  ],
+  "found": "\"Most of them get filled.\" It was 13 of 35.",
+  "because": "The manager only sees the ones where someone turns up.",
+  "corner": "Invented example"
+}

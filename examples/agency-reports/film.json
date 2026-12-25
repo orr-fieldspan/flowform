@@ -1,0 +1,18 @@
+{
+  "title": "A call with a marketing agency",
+  "lines": [
+    { "who": "Nadia, account manager", "says": "Tobi's asked twice if there's a better way, and I've said yes, there must be, and then we've all gone back to work." },
+    { "who": "Nadia, account manager", "says": "An hour and a half. Per report.", "shows": "pull" },
+    { "who": "Nadia, account manager", "says": "There's no magic. It's him and the keyboard.", "shows": "tools" },
+    { "who": "Nadia, account manager", "says": "one of them can wait about three days before I even open it", "shows": "write" },
+    { "who": "Nadia, account manager", "says": "It's not written anywhere. It's just in my head.", "shows": "head" },
+    { "who": "Emrys, managing director", "says": "I read every one before it goes out. I insist on that.", "shows": "check" },
+    { "who": "Emrys, managing director", "says": "Usually the commentary's too cheerful about something that isn't cheerful.", "shows": "fix" },
+    { "who": "Nadia, account manager", "says": "PDF attached, two lines from me, send.", "shows": "send" },
+    { "who": "Nadia, account manager", "says": "One asked if we could make it shorter.", "shows": "asked" },
+    { "who": "Nadia, account manager", "says": "Nobody knows how many even open it.", "shows": "silent" }
+  ],
+  "found": "22 client reports a month, and 90 minutes of copying numbers for each.",
+  "because": "Nobody knows how many are even opened.",
+  "corner": "Invented example"
+}

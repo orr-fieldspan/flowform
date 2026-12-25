@@ -61,6 +61,7 @@ const sheet = (name, t, flow) => {
 const files = (o, flow) => Object.entries(o).flatMap(([f, t]) => sheet(f, t, flow));
 const TABS = [
   ['The page', () => true, b => frame(`pages/${b.name}.html`, `${b.title}: the page that the client gets`)],
+  ['The film', t => t.film, b => frame(`films/${b.name}.html`, `${b.title}: the call as a film, line by line`)],
   ['Change it yourself', () => true, b => frame(`live.html#${b.name}`, `${b.title}: the live page, to follow the work and to change the map`)],
   ['The call', t => t.call, (b, t) => read(talk(t.call), way(t.call))],
   ['Their files', t => Object.keys(t.setup).length, (b, t) => read(files(t.setup))],
@@ -78,7 +79,9 @@ async function show(b) {
   tabs.forEach((q, i) => q.setAttribute('aria-pressed', !i)); $('tabs').replaceChildren(...tabs);
 }
 // the address says what is open, so that a business can be sent as a link; "all" is no place on the page, so nothing scrolls
-const PAGES = [{ name: 'live', title: 'Live editor', page: 'live.html' }, { name: 'notation', title: 'How to read a map', page: 'notation.html' }], route = () => { const b = [...PAGES, ...BUSINESS].find(x => x.name === location.hash.slice(1)); if (b) show(b); else if (view.open) view.close(); };
+const PAGES = [{ name: 'live', title: 'Live editor', page: 'live.html' }, { name: 'notation', title: 'How to read a map', page: 'notation.html' }], named = n => [...PAGES, ...BUSINESS].find(x => x.name === n), route = () => { const b = named(location.hash.slice(1)); if (b && !view.showModal) location.replace(b.page || `pages/${b.name}.html`); else if (b) show(b); else if (view.open) view.close(); };
+// Behind every card and link stands an ordinary page: for a search engine, for a new tab, and for a browser that cannot open one on top of another. A plain click opens it here.
+if (view.showModal) document.addEventListener('click', e => { const a = e.target.closest('a'), m = a && a.getAttribute('href').match(/^(?:pages\/)?([\w-]+)\.html$/), b = m && named(m[1]); if (!b || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); location.hash = b.name; });
 const step = d => { const i = BUSINESS.indexOf(open); if (i >= 0) location.hash = BUSINESS[(i + d + BUSINESS.length) % BUSINESS.length].name; };
 view.onclose = () => { body.replaceChildren(); open = null; if (location.hash.length > 1) location.hash = 'all'; };
 $('back').onclick = () => view.close(); $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);

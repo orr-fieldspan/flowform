@@ -1,0 +1,17 @@
+{
+  "title": "A call with a freight forwarder",
+  "lines": [
+    { "who": "Rutger, sales lead", "says": "Easy. Email comes in, we price it, we send it. Same day." },
+    { "who": "Yewande, pricing clerk", "says": "Read it and see what's not there. Because something's not there.", "shows": "read" },
+    { "who": "Yewande, pricing clerk", "says": "I write back and ask. That's four in every ten, honestly.", "shows": "details" },
+    { "who": "Yewande, pricing clerk", "says": "Then I ask the carriers. Three of them.", "shows": "rates" },
+    { "who": "Yewande, pricing clerk", "says": "About a day. Sometimes two. And one of the three never does.", "shows": "answer" },
+    { "who": "Rutger, sales lead", "says": "It's written here. I'm pointing at my head, you can't see.", "shows": "memory" },
+    { "who": "Yewande, pricing clerk", "says": "Then I build the quote in Excel.", "shows": "quote" },
+    { "who": "Yewande, pricing clerk", "says": "Eleven out of a hundred, I pulled that for the year-end talk.", "shows": "won" },
+    { "who": "Yewande, pricing clerk", "says": "No idea. Nothing. They never reply.", "shows": "silent" }
+  ],
+  "found": "59 of 100 quotes never get an answer.",
+  "because": "Nobody chases them, because no list shows which ones are open.",
+  "corner": "Invented example"
+}

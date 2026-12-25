@@ -1,0 +1,18 @@
+{
+  "title": "A call with a kitchen and bathroom fitter",
+  "lines": [
+    { "who": "Rosalind, owner", "says": "I swear we do a twelfth person's work for free." },
+    { "who": "Emil, site manager", "says": "While you're here, can you also move that socket?", "shows": "ask" },
+    { "who": "Emil, site manager", "says": "I say yes, mostly. You're in their house.", "shows": "agree" },
+    { "who": "Emil, site manager", "says": "It goes on a slip. Little pad in the van.", "shows": "pad" },
+    { "who": "Rosalind, owner", "says": "About ten in every thirty never get written down.", "shows": "unbilled" },
+    { "who": "Emil, site manager", "says": "I bring the slips to the office on Fridays.", "shows": "bring" },
+    { "who": "Rosalind, owner", "says": "From my head. I've been doing this twenty-two years.", "shows": "memory" },
+    { "who": "Rosalind, owner", "says": "Weeks later. About twenty-five days, from me pricing it to it landing with them.", "shows": "invoice" },
+    { "who": "Rosalind, owner", "says": "One in four of the ones we bill ends in an argument.", "shows": "settle" },
+    { "who": "Rosalind, owner", "says": "Usually I drop it or I halve it.", "shows": "cut" }
+  ],
+  "found": "Ten of every 30 extras are never billed.",
+  "because": "The yes was a nod, and nobody wrote it down.",
+  "corner": "Invented example"
+}

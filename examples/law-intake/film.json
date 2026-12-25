@@ -1,0 +1,17 @@
+{
+  "title": "A call with a family law firm",
+  "lines": [
+    { "who": "Meredith, intake assistant", "says": "Nobody rings them. I feel bad about it, actually." },
+    { "who": "Meredith, intake assistant", "says": "That's about fifteen minutes, because people need to talk.", "shows": "take" },
+    { "who": "Meredith, intake assistant", "says": "Ten minutes, and it's the one thing that must never go wrong.", "shows": "check" },
+    { "who": "Meredith, intake assistant", "says": "Those I pass to another firm. Quick email, here's who to try.", "shows": "refer" },
+    { "who": "Meredith, intake assistant", "says": "I'm emailing back and forth, can you do Tuesday, no, what about Thursday.", "shows": "book" },
+    { "who": "Dermot, partner", "says": "I dictate the engagement letter. Scope, fees, what we will and won't do.", "shows": "dictate" },
+    { "who": "Meredith, intake assistant", "says": "It sits two or three days before I get to typing it, because I've got the phone going.", "shows": "type" },
+    { "who": "Meredith, intake assistant", "says": "Twelve. Out of the thirty who had the talk.", "shows": "won" },
+    { "who": "Meredith, intake assistant", "says": "Mostly they just go quiet.", "shows": "silent" }
+  ],
+  "found": "18 of 30 people never sign after the first talk.",
+  "because": "They go quiet, and nobody rings them.",
+  "corner": "Invented example"
+}

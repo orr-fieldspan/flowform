@@ -13,12 +13,17 @@
        [--repo https://github.com/you/repo/blob/main]                       where the folder you are in stands on the web, so that the skill files of agents become links; play takes it too
   play map.flow live.html              the live page, in one file: follow one piece of work, open steps, change the map and see what that does. Without live.html
                                        it is served on this computer until you stop it, linked to the file: one changes, the other follows
+  film today.flow call.md [film.mp4]   the call as a film, for a meeting, a phone or a post: a line that somebody said, and below it what it became on the map, line by line.
+                                       The first run writes film.json with a first choice of lines. Make it better, and run it again. The video needs ffmpeg, the rest does not.
+                                       A second version is a second file: film today.flow call.md post.json post.mp4
   read map.flow [--for id]             the map in words: who takes part, the steps, the ends; --for gives one of them, such as an agent, its own brief
   examples [words]                     finished maps of small businesses, by industry or kind of work; examples <name> prints one
 
-  Add --json to look, story, missed, read, confirm, numbers or examples for the same answer as data.
+  Add --json to look, story, missed, film, read, confirm, numbers or examples for the same answer as data.
   language                             the whole language on one page: every kind, verb and key, with an example
   mermaid chart.mmd today.flow         a map made of a Mermaid flowchart; mermaid today.flow prints the map as a flowchart
+  translate proposed.flow --to en      the map in another language, with its map of today, for somebody who does not read this one. It prints the words and the rules for
+                                       whoever translates them; translate proposed.flow answer.txt --to en takes the answer and writes both maps to en/
   check, render, diff, model           the plain tools: check map.flow [--fix] (or - for a map from standard input) | render map.flow map.svg | diff old.flow new.flow folder | model map.flow */
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const { TOOLS, library, example, tool } = require('./kit/where.js');
@@ -105,6 +110,27 @@ function notes(file, today, next) {
   return bad;
 }
 
+// The call as a film. Its lines stand in film.json beside the map: the first run chooses them, and whoever made the map makes that better
+async function movie() {
+  const of = end => files.find(f => f.toLowerCase().endsWith(end)), map = of('.flow'), calls = files.filter(f => !/\.(flow|json|mp4|html?|jpe?g|png)$/i.test(f)), to = of('.mp4');
+  if (!map || !calls.length) throw new Error('film needs the map and the call that it was made from, because every word in the film has to be theirs: film today.flow call.md');
+  const F = require('./kit/film.js'), { sheet, video } = require('./kit/camera.js'), m = require('./kit/read.js').read(map), call = calls.map(f => fs.readFileSync(f, 'utf8')).join('\n\n');
+  const own = of('.json') || path.join(path.dirname(map), 'film.json'), stem = own.replace(/\.json$/i, ''), first = !fs.existsSync(own); let script;
+  if (first) fs.writeFileSync(own, F.write(F.draft(m, call)));
+  try { script = JSON.parse(fs.readFileSync(own, 'utf8')); } catch (e) { throw new Error(`${own} cannot be read: ${e.message}`); }
+  const n = findings(map).all.filter(x => x.level === 'fix').length, list = [...(n ? [{ level: 'look', text: `${map} still has ${n} thing${n > 1 ? 's' : ''} to fix: run look ${map} first.` }] : []), ...F.check(m, script, call)], bad = list.filter(x => x.level === 'fix').length;
+  say(`${first ? `A first choice of lines, from the quotes that stand behind the map: ${path.resolve(own)}\nIt cannot know which words somebody will remember. Choose better ones: references/film.md says what makes a good line.\n\n` : ''}${own}  ${(script.lines || []).length} lines${bad ? `, ${bad} to fix` : `, ${Math.round(F.clock(script).T)} seconds`}`);
+  list.forEach(x => say(`  ${MARK[x.level]} ${x.text}`));
+  if (bad) { say('\n  No film yet: repair these first.'); if (json) data({ script: path.resolve(own), ok: false, findings: list }); return 1; }
+  const f = F.film(m, script), page = path.resolve(stem + '.html'); fs.writeFileSync(page, F.page(m, script, f));
+  const pics = await sheet(f.svg, f.stops, stem + '.jpg'); let mp4 = null;
+  say(`\n  ${pics ? `Every picture of it on one sheet: ${pics}\n  Open it and look at each one: is that what they meant by these words?` : 'No browser here to make pictures of it. Open the page below and look at it line by line.'}\n  Page: ${page}\n  It plays by itself. In a meeting the arrow keys go from line to line.`);
+  if (to) { say(`\n  Recording ${Math.round(f.T)} seconds. That takes a minute or two.`); mp4 = await video(f.svg, f.T, to, f); say(mp4 ? `  Video: ${mp4}` : '  No video: that needs a browser and ffmpeg on this computer. The page plays the same film, and a recording of the screen is a video too.'); }
+  say('  Show it to the client before anybody else sees it, and post it only if they say yes.');
+  if (json) data({ script: path.resolve(own), ok: true, seconds: f.T, findings: list, page, pictures: pics, video: mp4 });
+  return 0;
+}
+
 // Two maps, today's first, and for the live page the proposal. That is easily typed the other way round, and then every number that
 // a client sees points the wrong way.
 function inOrder() {
@@ -128,6 +154,7 @@ try {
     const c = require('./kit/call.js'), maps = files.filter(isMap), calls = files.filter(f => !isMap(f)), m = maps.map(f => require('./kit/read.js').read(f, { tolerant: true }));
     const said = calls.map(f => fs.readFileSync(f, 'utf8')), r = calls.map((f, i) => ({ call: f, ...c.missed(m, said[i], said.filter((_, j) => j !== i)) })); json ? data(r.length > 1 ? r : r[0]) : console.log(c.tell(r, maps.join(' and '), argv.includes('--all')));
   }
+  else if (cmd === 'film') movie().then(code => { process.exitCode = code; }, e => { console.error(e.message.replace(/^flowform: /, '')); process.exitCode = 1; });
   else if (cmd === 'numbers' && files.length && files.length < 3) { const n = require('./kit/numbers.js'), m = files.map(f => require('./kit/read.js').read(f)); json ? data(n.data(...m)) : console.log(n.table(...m)); }
   else if (cmd === 'examples') {
     const list = library(), words = files.join(' ').toLowerCase().split(/[\s,]+/).filter(Boolean), one = list.find(e => e.name === files[0]);
@@ -152,6 +179,6 @@ try {
     const paper = require('./kit/picture.js').pdf(page, page.replace(/\.html?$/, '') + '.pdf');
     console.log(`Page: ${path.resolve(page)}\n${paper ? `The same on paper, to send by mail: ${paper}` : 'No browser here to make a PDF of it, for the mail: open the page and print it as a PDF.'}`); lookPage(page);
   } else if (cmd === 'play' && !files.some(f => /\.flow$/i.test(f))) throw new Error('play needs a map: play today.flow live.html');
-  else if (['read', 'check', 'render', 'diff', 'language', 'model', 'mermaid', 'play'].includes(cmd)) process.exitCode = spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), cmd, ...argv], { stdio: 'inherit' }).status;
+  else if (['read', 'check', 'render', 'diff', 'language', 'model', 'mermaid', 'translate', 'play'].includes(cmd)) process.exitCode = spawnSync(process.execPath, [path.join(TOOLS, 'cli.js'), cmd, ...argv], { stdio: 'inherit' }).status;
   else usage(cmd && !['help', '--help', '-h'].includes(cmd) ? 2 : 0);
 } catch (e) { console.error(e.message.replace(/^flowform: /, '')); process.exit(1); }

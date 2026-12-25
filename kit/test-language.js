@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // usage: node kit/test-language.js    checks that the page for a client and the message come in the language of the map, with no English
 // left in them. The words stand under `page` in tools/tongue-*.js; the pictures have a test of their own, tools/test-tongue.js.
-const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
 const kit = path.join(__dirname, '../plugins/flowform/skills/flowform/scripts/kit'), tools = path.join(__dirname, '..', 'tools'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), file = path.join(tmp, 'map.flow');
 const { read } = require(path.join(kit, 'read.js')), { lint } = require(path.join(kit, 'lint.js')), { confirm, reply } = require(path.join(kit, 'confirm.js')), { table } = require(path.join(kit, 'numbers.js')), { dress } = require(path.join(kit, 'page.js')), { missed: held, tell } = require(path.join(kit, 'call.js')), { story, text } = require(path.join(kit, 'story.js'));
 const { LANGUAGES, missed, besides } = require(path.join(tools, 'tongue.js')), { WORDS } = require(path.join(tools, 'book.js')), { go } = require(path.join(tools, 'test-eyes.js'));
@@ -75,6 +75,13 @@ go({
     // a name inside a sentence begins small, but not in German, and not when it is an abbreviation
     const told = (code, ...names) => { fs.writeFileSync(file, `title: A\nlanguage: ${code}\nrole a "Ana"\ntrigger t "T"\n${names.map((n, i) => `step s${i} "${n}" by: a`).join('\n')}\nend e "E" status: done\nt starts s0\n${names.slice(1).map((_, i) => `s${i} -> s${i + 1} "x"`).join('\n')}\ns${names.length - 1} -> e`); return text(story(read(file))); };
     assert.match(told('en', 'Visit the garden', 'CRM update'), /Ana: visit the garden[^]*Ana: CRM update/); assert.match(told('de', 'Garten ansehen'), /Ana: Garten ansehen/);
+  },
+  'the maps of a client can be read in another language, today together with the proposal'() {
+    const from = path.join(__dirname, '../examples/party-rentals'), run = (...a) => { const r = spawnSync(process.execPath, [path.join(kit, '../flowform.js'), ...a], { encoding: 'utf8', cwd: tmp }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+    const bring = (...names) => names.forEach(f => fs.copyFileSync(path.join(from, f), path.join(tmp, f))), into = ['translate', 'proposed.flow', '--to', 'en'];
+    bring('today.flow', 'proposed.flow'); assert.match(run(...into), /^Translate the words of a business process map from Spanish into English/);
+    bring('words.en.txt'); run(...into); const [now, next] = ['today', 'proposed'].map(f => read(path.join(tmp, 'en', `${f}.flow`)));
+    assert.match(text(story(now)), /Office: call the warehouse/); assert.match(text(story(next)), /Customer: pay the deposit/); run('check', 'en/today.flow', 'en/proposed.flow');
   },
 });
 fs.rmSync(tmp, { recursive: true, force: true });

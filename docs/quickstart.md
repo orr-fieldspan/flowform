@@ -40,8 +40,9 @@ Ask two questions at every stop, and always apart: *how long does that take you?
 4. **"They say it is three days, not five, and the office sends the invoices."** Pass on their answers as they come. The map and all its sums change with them.
 5. **"Now write the proposal and the page."** You get a PDF to send: today, proposed, what changes, and how each AI job is done. Below the pictures it says what they leave out, which numbers are estimates, and what the change should bring. It opens on every phone, and it prints. The same page comes for a browser too, where every step can be tapped.
 6. **"Make the live page for our meeting."** One more file, to open in the browser on the screen that you share. Press **Follow one request** and go through it together, stop by stop. When the client says "what if we skip that?", press the step, then **Edit** and **Delete**, and see what it does to the time.
+7. **"Make a film of the call."** Forty seconds, upright, for a phone: on top a line that they said, below it what it became on the map, one after the other. It opens the meeting well, because everybody sees that the map is made of their own words. With the client's yes it is a good post, too.
 
-**Does your client speak another language?** Say so once: *"Write it in Spanish."* The map, the page, the PDF and the message then speak Spanish. German, French, Portuguese, Italian, Dutch and Hebrew work the same way. The words were translated with the help of an AI, so read them once before you send them.
+**Does your client speak another language?** Say so once: *"Write it in Spanish."* The map, the page, the PDF and the message then speak Spanish. German, French, Portuguese, Italian, Dutch and Hebrew work the same way. You don't read it yourself? *"Give me the same maps in English."* The words were translated with the help of an AI, so read them once before you send them.
 
 ## How to read a map
 

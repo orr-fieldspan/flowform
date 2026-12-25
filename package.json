@@ -14,7 +14,7 @@
     "pack": "node kit/pack.js",
     "gallery": "node kit/gallery/build.js",
     "evals": "node kit/pack.js --evals out/plugin && claude plugin eval out/plugin --scaffold --allow-tools Write Edit Bash --no-publish --max-cost-usd 10",
-    "skill": "node kit/pack.js --check && node kit/gallery/build.js --check && node kit/test-language.js && node kit/test.js",
+    "skill": "node kit/pack.js --check && node kit/gallery/build.js --check && node kit/test-language.js && node kit/test-film.js && node kit/test.js",
     "test": "npm run unit && npm run validate && npm run check && mkdir -p out && npm run render && npm run diff && npm run skill"
   },
   "devDependencies": { "ajv": "8.17.1", "ajv-formats": "3.0.1", "js-yaml": "4.1.0" },

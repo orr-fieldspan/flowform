@@ -16,6 +16,7 @@ Everything runs with plain Node.js 18 or newer: nothing to install, nothing goes
 | show what a change does to a process | `node tools/cli.js diff old.flow new.flow folder/` |
 | let people click through a map, or change it together with them | `node tools/cli.js play map.flow live.html` makes one file to open or send. Without `live.html` the page is served on this computer and linked to the file: they change one, you change the other. `--ask "Keep this?"` waits until a person decides, and prints the answer with what they wrote to you |
 | show a map to somebody who speaks another language | `node tools/cli.js translate map.flow --to he` prints its words and the rules. Translate them, and `translate map.flow answer.txt --to he` writes `he/map.flow`: the same process in other words. After a change to the map it asks for the new words only |
+| show people how their own words became the map | `node plugins/flowform/skills/flowform/scripts/flowform.js film today.flow call.md` makes a film of the call, upright for a phone: a line that somebody said, and below it what it became, line by line. [How to choose the lines](plugins/flowform/skills/flowform/references/film.md) |
 | put that picture on every pull request of a repository | [`templates/pr-diff/`](templates/pr-diff) |
 | find a finished map to learn from | `node plugins/flowform/skills/flowform/scripts/flowform.js examples <trade or kind of work>`, or the list in [`examples/`](examples/README.md) |
 | show somebody all of them | `npm run gallery`, then open `out/gallery/index.html` |
@@ -64,7 +65,7 @@ send -> sent
 | the notation sheet | `tools/notation.js` | `docs/notation.html`, `docs/img/read.svg`, `docs/img/signs.svg` |
 | the film on the front page | `kit/film.js`, and the call and map in `examples/dental-cancellations/` | `docs/img/call-to-map.svg` |
 | the skill | `plugins/flowform/skills/flowform/`: `SKILL.md`, `references/`, `scripts/flowform.js`, `scripts/kit/` | the example in `docs/any-chat.md` |
-| an example | `examples/<name>/` and its entry in `examples/library.json` | `scripts/library/` of the skill, the tables in `examples/README.md` |
+| an example | `examples/<name>/` and its entry in `examples/library.json`. Its `film.json` holds words of the call and ids of the map, so look at that too; `node kit/test-film.js` says what no longer fits | `scripts/library/` of the skill, the tables in `examples/README.md` |
 
 - After a change to the skill, let an agent try it on a call it has never seen: [`evals/`](evals/README.md) holds six, with questions that pass or fail.
 - [`plugins/flowform/`](plugins/flowform) is what people install, and its README is what they read first. Keep it inside the rules of the places that list plugins: no file over 256 KB, nothing that has to be installed, nothing that leaves the computer. `npm test` checks what a script can check. Its two pictures are made by hand, with a browser: the icon from `kit/icon.svg`, the other one from the last moment of the film.

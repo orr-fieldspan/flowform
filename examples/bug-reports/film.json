@@ -1,0 +1,18 @@
+{
+  "title": "A call with a software company",
+  "lines": [
+    { "who": "Marek, lead developer", "says": "And the bug thing feels like it should be sorted by now, because Claude Code does all of it." },
+    { "who": "Noor, customer support", "says": "And I turn it into a ticket in GitHub.", "shows": "ticket" },
+    { "who": "Marek, lead developer", "says": "I'm not sitting there typing code, but I can't walk away either.", "shows": "steer" },
+    { "who": "Marek, lead developer", "says": "I paste it in, and it goes and finds what's wrong.", "shows": "find" },
+    { "who": "Marek, lead developer", "says": "I always mean to.", "shows": "stuck" },
+    { "who": "Marek, lead developer", "says": "The test always passes. It wrote the test.", "shows": "test" },
+    { "who": "Marek, lead developer", "says": "I typed \"now review your own work, be harsh.\" It said it looked fine.", "shows": "verdict" },
+    { "who": "Marek, lead developer", "says": "Ten minutes. Should be half an hour, if I'm honest.", "shows": "merge" },
+    { "who": "Noor, customer support", "says": "I tell them. If I remember.", "shows": "tell" },
+    { "who": "Noor, customer support", "says": "\"It said fixed. It wasn't.\"", "shows": "gets" }
+  ],
+  "found": "One AI chat does four jobs.",
+  "because": "One of them is checking its own work.",
+  "corner": "Invented example"
+}
