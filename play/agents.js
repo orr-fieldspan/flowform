@@ -56,7 +56,8 @@ function createAgents(app, talk) {
       } },
     { name: 'show_on_map', input: obj({ step: str('A step, an agent, a decision or an end: its id or its name. For one inside another map also the way to it, such as manager/supplier'), view: { type: 'string', enum: ['before', 'changes', 'now'], description: 'Which version to show' } }), about: 'Points the person to something: brings a step to the middle and lights it up, opens the maps it is in, or switches between the earlier version, the changes and the new version. Without input it shows the whole map.',
       async run({ step, view }) {
-        stop(); if (view && !app.pair()) return no('There is only one version of this map.'); if (view) await app.setView(view === 'now' ? 'after' : view); if (!step) { if (!view) { app.select(null, { quiet: true }); stage.fit(); } return { ok: true }; }
+        const close = app.trip.on || app.tour.on; stop(); if (view && !app.pair()) return no('There is only one version of this map.'); if (view) await app.setView(view === 'now' ? 'after' : view);
+        if (!step) { if (!view) { app.select(null, { quiet: true }); stage.fit(); } else if (close) stage.fit(650, true); return { ok: true }; } // a walk that was on has left the map near one step
         const path = where(step); if (!path) return no(`Nothing on this map is called "${step}".`); const up = path.split('/').slice(0, -1).map((_, i, p) => p.slice(0, i + 1).join('/')).filter(p => !S.opened.has(p)); if (up.length) { up.forEach(p => S.opened.add(p)); app.head(); await app.draw({ anchor: up[0] }); }
         app.select({ node: path }); const at = app.locate(path); return { ok: true, step: at.n.name, file: at.file, line: at.line };
       } },

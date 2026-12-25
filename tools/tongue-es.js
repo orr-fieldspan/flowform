@@ -405,5 +405,6 @@ module.exports = {
     "Takes {} more of people's work per {} on average": 'Requiere en promedio {} más de trabajo humano por {}', 'gives work to {} at the same time': 'da trabajo a la vez a {}',
     'gets work from {}': 'recibe trabajo de {}', '{} gives work to {}.': '{} da trabajo a {}.', '{} gives work to the other {}.': '{} da trabajo a los otros {}.',
     '{} gives work to {} of them.': '{} da trabajo a {} de ellos.', '{} of work by people': '{} de trabajo humano', 'Who works with it': 'Quién trabaja con esto',
+    'Both take about the same time': 'Los dos tardan casi lo mismo', 'About the same time per {}': 'Casi el mismo tiempo por {}',
   },
 };

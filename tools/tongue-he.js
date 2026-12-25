@@ -366,6 +366,6 @@ module.exports = {
     "Frees {} of people's work per {} on average": 'חוסך בממוצע {} של עבודת אנשים לכל {}', "Takes {} more of people's work per {} on average": 'דורש בממוצע עוד {} של עבודת אנשים לכל {}',
     'gives work to {} at the same time': 'נותן עבודה בו־זמנית אל {}', 'gets work from {}': 'מקבל עבודה מאת {}', '{} gives work to {}.': '{} נותן עבודה אל {}.',
     '{} gives work to the other {}.': '{} נותן עבודה אל {} האחרים.', '{} gives work to {} of them.': '{} נותן עבודה אל {} מהם.', '{} of work by people': '{} של עבודת אנשים',
-    'Who works with it': 'מי עובד עם זה',
+    'Who works with it': 'מי עובד עם זה', 'Both take about the same time': 'שתיהן לוקחות בערך אותו זמן', 'About the same time per {}': 'בערך אותו זמן לכל {}',
   },
 };

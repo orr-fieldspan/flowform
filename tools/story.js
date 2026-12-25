@@ -445,7 +445,7 @@ function change(D, pre = '', inside = []) {
   // the answers of a decision that is new, each with how often it comes, once the map says so for all of them
   const answers = id => { const l = by[id].kind === 'gate' ? D.g.links.filter(l => l.from === id && (hop(l) || l.type === 'rework') && status['l:' + linkKey(l)] !== 'removed') : [], said = l.map(l => counts(back(l), unit)); return l.length && said.every(Boolean) ? l.map((l, i) => `${cap(iso(l.label || by[l.to].name))}: ${said[i]}`) : null; };
   const out = [], line = (say, l) => { l = [...new Set(l.filter(Boolean))]; return l.length ? [say(l.join('; '))] : []; }, work = `${spoken('Work')}: `, called = id => a[id] && b[id] && tr`Was called ${iso(a[id].name)}`;
-  const place = id => { const i = seq.indexOf(id); return i < 0 ? 1e9 : i; }, seq = order(A, B), rank = id => (hidden.has(id) ? Math.min(...tasks(id).map(place)) - .5 : place(id));
+  const place = id => { const i = seq.indexOf(id); return i < 0 ? 1e9 : i; }, seq = order(A, B), rank = id => { const own = tasks(id).map(place); return own.length ? Math.min(...own) - .5 : place(id); }; // whoever does steps comes before the first of them
   for (const id of [...new Set([...seq, ...Object.keys(beats)])].sort((x, y) => rank(x) - rank(y))) {
     const t = beats[id], n = by[id];
     if (t) {

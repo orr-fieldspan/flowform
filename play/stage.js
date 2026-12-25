@@ -25,7 +25,7 @@ function createStage(root, on = {}) {
   const NAMES = ['after', 'before', 'both'], clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2), smooth = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, still = () => calm() || document.hidden;
   const world = root.querySelector('.world'), floor = root.querySelector('.grid').style, cam = { x: 0, y: 0, k: 1 }, pad = { l: 0, r: 0, t: 0, b: 0 }, pts = new Map();
-  let scene = null, els = null, laid = 1, t = 1, settle = 0, flight = 0, fling = 0, roll = 0, rolled = null, landed = null, gone = [], touched = false, hush = false;
+  let scene = null, els = null, laid = 1, t = 1, settle = 0, flight = 0, fling = 0, roll = 0, rolled = null, goal = 1, landed = null, gone = [], touched = false, hush = false;
 
   // ---- camera ----
   const paint = () => {
@@ -108,9 +108,11 @@ function createStage(root, on = {}) {
   const isFit = f => Math.abs(cam.k / f.k - 1) < .02 && Math.abs(cam.x - f.x) < 6 && Math.abs(cam.y - f.y) < 6;
   // a second press goes from "as much as reads well" to "all of it" and back
   function fit(ms, plain) { if (!scene) return Promise.resolve(true); const a = fitted(false), b = fitted(true); touched = false; return glide(isFit(a) && !plain ? b : a, ms); }
+  // how tall a piece is depends on the picture: the one of the change tells more. So it counts which one is in front, or will be in a moment
+  const spotOf = id => (scene.boxes[leadName(scene.layers, rolled ? goal : t)] || scene.box)[id] || scene.box[id];
   const rectOf = ids => {
     const r = [1e9, 1e9, -1e9, -1e9], add = b => { r[0] = Math.min(r[0], b[0]); r[1] = Math.min(r[1], b[1]); r[2] = Math.max(r[2], b[2]); r[3] = Math.max(r[3], b[3]); };
-    for (const id of ids) { const f = scene.frames.find(f => f.id === id), b = scene.box[id]; if (f) add([f.x0, f.y0, f.x1, f.y1 + 8]); else if (b) add(b.all); }
+    for (const id of ids) { const f = scene.frames.find(f => f.id === id), b = spotOf(id); if (f) add([f.x0, f.y0, f.x1, f.y1 + 8]); else if (b) add(b.all); }
     return r[0] > r[2] ? null : r;
   };
   // the first place and as many of the others, nearest first, as fit on the screen at a scale that can be read
@@ -119,14 +121,15 @@ function createStage(root, on = {}) {
     for (const id of ids.slice(1).filter(c).sort((x, y) => d(x) - d(y))) { const r = rectOf([...out, id]); if ((r[2] - r[0]) * k <= v.w - 2 * m && (r[3] - r[1]) * k <= v.h - 2 * m) out.push(id); } return out;
   }
   // Brings places into view, and moves only when it must. near: how close to come at least; force: also when they are in sight already;
-  // least: no smaller than this, even if the lower part is then out of sight. On a phone a step is always as wide as the screen
+  // least: no smaller than this, even if a part is then out of sight; what stays in sight is the figure of the first place. On a phone a step is always as wide as the screen
   function reveal(ids, { ms = 520, near = .62, far = 1.2, least = !wide() && ids.length === 1 ? 1 : Math.min(near, .5), force } = {}) {
     const r = scene && rectOf(ids); if (!r) return Promise.resolve(true);
     const v = view(), m = v.w < 640 ? 14 : 40, bw = r[2] - r[0], bh = r[3] - r[1], [lo] = limits(), at = [r[0] * cam.k + cam.x, r[1] * cam.k + cam.y, r[2] * cam.k + cam.x, r[3] * cam.k + cam.y];
     if (!force && cam.k >= near * .7 && at[0] >= v.x + m && at[1] >= v.y + m && at[2] <= v.x + v.w - m && at[3] <= v.y + v.h - m) return Promise.resolve(true);
     const k = Math.max(lo, Math.min(force ? far : Math.max(cam.k, near), (v.w - 2 * m) / bw, Math.max((v.h - 2 * m) / bh, least), far)), all = bounds(); touched = true;
     // no need to push the map off centre when all of it fits across
-    const x = v.x + v.w / 2 - ((all[2] - all[0]) * k <= v.w - 20 ? (all[0] + all[2]) / 2 : (r[0] + r[2]) / 2) * k, y = bh * k > v.h - 2 * m ? v.y + m - r[1] * k : v.y + v.h / 2 - (r[1] + r[3]) / 2 * k;
+    const x = v.x + v.w / 2 - ((all[2] - all[0]) * k <= v.w - 20 ? (all[0] + all[2]) / 2 : (r[0] + r[2]) / 2) * k, fig = (spotOf(ids[0]) || {}).glyph, low = fig ? Math.max(0, fig[3] + 6 - r[1] - (v.h - 2 * m) / k) : 0;
+    const y = bh * k > v.h - 2 * m ? v.y + m - (r[1] + low) * k : v.y + v.h / 2 - (r[1] + r[3]) / 2 * k;
     return glide({ k, x, y }, ms);
   }
 
@@ -202,7 +205,7 @@ function createStage(root, on = {}) {
     if (leaning) leaning.cancel(); leaning = null; if (still()) return Promise.resolve(); const side = d => `perspective(1500px) rotateY(${d}deg)`, d = document.documentElement.dir === 'rtl' ? -90 : 90;
     leaning = leaf.animate(out ? [{ transform: side(0) }, { transform: side(d) }] : [{ transform: side(-d) }, { transform: side(0) }], { duration: out ? 230 : 460, easing: out ? 'cubic-bezier(.5,0,.9,.5)' : 'cubic-bezier(.12,.6,.24,1)', fill: out ? 'forwards' : 'none' }); return leaning.finished.catch(() => {});
   }
-  const leadName = (l = els) => (t < .25 && l.before ? 'before' : t > .75 && l.after ? 'after' : l.both ? 'both' : l.after ? 'after' : 'before'), lead = l => l[leadName(l)];
+  const leadName = (l = els, m = t) => (m < .25 && l.before ? 'before' : m > .75 && l.after ? 'after' : l.both ? 'both' : l.after ? 'after' : 'before'), lead = l => l[leadName(l)];
   // translate and scale, not transform: a card has its place in a transform of its own, and that one has to stay
   const go = (e, frames, o) => { if (e.tile) go(e.tile, frames, o); if (e.away) return; const a = e.animate(frames, { fill: 'backwards', easing: 'cubic-bezier(.22,.8,.24,1)', ...o }); gone.push(a); return a; };
   const about = (e, p, sc) => { for (const x of [e, e.tile]) if (x) x.style.transformOrigin = `${flip(sc)(p[0])}px ${p[1]}px`; }, by_ = (sc, dx, dy) => `${sc.mirror ? -dx : dx}px ${dy}px`; // so far on the screen, as the picture sees it
@@ -254,7 +257,7 @@ function createStage(root, on = {}) {
   // resolves true when it got there, false when something else took over
   function rollTo(v, ms = 900) {
     cancelAnimationFrame(roll); if (rolled) rolled(false); rolled = null; const a = t, t0 = performance.now(); if (still() || a === v) { mix(v); return Promise.resolve(true); }
-    return new Promise(ok => { rolled = ok; const step = now => { const p = clamp((now - t0) / ms, 0, 1); if (p >= 1) { rolled = null; mix(v); return ok(true); } mix(a + (v - a) * (p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2)); roll = requestAnimationFrame(step); }; roll = requestAnimationFrame(step); });
+    goal = v; return new Promise(ok => { rolled = ok; const step = now => { const p = clamp((now - t0) / ms, 0, 1); if (p >= 1) { rolled = null; mix(v); return ok(true); } mix(a + (v - a) * (p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2)); roll = requestAnimationFrame(step); }; roll = requestAnimationFrame(step); });
   }
 
   // ---- marks: what is picked, what the talk is about (the rest steps back), and the opened step somebody is in ----
