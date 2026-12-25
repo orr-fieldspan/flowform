@@ -55,6 +55,8 @@ look -> reply    "their answer"
 reply -> make    "yes"          p: 20/24  # the other 20 of 24
 reply -> silent  "no answer"    p: 4/24   # "four never said another word"
 ```
+A quote goes the same way: "half want a change, and in the end six in ten sign". The change is a `back` out of the step where they look at it, and the gate behind that step asks only whether they sign. Then think what the round holds. When a new price has to wait for the supplier and for Sunday once more, those days belong into its `wait:`.
+
 The same from further on. Six of thirty come back after the end, and on their way they meet the first gate a second time. There some of them leave as well, so the four that got stuck there show up as 17% and not as 13%. If the four were counted over everything that came in, write what the extra round takes on the arrow itself (`ct:`, `wait:`, as above). Then nobody passes that gate twice, and the shares stay as they were counted.
 
 ## Two at one step

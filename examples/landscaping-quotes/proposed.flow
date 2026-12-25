@@ -12,6 +12,7 @@ system    chaser  "Reminder"            icon: clock
 
 trigger   ask     "Request comes in"  role: phone, web form, WhatsApp
 step      visit   "Visit the garden"  by: owner   wait: ~5d   ct: 90m
+# note: these days stay, because the owner puts gardens in the same village together to save driving
 step      draft   "Draft the quote"  by: drafter
 step      price   "Check and send"  by: owner   wait: 4h?   ct: 10m?  review: human  channel: email
 gate      reply   "What comes back?"

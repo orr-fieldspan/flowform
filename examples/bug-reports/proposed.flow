@@ -34,6 +34,7 @@ step      test     "Write a test, run it"  by: tester
 step      verdict  "Say if it is good"  by: judge    role: tries what the school did
 step      merge    "Read and merge"  by: lead     ct: 10m  review: human
 step      release  "Put it live"  by: timer    wait: until thu
+# note: Thursday stays the day. Once fewer fixes come back, a second release day is worth a try
 step      tell     "Tell the school"  by: news     role: every school with a fix in it
 gate      gets     "What does the school get?"
 end       known    "Fixed, and they know"  status: done

@@ -20,6 +20,7 @@ step      answer   "Send the details"  by: client  wait: ~2d                    
 step      chase1   "Remind them twice"  by: remind  role: "if quiet: day 3? and 7?"
 gate      got      "Do they answer?"
 step      price    "Write menu and price"  by: owner   wait: ~4d  ct: 1h  role: at night; some ring on day 3; a third want a change   # "call it four days"; "an hour"; "I've had brides ring me on day three"; "A third of them want something changed"; "It's quick, mostly"
+# note: the four days stay, because only the founder can price a menu and gets to it at night. But by then the customer has a price range, and knows roughly what to expect
 step      chase2   "Follow up the price"  by: remind  role: "if quiet: day 3? and 7?"
 gate      reply    "What comes back?"
 step      taste    "Hold a tasting"  by: owner   ct: 2h    role: for the serious ones          # "Two hours each, with the preparation"

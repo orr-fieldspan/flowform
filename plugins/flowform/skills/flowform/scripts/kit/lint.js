@@ -12,6 +12,8 @@ const ADMITS = /\b(guess|guessed|guessing|assum\w*|estimat\w*|made up|not said|n
 const MOST = { things: 18, ways: 6, name: 30, role: 70, arrow: 34 };
 // a key that stands behind the #, where nothing reads it
 const BEHIND = /(?:^|[\s;,.])(role|by|channel|mark|status|people|batch|times|max|ct|wait|p|limits|goal|tools|how|instructions|review|drill)\s*:\s+(?=\S)/, SPOKEN = /^(ct|wait|p|people|batch|times|max)$/;
+// the same in a comment that has a line to itself: a key with its text in quotation marks, or a time
+const ALONE = /(?:^|\s{2,}|[;,.]\s+)(role|by|channel|mark|limits|goal|tools|how|instructions|review|ct|wait|times|batch|people)\s*:\s+(?:"_+"|~?\d+(?:\.\d+)?(?:mo|[mhdws])\??(?=\s|$))/;
 // what they have tried and what came of it, and the things that such an attempt is made of
 const TRIED = /\b(switched|turned) (it |that |them )?off\b|\b(gave (it |that )?|given (it |that )?)up\b|\bgot no (reply|answer)|\b(tried|ran|sent|rang|had|used)\b.{0,90}\b(nobody|no one|not one|none|never|without|no (reply|answer|effect))\b|\b(did(n't| not)|never) (work|help)(ed)?\b/i;
 const MEANS = { mail: /\b(e-?mails?|mails?|newsletters?)\b/i, 'text message': /\b(texts?|sms|whatsapp|text messages?)\b/i, reminder: /\bremind(s|er|ers|ing)?\b/i, call: /\b(calls?|ring(s|ing)?|rang|phones?)\b/i, letter: /\bletters?\b/i, app: /\bapps?\b/i, chatbot: /\b(chat ?bots?|bots?)\b/i, form: /\bforms?\b/i, list: /\b(lists?|sheets?|spreadsheets?|excel)\b/i, calendar: /\bcalendars?\b/i, survey: /\bsurveys?\b/i, discount: /\bdiscounts?\b/i, fee: /\bfees?\b/i };
@@ -82,6 +84,12 @@ function lint(file) {
   for (const x of [...g.nodes.map(n => [n.id, n.a]), ...g.links.map(l => [keyOf(l), l.a])]) {
     const f = at[x[0]] && behind(at[x[0]], x[1]); if (!f) continue;
     say('fix', x[0], `${f.key}: stands behind the # here, so it is a comment and not on the map. Write it in front of the #, or let look --fix do it: ${f.says.length > 80 ? `${f.says.slice(0, f.says.lastIndexOf(' ', 80))} ..."` : f.says}`); out[out.length - 1].fix = f.fix;
+  }
+
+  // "# note: Tom looks them over  role: "throws the silly ones out"": which line it was meant for, nobody can tell but the author
+  for (const x of [...m.notes, ...m.asks]) {
+    const k = x.text.replace(/["“][^"”]*["”]/g, q => `"${'_'.repeat(q.length - 2)}"`).match(ALONE); if (!k) continue;
+    out.push({ level: 'look', line: x.no, text: `${k[1]}: stands in a comment here, so no picture shows it. Write it on the line of the step or the person it speaks of, in front of the #` });
   }
 
   // ---- does it show how the work moves, or only who is connected with whom? ----
@@ -228,6 +236,12 @@ function lint(file) {
     const key = keyOf(l), old = was(key, 'p'), before = new Set([l.from]); if (!guess(l.a.p) || !(share(l.a.p) < .9 * share(old))) continue;
     for (const id of before) g.links.filter(x => x.to === id && ['hand', 'event'].includes(x.type)).forEach(x => before.add(x.from));
     if ((byId[l.to].a.role || '') === ((base.byId[l.to] || { a: {} }).a.role || '') && [...before].every(id => alike(id) && into(m, id) === into(base, id)) && !fresh.some(n => !n.key || [key, l.to, ...before].includes(n.key))) say('look', key, `${l.a.p} get lost here instead of ${old}, and everything before "${nm(l.from)}" is as it is today. What will be done about it, such as a reminder the day before, or a quicker answer? Put it on the map where it happens: a step of its own, or the role: of the step it belongs to. It is the first thing they will ask`);
+  }
+  // the wait that makes today so long, before a step that they do themselves, is there as before
+  if (base) {
+    const often = (x, id) => reach(x, id) ?? 1, ahead = (x, n) => (n && n.a.wait && !/unknown/.test(n.a.wait) ? mins(n.a.wait) * often(x, n.id) : 0), theirs = n => ((base.byId[n.a.by] || {}).kind !== 'external');
+    const waits = base.g.nodes.filter(n => n.kind === 'step').map(n => ({ n, w: ahead(base, n) })).filter(x => x.w), [top] = waits.filter(x => theirs(x.n)).sort((x, y) => y.w - x.w), n = top && byId[top.n.id];
+    if (n && top.w >= waits.reduce((a, x) => a + x.w, 0) / 3 && ahead(m, n) >= .8 * top.w && mins(n.a.wait) >= .9 * mins(top.n.a.wait) && !fresh.some(x => (x.key ? x.key === n.id || x.key.endsWith(`|${n.id}`) : x.text.toLowerCase().includes(n.name.toLowerCase())))) say('look', n.id, `the longest wait of today, ${top.n.a.wait} before "${nm(n.id)}", is as long in the proposal, and nothing says why. It is the first thing they will ask. Can it get shorter? If not, or not yet, say why in a # note: right below this line`);
   }
   // fewer come back, and nothing on that stretch is done differently
   if (base) for (const l of g.links.filter(x => x.type === 'rework')) {

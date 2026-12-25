@@ -20,6 +20,7 @@ end       stays   "Member stays"  status: aside
 
 step      proc    "Process the cancellation"  by: lead  wait: until mon  ct: 8m?  role: "also sets the date the payment stops"   # 7m today; about a minute more for the date
 step      stop    "Stop the payment"  by: timer  wait: ~26.5d?  role: on the date set, after 30 days' notice
+# note: this is the thirty days' notice, so it stays. What changes is that nobody has to remember when it ends
 gate      charged "Charged once more?"
 end       gone    "Membership ends"  status: done
 end       frozen  "Membership frozen"  status: done   role: the desk sets it up

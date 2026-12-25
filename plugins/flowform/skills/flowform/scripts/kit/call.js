@@ -121,21 +121,27 @@ function turns(text) {
   return { talk, host, table };
 }
 
-const STOP = new Set('that this with have from they them then than what when where which while would could should about there their your yours just like well yeah really because very much more most some into over after before been were was are the and but for not you she her him his has had did does doing done going gone goes come comes came know knows think thinks said says tell tells told want wants need needs make makes made take takes took give gives gave look looks looking thing things something anything everything everybody somebody nobody anybody nothing always never only till until unless again first every still also even back here down onto upon being okay sorry please hello yes nice right maybe perhaps mean means sort kind quite little whole same other another such thank thanks'.split(' '));
-const ASKS = /\b(how (long|many|much|often|far|big|old)|who|whose|what (happens|if|does|do|did|would|is|goes|becomes)|when|which)\b/i;
+const STOP = new Set('that this with have from they them then than what when where which while would could should about there their your yours just like well yeah really because very much more most some into over after before been were was are the and but for not you she her him his has had did does doing done going gone goes come comes came know knows think thinks said says tell tells told want wants need needs make makes made take takes took give gives gave look looks looking thing things something anything everything everybody somebody nobody anybody nothing always never only till until unless again first every still also even back here down onto upon being okay sorry please hello yes nice right maybe perhaps mean means sort kind quite little whole same other another such thank thanks anywhere somewhere everywhere nowhere whatever whoever whenever'.split(' '));
+const ASKS = /\b(how (long|many|much|often|far|big|old)|who|whose|what (happens|if|does|do|did|would|is|goes|becomes|share|part|kind|should|must)|when|which|(do|does|did|have|has) (you|he|she|they|anybody|anyone|somebody|someone) (ever )?(check|read|look at|tried|try)|good about|worked)\b/i;
 const RULE = /\b(nobody|no one|never|nowhere|no idea|forg[eo]t\w*|always|unless|except|until|till|only|first|supposed to|meant to|has to|have to|must\w*|by hand|in (his|her|my|their|our) head|can't|cannot|couldn't|doesn't|won't|isn't|without|instead|whoever|if|twice|wrong|again|late|lost|missing)\b/gi;
 // a list, a rule or a program that is there and that nobody goes by
 const UNUSED = /\b((do|does|did)(n't| not)|never|nobody|no one|hardly( ever)?|stopped) (really |ever |even )?(go(es)? by|us(e|es|ing)|look(s|ing)? at|check(s|ing)?|read(s|ing)?|open(s|ing)?|trust(s)?|follow(s)?|count(s|ing)?|charg(e|es|ing)|bill(s|ing)?|ask(s|ing)?|r[iu]ng(s|ing)?|work(s|ing)?|happen(s)?)\b/i;
 // something that worked once
-const STOPPED = /\b(stopped|used to|no longer|not any ?more|(don't|doesn't|isn't|won't)( \w+){0,3} any ?more|broke|broken|gave up|given up|(turned|switched) (it )?off|ran out|(nobody|no one) (noticed|knows|knew|told|has|had))\b/i;
+const STOPPED = /\b(stopped|used to|no longer|not any ?more|(don't|doesn't|isn't|won't)( \w+){0,3} any ?more|broke|broken|gave up|given up|(turned|switched) (it )?off|ran out|(nobody|no one) (noticed|knows|knew|told|has|had)|(had|tried|did) [^.!?]{0,60}\b(ago|last (year|spring|summer|autumn|winter)))\b/i;
+// something that went wrong, and what it cost
+const TROUBLE = /\b(mistakes?|errors?|complain\w*|refund\w*|(gave|gives|give) (\w+ ){0,3}away|(was|were|is|are|for) free|(made|make|did|do|print|printed|wrote|start|started) (it|them|that|all of it) (all )?(over|again|twice)|cost us|costs us|we (paid|lost)|too (late|long|short)|the wrong|the old (one|version|price|list)|out of date|nobody (else|noticed|checks|checked)|who would)\b/i;
 // "between us", "don't tell her", "please don't write that down", "she hasn't told the others"
-const SECRET = /\b(?:(?:just|strictly|is|that's|stays?) between (?:us|you and me)\b|between (?:us|you and me)(?=[,.!:])|(?:this|that|it) (?:has to |should |must )?stays? (?:with us|with you|between us|here|in this room)\b(?! (?:until|till|for|over|overnight|an?) )|(?:leave|leaves) this room\b|keep (?:that|this|it) (?:to yourself|quiet|between us)\b|off the record\b|in confidence\b|confidential(?:ly)?\b|(?:don't|do not) quote me\b|(?:please |but |and |so |, |^)(?:don't|do not) (?:tell (?:her|him|them|anyone|anybody|the others)|(?:write|put|repeat|mention) (?:that|this|it))\b|(?:I|we) (?:don't|do not) want (?:that|this|it) (?:in|on) (?:any|an?|the|that|your)\b|(?:hasn't|haven't|has not|have not) (?:told (?:the others|anyone|anybody|them|him|her)|announced)\b|(?:isn't|is not|not) official yet\b|(?:nobody|no one) (?:else )?(?:should|must|is supposed to|is to) know\b|you (?:didn't|did not) hear (?:that|this|it)\b|leave (?:that|this) (?:one )?out\b|(?:not for|(?:doesn't|does not|shouldn't|should not|must not|mustn't) (?:go|belong|appear|be) (?:in|on|into)) (?:the|your|that|any) (?:map|drawing|picture|report|record|notes?|minutes)\b|(?:not|never) (?:on|in) (?:the|your) (?:map|drawing|picture|report|record|notes?|minutes),? please\b)/i;
+const SECRET = /\b(?:(?:just|strictly|is|that's|stays?) between (?:us|you and me)\b|between (?:us|you and me)(?=[,.!:])|(?:this|that|it) (?:has to |should |must )?stays? (?:with us|with you|between us|here|in this room)\b(?! (?:until|till|for|over|overnight|an?) )|(?:leave|leaves) this room\b|keep (?:that|this|it) (?:to yourself|quiet|between us)\b|off the record\b|in confidence\b|confidential(?:ly)?\b|(?:don't|do not) quote me\b|(?:please |but |and |so |, |^)(?:don't|do not) (?:tell (?:her|him|them|anyone|anybody|the others)|(?:write|put|repeat|mention) (?:that|this|it))\b(?: (?:down|anywhere)\b)?|not a word (?:of (?:this|that)|to (?:her|him|them|anyone|anybody|the others))\b|for your ears\b|(?:he|she|they) (?:doesn't|don't|does not|do not) know (?:that )?(?:I|we) know\b|(?:nobody|no one) (?:else |here )?knows (?:that|this|it) yet\b|(?:I|we) (?:don't|do not) want (?:that|this|it) (?:in|on) (?:any|an?|the|that|your)\b|(?:hasn't|haven't|has not|have not) (?:told (?:the others|anyone|anybody|them|him|her)|announced)\b|(?:isn't|is not|not) official yet\b|(?:nobody|no one) (?:else )?(?:should|must|is supposed to|is to) know\b|you (?:didn't|did not) hear (?:that|this|it)\b|leave (?:that|this) (?:one )?out\b|(?:(?:not|isn't) for|(?:doesn't|does not|shouldn't|should not|must not|mustn't) (?:go|belong|appear|be) (?:in|on|into)) (?:the|your|that|any) (?:map|drawing|picture|report|record|notes?|minutes)\b|(?:not|never) (?:on|in) (?:the|your) (?:map|drawing|picture|report|record|notes?|minutes),? please\b)/i;
+// how whoever leads the call answers to it: "that stays with me", "I won't write that down"
+const HEARD = /\b(?:that|this|it)(?:'ll| will)? stays? (?:with me|between us|here|in this room)\b|\bI(?: won't| will not|'ll not) (?:write|put|note|repeat|mention) (?:that|this|it|any of (?:that|this))\b|\b(?:that|this|it) (?:won't|will not) (?:go|be|appear|end up) (?:on|in) (?:the|my|any) (?:map|picture|report|notes?)\b/i;
 // one word in seven of a call in English is one of these, and hardly one in thirty of any other
 const COMMON = /^(the|and|you|that|we|they|is|it|of|to)$/, foreign = text => { const l = words(text); return l.length > 40 && l.filter(w => COMMON.test(w)).length < .09 * l.length; };
 const YES = /^\W*(yes|yeah|yep|yup|right|exactly|correct|true|sure|about|roughly|more or less|that's (it|right|about))\b/i;
 const NUMBER = new Set([...SMALL.slice(2), ...TENS, 'hundred', 'thousand', 'dozen', 'half', 'quarter', 'quarters']);
 const words = t => t.toLowerCase().replace(/’/g, "'").match(/[\p{L}\d']+/gu) || [], flat = t => ` ${words(t).join(' ')} `, sentences = t => t.split(/(?<=[.!?…])\s+/);
 const stem = w => w.replace(/'(s|re|ve|ll|d|t|m)$/, '').replace(/(ing|ed|es|s)$/, ''), heavy = t => words(t).filter(w => (w.length > 3 || /[^\p{Script=Latin}\d']/u.test(w)) && !STOP.has(w) && !NUMBER.has(w) && !/n't$|^(that|what|there|here|who|where|how|let|it|he|she|we|they|you)'/.test(w)).map(stem);
+// words of every day: one of them on the map is no sign that a confidence got there
+const EVERYDAY = new Set('stays leaves leaving looks looked hangs hanging keeps found finds finding puts putting starts started stops happens happened talks talked talking seems tries trying turns turned moves moved moving brings brought writes written wrote changes changed follows spends spent opens opened waits waiting waited sends sending expects reaches month months weeks years today tomorrow yesterday morning evening night place places person problem problems question reason working works worked thinking asked asking calls called calling rings ringing heard shows really actually probably honestly already almost quite another later early'.split(' ').map(stem));
 const spelled = w => /\d/.test(w) || SMALL.indexOf(w) > 3 || TENS.includes(w), close = (a, b) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * .021);
 
 // what one line of the map holds: its words, and its numbers by kind
@@ -154,29 +160,38 @@ function missed(maps, text, others = []) {
   const abroad = foreign(text), rest = s => (SECRET.test(s) ? s.replace(SECRET, ' ') : abroad ? besides('secret', s) : null), even = abroad ? bare : s => s; // rest: what else is said in a sentence that asks for silence
   const files = maps.flatMap(function inner(m) { return [m, ...Object.values(m.maps || {}).flatMap(inner)]; }).filter((m, i, a) => a.findIndex(x => x.text === m.text) === i), { talk, host, table } = turns(text);
   const lines = files.flatMap(m => m.text.split('\n').filter(l => l.trim() && !/^\s*(source|state|baseline):/.test(l)).map(holds));
+  // every sentence, with whose turn it stands in; then those that were said in confidence
+  const all = []; let turn = 0; talk.forEach((t, i) => { if (!i || t.who !== talk[i - 1].who || (!t.who && !t.on)) turn++; for (const s of sentences(t.text)) all.push({ no: t.no, on: t.on, turn, text: s, host: !!host && t.who === host, line: t }); });
+  const part = n => all.filter(x => x.turn === n), size = l => l.reduce((n, x) => n + words(x.text).length, 0), hush = l => l.forEach(x => { x.quiet = true; });
+  // the last sentences of a turn, as far as some forty words go
+  const end = l => { const out = []; for (const x of l.slice().reverse()) { if (out.length && size([...out, x]) > 45) break; out.push(x); } return out; };
+  for (const x of all) {
+    const l = part(x.turn), i = l.indexOf(x), before = l.slice(0, i), after = l.slice(i + 1);
+    if (x.host) { if (HEARD.test(x.text) && x.turn > 1 && !part(x.turn - 1).some(y => y.quiet)) hush(end(part(x.turn - 1))); continue; }
+    x.rest = rest(x.text); if (x.rest == null) continue; const own = heavy(x.rest).length > 1; x.first = own && !x.quiet; x.quiet = true;
+    const on = n => { for (const y of after) { if ((n -= words(y.text).length) < 0) break; y.quiet = true; } };
+    // "Between us, she is leaving. She has found something else."
+    if (own) { for (const y of after.slice(0, 2)) { if (!/^\W*(?:(?:and|so|but|because) )?(?:he|she|they|his|her|their)\b/i.test(y.text)) break; y.quiet = true; } continue; }
+    // "This isn't for the map, all right?" speaks of what comes now, "Don't tell her" of what came before
+    const was = before.length ? before.slice(-1) : [1, 2].map(n => part(x.turn - n)).find(y => y.length && !y[0].host) || [], now = /\bthis\b/i.test(x.text), back = !now && /\b(?:that|it|her|him|them)\b/i.test(x.text);
+    if (after.length && (now || (back ? !was.length : size(before) < 6))) on(60);
+    else if (before.length || !was.some(y => y.quiet)) hush(size(was) > 45 ? was.slice(-1) : was);
+  }
   // the call in pieces: a question, and some forty words of the answer at a time
-  const bits = [], secrets = [], open = []; let ask = '', asked = '', bit = null, prev = '';
-  for (const t of talk) {
-    if (host && t.who === host) { const s = sentences(t.text); ask = asked = s.filter(x => /\?/.test(x)).pop() || s.pop(); bit = null; continue; }
-    if (!host && !t.on) bit = null;
-    for (const s of sentences(t.text)) {
-      // in confidence: the sentence that says so, and the one before it where it says nothing else ("Don't tell her.")
-      const beside = rest(s);
-      if (beside != null) {
-        const own = heavy(beside).length > 1, last = bit && bit.parts[bit.parts.length - 1];
-        if (!own && last && last.text === prev) { open.pop(); bit.parts.pop(); bit.text = bit.parts.map(p => p.text).join(' '); bit.n = words(bit.text).length; if (!bit.n) { ask = bit.ask; bits.pop(); bit = null; } }
-        secrets.push({ line: t.no, text: own || !prev ? s : `${prev} ${s}` }); prev = s; continue;
-      }
-      open.push(prev = s); if (!bit || bit.n > 30) { bits.push(bit = { no: t.no, ask, asked, text: '', n: 0, parts: [] }); ask = ''; } bit.text += (bit.text && ' ') + s; bit.n += words(s).length; bit.parts.push({ no: t.no, text: s });
-    }
+  const bits = [], secrets = [], open = []; let ask = '', asked = '', bit = null, last = null;
+  for (const x of all) {
+    if (x.host) { if (x === part(x.turn)[0]) { const s = part(x.turn).map(y => y.text); ask = asked = s.filter(y => /\?/.test(y)).pop() || s[s.length - 1]; } bit = last = null; continue; }
+    if (!host && !x.on && (!last || last.line !== x.line)) bit = null;
+    if (x.quiet) { const own = x.rest ?? x.text; if (last && last.quiet && last.turn === x.turn && !x.first) { const s = secrets[secrets.length - 1]; s.text += ` ${x.text}`; s.own += ` ${own}`; } else secrets.push({ line: x.no, text: x.text, own }); last = x; continue; }
+    last = x; open.push(x.text); if (!bit || bit.n > 30) { bits.push(bit = { no: x.no, ask, asked, text: '', n: 0, parts: [] }); ask = ''; } bit.text += (bit.text && ' ') + x.text; bit.n += words(x.text).length; bit.parts.push({ no: x.no, text: x.text });
   }
   const df = {}, out = [];
   for (const b of bits) { b.set = [...new Set(heavy(b.text + (b.n < 9 || !heavy(b.text).length ? ' ' + b.ask : '')))]; b.set.forEach(w => (df[w] = (df[w] || 0) + 1)); if (b.n < 9 && YES.test(b.text) && /\d|\w/.test(b.ask)) b.parts.unshift({ no: b.no, text: b.ask.replace(/\?\s*$/, '') }); }
-  const weight = l => l.reduce((a, w) => a + Math.log(1 + bits.length / df[w]), 0), all = new Set(lines.flatMap(l => [...l.set]));
+  const weight = l => l.reduce((a, w) => a + Math.log(1 + bits.length / df[w]), 0), known = new Set(lines.flatMap(l => [...l.set]));
   // how much an answer looks like a fact of this process: what was asked, times and shares in it, words of a rule, and words that the map has too
   const worth = (b, nums) => {
-    const near = b.set.length ? weight(b.set.filter(w => all.has(w))) / weight(b.set) : 0, asked = (ASKS.test(b.asked) ? 2 : b.asked ? 1 : 0) * (b.ask ? 1 : .5);
-    return 1.5 * asked + 1.5 * Math.min(3, nums.reduce((a, n) => a + (n.kind === 'count' && n.of.every(v => v < 20) ? .5 : 1), 0)) + .5 * Math.min(3, (b.text.match(RULE) || []).length) + (UNUSED.test(b.text) ? 1.5 : 0) + (STOPPED.test(b.text) ? 1.5 : 0) + 4 * near;
+    const near = b.set.length ? weight(b.set.filter(w => known.has(w))) / weight(b.set) : 0, asked = (ASKS.test(b.asked) ? 2 : b.asked ? 1 : 0) * (b.ask ? 1 : .5);
+    return 1.5 * asked + 1.5 * Math.min(3, nums.reduce((a, n) => a + (n.kind === 'count' && n.of.every(v => v < 20) ? .5 : 1), 0)) + .5 * Math.min(3, (b.text.match(RULE) || []).length) + (UNUSED.test(b.text) ? 1.5 : 0) + (STOPPED.test(b.text) ? 1.5 : 0) + (TROUBLE.test(b.text) ? 1.5 : 0) + 4 * near;
   };
   for (const b of bits) {
     const ws = words(b.text), three = ws.slice(2).map((_, i) => ws.slice(i, i + 3)).filter(g => heavy(g.join(' ')).length || g.some(spelled)).map(g => ` ${g.join(' ')} `), enough = Math.min(7, .5 * weight(b.set));
@@ -203,18 +218,20 @@ function missed(maps, text, others = []) {
   const written = q => (q.c.match(/[\w-][\w.-]*(?:\/[\w.-]+)*\.\w{1,6}(?![\w/])/g) || []).some(f => { const at = path.join(path.dirname(q.map), f); return fs.existsSync(at) && fs.statSync(at).isFile() && q.text.split(/\.\.\.|…/).every(p => flat(fs.readFileSync(at, 'utf8')).includes(flat(p))); });
   const strange = quoted.filter(q => !q.text.split(/\.\.\.|…/).every(p => said.includes(flat(p)) || like(p)) && !written(q)).map(({ c, ...q }) => q), left = out.filter(x => x.kind === 'answer').length;
   // a word that was said in confidence and nowhere else, and that stands on the map
-  const actors = files.flatMap(m => m.g.nodes.filter(n => ACTORS.includes(n.kind)).map(n => `${n.id} ${n.name}`)), free = new Set([...open, ...actors, 'owner boss manager office workshop staff team colleague customer client people'].flatMap(s => heavy(even(s)))), leaks = secrets.flatMap(x => [...new Set(words(even(rest(x.text) ?? x.text)).filter(w => w.length > 4))].flatMap(w => { const [s] = heavy(w); if (!s || free.has(s)) return []; const hit = files.flatMap(m => m.text.split('\n').map((l, i) => ({ map: m.file, line: i + 1, l }))).find(y => heavy(even(y.l)).includes(s)); return hit ? [{ word: w, said: x.line, map: hit.map, line: hit.line }] : []; }));
+  const actors = files.flatMap(m => m.g.nodes.filter(n => ACTORS.includes(n.kind)).map(n => `${n.id} ${n.name}`)), free = new Set([...open, ...actors, 'owner boss manager office workshop staff team colleague customer client people'].flatMap(s => heavy(even(s)))), leaks = secrets.flatMap(x => [...new Set(words(even(x.own)).filter(w => w.length > 4))].flatMap(w => { const [s] = heavy(w); if (!s || free.has(s) || EVERYDAY.has(s)) return []; const hit = files.flatMap(m => m.text.split('\n').map((l, i) => ({ map: m.file, line: i + 1, l }))).find(y => heavy(even(y.l)).includes(s)); return hit ? [{ word: w, said: x.line, map: hit.map, line: hit.line }] : []; }));
   // another call, or a map in another language: then every line would be on the list, and the list says nothing
   const other = bits.length > 9 && left > .9 * bits.length && strange.length > .7 * quoted.length;
-  return { answers: bits.length, onTheMap: bits.length - left, ...(other ? { other } : {}), ...(abroad ? { foreign: true } : {}), ...(table.length > 3 ? { table: [table[0], table[table.length - 1]] } : {}), missed: out, ...(secrets.length ? { secrets } : {}), ...(leaks.length ? { leaks } : {}), programs: programs.filter(p => !programs.some(q => q !== p && q.name.toLowerCase().includes(p.name.toLowerCase()))), quotes: strange };
+  return { answers: bits.length, onTheMap: bits.length - left, ...(other ? { other } : {}), ...(abroad ? { foreign: true } : {}), ...(table.length > 3 ? { table: [table[0], table[table.length - 1]] } : {}), missed: out, ...(secrets.length ? { secrets: secrets.map(({ own, ...x }) => x) } : {}), ...(leaks.length ? { leaks } : {}), programs: programs.filter(p => !programs.some(q => q !== p && q.name.toLowerCase().includes(p.name.toLowerCase()))), quotes: strange };
 }
 
 // The lists in words, for one text or several: what is most like a fact of this work comes first, the rest in short. Small talk stays out unless `all` asks for it.
 const LEAST = 2, short = (t, n) => { const s = t.replace(/\*\*/g, '').trim(); return s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n)) + ' ...'; };
+// the first n, and a third of the places for what was said without a number
+const top = (by, n) => { const plain = by.filter(x => !x.numbers.length).slice(0, Math.ceil(n / 3)); return [...plain, ...by.filter(x => !plain.includes(x)).slice(0, n - plain.length)]; };
 function tell(list, map, all) {
   const say = r => {
     if (r.other) return `${r.call}: next to nothing in this text is on the map, and hardly a quote on the map is in this text. Is it the right call, and are both in the same language?`;
-    const whole = all || r.foreign, by = r.missed.filter(x => whole || x.weight >= LEAST).sort((a, b) => b.weight - a.weight), n = Math.min(16, Math.max(10, Math.round(by.length / 6))), first = by.slice(0, by.length < n + 6 ? by.length : n), shown = by.slice(first.length, whole ? undefined : 60), left = r.missed.length - first.length - shown.length;
+    const whole = all || r.foreign, by = r.missed.filter(x => whole || x.weight >= LEAST).sort((a, b) => b.weight - a.weight), n = Math.min(18, Math.max(10, Math.round(by.length / 3.5))), first = by.length < n + 6 ? by : top(by, n), shown = by.filter(x => !first.includes(x)).slice(0, whole ? undefined : 60 - first.length), left = r.missed.length - first.length - shown.length;
     const line = (x, long) => `  line ${String(x.line).padEnd(5)}${x.kind === 'number' && x.text.replace(/[.!]$/, '') !== x.numbers[0] ? `${x.numbers[0]}:  ` : ''}${x.ask ? `"${short(x.ask, long ? 90 : 50)}"  ` : ''}${x.kind === 'number' ? x.text : short(x.text, long ? 260 : 100)}`, rows = (l, long) => l.sort((a, b) => a.line - b.line).map(x => line(x, long));
     const out = [`${r.call}: of ${r.answers} pieces of the answers, ${r.onTheMap} left something on the map.${r.missed.length ? '' : ' Nothing got lost.'}`];
     if (r.foreign) out.push('This call is not in English. A number in words cannot be found in it, only one in digits, and which lines matter most cannot be told either. So nothing is left out below; read the call once more yourself, for the numbers first.');
@@ -225,7 +242,7 @@ function tell(list, map, all) {
     if (shown.length) out.push(r.foreign ? 'These too, in short:' : 'These too, in short. More of it is talk:', ...rows(shown));
     if (left) out.push(`${left} more ${left === 1 ? 'looks' : 'look'} like small talk; --all prints ${left === 1 ? 'it' : 'them'} too.`);
     if (r.table) out.push(`The table in lines ${r.table.join(' to ')} was not compared, only the notes in it. Count it, and put the sums on the map.`);
-    if (r.secrets) out.push('Sounds as if it was said in confidence. Keep it off the map, the message and the page, and do not write there that you left something out:', ...r.secrets.map(x => `  line ${String(x.line).padEnd(5)}${short(x.text, 260)}`));
+    if (r.secrets) out.push('Sounds as if it was said in confidence. Keep it off the map, the message and the page, do not write there that you left something out, and do not hand this list on:', ...r.secrets.map(x => `  line ${String(x.line).padEnd(5)}${short(x.text, 260)}`));
     if (r.leaks) out.push('And yet on the map. Does it come from there? Then take it off:', ...r.leaks.map(x => `  ${x.map} line ${x.line}  "${x.word}", said in line ${x.said}`));
     if (r.programs.length) out.push(`Named, and nowhere on the map: ${r.programs.map(p => `${p.name} (line ${p.line})`).join(', ')}`);
     return out.join('\n').replace(/\n(?=\S)/g, '\n\n');

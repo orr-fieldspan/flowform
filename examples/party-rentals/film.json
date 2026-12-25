@@ -11,7 +11,7 @@
     { "who": "Lidia, oficina", "says": "Uno de cada seis no lo paga nunca.", "shows": "nopaga" },
     { "who": "Lidia, oficina", "says": "Teo lo anota en la libreta y listo, está reservado.", "shows": "reserva" }
   ],
-  "found": "«Casi todos dicen que sí.» Fueron 36 de 72.",
+  "found": "“Casi todos dicen que sí”. Fueron 36 de 72.",
   "because": "A los 24 que no contestan nadie les vuelve a escribir.",
   "corner": "Ejemplo inventado"
 }

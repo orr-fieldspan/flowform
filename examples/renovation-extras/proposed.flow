@@ -20,6 +20,7 @@ step      nod      "Do it anyway"  by: site   ct: 1h 30m?  role: "spoken yes, th
 end       unbilled "Never billed"  status: dropped  role: never logged, so nobody knows of it
 step      do       "Do the extra"  by: site   ct: 1h 30m   role: "or one of the crew"
 step      invoice  "Add to final bill"  by: owner  wait: ~25d                                            # as today
+# note: the bill still goes out when the whole job is done, so these weeks stay. By then the customer has said yes to the price
 gate      argue    "Customer argues?"
 end       paid     "Paid, no bother"  status: done
 end       declined "Not wanted"  status: done

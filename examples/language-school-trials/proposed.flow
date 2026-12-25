@@ -17,6 +17,7 @@ step      answer   "Answer the enquiry"  by: desk     wait: ~4h?  ct: 8m?   role
 step      pick     "Pick a trial time"  by: client   wait: 1d?             role: or the desk books it for them
 step      fix      "Approve the teacher"  by: desk     wait: ~4h?  ct: 3m?   review: human
 step      trial    "Give the trial"  by: teacher  wait: 5d    ct: 45m
+# note: the five days stay, because most people want an evening. Now they see at once which ones are free
 gate      show     "Did they turn up?"
 end       noshow   "No-show"  status: aside
 step      level    "Pass on the level"  by: teacher  channel: corridor or sticky note

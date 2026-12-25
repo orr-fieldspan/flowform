@@ -10,7 +10,7 @@
     { "who": "Aoife, receptionist", "says": "Thirty-five cancelled. I filled thirteen.", "shows": "filled" },
     { "who": "Aoife, receptionist", "says": "Twenty-two stayed empty.", "shows": "empty" }
   ],
-  "found": "\"Most of them get filled.\" It was 13 of 35.",
+  "found": "“Most of them get filled.” It was 13 of 35.",
   "because": "The manager only sees the ones where someone turns up.",
   "corner": "Invented example"
 }

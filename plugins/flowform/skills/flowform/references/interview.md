@@ -39,7 +39,7 @@ Ask 3 and 4 separately, every time. People answer "about three days" and mean tw
 ## After the call
 `node "$KIT" confirm today.flow` prints a draft: how one of them moves, stop by stop, then the questions you wrote as `# ask: …` in the map, then what is missing, then the guesses. Say the first part in two or three sentences of your own: if the order is wrong, that is where they notice. Below the line it lists, for you only, what it left out and the words behind every number. Send the picture with the message: people correct a picture faster than they answer a list. Send it the same day, while they still remember.
 
-Keep the message short, and address it to the person who does the work. Put the two or three questions that change the picture first, and drop the ones that do not matter. What they asked you not to write down stays out of every file, also out of your notes; so does what one of them said about the other, or would not have said in front of them.
+Keep the message short, and address it to the person who does the work. Put the two or three questions that change the picture first, and drop the ones that do not matter. What they asked you not to write down stays out of every file, also out of your own list of facts; so does what one of them said about the other, or would not have said in front of them.
 
 > Thanks for today. Here is how I understood it, with a picture attached. A request comes in by phone or WhatsApp. About five days later you visit the garden and come back with photos and sizes. On Sunday you price it, and Dana sends the quote. Three things I was not sure about:
 > 1. After the quote is out, about 4 days pass before they answer. Is that right?

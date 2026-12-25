@@ -17,7 +17,7 @@ step      label    "Send return label"  by: service  wait: ~4h?  ct: ~5m  channe
 step      box      "Send the box back"  by: client   wait: ~8d   role: told automatically when the box is in
 step      check    "Check the shoes"  by: wh       ct: 6m      role: after a wait on the shelf; good pairs go back
 gate      worn     "Worn or damaged?"
-step      refund   "Type in the refund"  by: service  wait: ~2d?  ct: 3m   role: by hand in the web shop, Tuesdays and Fridays
+step      refund   "Type in the refund"  by: service  wait: until tue, fri  ct: 3m   role: by hand in the web shop, Tuesdays and Fridays
 end       paid     "Money returned"  status: done   role: or the other size sent instead
 step      argue    "Send photos and discuss"  by: service  ct: ~20m   role: with the wear guide; warehouse takes photos
 gate      clear    "Guide settles it?"

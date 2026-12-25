@@ -15,6 +15,7 @@ agent     drafter "Order drafter"        goal: "every message is an order the ni
 trigger   ask     "Order comes in"  role: "all evening and night: message, voice note, call"
 step      draft   "Draft the order"  by: drafter
 step      type    "Check the draft"  by: night   wait: 4h?  ct: 1m?  review: human  role: swaps as today; still types live calls   # target: about half of today's ~2m
+# note: the orders still wait until three, when the night manager starts. What gets shorter is the typing
 step      pick    "Pick and load"  by: lads
 gate      right   "Order right?"
 end       good    "Order arrives right"  status: done

@@ -13,7 +13,7 @@ You write what happens, and the picture arranges itself. So it gets better by ch
 ## What helps against what
 | You see | Change this |
 |---|---|
-| Small grey words, a page full of things | More than 18 things is too many, or about 21 when 12 to 14 of them are steps. Leave out tools that do not matter to the story, two or three are enough. Join what one person does in one go. Or give one stretch a map of its own, see below |
+| Small grey words, a page full of things | More than 18 things is too many. On a map of more than ten steps it is eight more than it has steps, and never more than 22. Leave out tools that do not matter to the story, two or three are enough. Join what one person does in one go. Or give one stretch a map of its own, see below |
 | Roads that wander or cross | Usually a gate too many, or two ends that mean the same. Join answers that lead to the same place |
 | More than six rows of bars | Two gates in a row multiply. Ask the second question only where it matters, or put a small difference into the step's average |
 | Words on words, or a road through words | One to three words on an arrow, two to four in a name. The rest goes into `role:`, or behind the line as a `note:` |

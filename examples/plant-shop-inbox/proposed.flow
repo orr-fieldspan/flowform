@@ -26,6 +26,7 @@ end       sent      "Answered by the program"  status: done  wait: 10m?
 step      ping      "Tell whoever has the folder"  by: runner  role: "sick people and pets at once, the rest after a day"
 gate      seen      "Does anyone pick it up?"  role: "one name for every day, weekends too"
 step      answer    "Answer it by hand"  by: desk  wait: ~5h  ct: ~6m
+# note: the five hours stay for what the desk opens today. The gain is with the emails that nobody opened
 end       byhand    "Answered by the desk"  status: done
 end       never     "Never answered"  status: dropped  role: told, but nobody opened the folder
 

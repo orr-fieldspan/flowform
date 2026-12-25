@@ -23,6 +23,7 @@ step      call      "Text the customer"  by: texter     channel: text  role: sen
 step      chase     "Ring those not in"  by: assistant  ct: 1m?  role: after a week; time averaged over all
 gate      reach     "Get hold of them?"
 step      fit       "Fit the glasses"  by: assistant  wait: ~4d  ct: 15m  role: varifocals can take longer
+# note: these four days are up to the customer. A text reaches them the first time, so some may come in sooner
 end       done      "Glasses collected"  status: done
 end       drawer    "Left in the drawer"  status: aside  role: told twice, kept on a list
 

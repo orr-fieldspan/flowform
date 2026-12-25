@@ -20,6 +20,7 @@ step      refit    "Bolt it back up"  by: mech
 
 step      order    "Order the parts"  by: advisor                          # "I order"
 step      repair   "Do the repair"  by: mech     wait: ~16h  ct: 2h 30m  # "parts come next morning"; "two and a half"
+# note: this wait stays: the parts come the next morning, whoever orders them
 gate      more     "Finds something else?"
 step      again    "Send the new photo"  by: advisor  wait: 3h?   ct: 7m?     role: ring if no tap  channel: "link or phone"   # targets
 step      collect  "Hand the car back"  by: advisor  ct: 10m                 role: ring or text, bill, key     # "Ten minutes"

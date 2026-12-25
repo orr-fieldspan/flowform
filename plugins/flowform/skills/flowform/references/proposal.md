@@ -3,10 +3,10 @@
 The proposal is today's map with a few things changed. The owner should see their own business, better, not somebody else's software. Follow the same piece of work along the same path: they should be able to say where it moves faster now, and who has it at each point.
 
 ## Where to look, in this order
-Begin with what they wished for on the call, in their words, and with what they have tried already. What they tried without effect ("we text them all, nobody answers") comes back only if you can say what is different this time, on the map too: `# note: the mail in March asked for a reply; this one has a button`. `look` reminds you when both maps speak of the same means.
+Begin with what they wished for on the call, in their words, and with what they have tried already. What they tried without effect ("we text them all, nobody answers") comes back only if you can say what is different this time, on the map too: `# note: the mail in March asked for a reply; this one has a button`. `look` reminds you when both maps speak of the same means. What did help once and stopped is worth more than any new idea ("a student drew the simple ones for us that summer"): ask why it stopped, and bring it back in a way that lasts.
 
 1. **What is dropped.** Runs that just stop are money already paid for and lost. Following up is cheap and rarely argued with.
-2. **What lies waiting for one person.** A long `wait` before a short `ct` means the work is small and the queue is the problem. Let someone or something prepare it, so that the busy person only decides.
+2. **What lies waiting for one person.** A long `wait` before a short `ct` means the work is small and the queue is the problem. Let someone or something prepare it, so that the busy person only decides. The longest wait of today is the first thing they will ask about. When it has to stay, a `# note:` right below that step says why: "these days stay, because the owner puts gardens in the same village together". The client reads it under the picture, and `look` reminds you.
 3. **What is typed twice.** Copying between tools is a `system` job.
 4. **What only one person knows.** Write it down where the step can read it. Do this before any agent, because the agent needs it too.
 5. **Work done from scratch each time.** Drafts from the last ten good ones.

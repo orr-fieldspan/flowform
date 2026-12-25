@@ -17,6 +17,7 @@ trigger   lab     "Lab result comes in"  role: by email, on the lab's portal, or
 step      print   "Put it on the list"  by: nurse    ct: 4m?  role: finds it and checks it is the right animal
 step      there   "Remind until it's read"  by: results  mode: deterministic  role: each evening, for any unread result on the list
 step      read    "Read the result"  by: vet      wait: ~1d    ct: 5m   review: human  role: marks it fine or not; no text goes out before that
+# note: the day until it is read stays, because the vets operate in the morning. The reminder is for the results that would be forgotten
 gate      fine    "All fine?"
 step      explain "Ring and explain"  by: vet      wait: ~4h?   ct: 15m  role: at the end of the day
 step      send    "Send the good news"  by: results  channel: text message  mode: deterministic  role: one fixed text; the vet picks the next visit
@@ -45,5 +46,4 @@ explain -> known
 
 # not on the map: setting it up, what the texts cost, who looks after the list, and what a text about the wrong animal would cost
 # a result that nobody puts on the list gets no reminder, so it can still be missed
-# the wait to be read stays as today: the reminder is there for the ones that would be forgotten
 # later, not now: the three vets write down what counts as fine

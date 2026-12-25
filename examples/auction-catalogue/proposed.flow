@@ -26,6 +26,7 @@ step      describe    "Describe the photo"  by: describer   wait: ~16h  role: al
 step      write       "Write the entry"  by: writer      role: never sees the photo
 step      compare     "Hold it against the photo"  by: checker     role: photo, note and entry side by side
 step      read        "Read it, set the estimate"  by: specialist  wait: ~4d  ct: 3m  review: human  role: the odd ones come first
+# note: the four days stay for now, because one person reads every lot in the evenings. What gets less is the work: fewer lots come round a second time
 step      copy        "Copy into the catalogue"  by: office      ct: 1m
 end       listed      "In the catalogue"  status: done    role: now and then a seller takes one home
 

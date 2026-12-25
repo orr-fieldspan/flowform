@@ -15,6 +15,7 @@ trigger   first   "First of the month"  role: all 22 due together
 step      pull    "Copy in the numbers"  by: puller  wait: 1d?   role: a changed login can still hold one up   # target: in on the 2nd, "The numbers just being there on the second"
 step      verify  "Check the numbers"  by: junior  ct: 15m?    role: and fills any gap by hand   # target, in place of "An hour and a half" of copying
 step      write   "Write what it means"  by: am      wait: ~3d?  ct: 40m     role: they all land at once, between calls   # "can wait about three days before I even open it" / "The writing is forty minutes"
+# note: the three days stay, because all 22 still land on one person at once. They start sooner, though: the numbers are in on the 2nd
 step      check   "Read every report"  by: md      wait: ~1d?  ct: 10m     review: human   # "Ten minutes" / "probably waits about a day"
 
 # second row: changes, sending, and what comes back
