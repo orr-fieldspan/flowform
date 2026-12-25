@@ -1,0 +1,65 @@
+# The words of this example in Spanish. One line for each: the English, a bar, the Spanish.
+Weekly newsletter | Boletín semanal
+issue / issues | número / números
+One issue a week, in two languages | Un número a la semana, en dos idiomas
+made-up example | ejemplo inventado
+Editor's laptop | Portátil de la redacción
+Claude Code | Claude Code
+Gemini 3 Pro | Gemini 3 Pro
+Story scout | Buscador de temas
+Is it from this week? | ¿Es de esta semana?
+Did we cover it already? | ¿Ya lo hemos contado?
+Would our readers care? | ¿Les interesa a nuestros lectores?
+only sources on the list | solo fuentes de la lista
+web browser | navegador web
+Past issues | Números anteriores
+read only | solo lectura
+Writer | Redactor
+What is new here? | ¿Qué hay de nuevo?
+Why does it matter to the reader? | ¿Por qué le importa al lector?
+no claim without a source | ninguna afirmación sin fuente
+files | archivos
+Fact checker | Verificador de datos
+Does the claim have a source? | ¿Tiene fuente la afirmación?
+Does the source still open? | ¿Se abre todavía la fuente?
+Does it say the same thing? | ¿Dice la fuente lo mismo?
+Are names, dates and numbers right? | ¿Son correctos los nombres, las fechas y las cifras?
+Mark each claim: right, wrong or not found | Marcar cada afirmación: correcta, falsa o no encontrada
+never rewrites, only marks | nunca reescribe, solo marca
+web search | búsqueda web
+Illustrator | Ilustrador
+Does the picture show the story? | ¿Muestra la imagen la historia?
+Does it fit the house style? | ¿Encaja con el estilo de la casa?
+no real people | ninguna persona real
+image maker | generador de imágenes
+Translator | Traductor
+Does it say the same? | ¿Dice el texto lo mismo?
+Would a native reader write it so? | ¿Lo escribiría así un nativo?
+changes no facts | no cambia ningún dato
+Mail sender | Envío de correos
+Did the editor approve this version? | ¿Aprobó la redacción esta versión?
+Is it going to the right list? | ¿Va a la lista correcta?
+sends only what the editor approved | solo envía lo que aprobó la redacción
+mail | correo
+send only | solo enviar
+Editor | Redacción
+Monday 8:00 | Lunes, 8:00
+Find this week's stories | Buscar los temas de la semana
+Write the draft | Escribir el borrador
+Check every fact | Comprobar cada dato
+All facts right? | ¿Todos los datos correctos?
+Draw the pictures | Dibujar las imágenes
+Translate it | Traducirlo
+Read and approve | Leer y aprobar
+Send it out | Enviarlo
+Issue sent | Número enviado
+10 stories | 10 temas
+house style | estilo de la casa
+draft | borrador
+marked draft | borrador marcado
+yes | sí
+no | no
+illustrated issue | número ilustrado
+issue in two languages | número en dos idiomas
+approved issue | número aprobado
+opens every link by hand | abre cada enlace a mano

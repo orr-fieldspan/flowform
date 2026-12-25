@@ -1,0 +1,65 @@
+# The words of this example in Portuguese. One line for each: the English, a bar, the Portuguese.
+Weekly newsletter | Newsletter semanal
+issue / issues | edição / edições
+One issue a week, in two languages | Uma edição por semana, em dois idiomas
+made-up example | exemplo inventado
+Editor's laptop | Notebook da redação
+Claude Code | Claude Code
+Gemini 3 Pro | Gemini 3 Pro
+Story scout | Buscador de pautas
+Is it from this week? | É desta semana?
+Did we cover it already? | Já falamos disso?
+Would our readers care? | Interessa aos nossos leitores?
+only sources on the list | só fontes da lista
+web browser | navegador
+Past issues | Edições anteriores
+read only | só leitura
+Writer | Redator
+What is new here? | O que há de novo?
+Why does it matter to the reader? | Por que isso importa para o leitor?
+no claim without a source | nenhuma afirmação sem fonte
+files | arquivos
+Fact checker | Checador de fatos
+Does the claim have a source? | A afirmação tem fonte?
+Does the source still open? | A fonte ainda abre?
+Does it say the same thing? | A fonte diz a mesma coisa?
+Are names, dates and numbers right? | Nomes, datas e números estão certos?
+Mark each claim: right, wrong or not found | Marcar cada afirmação: certa, errada ou não encontrada
+never rewrites, only marks | nunca reescreve, só marca
+web search | busca na web
+Illustrator | Ilustrador
+Does the picture show the story? | A imagem mostra a história?
+Does it fit the house style? | Combina com o estilo da casa?
+no real people | nenhuma pessoa real
+image maker | gerador de imagens
+Translator | Tradutor
+Does it say the same? | O texto diz a mesma coisa?
+Would a native reader write it so? | Um nativo escreveria assim?
+changes no facts | não muda nenhum fato
+Mail sender | Envio de e-mails
+Did the editor approve this version? | A redação aprovou esta versão?
+Is it going to the right list? | Vai para a lista certa?
+sends only what the editor approved | só envia o que a redação aprovou
+mail | e-mail
+send only | só enviar
+Editor | Redação
+Monday 8:00 | Segunda-feira, 8:00
+Find this week's stories | Buscar as pautas da semana
+Write the draft | Escrever o rascunho
+Check every fact | Checar cada fato
+All facts right? | Todos os fatos certos?
+Draw the pictures | Desenhar as imagens
+Translate it | Traduzir
+Read and approve | Ler e aprovar
+Send it out | Enviar
+Issue sent | Edição enviada
+10 stories | 10 pautas
+house style | estilo da casa
+draft | rascunho
+marked draft | rascunho marcado
+yes | sim
+no | não
+illustrated issue | edição ilustrada
+issue in two languages | edição em dois idiomas
+approved issue | edição aprovada
+opens every link by hand | abre cada link à mão

@@ -6,7 +6,7 @@ const root = path.join(__dirname, '..'), find = f => [__dirname, root].map(d => 
 const text = f => { const p = find(f); if (!p) throw new Error(`flowform: the live page needs ${f}, which is not here; copy the folder play/ into the folder of cli.js`); return fs.readFileSync(p, 'utf8'); };
 const inScript = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'), inJson = o => JSON.stringify(o).replace(/</g, '\\u003c');
 
-function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'jobs', 'read', 'language', 'link']) {
+function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'jobs', 'read', 'language', 'link', 'translate']) {
   const src = {}, visit = n => {
     if (n in src) return;
     src[n] = text(`${n}.js`).replace(/^#!.*\n/, '');
@@ -28,7 +28,13 @@ function gather(file) {
 const HOME = 'https://github.com/orr-fieldspan/flowform/blob/main';
 function example(id, dir, after, before, more) {
   const N = require('./nest.js'), Story = require('./story.js'), e = { id, ...more, home: { root: HOME, dir: `examples/${dir === '.' ? '' : dir}` }, after: gather(path.join(root, 'examples', dir, after)), before: before ? gather(path.join(root, 'examples', dir, before)) : null };
-  const [a, b] = [e.after, e.before].map(m => m && N.load(f => m.files[f], m.main)), h = Story.headline(a, b); return { ...e, now: h.now, short: h.short };
+  const [a, b] = [e.after, e.before].map(m => m && N.load(f => m.files[f], m.main)), h = Story.headline(a, b), rows = spoken(path.join(root, 'examples', dir), [e.after, e.before].filter(Boolean)); return { ...e, now: h.now, short: h.short, ...(rows.length && { rows }) };
+}
+// The words of an example in other languages, where a file such as words.de.txt beside it has them
+function spoken(dir, versions) {
+  const X = require('./translate.js'), from = X.languageOf(versions[0]), rows = [], files = fs.readdirSync(dir).map(f => f.match(/^words\.(\w\w)\.txt$/)).filter(Boolean); if (!files.length) return rows;
+  const all = X.list(versions); for (const [f, to] of files) { const { words } = X.read(fs.readFileSync(path.join(dir, f), 'utf8'), all); for (const m of versions) X.learn(rows, m, X.put(m, words, to), words, from, to); }
+  return rows;
 }
 // the examples of this repository, or none where only the tools were copied to
 function examples() {
@@ -48,7 +54,7 @@ function examples() {
 }
 
 // the parts of the page, in the order they need each other
-const PARTS = ['kit', 'moves', 'stage', 'editor', 'ask', 'talk', 'agents', 'panels', 'flow', 'team', 'how', 'form', 'gaps', 'trip', 'run', 'tour', 'maps', 'live', 'app'];
+const PARTS = ['kit', 'moves', 'stage', 'editor', 'ask', 'talk', 'agents', 'panels', 'flow', 'team', 'how', 'form', 'gaps', 'trip', 'run', 'tour', 'maps', 'tongues', 'live', 'app'];
 // the map keeps its own colours whatever the page around it does; a few of them are lent to the panels as --p-*
 const LENT = ['person', 'agent', 'model', 'store', 'outside', 'system', 'added', 'removed', 'changed', 'floor', 'floor2', 'floor3', 'glow'], lend = t => LENT.map(k => `--p-${k}:${t[k]}`).join(';');
 const style = () => `${face()}\n:root{${lend(LIGHT)}}\n.dark{${lend(DARK)}}\n${text('play/style.css')}\n${css('light', '.pic,.gl')}\n${css('dark', '.dark .pic,.dark .gl')}`;

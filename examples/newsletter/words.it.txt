@@ -1,0 +1,65 @@
+# The words of this example in Italian. One line for each: the English, a bar, the Italian.
+Weekly newsletter | Newsletter settimanale
+issue / issues | numero / numeri
+One issue a week, in two languages | Un numero a settimana, in due lingue
+made-up example | esempio inventato
+Editor's laptop | Portatile della redazione
+Claude Code | Claude Code
+Gemini 3 Pro | Gemini 3 Pro
+Story scout | Cercatore di notizie
+Is it from this week? | È di questa settimana?
+Did we cover it already? | Ne abbiamo già parlato?
+Would our readers care? | Interessa ai nostri lettori?
+only sources on the list | solo fonti della lista
+web browser | browser web
+Past issues | Numeri passati
+read only | solo lettura
+Writer | Redattore
+What is new here? | Che cosa c’è di nuovo?
+Why does it matter to the reader? | Perché è importante per chi legge?
+no claim without a source | nessuna affermazione senza fonte
+files | file
+Fact checker | Verificatore dei fatti
+Does the claim have a source? | L’affermazione ha una fonte?
+Does the source still open? | La fonte si apre ancora?
+Does it say the same thing? | La fonte dice la stessa cosa?
+Are names, dates and numbers right? | Nomi, date e numeri sono giusti?
+Mark each claim: right, wrong or not found | Segnare ogni affermazione: giusta, sbagliata o non trovata
+never rewrites, only marks | non riscrive mai, segna soltanto
+web search | ricerca web
+Illustrator | Illustratore
+Does the picture show the story? | L’immagine mostra la storia?
+Does it fit the house style? | È nello stile della casa?
+no real people | nessuna persona reale
+image maker | generatore di immagini
+Translator | Traduttore
+Does it say the same? | Il testo dice la stessa cosa?
+Would a native reader write it so? | Un madrelingua lo scriverebbe così?
+changes no facts | non cambia nessun fatto
+Mail sender | Invio delle mail
+Did the editor approve this version? | La redazione ha approvato questa versione?
+Is it going to the right list? | Va alla lista giusta?
+sends only what the editor approved | invia solo ciò che la redazione ha approvato
+mail | mail
+send only | solo invio
+Editor | Redazione
+Monday 8:00 | Lunedì, 8:00
+Find this week's stories | Trovare le notizie della settimana
+Write the draft | Scrivere la bozza
+Check every fact | Controllare ogni fatto
+All facts right? | Tutti i fatti giusti?
+Draw the pictures | Disegnare le immagini
+Translate it | Tradurre
+Read and approve | Leggere e approvare
+Send it out | Inviare
+Issue sent | Numero inviato
+10 stories | 10 notizie
+house style | stile della casa
+draft | bozza
+marked draft | bozza segnata
+yes | sì
+no | no
+illustrated issue | numero illustrato
+issue in two languages | numero in due lingue
+approved issue | numero approvato
+opens every link by hand | apre ogni link a mano

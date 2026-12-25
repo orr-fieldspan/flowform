@@ -179,7 +179,7 @@ function createStage(root, on = {}) {
     const was = scene, old = world.querySelector('.scene.now'), prev = els, front = prev && lead(prev), [wrap, layers] = build(next);
     scene = next; els = layers; if (opt.mix != null) t = opt.mix; wrap.classList.add('now');
     if (!was || opt.fit) {
-      halt(); away(old); touched = false; Object.assign(cam, fitted(false)); laid = cam.k; mix(t); world.append(wrap); size(); paint(); mark(); if (!still()) enter(lead(layers)); if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: 0, near: opt.near, far: opt.far }); later(); return;
+      halt(); away(old); touched = false; Object.assign(cam, fitted(false)); laid = cam.k; mix(t); world.append(wrap); size(); paint(); mark(); if (!still() && !opt.turn) enter(lead(layers)); if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: 0, near: opt.near, far: opt.far }); later(); return;
     }
     const v = view(), shared = Object.keys(next.box).concat(next.frames.map(f => f.id)).filter(id => at(was, id) && at(next, id));
     const mid = [(v.x + v.w / 2 - cam.x) / cam.k, (v.y + v.h / 2 - cam.y) / cam.k], far = id => { const p = at(was, id); return Math.hypot(p[0] - mid[0], p[1] - mid[1]); };
@@ -190,10 +190,16 @@ function createStage(root, on = {}) {
     cam.x -= shift[0] * cam.k; cam.y -= shift[1] * cam.k; mix(t); world.append(wrap);
     if (old) { old.classList.remove('now'); old.classList.add('old'); old.shift = shift; }
     size(); paint(); mark();
-    if (!still() && old) change(was, next, old, front, lead(layers), shift, opt); else away(old);
+    if (!still() && old && !opt.turn) change(was, next, old, front, lead(layers), shift, opt); else away(old);
     // a map that filled the view before still does; otherwise stay with what the person was looking at
-    if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: opt.ms || 560, near: opt.near, far: opt.far, force: opt.force }); else if (!touched) { const f = fitted(false); if (!isFit(f)) glide(f, 560); else later(); } else later();
+    if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: opt.ms || 560, near: opt.near, far: opt.far, force: opt.force }); else if (!touched) { const f = fitted(false); if (!isFit(f)) glide(f, opt.turn ? 0 : 560); else later(); } else later();
   });
+  // The map is turned over like a card, to show it in other words: away until only its edge is seen, and round to the other side
+  const leaf = world.parentNode; let leaning = null;
+  function turn(out) {
+    if (leaning) leaning.cancel(); leaning = null; if (still()) return Promise.resolve(); const side = d => `perspective(1500px) rotateY(${d}deg)`, d = document.documentElement.dir === 'rtl' ? -90 : 90;
+    leaning = leaf.animate(out ? [{ transform: side(0) }, { transform: side(d) }] : [{ transform: side(-d) }, { transform: side(0) }], { duration: out ? 230 : 460, easing: out ? 'cubic-bezier(.5,0,.9,.5)' : 'cubic-bezier(.12,.6,.24,1)', fill: out ? 'forwards' : 'none' }); return leaning.finished.catch(() => {});
+  }
   const leadName = (l = els) => (t < .25 && l.before ? 'before' : t > .75 && l.after ? 'after' : l.both ? 'both' : l.after ? 'after' : 'before'), lead = l => l[leadName(l)];
   // translate and scale, not transform: a card has its place in a transform of its own, and that one has to stay
   const go = (e, frames, o) => { if (e.tile) go(e.tile, frames, o); if (e.away) return; const a = e.animate(frames, { fill: 'backwards', easing: 'cubic-bezier(.22,.8,.24,1)', ...o }); gone.push(a); return a; };
@@ -336,7 +342,7 @@ function createStage(root, on = {}) {
     paint(); if (!settle && Math.abs(k / cam.k - 1) < .02 && Math.abs(cam.k / laid - 1) > .01) later();
   };
   return {
-    show, extend, mix, rollTo, fit, gather, reveal, mark, by, pan, insets, follow, chase, glide, view, cam, under, world,
+    show, turn, extend, mix, rollTo, fit, gather, reveal, mark, by, pan, insets, follow, chase, glide, view, cam, under, world,
     path, spot: id => scene && at(scene, id),
     // where the work lies while it waits for a step (rest) and while somebody has it (work); beside a sign that has no tile
     hand: (id, how = 'work', left) => { const b = scene && scene.box[id]; return b ? b[how] || [!!left !== !!scene.mirror ? b.glyph[0] - 8 : b.glyph[2] + 8, (b.glyph[1] + b.glyph[3]) / 2 + 4] : scene && at(scene, id); },

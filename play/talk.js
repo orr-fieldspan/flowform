@@ -17,20 +17,23 @@ function createTalk(app) {
   // what stands above the question box: progress, an answer, or a suggestion with its two buttons
   function show(html, { deciding = false } = {}) { box.innerHTML = html || ''; box.hidden = !html; $('#app').classList.toggle('deciding', deciding); app.sheet(!wide() && (deciding || html) ? 'low' : S.sheet); }
   const busy = on => { const b = $('#send'), t = on ? tr`Stop` : tr`Send`; b.innerHTML = icon(on ? 'stop' : 'send'); b.setAttribute('aria-label', t); b.title = t; };
-  async function send(text, short) {
-    if (thinking || !ask.on) return; const asked = short || text, s = S.sel, at = s && (s.node ? app.locate(s.node) : app.locateLink(s.link)), line = at && (has(app.cur().files, at.file) || '').split('\n')[at.line - 1];
-    if (!wide()) { q.blur(); app.select(null); } hot(false); app.cut(true); app.tour.stop(); app.run.stop();
-    const ctx = { now: app.now(), was: S.before && !S.pending ? S.before : null, picked: line && `${at.file}: ${line.trim()}` }; thinking = new AbortController(); busy(true);
-    show(`<p class="asked" dir="auto">${esc(asked)}</p><div class="think"><i></i><span id="live" aria-live="off">${tr`Claude is reading the map`}</span></div>`, { deciding: !!S.pending });
+  // One thing at a time is asked of Claude. It says how far it is, can be stopped, and can be tried again when it did not work
+  async function work(asked, first, job, anew) {
+    if (thinking || !ask.on) return; if (!wide()) { q.blur(); app.select(null); } hot(false); app.cut(true); app.tour.stop(); app.run.stop(); thinking = new AbortController(); busy(true);
+    show(`<p class="asked" dir="auto">${esc(asked)}</p><div class="think"><i></i><span id="live" aria-live="off">${first}</span></div>`, { deciding: !!S.pending });
     let again = false;
-    try {
-      const r = await ask.ask(text, ctx, { signal: thinking.signal, onText: ({ text: t }) => { const live = $('#live'), said = t.split('```')[0].trim(); if (live) live.textContent = /```/.test(t) ? tr`Drawing the change` : said ? '…' + said.slice(-90) : tr`Claude is thinking`; } });
-      if (r.next) propose(r.next, r.say, asked); else { show(`<p class="asked" dir="auto">${esc(asked)}</p><p dir="auto">${esc(r.say || tr`Claude had no change to suggest.`)}</p><div class="btns"><button type="button" class="btn" data-o="ok">${tr`Close`}</button></div>`); if (S.pending) offer(); }
-      if (r.cut) app.toast(tr`The answer was cut short. Try a smaller change.`);
-    } catch (e) {
+    try { await job({ signal: thinking.signal, tell: t => { const live = $('#live'); if (live) live.textContent = t; } }); } catch (e) {
       if (thinking.signal.aborted) { show(''); if (S.pending) offer(); } else if (e && e.code === 'not_granted') { show(''); ask.off(); app.toast(tr`Claude is not available on this page`); } else { again = true; show(`<p class="asked" dir="auto">${esc(asked)}</p><p>${e && e.code === 'rate_limited' ? tr`Claude is busy. Wait a minute, then try again.` : tr`That did not work. Try again, or word it another way.`}</p><div class="btns"><button type="button" class="btn main" data-o="again">${tr`Try again`}</button><button type="button" class="btn" data-o="ok">${tr`Close`}</button></div>`); }
     }
-    thinking = null; busy(false); retry = again ? () => send(text, short) : null;
+    thinking = null; busy(false); retry = again ? anew : null;
+  }
+  function send(text, short) {
+    const asked = short || text, s = S.sel, at = s && (s.node ? app.locate(s.node) : app.locateLink(s.link)), line = at && (has(app.cur().files, at.file) || '').split('\n')[at.line - 1], ctx = { now: app.now(), was: S.before && !S.pending ? S.before : null, picked: line && `${at.file}: ${line.trim()}` };
+    return work(asked, tr`Claude is reading the map`, async ({ signal, tell }) => {
+      const r = await ask.ask(text, ctx, { signal, onText: ({ text: t }) => { const said = t.split('```')[0].trim(); tell(/```/.test(t) ? tr`Drawing the change` : said ? '…' + said.slice(-90) : tr`Claude is thinking`); } });
+      if (r.next) propose(r.next, r.say, asked); else { show(`<p class="asked" dir="auto">${esc(asked)}</p><p dir="auto">${esc(r.say || tr`Claude had no change to suggest.`)}</p><div class="btns"><button type="button" class="btn" data-o="ok">${tr`Close`}</button></div>`); if (S.pending) offer(); }
+      if (r.cut) app.toast(tr`The answer was cut short. Try a smaller change.`);
+    }, () => send(text, short));
   }
   let retry = null;
   // A suggestion is shown as before and after until the person decides. An agent that waits for the answer can also get a word with it.
@@ -59,5 +62,5 @@ function createTalk(app) {
     if (wired !== d) { wired = d; d.onPartial(({ text }) => { q.value = heard + text; grow(); }); d.onFinal(({ text }) => { heard += text.trim() + ' '; q.value = heard; grow(); }); d.onState(({ state }) => { const on = state === 'listening', t = on ? tr`Stop listening` : tr`Speak`; mic.classList.toggle('live', on); mic.setAttribute('aria-label', t); mic.title = t; }); }
     Promise.resolve(go).catch(e => { if (!e || e.code !== 'dismissed') mic.hidden = true; });
   };
-  return { ask, ideas, send, offer, propose, show, get open() { return !box.hidden; } };
+  return { ask, ideas, send, work, offer, propose, show, get open() { return !box.hidden; } };
 }

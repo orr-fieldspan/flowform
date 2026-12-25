@@ -54,7 +54,7 @@ function list(versions, twin) {
 
 // ---- asking for the words, and reading the answer ----
 const named = to => { const L = tongue(to); return L ? L.name : String(to); };
-const request = (all, to, { from, title } = {}) => `Translate the words of a business process map${from ? ` from ${named(from)}` : ''} into ${named(to)}.${title ? ` The process is called "${title}".` : ''}
+const request = (all, to, { from, title, odd = [] } = {}) => `Translate the words of a business process map${from ? ` from ${named(from)}` : ''} into ${named(to)}.${title ? ` The process is called "${title}".` : ''}
 
 People see these words on a picture of the process, many of them on a phone. Write what somebody in this trade would say in ${named(to)}, not word for word.
 - As short as it is now. A step is named by what is done, in the form ${named(to)} uses for a task.
@@ -66,7 +66,7 @@ People see these words on a picture of the process, many of them on a phone. Wri
 Answer with one line for each of the ${all.length} lines below: its number, a bar and the translation. No quote marks and nothing else.
 Example of an answer: 7 | ${{ es: 'Revisar la factura', de: 'Rechnung prüfen', fr: 'Vérifier la facture', pt: 'Conferir a fatura', it: 'Controllare la fattura', nl: 'Factuur controleren', he: 'לבדוק את החשבונית' }[(tongue(to) || {}).code] || 'Check the invoice'}
 
-number | what it is | the words
+${odd.length ? `Last time these were not right: ${odd.map(x => `"${x.text}" ${x.why}`).join('; ')}.\n\n` : ''}number | what it is | the words
 ${all.map((x, i) => `${i + 1} | ${USES[x.use]}${x.use === 'volume' && /\d/.test(x.text) ? `, such as "40 … ${rate(tongue(to), 'month')}"` : ''} | ${x.text}`).join('\n')}`;
 
 const CLOCK = /\b\d{1,2}[:.]\d\d\b(?:\s?[ap]\.?m\b\.?)?|\b\d{1,2}\s?[ap]\.?m\b\.?/gi, digits = t => (t.replace(CLOCK, ' ').match(/\d+(?:[.,\u00a0\u202f’' ]\d{3})*(?:[.,]\d+)?/g) || []).map(n => n.replace(/\D/g, ''));
@@ -85,9 +85,9 @@ const clean = (x, t) => {
 // The words in an answer, as lines "7 | Rechnung prüfen" or "Check the invoice | Rechnung prüfen": { words: Map from the key of a text to
 // its translation, left: the texts without one, odd: [{ ...text, said, why }] }
 function read(answer, all) {
-  const words = new Map(), odd = [], by = new Map(all.flatMap(x => [[x.text, x], [x.text.toLowerCase(), x]])), got = new Map();
+  const words = new Map(), odd = [], got = new Map(), named = t => { const l = all.filter(x => x.text === t); return l.length ? l : all.filter(x => x.text.toLowerCase() === t.toLowerCase()); };
   const lines = typeof answer === 'string' ? answer.split('\n').map(l => l.match(/^[\s>*-]*(.*?)\s*\|\s*(.*?)\s*\|?\s*$/)).filter(Boolean).map(m => [m[1], m[2]]) : Object.entries(answer || {});
-  for (const [n, said] of lines) { const x = (/^\d+$/.test(n) && all[+n - 1]) || by.get(n) || by.get(n.toLowerCase()); if (!x || typeof said !== 'string') continue; const t = said.split('|').pop().trim(); if (t) got.set(x.key, [x, t]); }
+  for (const [n, said] of lines) { if (typeof said !== 'string') continue; const t = said.split('|').pop().trim(); if (t) for (const x of /^\d+$/.test(n) && all[+n - 1] ? [all[+n - 1]] : named(n)) got.set(x.key, [x, t]); }
   for (const [k, [x, t]] of got) { const v = clean(x, t), why = wrong(x, v); if (why) odd.push({ ...x, said: v, why }); else words.set(k, v); }
   return { words, odd, left: all.filter(x => !words.has(x.key)) };
 }

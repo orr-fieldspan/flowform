@@ -1,0 +1,65 @@
+# The words of this example in French. One line for each: the English, a bar, the French.
+Weekly newsletter | Newsletter hebdomadaire
+issue / issues | numéro / numéros
+One issue a week, in two languages | Un numéro par semaine, en deux langues
+made-up example | exemple inventé
+Editor's laptop | Ordinateur de la rédaction
+Claude Code | Claude Code
+Gemini 3 Pro | Gemini 3 Pro
+Story scout | Chercheur de sujets
+Is it from this week? | Est-ce de cette semaine ?
+Did we cover it already? | En a-t-on déjà parlé ?
+Would our readers care? | Est-ce que ça intéresse nos lecteurs ?
+only sources on the list | seulement les sources de la liste
+web browser | navigateur web
+Past issues | Anciens numéros
+read only | lecture seule
+Writer | Rédacteur
+What is new here? | Qu’y a-t-il de nouveau ?
+Why does it matter to the reader? | Pourquoi est-ce important pour le lecteur ?
+no claim without a source | aucune affirmation sans source
+files | fichiers
+Fact checker | Vérificateur des faits
+Does the claim have a source? | L’affirmation a-t-elle une source ?
+Does the source still open? | La source s’ouvre-t-elle encore ?
+Does it say the same thing? | La source dit-elle la même chose ?
+Are names, dates and numbers right? | Les noms, les dates et les chiffres sont-ils justes ?
+Mark each claim: right, wrong or not found | Marquer chaque affirmation : juste, fausse ou introuvable
+never rewrites, only marks | ne réécrit jamais, marque seulement
+web search | recherche web
+Illustrator | Illustrateur
+Does the picture show the story? | L’image montre-t-elle le sujet ?
+Does it fit the house style? | Est-elle dans le style maison ?
+no real people | aucune personne réelle
+image maker | générateur d’images
+Translator | Traducteur
+Does it say the same? | Le texte dit-il la même chose ?
+Would a native reader write it so? | L’écrirait-on ainsi dans cette langue ?
+changes no facts | ne change aucun fait
+Mail sender | Envoi des mails
+Did the editor approve this version? | La rédaction a-t-elle validé cette version ?
+Is it going to the right list? | Part-elle à la bonne liste ?
+sends only what the editor approved | n’envoie que ce que la rédaction a validé
+mail | mail
+send only | envoi seulement
+Editor | Rédaction
+Monday 8:00 | Lundi, 8:00
+Find this week's stories | Trouver les sujets de la semaine
+Write the draft | Écrire le brouillon
+Check every fact | Vérifier chaque fait
+All facts right? | Tous les faits sont justes ?
+Draw the pictures | Dessiner les images
+Translate it | Traduire
+Read and approve | Relire et valider
+Send it out | Envoyer
+Issue sent | Numéro envoyé
+10 stories | 10 sujets
+house style | style maison
+draft | brouillon
+marked draft | brouillon annoté
+yes | oui
+no | non
+illustrated issue | numéro illustré
+issue in two languages | numéro en deux langues
+approved issue | numéro validé
+opens every link by hand | ouvre chaque lien à la main

@@ -17,7 +17,7 @@ function createMaps(app) {
   const bothText = exact => T.oneText(N.pack(app.now(), app.pair() && (S.before || S.pending) ? app.was() : null), exact);
 
   // ---- the menu ----
-  const head = (t, back) => `<header>${back ? `<button type="button" class="ib" data-a="home" aria-label="${tr`Back`}" title="${tr`Back`}" style="margin-inline-start:-12px">${icon('back')}</button>` : ''}<h2 style="margin-inline-end:auto">${t}</h2><button type="button" class="ib" data-a="close" aria-label="${tr`Close`}" title="${tr`Close`}">${icon('close')}</button></header>`;
+  const head = (t, back) => `<header>${back ? `<button type="button" class="ib" data-a="${back === true ? 'home' : back}" aria-label="${tr`Back`}" title="${tr`Back`}" style="margin-inline-start:-12px">${icon('back')}</button>` : ''}<h2 style="margin-inline-end:auto">${t}</h2><button type="button" class="ib" data-a="close" aria-label="${tr`Close`}" title="${tr`Close`}">${icon('close')}</button></header>`;
   const card = e => `<button type="button" data-ex="${esc(e.id)}"><strong>${esc(e.title)}</strong>${e.short ? `<em>${tied(e.short)}</em>` : ''}<small>${esc([e.industry, e.summary].filter(Boolean).map(cap).join('. '))}</small></button>`;
   const cards = q => { const w = (q || '').toLowerCase().split(/\s+/).filter(Boolean), hit = data.examples.filter(e => w.every(x => `${e.title} ${e.industry} ${e.summary}`.toLowerCase().includes(x))), few = !all && !w.length && hit.length > 7 ? hit.slice(0, 6) : hit; return (few.map(card).join('') || `<p class="muted">${tr`No example has these words.`}</p>`) + (few.length < hit.length ? `<button type="button" class="btn" data-a="all">${tr`Show all ${hit.length}`}</button>` : ''); };
   // A page on a server can be sent with the map in its address; the part behind the # never reaches the server. The address is made when
@@ -31,7 +31,7 @@ function createMaps(app) {
       const own = mine().filter(m => m.id !== S.id), some = app.M.B.g.nodes.length;
       return `${head(tr`Maps`)}<div class="acts">${act('blank', 'new', tr`New map`)}${act('paste', 'open', tr`Paste or open a map`)}</div>
         <h3>${tr`This map`}</h3><label class="f"><span>${tr`Name`}</span><input id="named" dir="auto" value="${esc(app.M.B.g.title || '')}" placeholder="${tr`Pay a supplier bill`}" autocomplete="off"></label>
-        ${some ? `<div class="acts">${sent && phone && navigator.share ? act('send', 'send', tr`Send it`) : ''}${act('picture', 'save', tr`Save the picture`)}${act('copy', 'copy', tr`Copy it as text`)}${act('mermaid', 'copy', tr`Copy it as a Mermaid flowchart`)}${sent ? act('link', 'link', tr`Copy a link to it`) : ''}${act('agents', 'talk', tr`Work with an AI agent`)}${act('help', 'key', tr`How to read a map`)}</div>` : `<div class="acts">${act('help', 'key', tr`How to read a map`)}</div>`}
+        ${some ? `<div class="acts">${sent && phone && navigator.share ? act('send', 'send', tr`Send it`) : ''}${act('picture', 'save', tr`Save the picture`)}${act('copy', 'copy', tr`Copy it as text`)}${act('mermaid', 'copy', tr`Copy it as a Mermaid flowchart`)}${sent ? act('link', 'link', tr`Copy a link to it`) : ''}${act('agents', 'talk', tr`Work with an AI agent`)}${data.live ? '' : act('tongues', 'globe', tr`Another language`)}${act('help', 'key', tr`How to read a map`)}</div>` : `<div class="acts">${act('help', 'key', tr`How to read a map`)}</div>`}
         ${own.length ? `<h3>${tr`Your maps on this device`}</h3><ul class="cards">${own.map(m => `<li><button type="button" data-mine="${esc(m.id)}"><strong>${bdi(m.title)}</strong><small>${tr`Changed ${ago(m.at)}`}</small></button><button type="button" class="ib" data-drop="${esc(m.id)}" aria-label="${tr`Delete ${esc(m.title)}`}" title="${tr`Delete`}">${icon('bin')}</button></li>`).join('')}</ul>` : ''}
         ${data.examples.length ? `<h3>${tr`Examples, all made up`}</h3>${data.examples.length > 7 ? `<label class="f"><span class="sr">${tr`Find an example`}</span><input id="find" type="search" placeholder="${tr`Find an example: invoices, clinic, returns`}" autocomplete="off"></label>` : ''}<div class="cards" id="cards">${cards()}</div>` : ''}`;
     },
@@ -73,7 +73,9 @@ function createMaps(app) {
 
   // ---- opening ----
   // a second look at the same map is no reason to lose the first: what was changed is kept under "Your maps"
-  const example = id => app.open(data.examples.find(e => e.id === id) || data.examples[0]);
+  // "newsletter-he" is the example in Hebrew, where its words are there in that language
+  const named = h => { const [, id, lang] = h.match(/^(.+)-(\w\w)$/) || [], e = data.examples.find(e => e.id === h), o = !e && Tongue.tongue(lang) && data.examples.find(e => e.id === id); return e ? [e] : o ? [o, Tongue.tongue(lang).code] : []; };
+  const example = h => { const [e = data.examples[0], lang] = named(h || ''); return app.open(e, { lang }); };
   const open = m => m && app.open(m, { opened: m.opened || [], view: m.view });
   // a new map starts in the language of the one before it
   const fresh = () => { const { language } = app.M ? app.M.B.g : {}; app.open({ id: null, title: '', after: { files: { 'map.flow': language ? `language: ${language}\n` : '' }, main: 'map.flow' } }); };
@@ -81,7 +83,7 @@ function createMaps(app) {
   function openText(t, name) {
     const u = T.unpack(t); if (name && Object.keys(u.files).length === 1) { u.files = { [name]: u.files[u.main] }; u.main = name; }
     const maps = Object.values(u.files).map(f => P.parse(f, [])), parts = maps.flatMap(g => g.nodes), here = new Map((app.M ? N.levels(app.M.B) : []).flatMap(l => l.g.nodes.map(n => [n.id, n.name])));
-    if (!parts.length) { app.toast(tr`There is no map in this text`); if (!$('#paste') || !d.open) { menu('paste'); $('#paste').value = t; } return; }
+    if (!parts.length && app.tongues.hear(t)) return; if (!parts.length) { app.toast(tr`There is no map in this text`); if (!$('#paste') || !d.open) { menu('paste'); $('#paste').value = t; } return; }
     // An answer about the map on the page is a suggestion, not another map. "paid" is a short name in many maps, so the full
     // names have to be the same too, or the title.
     const titled = !!app.M && maps.some(g => g.title && P.same(g.title) === P.same(app.M.B.g.title)), known = parts.filter(n => here.has(n.id) && (titled || P.same(n.name) === P.same(here.get(n.id))));
@@ -112,5 +114,5 @@ function createMaps(app) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); app.toast(tr`Picture saved`);
   }
 
-  return { menu, example, fresh, openText, keep, mine, kept, asText, OLD, png, set saver(x) { saver = x; } };
+  return { menu, PAGES, DO, head, act, example, named, fresh, openText, keep, mine, kept, asText, OLD, png, set saver(x) { saver = x; } };
 }
