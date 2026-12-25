@@ -509,6 +509,9 @@ const tests = {
       const rows = was.reduce((r, m, k) => X.learn(r, m, now[k], words, from, to), []), back = X.list(now), twin = X.twins(was.map((m, k) => ({ [from]: m, [to]: now[k] })), to, from); assert.equal(X.known(rows, back, to, from).size, back.length, e.id);
       assert.deepEqual(X.list(now, twin), [], e.id); now.forEach((m, k) => assert.deepEqual(X.put(m, new Map(), from, twin).files, was[k].files, e.id));
     });
+    // a sign comes from a word of the name, in the language of the map. It is written down only where the new name does not call for it by itself
+    const start = t => X.put(map('title: T\nlanguage: he\nunit: פנייה\ntrigger a "הודעה מהורה"\nrole b "משרד"\nstep c "לענות" by: b\na starts c'), x => ({ 'הודעה מהורה': t }[x.text]), 'en').files['map.flow'].split('\n').find(l => l.startsWith('trigger'));
+    assert.equal(start('A message from a parent'), 'trigger a "A message from a parent"'); assert.equal(start('A parent asks'), 'trigger a "A parent asks" icon: chat');
   },
   'words that come back from a chat are read however they are written, and what went wrong is said'() {
     const m = map('title: Pay a bill   # the one of today\nunit: bill\nvolume: ~400 a month\nrole office "Office" limits: "up to 500 EUR; no cash"\nstore box "Inbox"\ntrigger mail "A bill comes in"\nagent reader "Bill reader" tools: "Inbox (read only)" how: "Is it ours? Is the sum right?"\nstep check "Check the bill" by: reader ct: 5m\nend paid "Paid"\nmail starts check\ncheck reads box "new mail"\ncheck -> paid "approved bill"'), all = X.list(m), no = t => 1 + all.findIndex(x => x.text === t);

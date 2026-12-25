@@ -18,7 +18,7 @@ For a page that you send, add `--repo https://github.com/you/repo/blob/main`: it
 
 **To a phone, send a link.** A phone shows a page that comes as an attachment in a preview, and a preview runs no script: the reader sees the map as still pictures, but cannot follow or change it. A link opens in the browser, with everything in it. **Copy a link to it** in the menu, or **Send it** on a phone, puts the whole map with its proposal into the address of a page that stands on a server, in about 1,600 to 4,000 letters. The part behind the `#` never reaches the server, and a link that was cut off on the way says so. Without the page, the last command above prints the same link; `write()` in `tools/link.js` makes the code behind `#z=`. An agent that can run nothing writes `#flow=` and the text of the map, URL-encoded.
 
-Pasting works too, straight from a chat, with other text around the map. In the editor with the examples, an address that ends in `#garage-approvals` opens the example of that name, and `#newsletter-he` opens the newsletter in Hebrew.
+Pasting works too, straight from a chat, with other text around the map. In the editor with the examples, an address that ends in `#garage-approvals` opens the example of that name, `#newsletter-he` opens the newsletter in Hebrew and `#summer-camp-en` the Hebrew summer camp in English.
 
 A **Mermaid flowchart** becomes a map when you paste it. `node tools/cli.js mermaid chart.mmd map.flow` does the same without the page, and `node tools/cli.js mermaid map.flow` makes a flowchart of a map, for a README or a wiki. Paste two versions of a flowchart, and the page shows what changed.
 
@@ -38,7 +38,7 @@ It also works the other way round: **Copy it as a Mermaid flowchart**, let any c
 ## In another language
 Every map can be shown in English, Spanish, German, French, Portuguese, Italian, Dutch and Hebrew. Only the words change. Steps, times, shares and short names stay as they are, so it is the same process, a change between two versions is the same change, and the way back gives you your own text again, letter by letter.
 
-The newsletter among the examples has its words in all of these, so one tap is enough. Another map needs somebody to translate its words once:
+Three of the examples have their words ready, so one tap is enough: the newsletter in all of these, the summer camp (in Hebrew) and the party rentals (in Spanish) in English. Another map needs somebody to translate its words once:
 - **On the page.** Where Claude is on the page, it does this while you watch. Everywhere else, copy the words, paste them into any AI chat, and paste the whole answer back. When only a few are missing, such as a name that you have changed since, type them.
 - **In a shell.** The first command prints the words, with the rules for whoever translates them, and the second one takes the answer:
 ```bash
