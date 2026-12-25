@@ -2,7 +2,7 @@
 
 From a call with a client to a map they recognise, and then to a proposal they can decide on. You talk, look and decide. Your AI agent writes, draws and adds up.
 
-![One client from the call to the decision. You walk through the last case with them, your agent writes it as a map, you look at the picture, the client corrects it, your agent works out a proposal, and you go through the page together](img/quickstart.svg)
+![A film of 35 seconds: a receptionist tells on a call how a cancelled appointment is filled again, and with every line a part of the map appears. At the end stand the questions to send, a proposal with its numbers and a page to show the client](img/call-to-map.svg)
 
 ## Set it up, once
 
@@ -14,6 +14,10 @@ From a call with a client to a map they recognise, and then to a proposal they c
 | **Any other chat** | paste the text in [any-chat.md](any-chat.md) |
 
 Try it on an invented call first, such as [this landscaper](../examples/landscaping-quotes/call.md), or take [one from your client's trade](../examples/README.md).
+
+## The whole job on one map
+
+![One client from the call to the decision. You walk through the last case with them, your agent writes it as a map, you look at the picture, the client corrects it, your agent works out a proposal, and you go through the page together](img/quickstart.svg)
 
 ## Before the call
 

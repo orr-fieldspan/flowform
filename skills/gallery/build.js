@@ -16,7 +16,7 @@
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const root = path.join(__dirname, '..', '..'), kit = path.join(root, 'skills/flowform/scripts/kit'), tools = path.join(root, 'tools'), cli = path.join(tools, 'cli.js');
 const ff = require(path.join(tools, 'flowform.js')), { load, face } = require(path.join(tools, 'files.js')), { LIGHT, DARK } = require(path.join(tools, 'theme.js'));
-const { read } = require(path.join(kit, 'read.js')), { dress } = require(path.join(kit, 'page.js')), { view } = require(path.join(kit, 'picture.js'));
+const { read } = require(path.join(kit, 'read.js')), { dress } = require(path.join(kit, 'page.js')), { view } = require(path.join(kit, 'picture.js')), { checked } = require('../film.js');
 const argv = process.argv.slice(2).filter(x => x !== '--check'), value = (n, other) => { const i = argv.indexOf(n); return i < 0 ? other : argv.splice(i, 2)[1]; };
 const repo = value('--repo', 'https://github.com/orr-fieldspan/flowform/blob/main'), site = value('--site', '').replace(/\/*$/, '/'), out = path.resolve(argv[0] || path.join(root, 'out/gallery'));
 
@@ -46,9 +46,8 @@ const ABC = 'abcdefghij', SHOW = { name: 'dental-cancellations', who: 'Aoife, at
   ['Twenty-two stayed empty. It\'s on the back of the pad if you want it.', 'empty'],
 ], ask: 'Of the 25 minutes per gap, how much is actual dialling and talking?' };
 function show() {
-  const dir = path.join(root, 'examples', SHOW.name), m = load(path.join(dir, 'today.flow')), read_ = f => fs.readFileSync(path.join(dir, f), 'utf8');
-  for (const [t, on] of SHOW.said) { if (!read_('call.md').includes(t)) throw new Error(`Not in the call of ${SHOW.name}: ${t}`); if (!m.g.nodes.some(n => n.id === on)) throw new Error(`Not on the map of ${SHOW.name}: ${on}`); }
-  if (!read_('message.md').includes(SHOW.ask)) throw new Error(`Not in the message of ${SHOW.name}: ${SHOW.ask}`);
+  const m = checked(SHOW.name, SHOW.said);
+  if (!text(`examples/${SHOW.name}/message.md`).includes(SHOW.ask)) throw new Error(`Not in the message of ${SHOW.name}: ${SHOW.ask}`);
   // the letter of a line stands at the corner of the thing it became
   const mark = svg => svg.replace(/<\/svg>\s*$/, () => SHOW.said.map(([, on], i) => { const [, x, y, w] = svg.slice(svg.indexOf(`class="ff-node" data-id="${on}"`)).match(/class="ff-hit" x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)"/).map(Number); return `<g class="tag" transform="translate(${(x + w - 8).toFixed(1)},${(y + 10).toFixed(1)})"><circle r="12"/><text y="4.5">${ABC[i]}</text></g>`; }).join('') + '</svg>');
   const draw = portrait => mark(ff.render(m.g, { children: m.children, bare: true, theme: 'page', portrait, uid: portrait ? 'show-tall' : 'show' }));

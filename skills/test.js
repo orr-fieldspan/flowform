@@ -213,6 +213,20 @@ const kitJs = path.join(away, 'scripts', 'flowform.js'), one = go(kitJs, 'look',
 fs.writeFileSync(path.join(project, 'call.md'), talks['names in front'].join('\n')); const held = go(kitJs, 'missed', 'process.flow', 'call.md');
 is(`the skill holds a call against a map${why(held)}`, /line 10 +"Do they get a reminder\?"  They did, by WhatsApp\./.test(held.stdout) && JSON.parse(go(kitJs, 'missed', 'call.md', 'process.flow', '--json').stdout).missed.length === 2);
 is(`the skill works on its own in a project of modules${why(one) || why(two)}`, !one.status && made('process.svg') && !two.status && made('live.html') && fs.readFileSync(path.join(project, 'live.html'), 'utf8').includes('Fill a free hour'));
+// a map that an agent has not finished: with any one line gone, and with a second start that nobody knows the share of, the kit still
+// answers and never stops with an error of its own
+const rough = path.join(tmp, 'rough.flow'), slip = new Set();
+for (const name of ['homecare-cover', 'freight-quotes', 'landscaping-quotes', 'supplier-bills']) {
+  const lines = fs.readFileSync(path.join(root, 'examples', name, 'today.flow'), 'utf8').split('\n'), arrow = lines.findIndex(l => /^\w+ starts \w+/.test(l)), twice = ['trigger other "Another way in"', lines[arrow].replace(/^\w+/, 'other')];
+  for (const [i, l] of lines.entries()) if (/^\w/.test(l)) for (const more of [[], twice]) {
+    fs.writeFileSync(rough, lines.filter((_, j) => j !== i).concat(more).join('\n'));
+    for (const make of [() => lint(rough), () => text(story(read(rough, { tolerant: true }))), () => table(read(rough, { tolerant: true })), () => confirm(read(rough, { tolerant: true }))]) try { make(); } catch (e) { if (e.name !== 'Error') slip.add(`${e.message}, in ${name} without "${l}"`); }
+  }
+}
+is(`a map with a line missing stops it: ${[...slip].slice(0, 3).join(' / ')}`, !slip.size);
+// two maps say themselves which of them is the proposal, however they are typed: a page the wrong way round would tell a client the opposite
+const now = path.join(root, 'examples/dental-cancellations/today.flow'), plan = path.join(root, 'examples/dental-cancellations/proposed.flow'), sum = (...f) => go(kitJs, 'numbers', ...f).stdout, live = (f, a, b) => { go(kitJs, 'play', a, f, '--with', b); return fs.readFileSync(path.join(project, f), 'utf8'); };
+is('two maps can be given in either order', /^ +Today +Proposed\n/.test(sum(now, plan)) && sum(now, plan) === sum(plan, now) && live('l1.html', plan, now) === live('l2.html', now, plan) && /^ +Proposed\n/.test(sum(plan)));
 // the template for pull requests, copied as README.md says, runs the command of its workflow, with an address where GitHub fills in its own
 fs.cpSync(path.join(root, 'tools'), path.join(project, '.flowform'), { recursive: true }); fs.writeFileSync(path.join(project, 'base.flow'), '');
 const job = (fs.readFileSync(path.join(root, 'templates/pr-diff/.github/workflows/flowform.yml'), 'utf8').match(/^\s*node (\.flowform\/cli\.js diff .*)$/m) || ['', ''])[1].replace('/tmp/base/process.flow', 'base.flow').replace('/tmp/ff', 'ff').replace(/"[^"]*"/, 'https://github.com/you/repo/blob/main').split(' '), three = go(...job);

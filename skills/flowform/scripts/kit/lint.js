@@ -157,7 +157,7 @@ function lint(file) {
   // "nine or ten a month", in their words behind an end: do the shares on the way there come to that? A number that is far off counts something else
   const load = !proposed && volume(g.volume, g.unit), month = (x, per) => volume(`${x} ${g.unit} a ${per}`, g.unit).month;
   if (load) for (const e of ['done', 'dropped', 'aside'].flatMap(s => lost(m, s))) {
-    const n = g.nodes.find(x => x.kind === 'end' && x.name === e.end), c = counted(m, n.id); if (!c) continue;
+    const n = g.nodes.find(x => x.kind === 'end' && x.name === e.end), c = n && counted(m, n.id); if (!c) continue; // a run can also stop without an end
     const got = e.share * load.month, [lo, hi] = [Math.min(...c.of), Math.max(...c.of)].map(x => month(x, c.per)), off = got / Math.min(hi, Math.max(lo, got)), here = got / month(1, c.per);
     if (Math.max(off, 1 / off) > 1.3 && Math.max(off, 1 / off) < 5) say('look', n.id, `by the shares on this map about ${count(Math.round(here), g.unit)} a ${c.per} get to "${n.name}", and the words behind it say "${c.words}". ${off > 1 ? 'Where do the others go? Look in the call first, for something like "take one of the two": that place needs a question with two answers, and their count gives its share. Or a share on the way is too high' : 'Then a share on the way is too low, or some get there by a way that is not on the map yet'}. Nothing in the call about it? Ask what happens between the two numbers, and not for the count again`);
   }

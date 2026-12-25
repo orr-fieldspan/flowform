@@ -8,6 +8,8 @@ const { fmt, share, guess, money, volume, run } = tool('time.js');
 function cases(m) {
   const P = m.R.paths, gates = new Map(); if (P.every(p => p.share != null)) return [P];
   for (const p of P) for (const l of p.branches) { if (!gates.has(l.from)) gates.set(l.from, new Set()); gates.get(l.from).add(l); }
+  // several ways in are a question too: how often each of them?
+  const ins = m.g.links.filter(l => l.type === 'event' && m.g.nodes.some(n => n.id === l.from && n.kind === 'trigger')); if (ins.length > 1) gates.set('', new Set(ins));
   let every = [new Map()];
   for (const ways of gates.values()) {
     const open = [...ways].filter(l => share(l.a.p) == null), left = Math.max(0, 1 - [...ways].reduce((t, l) => t + (share(l.a.p) || 0), 0));
@@ -16,7 +18,7 @@ function cases(m) {
   return every.map(c => run({ ...m.g, links: m.g.links.map(l => (c.has(l) ? { ...l, a: { ...l.a, p: `${100 * c.get(l)}%` } } : l)) }, m.children).paths);
 }
 
-const PEOPLE = ['person', 'role'], MACHINES = ['store', 'knowledge', 'system', 'agent', 'model', 'supervisor'];
+const PEOPLE = ['person', 'role'], MACHINES = ['store', 'queue', 'knowledge', 'system', 'agent', 'model', 'supervisor'];
 const status = p => (p.end ? p.end.status : 'done'), endOf = p => (p.end ? p.end.id : ''), guessed = p => p.steps.some(s => s.est || s.estWait);
 // steps that nobody gave a time for; a machine needs none, and what an outsider sends back is a wait. A step where two ways meet
 // has a row for each of them, and its time stands in one
@@ -52,7 +54,7 @@ const way = (p, P) => { const e = p.end ? p.end.name : 'no end'; return P.filter
 const per = x => (x == null ? tell('unknown') : x > 0 && x < .01 ? tell('under {}', spoken('1%')) : spoken(`${+(x * 100).toFixed(x < .1 && x > 0 ? 1 : 0)}%`));
 const dur = x => (x == null ? tell('unknown') : spoken(x < .01 ? '0m' : fmt(x)));
 // "2d 3h", "2d 3h +" when part of it has no time, "not known" when nothing has
-const time = x => (x.open ? (x.total[0] < .01 ? tell('not known') : range(x.total, dur) + ' +') : range(x.total, dur)) + (x.guessed ? estimate() : '');
+const time = x => (!x.total || (x.open && x.total[0] < .01) ? tell('not known') : range(x.total, dur) + (x.open ? ' +' : '') + (x.guessed ? estimate() : ''));
 const pad = (s, n) => String(s) + ' '.repeat(Math.max(1, n - String(s).length));
 // a month's work: whole hours are as sure as these numbers get
 const hours = m => { const h = m / 60; return spoken(h < .05 ? '0h' : h < 10 ? `${+h.toFixed(1)}h` : `${Math.round(h)}h`); };
@@ -84,7 +86,7 @@ function data(today, next) {
 // Today against the proposal as rows: [heading] or [name, today, proposed]. The names are set in by two for each level
 function sheet(today, next) {
   const A = average(today), v = volume(today.g.volume, today.g.unit), B = next && average(next), w = next && (volume(next.g.volume, next.g.unit) || v), [unit, units] = kinds(today.g), two = [A, B].filter(Boolean), open = ['unknown', 'not known', 'nobody knows'].map(t => tell(t));
-  const rows = [['', tell('Today'), ...(B ? [tell('Proposed')] : [])]], head = t => rows.push([t]), row = (n, f) => rows.push([n, f(A, v), ...(B ? [f(B, w)] : [])]), est = (s, yes) => s + (yes && !open.includes(s) ? estimate() : ''), mean = '  ' + tell('one {}, on average', unit), monthly = '  ' + tell('a month'); let twice = false;
+  const rows = [['', tell(!B && today.g.state === 'proposed' ? 'Proposed' : 'Today'), ...(B ? [tell('Proposed')] : [])]], head = t => rows.push([t]), row = (n, f) => rows.push([n, f(A, v), ...(B ? [f(B, w)] : [])]), est = (s, yes) => s + (yes && !open.includes(s) ? estimate() : ''), mean = '  ' + tell('one {}, on average', unit), monthly = '  ' + tell('a month'); let twice = false;
   const month = (x, vol) => x && x.map(y => y * vol.month), hand = x => (x == null ? tell('unknown') : spoken(x < .01 ? '0m' : labour(x))), at = (a, id) => a.ends.find(e => e.id === id), none = a => !a.each.length && a.unworked.length;
   // the same end on both sides, today's first; an end that is called something else in the proposal shows both names
   const ends = [...new Map(two.flatMap(a => a.ends.map(e => [e.id, e]))).values()].map(e => at(A, e.id) || e);
@@ -106,7 +108,7 @@ function sheet(today, next) {
   }
   if (two.some(a => a.outside && a.outside[1])) { head(tell('Work of others')); row(mean, a => est(range(a.outside, hand), a.guessed)); }
   for (const [m, title] of [['income', 'What it brings in'], ['cost', 'What the map says it costs']]) if (two.some(a => a[m].length)) {
-    const sums = (a, n) => a[m].map(([k, c]) => range(c.map(y => y * n), y => spoken(money({ [k]: y }) || '0'))).join(' + ') || '-';
+    const sums = (a, n) => a[m].map(([k, c]) => range(c && c.map(y => y * n), y => spoken(money({ [k]: y }) || '0'))).join(' + ') || '-';
     head(tell(title)); row(mean, a => est(sums(a, 1), a.guessed)); if (v) row(monthly, (a, x) => est(sums(a, x.month), a.guessed));
   }
   return { rows, unit, A, B, v, w, two, goals, twice };
@@ -122,7 +124,7 @@ function table(today, next) {
   if (two.some(a => !a.known)) notes.push(`Nobody knows some of the shares${two.every(a => !a.known) ? '' : A.known ? ' in the proposal' : ' today'}. A number with "to" in it is the lowest and the highest it can be: ask for the shares before you quote it.`);
   for (const [n, a] of [['today', A], ['in the proposal', B]]) if (a && a.unworked.length) notes.push(stop(`Nobody said how much work these are ${n}, so the real total is higher: ${a.unworked.join('; ')}`));
   const late = two.filter(a => a.ends.some(e => goals.some(g => g.id === e.id) && e.open)), of = k => [...new Set(late.flatMap(a => a[k]))], why = missing(of('untimed'), of('unwaited'));
-  if (why) notes.push(stop(`+ = not all of it, because ${why}`));
+  if (why && rows.some(r => r.slice(1).some(c => c.includes(' +')))) notes.push(stop(`+ = not all of it, because ${why}`));
   if (B) notes.push(...compare(today, next, A, B, v, w, goals, unit));
   return [...out, '', ...notes].join('\n');
 }

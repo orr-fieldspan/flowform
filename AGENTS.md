@@ -62,6 +62,7 @@ send -> sent
 | what the tools add in another language | the file of the language, such as `tools/tongue-es.js`. A new language is a copy of one with other words, and a line in `tools/tongue.js`; `tools/test-tongue.js` says what is missing. A new sentence on the page or in the message goes through `tell()` and needs its words under `page` in every one of these files; one on the live page goes through `` tr`…` `` and needs them under `live`, and `node tools/phrases.js` says which are missing | `skills/flowform/scripts/tools/` |
 | the live page | `play/`; [`docs/live-editor.md`](docs/live-editor.md) says how it is built | `skills/flowform/scripts/play/` |
 | the notation sheet | `tools/notation.js` | `docs/notation.html`, `docs/img/read.svg`, `docs/img/signs.svg` |
+| the film on the front page | `skills/film.js`, and the call and map in `examples/dental-cancellations/` | `docs/img/call-to-map.svg` |
 | the skill | `skills/flowform/SKILL.md`, `references/`, `scripts/flowform.js`, `scripts/kit/` | the example in `docs/any-chat.md` |
 | an example | `examples/<name>/` and its entry in `examples/library.json` | `skills/flowform/scripts/library.json`, the tables in `examples/README.md` |
 

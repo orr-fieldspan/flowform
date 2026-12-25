@@ -2,8 +2,8 @@
 /* Keeps the skill self-contained, so that it works wherever only its own folder is copied.
    node skills/pack.js                     copies the tools and the example maps into skills/flowform/scripts, and renews
                                            what docs/any-chat.md and examples/README.md take from the tools and the library,
-                                           the pictures in docs/quickstart.md and README.md, and the notation sheet with its
-                                           two pictures
+                                           the pictures and the film in docs/quickstart.md and README.md, and the notation sheet
+                                           with its two pictures
    node skills/pack.js --check             fails if those copies are out of date (part of npm test)
    node skills/pack.js --zip out/x.zip     also makes the file to upload in the Claude app */
 const fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib'), { execFileSync } = require('child_process');
@@ -47,7 +47,7 @@ const drawn = (how, ...maps) => { const dir = fs.mkdtempSync(path.join(os.tmpdir
 const notation = require('../tools/notation.js');
 const pages = {
   'docs/img/quickstart.svg': drawn('render', 'docs/quickstart.flow'), 'docs/img/diff.svg': drawn('diff', 'examples/dubbing/base.flow', 'examples/dubbing/head.flow'),
-  'docs/notation.html': notation.sheet(), 'docs/img/read.svg': notation.picture('read'), 'docs/img/signs.svg': notation.picture('signs'),
+  'docs/img/call-to-map.svg': require('./film.js').film(), 'docs/notation.html': notation.sheet(), 'docs/img/read.svg': notation.picture('read'), 'docs/img/signs.svg': notation.picture('signs'),
   [chat]: between(chat, between(chat, doc(chat), '\n## A whole map\n', '\n## Rules\n', example), '\n## The language\n', '````', require('../tools/language.js').sheet()),
   [shelf]: between(shelf, between(shelf, doc(shelf), '<!-- people -->\n', '<!-- /people -->', rows(false)), '<!-- agents -->\n', '<!-- /agents -->', rows(true)),
 };
