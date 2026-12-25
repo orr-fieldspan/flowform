@@ -1,7 +1,7 @@
 // A map in plain words: how one piece of work moves from start to end, how long that takes, and what a new version changes. The
 // page, the pull request and an agent all get their sentences here. Everything said is read off the map, and a guess stays one.
 // Within speak() of tongue.js the sentences are in the language of the map: tr`…` finds the words for each, and without it they stay English.
-const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, plural, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND, days, risky, unbound } = require('./nodes.js'), { tr, spoken, foreign, leftward, runs, listed } = require('./tongue.js');
+const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, readCount, items, points, address, same, plural, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND, days, risky, unbound } = require('./nodes.js'), { tr, spoken, foreign, leftward, runs, listed } = require('./tongue.js');
 
 // ---- numbers, the way people say them ----
 const clock = m => {
@@ -13,7 +13,7 @@ const clock = m => {
 };
 const time = m => spoken(clock(m));
 // work adds up in hours: nobody works "3 days 15 h"
-const labour = m => (m < 1440 ? time(m) : spoken(`${Math.round(m / 60)} hours`)), effort = m => spoken(m >= 90 ? `${Math.round(m / 60)} hours` : `${Math.round(m)} minutes`);
+const labour = m => (m < 1440 ? time(m < 1 ? m : Math.round(m)) : spoken(`${Math.round(m / 60)} hours`)), effort = m => spoken(m >= 90 ? `${Math.round(m / 60)} hours` : `${Math.round(m)} minutes`);
 // a Hebrew or Arabic name inside an English sentence keeps its own direction, and the numbers after it stay where they belong; and so does an English one in Hebrew
 const iso = s => ((leftward() ? /[a-z]/i : /[\u0590-\u08ff]/).test(s) ? `\u2068${s}\u2069` : String(s ?? ''));
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : ''), rough = v => guess(v) || /^\s*~/.test(v); // "~75%" and "75%?" are both said as "about"
@@ -21,9 +21,14 @@ const unitOf = g => g.unit || runs()[0]; // what goes through the map, when it s
 const many = u => (u === runs()[0] ? runs()[1] : plural(u) || foreign() ? plural(u) || u : /[^s]s$/i.test(u) && !/(us|is|as)$/i.test(u) ? u : /[a-z]$/i.test(u) ? u.replace(/([^aeiou])y$/i, '$1ie').replace(/(s|x|ch|sh)$/i, '$1e') + 's' : u); // only English words in Latin letters get an s, and only when they have none
 const hundredth = (p, about) => `${+(p * 100).toFixed(p < .1 && !(about && p > .0095) ? 1 : 0)}%`, percent = (p, about) => spoken(hundredth(p, about)), circa = (yes, t) => (yes ? tr`about ${t}` : t);
 // a share as people say it: [7, 10] for "7 in 10", 'half', 'all', or '' when only a percentage says it; and that with what it is a share of
-const odds = p => { const n = Math.round(p * 10), k = Math.round(p * 8); return Math.abs(p * 10 - n) < .25 && n > 0 && n < 10 ? (n === 5 ? 'half' : [n, 10]) : k % 2 && Math.abs(p * 8 - k) < .01 ? [k, 8] : p > .995 ? 'all' : ''; };
+const odds = p => { const n = Math.round(p * 10), k = Math.round(p * 8); return Math.abs(p * 10 - n) < Math.min(.25, n * .12) && n > 0 && n < 10 ? (n === 5 ? 'half' : [n, 10]) : k % 2 && Math.abs(p * 8 - k) < .01 ? [k, 8] : p > .995 ? 'all' : ''; };
 const often = p => { const o = odds(p); return o === 'half' ? tr`half` : o === 'all' ? tr`all` : o ? tr`${o[0]} in ${o[1]}` : percent(p); }, partly = (p, unit) => tr`${percent(p)} of ${iso(many(unit))}`;
 const of = (p, unit) => { const o = odds(p), u = iso(many(unit)); return o === 'half' ? tr`half the ${u}` : o === 'all' ? tr`all ${u}` : o ? tr`${o[0]} in ${o[1]} ${u}` : partly(p, unit); };
+// Shares that stand side by side are told in one kind of number, so that they can be compared: "37%, 30%, 33%", not "37%, 3 in 10, 33%"
+function shares(ps, unit) {
+  const known = ps.filter(p => p != null), base = known.map(p => { const o = odds(p); return Array.isArray(o) ? o[1] : o; }), plain = base.every(Boolean) && new Set(base.filter(b => b > 1)).size < 2, whole = known.every(p => p > .0095);
+  return ps.map(p => (p == null ? '' : plain ? (unit ? of(p, unit) : often(p)) : unit ? tr`${percent(p, whole)} of ${iso(many(unit))}` : percent(p, whole)));
+}
 const list = l => listed(l.map(t => String(t ?? '')));
 
 const HUMAN = ['person', 'role'], THINGS = ['store', 'knowledge', 'item', 'queue'], LEADS = ['runs', 'assigns'], byId = g => index(g.nodes);
@@ -45,6 +50,7 @@ function placed(way, by) { const met = new Set(); return way.items.map(x => { co
 //   work, answer             what the work is when it gets here, also after a decision, and what was decided there
 //   arrive, start, leave     minutes after the run began. It waits from arrive to start
 //   wait, ct, est, estWait   minutes of waiting and of work, with the usual repeats in them; whether they are guesses
+//   each                     { wait, ct } of one round, as whoever does it knows them
 //   waitText, ctText         the map's own words for a time that is no number of minutes: "until Thursday", "unknown"
 //   turns                    how many rounds one piece of work goes here on average
 //   uses   [{ key, how, to, name, words, ct }]            what is read, stored, called or asked meanwhile
@@ -78,7 +84,7 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
     const n = by[id], p = performer(by, n), f = F[id] || {}, mine = g.links.filter(l => l.from === id), first = !seen.has(id); seen.add(id);
     const s = here[id] = {
       id: pre + id, no: num != null && P.at[id] ? num + P.at[id] : '', name: n.name, kind: n.kind, role: n.a.role || '', who: p.name, doer: p.id, by: p.kind, runtime: (f.runtime || {}).name, model: (f.model || {}).name, limits: f.limits, review: n.a.review,
-      key: null, from: null, how: '', gets: '', gives: '', arrive: 0, start: 0, leave: 0, wait: 0, ct: 0, est: false, estWait: false, waitText: raw(n.a.wait), ctText: raw(n.a.ct), turns: 1, aside: false, left: false,
+      key: null, from: null, how: '', gets: '', gives: '', arrive: 0, start: 0, leave: 0, wait: 0, ct: 0, each: { wait: 0, ct: 0 }, est: false, estWait: false, waitText: raw(n.a.wait), ctText: raw(n.a.ct), turns: 1, aside: false, left: false,
       uses: first ? mine.filter(use).map(l => ({ ...say(l), ct: 0 })) : [], side: [], meets: [], split: 0, depth, opens: false,
       ways: n.kind === 'gate' ? mine.filter(l => FLOW.includes(l.type)).map(l => ({ ...say(l), p: share(l.a.p), guess: rough(l.a.p), taken: taken.has(linkKey(l)), ends: ends(linkKey(l)) })) : [],
       back: mine.filter(l => l.type === 'rework').map(l => ({ ...say(l), p: share(l.a.p ?? l.a.rework), guess: rough(l.a.p ?? l.a.rework), max: l.a.max })),
@@ -86,9 +92,9 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
     out.push(s); return s;
   };
   // a stop is aside when all its time runs while the run waits for something else
-  const chain = (s, x) => { s[x.meanwhile ? 'off' : 'on'] = true; }, spend = (s, x) => { s.ct += x.ct; s.est ||= x.est; s.turns = Math.max(s.turns, x.times); if (x.ct) chain(s, x); };
+  const chain = (s, x) => { s[x.meanwhile ? 'off' : 'on'] = true; }, spend = (s, x) => { s.ct += x.ct; s.each.ct += x.ct / Math.max(1, x.times); s.est ||= x.est; s.turns = Math.max(s.turns, x.times); if (x.ct) chain(s, x); }, rest = (s, x) => { s.wait += x.wait; s.each.wait += x.wait / Math.max(1, x.turns); s.estWait ||= x.estWait; if (x.wait) chain(s, x); };
   for (const x of placed(way, by)) {
-    const l = x.link; if (!l) { const s = here[x.to] || stop(x.to); s.wait += x.wait; s.estWait ||= x.estWait; if (x.wait) chain(s, x); spend(s, x); s.start = Math.max(s.arrive, x.begin) + x.wait; s.leave = x.over; continue; }
+    const l = x.link; if (!l) { const s = here[x.to] || stop(x.to); rest(s, x); spend(s, x); s.turns = Math.max(1, x.times); s.start = Math.max(s.arrive, x.begin) + x.wait; s.leave = x.over; continue; }
     const s = here[l.from] || stop(l.from), host = s.host || s; if (num != null && !s.host && !s.no && P.on[x.key]) s.no = num + P.on[x.key]; if (x.mine && !s.host) s.ctText ||= raw(l.a.ct);
     if (l.type === 'rework') { const b = host.back.find(b => b.key === under(pre, x.key)); if (b && x.times) Object.assign(b, { who: x.who, ct: x.ct / x.times, wait: x.wait / x.times }); continue; }
     if (use(l)) { const key = under(pre, x.key), u = host.uses.find(u => u.key === key); if (u) u.ct += x.ct; spend(host, x); host.leave = Math.max(host.leave, x.over); continue; }
@@ -102,7 +108,7 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
     const met = here[x.to] && !here[x.to].host && !here[x.to].left ? here[x.to] : null, d = met || stop(x.to), at = x.mine ? x.begin + x.ct : x.begin, key = under(pre, x.key);
     if (!s.left || !s.gives) s.gives = l.label; if (!s.host && !d.meets.some(m => m.key === key)) { s.left = true; s.split++; d.meets.push({ key, from: s.id, name: s.name, words: l.label }); }
     if (!d.key || at > d.arrive) Object.assign(d, { key, from: s.id || pre + l.from, how: l.type, gets: l.label || (by[l.from].kind === 'trigger' ? by[l.from].name : ''), arrive: at, aside: x.meanwhile });
-    d.wait += x.wait; d.estWait ||= x.estWait; d.waitText ||= raw(l.a.wait); if (!x.mine && l.type === 'runs') d.ctText ||= raw(l.a.ct); if (x.wait) chain(d, x); if (!x.mine) spend(d, x); d.start = d.arrive + d.wait; d.leave = Math.max(d.leave, x.over);
+    rest(d, x); d.waitText ||= raw(l.a.wait); if (!x.mine && l.type === 'runs') d.ctText ||= raw(l.a.ct); if (!x.mine) spend(d, x); d.start = d.arrive + d.wait; d.leave = Math.max(d.leave, x.over);
   }
   // a decision leaves the work as it was: the words after it are the answer
   out.forEach((s, i) => { const f = s.from && out.slice(0, i).reverse().find(q => q.id === s.from), choice = f && f.kind === 'gate'; s.work = choice ? f.work : s.gets || (f ? f.work : s.name); s.answer = choice ? s.gets : ''; s.aside = s.off ? !s.on : !s.on && s.aside; s.leave = Math.max(s.leave, s.arrive); s.start = Math.min(Math.max(s.start, s.arrive), s.leave); });
@@ -137,16 +143,22 @@ function turn(R, way, key) {
   const keys = p => p.branches.map(linkKey), mine = keys(way), at = mine.findIndex(k => k.split('|')[0] === key.split('|')[0]), most = l => l.reduce((a, b) => (!a || b.mass > a.mass ? b : a), null);
   return most(R.paths.filter(p => { const k = keys(p); return at >= 0 && k[at] === key && mine.slice(0, at).every((q, i) => k[i] === q); })) || most(R.paths.filter(p => keys(p).includes(key)));
 }
+// Where else it can end than at `id`: [{ way, share }], the most common first. Several ways can lead to one end, which is told once, and
+// `way` is the one that most of them take there.
+function elsewhere(R, id) {
+  const out = new Map(); for (const w of R.paths) if (w.end && w.end.id !== id && w.share !== 0) { const e = out.get(w.end.id); if (!e) out.set(w.end.id, { way: w, share: w.share }); else { if (w.mass > e.way.mass) e.way = w; e.share = e.share == null || w.share == null ? null : e.share + w.share; } }
+  return [...out.values()].sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
+}
 // The journey through the later of two versions, with what each stop was before: mark is added, changed or removed. Stops that are
 // gone stand where they used to be, with `gone` set. D: what compare() in nest.js returns.
 function journeys(D, way, opt = {}) {
   const now = journey(D.to, way, opt), old = journey(D.from, alike(D.to.R, D.from.R), opt), nth = l => { const n = index(); return l.map(s => [`${s.id}#${(n[s.id] = (n[s.id] || 0) + 1)}`, s]); };
-  const was = Object.fromEntries(nth(old)), is = new Set(now.map(s => s.id)), per = s => [s.ct / s.turns, s.wait];
+  const was = Object.fromEntries(nth(old)), is = new Set(now.map(s => s.id)), per = s => [s.each.ct, s.each.wait];
   const status = id => { const p = id.split('/'), lv = p.slice(0, -1).reduce((l, q) => l && l.inside && l.inside[q], D); return lv && lv.status ? lv.status['n:' + p[p.length - 1]] : null; };
   const out = nth(now).map(([k, s]) => {
     const o = was[k], st = status(s.id); if (!o) return { ...s, mark: st === 'added' ? 'added' : null };
-    const other = o.doer !== s.doer && o.who !== s.who, longer = !QUIET.includes(s.kind) && per(s).some((v, i) => Math.abs(v - per(o)[i]) > .05 + per(o)[i] * .02);
-    return other || longer || o.name !== s.name || o.model !== s.model || o.runtime !== s.runtime ? { ...s, mark: 'changed', was: { name: o.name, who: o.who, ct: o.ct / o.turns, wait: o.wait, model: o.model, runtime: o.runtime, other, longer } } : { ...s, mark: null };
+    const other = o.doer !== s.doer && o.who !== s.who && o.who !== o.name, [work, rest] = per(s).map((v, i) => !QUIET.includes(s.kind) && Math.abs(v - per(o)[i]) > .05 + per(o)[i] * .02), longer = work || rest;
+    return other || longer || o.name !== s.name || o.model !== s.model || o.runtime !== s.runtime ? { ...s, mark: 'changed', was: { name: o.name, who: o.who, ct: work ? o.each.ct : 0, wait: rest ? o.each.wait : 0, model: o.model, runtime: o.runtime, other, longer } } : { ...s, mark: null };
   });
   old.forEach((s, i) => {
     if (is.has(s.id) || status(s.id) !== 'removed') return; let k = i - 1, at = -1;
@@ -162,17 +174,17 @@ const SENDS = {
 const about = (m, est) => circa(est, time(m)), used = u => `${SENDS[u.how] ? SENDS[u.how](iso(u.name)) : `${u.how} ${iso(u.name)}`}${u.words ? `: ${iso(u.words)}` : ''}`;
 // one stop in short sentences
 function tell(s, unit = runs()[0]) {
-  const out = [], n = Math.round(s.turns * 10) / 10, help = (s.helpers || []).map(x => iso(x.name)), once = s.split > 1 && s.split === help.length;
+  const out = [], n = Math.round(s.turns * 10) / 10, parts = shares(s.ways.map(w => w.p)), help = (s.helpers || []).map(x => iso(x.name)), once = s.split > 1 && s.split === help.length;
   if (s.meets.length > 1) out.push(tr`Starts when everything is in: ${list(s.meets.map(m => iso(m.words || m.name)))}`);
   if (s.leads) out.push(tr`Directs ${list(s.leads.map(x => iso(x.name)))}`);
   if (s.led) out.push(tr`${iso(s.led.name)} needs ${about(s.led.ct + s.led.wait, s.led.est)} before that`);
-  if (s.wait) out.push(s.waitText ? tr`Waits ${iso(until(s.waitText))}: ${time(s.wait)} on average` : tr`Waits ${about(s.wait, s.estWait)}`); else if (s.waitText) out.push(tr`Nobody knows how long it waits`);
+  if (s.wait) out.push(s.waitText ? tr`Waits ${iso(until(s.waitText))}: ${time(s.each.wait)} on average` : tr`Waits ${about(s.each.wait, s.estWait)}`); else if (s.waitText) out.push(tr`Nobody knows how long it waits`);
   if (s.ctText && !s.ct) out.push(tr`Nobody knows how long the work takes`);
   if (s.uses.length) out.push(...s.uses.map(u => cap(used(u)) + (u.ct ? `, ${about(u.ct, s.est)}` : '')));
-  if (s.ways.length > 1) out.push(...s.ways.map(w => `${w.p == null ? tr`Nobody knows how often` : cap(circa(w.guess, often(w.p)))}: ${iso(w.words || w.name)}${w.ends.length && w.ends[0].name && w.ends[0].id !== w.to ? `, ${w.ends[0].p > .995 ? tr`ends with ${iso(w.ends[0].name)}` : tr`mostly ends with ${iso(w.ends[0].name)}`}` : ''}`));
+  if (s.ways.length > 1) out.push(...s.ways.map((w, i) => `${w.p == null ? tr`Nobody knows how often` : cap(circa(w.guess, parts[i]))}: ${iso(w.words || w.name)}${w.ends.length && w.ends[0].name && w.ends[0].id !== w.to ? `, ${w.ends[0].p > .995 ? tr`ends with ${iso(w.ends[0].name)}` : tr`mostly ends with ${iso(w.ends[0].name)}`}` : ''}`));
   out.push(...s.side.map(x => `${x.p < 1 ? tr`Only for ${often(x.p)}: ${iso(x.name)}` : tr`Only for some: ${iso(x.name)}`}${x.ct + x.wait ? `, ${time((x.ct + x.wait) / x.n)}` : ''}${x.then ? `, ${tr`then back to ${iso(x.then)}`}` : ''}`));
   out.push(...s.back.map(b => `${b.p == null ? tr`Some ${iso(many(unit))} go back to ${iso(b.name)}` : odds(b.p)[0] === 1 || (!odds(b.p) && hundredth(b.p) === '1%') ? tr`${cap(circa(b.guess, often(b.p)))} goes back to ${iso(b.name)}` : tr`${cap(circa(b.guess, often(b.p)))} go back to ${iso(b.name)}`}${b.words ? `: ${iso(b.words)}` : ''}${b.ct || b.wait ? `, ${tr`${time(b.ct + b.wait)} more each time`}` : ''}`));
-  if (n > 1 && !s.back.length && s.ct) out.push(tr`${n} rounds on average`);
+  if (s.turns > 1.07 && !s.back.length && (s.ct || s.wait)) out.push(tr`${n} rounds on average`);
   if (help.length) out.push(cap(once ? tr`gives work to ${list(help)} at the same time` : tr`gives work to ${list(help)}`));
   if (s.split > 1 && !once && ['step', 'trigger'].includes(s.kind)) out.push(tr`Goes on in ${s.split} places at the same time`);
   return out;
@@ -182,7 +194,7 @@ const HEAD = { trigger: 'Start: ', gate: 'Decision: ', end: 'End: ' }, dot = t =
 function itinerary(level, way, opt) {
   const unit = level.g.unit || 'run', stops = journey(level, way, opt).filter(s => !s.pass), tiles = stops.some(s => s.no); let n = 0;
   return stops.map(s => {
-    const does = s.kind === 'trigger' ? s.role : s.kind === 'gate' ? '' : s.kind === 'end' ? (s.arrive ? `after ${about(s.leave, level.R.guessed)}` : '') : [s.who !== s.name && s.who, s.ct && about(s.ct, s.est)].filter(Boolean).join(', ');
+    const does = s.kind === 'trigger' ? s.role : s.kind === 'gate' ? '' : s.kind === 'end' ? (s.arrive ? `after ${about(s.leave, level.R.guessed)}` : '') : [s.who !== s.name && s.who, s.ct && about(s.each.ct, s.est)].filter(Boolean).join(', ');
     const got = s.meets.length > 1 ? '' : s.answer ? `${iso(s.work)} (${iso(s.answer)})` : s.meets.some(m => m.words) ? iso(s.gets) : '';
     return `${'  '.repeat(s.depth)}${tiles ? (s.no ? `${s.no}. ` : HEAD[s.kind] || '') : `${++n}. ${HEAD[s.kind] || ''}`}${s.aside ? 'Meanwhile: ' : ''}${[`${iso(s.name)}${does ? ` (${does})` : ''}`, ...(got ? [`Gets: ${got}`] : []), ...tell(s, unit)].map(dot).join(' ')}`;
   });
@@ -358,7 +370,21 @@ function beside(now, was, k) {
 const bounds = (t, as = iso) => (unbound(t) ? cap(spoken(unbound(t))) : tr`Limits: ${as(t)}`);
 
 // ---- what a new version changes ----
-const NUM = [['ct', 'Work'], ['wait', 'Waiting'], ['times', 'Times'], ['parallel', 'At once'], ['people', 'People together'], ['batch', 'Done together'], ['cost', 'Cost'], ['income', 'Income']];
+const LOAD = ['ct', 'times', 'parallel', 'people', 'batch'];
+// how much work a step is, with how often it is done, how many at once and for how many together: "60 × 3 min, 4 at once"
+function load(a, bare) {
+  const n = k => readCount(a[k]).v || 1, t = v => (bare ? spell(sober(v)) : spell(v)), side = Math.min(n('times'), n('parallel')), more = [side > 1 && `${side} at once`, n('people') > 1 && `${n('people')} people`, n('batch') > 1 && `for ${n('batch')} together`].filter(Boolean).map(spoken);
+  return [a.ct ? (n('times') > 1 ? `${n('times')} × ${t(a.ct)}` : t(a.ct)) : n('times') > 1 ? spoken(`${n('times')} times`) : '', ...more].filter(Boolean).join(', ');
+}
+// Two values of the same thing: "10 min → about 5 min". The same number twice is no news, unless only one of the two is a guess
+const sober = v => plain(v).replace(/^\s*~\s*/, ''), lasts = (v, bare) => (v ? spell(bare ? sober(v) : v) : ''), pays = (v, bare) => (v ? circa(!bare && rough(v), spoken(sober(v))) : '');
+function moved(x, y, say, guessed, none) {
+  const [p, q] = [x, y].map(v => say(v, true)); if (p !== q) return tr`${say(x) || none} → ${say(y) || none}`;
+  return !p || guessed(x) === guessed(y) ? '' : guessed(y) ? tr`${q}, now an estimate` : tr`${q}, no longer an estimate`;
+}
+const NUM = [['wait', 'Waiting', lasts], ['cost', 'Cost', pays], ['income', 'Income', pays]];
+// What comes of the work that ends somewhere, when that counts for something else than before
+const counted = (was, now) => (now === 'dropped' ? 'now counts as lost' : now === 'done' ? 'now counts as done' : was === 'dropped' ? 'no longer counts as lost' : 'no longer counts as done');
 // What changed about a participant itself; how it looks and where it stands is not news. o and n are { n: node, f: facts }.
 function news(o, n, by, intro = () => []) {
   const out = [], a = o.n.a, b = n.n.a, name = t => (t ? iso(t.name) : ''), who = id => (id === 'nobody' ? tr`nobody` : iso((by[id] || { name: id }).name)), kind = k => spoken(KIND[k].replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()));
@@ -374,12 +400,14 @@ function news(o, n, by, intro = () => []) {
     const [r, s, m, t] = ['runtime', 'model'].flatMap(k => [name(o.f[k]), name(n.f[k])]);
     if (r !== s) out.push(!s ? tr`No longer runs on ${r}` : r ? tr`Runs on ${s}, not ${r}` : tr`Runs on ${s}`); if (m !== t) out.push(!t ? tr`No longer thinks with ${m}` : m ? tr`Thinks with ${t}, not ${m}` : tr`Thinks with ${t}`);
   }
-  for (const [k, w] of NUM) if (a[k] !== b[k]) out.push(`${spoken(w)}: ${tr`${a[k] ? spell(a[k]) : spoken('none')} → ${b[k] ? spell(b[k]) : spoken('none')}`}`);
+  const none = spoken('none'), note = (w, t) => { if (t) out.push(`${spoken(w)}: ${t}`); };
+  if (LOAD.some(k => a[k] !== b[k])) note('Work', moved(a, b, load, z => guess(z.ct), a.ct || b.ct ? none : spoken('done once')));
+  for (const [k, w, say] of NUM) if (a[k] !== b[k]) note(w, moved(a[k], b[k], say, guess, none));
   if (a.on !== b.on) out.push(b.on ? tr`Runs in ${iso((n.zones.find(z => z.id === b.on) || { name: b.on }).name)}` : tr`Where it runs is not said any more`);
   if (a.holders !== b.holders) out.push(tr`People: ${tr`${a.holders || 1} → ${b.holders || 1}`}`);
   if (a.as !== b.as) out.push(b.as ? tr`Logs in as ${who(b.as)}` : tr`Logs in as itself`);
   if (a.api !== b.api) out.push(b.api === 'none' ? tr`Has no way in for software` : tr`Software can now talk to it`);
-  if (a.status !== b.status) out.push(n.n.kind === 'end' ? tr`Ends as ${spoken(b.status || 'done')}` : tr`Is ${spoken(b.status || 'live')} now`);
+  if (a.status !== b.status) out.push(n.n.kind === 'end' ? cap(spoken(counted(a.status || 'done', b.status || 'done'))) : tr`Is ${spoken(b.status || 'live')} now`);
   if (a.data !== b.data) out.push(b.data ? tr`Holds ${iso(spoken(b.data))} data` : tr`Holds no ${iso(spoken(a.data))} data any more`);
   if (a.drill !== b.drill) out.push(b.drill ? (a.drill ? tr`Has another map inside` : tr`Has a map inside now`) : tr`The map inside is gone`);
   return out;
@@ -397,8 +425,8 @@ function order(A, B) {
 // gets a beat of its own that points at all of them.
 function change(D, pre = '', inside = []) {
   const { from: A, to: B, status } = D, a = byId(A.g), b = byId(B.g), by = { ...a, ...b }, unit = unitOf(B.g), zones = [...B.g.zones, ...A.g.zones], fa = facts(A.g), fb = facts(B.g), ma = minutes(A), mb = minutes(B), up = id => pre + id, hidden = new Set(D.g.hidden || []);
-  const st = id => status['n:' + id], beats = index(), tasks = id => D.g.nodes.filter(s => s.kind === 'step' && [a[s.id], b[s.id]].some(s => s && s.a.by === id)).map(s => s.id), told = new Set();
-  const at = (id, spot = id) => (beats[id] ??= { key: up(id), id: up(spot), name: by[id].name, kind: by[id].kind, mark: st(id) || 'changed', effect: '', lines: [], nodes: [up(spot)], links: [], inside, now: [], gone: [], got: [], lost: [], more: [], own: [], odds: [] });
+  const st = id => status['n:' + id], human = (map, id) => !!map[id] && HUMAN.includes((performer(map, map[id]) || {}).kind), beats = index(), tasks = id => D.g.nodes.filter(s => s.kind === 'step' && [a[s.id], b[s.id]].some(s => s && s.a.by === id)).map(s => s.id), told = new Set();
+  const at = (id, spot = id) => (beats[id] ??= { key: up(id), id: up(spot), name: by[id].name, kind: by[id].kind, mark: st(id) || 'changed', effect: '', lines: [], nodes: [up(spot)], links: [], inside, now: [], gone: [], got: [], lost: [], more: [], own: [], odds: [], after: [] });
   const fresh = (id, intro) => (a[id] && b[id] ? news({ n: a[id], f: fa[id] || {} }, { n: b[id], f: fb[id] || {}, zones }, by, intro) : []);
   // an agent that is new with its steps is introduced at the first of them
   const intro = id => { const n = b[id], f = fb[id] || {}; if (!n || told.has(id) || a[id]) return []; told.add(id); const run = [f.runtime && tr`runs on ${iso(f.runtime.name)}`, f.model && tr`thinks with ${iso(f.model.name)}`].filter(Boolean).join(', '); return [[spoken(KIND[n.kind]), run].filter(Boolean).join(', '), n.a.goal && tr`Goal: ${iso(n.a.goal)}`, n.a.limits && bounds(n.a.limits), ...manner({}, n.a)].filter(Boolean); };
@@ -413,6 +441,8 @@ function change(D, pre = '', inside = []) {
     at(n.id);
   }
   const al = Object.fromEntries(A.g.links.map(l => [linkKey(l), l])), L = D.g.links.map(l => ({ l, k: linkKey(l), s: status['l:' + linkKey(l)] })).filter(x => x.s), hop = l => l.type === 'hand' || l.type === 'event', calm = id => !['added', 'removed'].includes(st(id));
+  // A lead that has a step done gives work to whoever does it. That is told by name, as long as they had none from it in the other version
+  const helper = (l, map) => (LEADS.includes(l.type) && map[l.to] && map[l.to].kind === 'step' && map[map[l.to].a.by] ? map[l.to].a.by : ''), hires = (l, map, other, g) => { const who = helper(l, map); return who && who !== l.from && !g.links.some(x => x.from === l.from && LEADS.includes(x.type) && [x.to, helper(x, other)].includes(who)) ? tr`gives work to ${iso(map[who].name)}` : ''; };
   for (const { l, k, s } of L) {
     const step = by[l.from].kind === 'step' && hop(l), quiet = ['trigger', 'gate'].includes(by[l.from].kind) && l.type !== 'rework';
     // between two steps that stay, an arrow says where the work goes next; an arrow to or from a step that is new or gone belongs to that step
@@ -431,7 +461,8 @@ function change(D, pre = '', inside = []) {
       const t = at(id); t.more.push(s === 'added' ? tr`Then: ${iso(by[l.to].name)}` : tr`No longer goes on to ${iso(by[l.to].name)}`); t.links.push(keyIn(pre, l)); if (s === 'added') t.nodes.push(up(other)); continue;
     }
     const t = at(id);
-    if (s === 'added') t[mine ? 'now' : 'got'].push(step && mine ? null : say(l)); else if (s === 'removed') t[mine ? 'gone' : 'lost'].push(step && mine ? null : say(l)); else {
+    if (s === 'added' && !mine && by[l.from].kind === 'trigger') t.after.push(tr`Comes right after “${iso(by[l.from].name)}”`);
+    else if (s === 'added') t[mine ? 'now' : 'got'].push(step && mine ? null : (mine && hires(l, b, a, A.g)) || say(l)); else if (s === 'removed') t[mine ? 'gone' : 'lost'].push(step && mine ? null : (mine && hires(l, a, b, B.g)) || say(l)); else {
       // the same work at another price, or less often, is one short line with what differs; other work is told in full
       const o = al[k], x = say(o), y = say(l), same = (mine ? act : got)(o, by) === (mine ? act : got)(l, by), [p, q] = [o, l].map(z => (mine ? back(z) : z.a.p)), rarer = sure(p) !== sure(q) && (!mine || l.type === 'rework'), dearer = mine && cost(o) !== cost(l);
       const full = z => [counts(back(z)), cost(z)].filter(Boolean).join(', ') || tr`no time set`, price = z => cost(z) || tr`no time set`, news = rarer && dearer ? tr`${full(o)} → ${full(l)}` : rarer ? shift(p, q, mine ? '' : unit) : tr`${price(o)} → ${price(l)}`;
@@ -443,19 +474,22 @@ function change(D, pre = '', inside = []) {
   const twice = (t, k) => { const r = risky(status['r:' + k]).map(spoken); if (t && r.length) t.risk = [...new Set([...(t.risk || []), ...r])]; };
   for (const n of D.g.nodes) twice(beats[n.id] || beats[tasks(n.id)[0]], n.id); for (const { l, k } of L) twice(Object.values(beats).find(t => t.links.includes(keyIn(pre, l))), k);
   // the answers of a decision that is new, each with how often it comes, once the map says so for all of them
-  const answers = id => { const l = by[id].kind === 'gate' ? D.g.links.filter(l => l.from === id && (hop(l) || l.type === 'rework') && status['l:' + linkKey(l)] !== 'removed') : [], said = l.map(l => counts(back(l), unit)); return l.length && said.every(Boolean) ? l.map((l, i) => `${cap(iso(l.label || by[l.to].name))}: ${said[i]}`) : null; };
+  const answers = id => { const l = by[id].kind === 'gate' ? D.g.links.filter(l => l.from === id && (hop(l) || l.type === 'rework') && status['l:' + linkKey(l)] !== 'removed') : [], p = l.map(l => share(back(l))), said = shares(p, unit).map((t, i) => t && circa(rough(back(l[i])), t)); return l.length && said.every(Boolean) ? l.map((l, i) => `${cap(iso(l.label || by[l.to].name))}: ${said[i]}`) : null; };
+  // how long somebody is at a new step, and how long it lies there before
+  const spent = a => { const work = a.ct && !blank(a.ct) && tr`${load(a)} of work`, rest = a.wait && !blank(a.wait) && (work ? tr`after waiting ${spell(a.wait)}` : cap(tr`waits ${spell(a.wait)}`)); return [work ? tr`Takes: ${[work, rest].filter(Boolean).join(', ')}` : rest, a.ct && blank(a.ct) && cap(works(a.ct)), a.wait && blank(a.wait) && cap(waits(a.wait))].filter(Boolean); };
+  const doer = (name, role) => (!role ? tr`Done by ${iso(name)}` : /:/.test(role) ? `${tr`Done by ${iso(name)}`} (${iso(role)})` : `${tr`Done by ${iso(name)}`}: ${iso(role)}`);
   const out = [], line = (say, l) => { l = [...new Set(l.filter(Boolean))]; return l.length ? [say(l.join('; '))] : []; }, work = `${spoken('Work')}: `, called = id => a[id] && b[id] && tr`Was called ${iso(a[id].name)}`;
   const place = id => { const i = seq.indexOf(id); return i < 0 ? 1e9 : i; }, seq = order(A, B), rank = id => { const own = tasks(id).map(place); return own.length ? Math.min(...own) - .5 : place(id); }; // whoever does steps comes before the first of them
   for (const id of [...new Set([...seq, ...Object.keys(beats)])].sort((x, y) => rank(x) - rank(y))) {
     const t = beats[id], n = by[id];
     if (t) {
-      const { now, gone, got: more1, lost, more, own, odds } = t, who = n.kind === 'step' && by[n.a.by]; for (const k of ['now', 'gone', 'got', 'lost', 'more', 'own', 'odds']) delete t[k]; t.nodes = [...new Set(t.nodes)];
-      if (t.mark === 'added') t.lines.push([who ? tr`Done by ${iso(who.name)}` : spoken(KIND[n.kind]), n.a.role && iso(n.a.role)].filter(Boolean).join(': '), ...(who ? intro(who.id) : []), ...line(x => tr`Gets: ${x}`, more1), ...(answers(id) || line(n.kind === 'gate' ? x => tr`Answers: ${x}` : x => tr`Does: ${x}`, now)), ...line(x => tr`Takes: ${x}`, [n.a.ct && (blank(n.a.ct) ? works(n.a.ct) : tr`${spell(n.a.ct)} of work`), n.a.wait && (blank(n.a.wait) ? waits(n.a.wait) : tr`after waiting ${spell(n.a.wait)}`)]), ...(n.a.limits ? [bounds(n.a.limits)] : []));
+      const { now, gone, got: more1, lost, more, own, odds, after } = t, who = n.kind === 'step' && by[n.a.by]; for (const k of ['now', 'gone', 'got', 'lost', 'more', 'own', 'odds', 'after']) delete t[k]; t.nodes = [...new Set(t.nodes)];
+      if (t.mark === 'added') t.lines.push(who ? doer(who.name, n.a.role) : [spoken(KIND[n.kind]), n.a.role && iso(n.a.role)].filter(Boolean).join(': '), ...(who ? intro(who.id) : []), ...after, ...line(x => tr`Gets: ${x}`, more1), ...(answers(id) || line(n.kind === 'gate' ? x => tr`Answers: ${x}` : x => tr`Does: ${x}`, now)), ...spent(n.a), ...(n.a.limits ? [bounds(n.a.limits)] : []));
       else if (t.mark === 'removed') { const left = n.kind === 'end' && A.R.paths.filter(p => p.end && p.end.id === id && p.share).reduce((s, p) => s + p.share, 0); if (left) t.lines.push(cap(tr`${of(left, unit)} ended here`)); else if (n.kind === 'end') t.lines.push(...(A.R.paths.some(p => p.end && p.end.id === id && p.share == null) ? [tr`Nobody knows how many ended here`] : [])); else t.lines.push(...(who ? [tr`Was done by ${iso(who.name)}`] : []), ...line(x => tr`Did: ${x}`, gone)); }
       else {
-        t.lines.push(...(hidden.has(id) ? [] : fresh(id, intro)), ...own, ...line(x => tr`Now: ${x}`, now), ...line(x => tr`No longer: ${x}`, gone), ...line(x => tr`Now gets: ${x}`, more1), ...line(x => tr`No longer gets: ${x}`, lost), ...more);
-        if (ma[id] && Math.abs((mb[id] || 0) - ma[id]) > ma[id] * .1) t.effect = tr`${time(ma[id])} → ${mb[id] ? time(mb[id]) : tr`no time given`}`; else if (!ma[id] && mb[id]) t.effect = tr`${time(mb[id])} of work`;
-        t.lines = [...new Set(t.lines)].filter(l => !t.effect || !l.startsWith(work));
+        t.lines.push(...(hidden.has(id) ? [] : fresh(id, intro)), ...own, ...line(x => tr`Now: ${x}`, now), ...line(x => tr`No longer: ${x}`, gone), ...after, ...line(x => tr`Now gets: ${x}`, more1), ...line(x => tr`No longer gets: ${x}`, lost), ...more);
+        if (ma[id] && Math.abs((mb[id] || 0) - ma[id]) > ma[id] * .1) t.effect = mb[id] ? tr`${time(ma[id])} → ${time(mb[id])}` : human(b, id) ? tr`${time(ma[id])} → ${tr`no time given`}` : human(a, id) ? tr`${time(ma[id])} of people's work → none` : ''; else if (!ma[id] && mb[id]) t.effect = tr`${time(mb[id])} of work`;
+        const often = a[id] && b[id] && LOAD.slice(1).some(k => a[id].a[k] !== b[id].a[k]); t.lines = [...new Set(t.lines)].filter(l => !t.effect || often || !l.startsWith(work)); // the time on top says it all, unless it is done more or less often
         // a new name, or an answer that comes a little more or less often, is a change in passing
         t.minor = !t.effect && !t.risk && t.lines.every(l => odds.includes(l) || l === called(id));
       }
@@ -492,4 +526,4 @@ const FOUND = [
 ];
 const found = t => { for (const [re, say] of FOUND) { const m = t.match(re); if (m) return say(...m.slice(1).map(w => (w[0] === '"' ? w : iso(w)))); } return cap(t); };
 
-module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, many, people, byPeople, hands, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, bounds, beside, toolNote, inOne, waits, works, least, gaps, slack, lies, lacks, dropped, outcomes, chapters, even, found };
+module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, shares, many, people, byPeople, hands, minutes, headline, change, does, about, used, journey, journeys, turn, elsewhere, tell, itinerary, manner, bounds, beside, toolNote, inOne, waits, works, least, gaps, slack, lies, lacks, dropped, counted, outcomes, chapters, even, found };
