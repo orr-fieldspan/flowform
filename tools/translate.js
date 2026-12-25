@@ -2,8 +2,9 @@
 // about a thing, the lines at the top. Short names, numbers, times, shares, files and the order of the lines stay as they are, so it is
 // the same process, and a change between two versions is the same change. The words come from somebody else, an AI model, a chat or a
 // person: list() says which are needed, request() asks for them, read() takes the answer, and put() writes them into the map.
-// A version is { files: { name: text }, main }.
-const T = require('./text.js'), N = require('./nest.js'), { parse, same, items, VERBS } = require('./parse.js'), { volume, many } = require('./time.js'), { gershayim } = require('./words.js'), { tongue, LANGUAGES } = require('./tongue.js'), { crew, emblem } = require('./nodes.js'), { setsOff } = require('./pieces.js');
+// A version is { files: { name: text }, main }. What was translated before is remembered in two ways: rows hold the same words in several
+// languages, and twins hold the same line, so that a map that comes back to its first language is what it was, letter by letter.
+const T = require('./text.js'), N = require('./nest.js'), { parse, same } = require('./parse.js'), { volume, many } = require('./time.js'), { gershayim } = require('./words.js'), { tongue, LANGUAGES } = require('./tongue.js'), { crew, emblem } = require('./nodes.js'), { setsOff } = require('./pieces.js');
 
 // ---- what a text is, in words for whoever translates it ----
 const USES = {
@@ -43,12 +44,12 @@ function line(raw, g, say) {
   for (const k of ['runtime', 'model']) set(k, v => (g.nodes.some(n => n.id !== v && ['system', 'model'].includes(n.kind) && same(n.name) === same(v)) ? word(k === 'model' ? 'model' : 'system', v) : v));
   return out;
 }
-const walk = (text, say) => { const g = parse(text, []); return text.split('\n').map(raw => line(raw, g, say)).join('\n'); };
+const walk = (text, say, twin) => { const g = parse(text, []); return text.split('\n').map(raw => (twin && twin.get(raw)) ?? line(raw, g, say)).join('\n'); };
 
-// The texts of some versions of a map, each once: [{ key, use, text }]
-function list(versions) {
+// The texts of some versions of a map, each once: [{ key, use, text }]. Lines that have a twin need nothing.
+function list(versions, twin) {
   const all = new Map(), put = (use, text) => { const k = key(use, text), x = all.get(k); if (!x) all.set(k, { key: k, use, text }); else if (x.use === 'tool' && use !== 'tool') Object.assign(x, { use, text }); return text; }; // the name on its own line counts, not the one in a list
-  for (const m of [].concat(versions)) for (const f of [m.main, ...Object.keys(m.files).filter(f => f !== m.main)]) walk(m.files[f] || '', put); return [...all.values()];
+  for (const m of [].concat(versions)) for (const f of [m.main, ...Object.keys(m.files).filter(f => f !== m.main)]) walk(m.files[f] || '', put, twin); return [...all.values()];
 }
 
 // ---- asking for the words, and reading the answer ----
@@ -111,31 +112,37 @@ function signs(was, now) {
   return { ...now, files };
 }
 // words: a Map from read(), or a function that gives the words for { key, use, text }, or nothing for a text that stays
-function put(m, words, to) {
-  const L = tongue(to), say = typeof words === 'function' ? words : x => words.get(x.key), files = {};
+function put(m, words, to, twin) {
+  const L = tongue(to), say = typeof words === 'function' ? words : x => words.get(x.key), files = {}, head = t => T.setHeader(t, 'language', L.code === 'en' ? '' : L.code);
   for (const [f, text] of Object.entries(m.files)) {
-    const made = walk(text, (use, t) => say({ key: key(use, t), use, text: t }) || t); if (!parse(text, []).nodes.length && !/\S/.test(text)) { files[f] = L.code === 'en' ? text : T.setHeader(text, 'language', L.code); continue; }
+    const made = head(walk(text, (use, t) => say({ key: key(use, t), use, text: t }) || t, twin)); if (!parse(text, []).nodes.length && !/\S/.test(text)) { files[f] = made; continue; }
     const one = L.code === 'en' && parse(made, []), short = one && one.unit && one.units === many(one.unit) ? T.setHeader(made, 'unit', one.unit) : made;
-    files[f] = counted(text, T.setHeader(short, 'language', L.code === 'en' ? '' : L.code), L.code);
+    files[f] = counted(text, short, L.code);
   }
   return signs(m, { ...m, files });
 }
 
-// ---- the same words in several languages ----
-// rows: [{ group, en: 'Check the invoice', de: 'Rechnung prüfen' }], as the map was translated. A text that is found there needs nobody.
+// ---- what was translated before ----
+// rows: [{ group, en: 'Check the invoice', de: 'Rechnung prüfen' }]. A text that is found there needs nobody.
 const languageOf = m => { const g = parse(m.files[m.main] || '', []), L = tongue(g.language || 'en'); return L ? L.code : g.language; };
-const hit = (rows, x, from, to) => rows.find(r => r.group === group(x.use) && r[to] && r[from] && (r.group === 'thing' ? same(r[from]) === same(x.text) : r[from] === x.text));
-const known = (rows, all, from, to) => { const words = new Map(); for (const x of all) { const r = hit(rows, x, from, to); if (r) words.set(x.key, r[to]); } return words; };
-// what two versions of a map in two languages teach: every text of the one beside that of the other
-function learn(rows, was, now, from, to) {
-  const said = t => { const out = []; walk(t, (use, text) => { out.push([use, text]); return text; }); return out; }, is = (g, a, b) => !!a && (g === 'thing' ? same(a) === same(b) : a === b);
+const is = (g, a, b) => !!a && (g === 'thing' ? same(a) === same(b) : a === b), hit = (rows, use, code, text) => rows.filter(r => r.group === group(use) && is(r.group, r[code], text));
+const known = (rows, all, from, to) => new Map(all.flatMap(x => hit(rows, x.use, from, x.text).filter(r => r[to]).slice(0, 1).map(r => [x.key, r[to]])));
+// takes in what a version and the same one with other words say, beside what is known. Only what is in `words` was translated
+function learn(rows, was, now, words, from, to) {
+  const said = t => { const out = []; walk(t, (use, text) => { out.push([use, text]); return text; }); return out; };
   for (const f of Object.keys(was.files)) {
     const a = said(was.files[f]), b = said(now.files[f] || ''); if (a.length !== b.length) continue;
-    a.forEach(([use, x], i) => { const g = group(use), y = b[i][1], r = rows.find(r => r.group === g && is(g, r[from], x)) || rows.find(r => r.group === g && !r[from] && is(g, r[to], y)); if (!r) rows.push({ group: g, [from]: x, [to]: y }); else if (use !== 'tool' || !r[from] || !r[to]) Object.assign(r, { [from]: x, [to]: y }); });
+    a.forEach(([use, x], i) => { const y = b[i][1]; if (!words.has(key(use, x))) return; const r = hit(rows, use, from, x)[0] || hit(rows, use, to, y).find(r => !r[from]); if (!r) rows.push({ group: group(use), [from]: x, [to]: y }); else if (use !== 'tool' || !r[from] || !r[to]) Object.assign(r, { [from]: x, [to]: y }); }); // the name on its own line counts
   }
   return rows;
+}
+// same: [{ en: version, de: version }], versions of a map that differ in nothing but their words. Every line of the one with its twin in the other
+function twins(same, from, to) {
+  const out = new Map(), L = t => t.split('\n').filter(l => T.scan(l).key !== 'language');
+  for (const v of same) if (v[from] && v[to]) for (const f of Object.keys(v[from].files)) { const a = L(v[from].files[f]), b = L(v[to].files[f] || ''); if (a.length === b.length) a.forEach((l, i) => { if (!out.has(l)) out.set(l, b[i]); }); }
+  return out;
 }
 
 // the languages that the tools can speak, [{ code, name, own }], English first
 const ALL = [tongue('en'), ...LANGUAGES].map(({ code, name, own }) => ({ code, name, own }));
-module.exports = { USES, ALL, list, request, read, put, known, learn, languageOf, items };
+module.exports = { USES, ALL, list, request, read, put, known, learn, twins, languageOf };
