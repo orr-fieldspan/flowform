@@ -128,8 +128,9 @@ function wayOf({ g, R, status = {} }, not = 'removed') {
 function drawing(level, o) {
   const runs = (not, { stages }) => {
     const gone = k => o.status[k] === not, left = o.g.links.filter(l => !gone('l:' + linkKey(l))), on = new Set(left.filter(l => FLOW.includes(l.type)).map(l => l.from));
-    // a step that both versions have names whoever does it now, also if that is somebody new
-    const does = new Set(o.g.nodes.filter(n => !gone('n:' + n.id)).flatMap(n => [n.a.by, n.a.on]));
+    // a step that both versions have names whoever does it now, also if that is somebody new, and an arrow from outside leads to the
+    // start that an opened map has now
+    const does = new Set([...o.g.nodes.filter(n => !gone('n:' + n.id)).flatMap(n => [n.a.by, n.a.on]), ...left.flatMap(l => [l.from, l.to])]);
     // an end in the map of somebody who works on a stage is not where the work ends either: whoever gave the order goes on
     const goes = n => n.kind === 'end' && (on.has(n.id) || (n.a.status !== 'dropped' && stages.some(q => q.on.includes(n.id))));
     return run({ ...o.g, nodes: o.g.nodes.filter(n => !gone('n:' + n.id) || does.has(n.id)).map(n => (goes(n) ? { ...n, kind: 'trigger' } : n)), links: left }, o.children);

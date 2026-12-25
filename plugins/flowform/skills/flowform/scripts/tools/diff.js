@@ -6,7 +6,7 @@
 // login of somebody is used now.
 // An agent that only stands on the steps it does shows its changes there: another model, other limits, a new goal.
 // marks: which steps of the run are new or changed, for the time rows
-const { linkKey, byId, facts, shared } = require('./parse.js'), { pct } = require('./time.js'), { drawn } = require('./layout.js'), { KIND, REVIEW, PEOPLE, show, days, pause, effort: labour, often, pick, checked, unbound } = require('./nodes.js'), { list } = require('./words.js'), { manner } = require('./story.js');
+const { linkKey, byId, facts, shared } = require('./parse.js'), { pct } = require('./time.js'), { drawn } = require('./layout.js'), { KIND, REVIEW, PEOPLE, show, days, pause, effort: labour, often, pick, checked, unbound } = require('./nodes.js'), { list } = require('./words.js'), { manner, counted } = require('./story.js');
 const HINTS = ['at', 'icon', 'tint', 'fg', 'image', 'initials', 'scale'], TAKEN = ['runtime', 'model', 'on', 'as', 'limits', 'drill']; // only looks; what a step takes from its agent, and an agent from what runs it
 const real = a => Object.fromEntries(Object.entries(a).filter(([k]) => !HINTS.includes(k)));
 const WORD = { ct: 'work', wait: 'waiting', p: 'share', rework: 'sent back', by: 'done by', on: 'runs in', role: 'note', holders: 'people', drill: 'map inside', as: 'login', api: 'API', mode: 'way of deciding', step: 'kind of step', status: 'ending', load: 'in use', orchestrator: 'conductor', via: 'goes through', mark: 'milestone', runtime: 'run by', goal: 'goal', instructions: 'instructions', how: 'way of working', tools: 'tools', times: 'times', parallel: 'at once', people: 'people together', batch: 'done together', max: 'most rounds' };
@@ -40,6 +40,7 @@ function diff(a, b) {
     if (k === 'review') return y == null ? `${check(x)} is gone` : x == null ? `${check(y)} is new` : `now ${check(y)}, was ${check(x)}`;
     if (k === 'runtime') return turn('now on', 'no longer on'); if (k === 'model') return turn('now with', 'no longer with'); if (k === 'on') return turn('now in', 'no longer in'); if (k === 'as') return `no longer uses the login of ${p}`;
     if (k === 'role') return y == null ? `no longer “${p}”` : `now “${q}”`; if (k === 'goal') return y == null ? 'no goal any more' : `new goal “${q}”`;
+    if (k === 'status' && [x, y].some(v => ['done', 'dropped', 'aside'].includes(v))) return counted(x || 'done', y || 'done');
     if (k === 'drill') return y == null ? 'no map inside any more' : x == null ? 'a map inside is new' : 'another map inside';
     return y == null ? `no ${WORD[k] || k} any more` : `${WORD[k] || k} now ${q}${x == null ? '' : `, was ${p}`}`;
   };

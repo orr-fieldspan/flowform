@@ -151,8 +151,8 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   // in a picture of a change what stays as it was is told in a low voice, and only what one needs to follow the work
   const calm = opt.status && !(state || st), loud = calm || gone ? 'var(--mute)' : 'var(--ink)', was = S['o:' + n.id] || {}, blue = { c: 'var(--changed)', w: 700 }, risk = S['r:' + n.id] || {}, red = { c: 'var(--lost)', w: 700 };
   // a page of its own has a list on top that tells everything, so there a tile keeps to what one needs to see at this place. So does the
-  // narrow column beside a conductor on a phone
-  const brief = opt.status && (!opt.bare || (lead && space < INNER)), told = (S['d:' + n.id] || '').split('\n').filter(Boolean), full = !calm && !again && (!brief || st === 'added'), shown = Object.keys(was).length || S['r:' + n.id];
+  // column beside a conductor on a phone
+  const brief = opt.status && (!opt.bare || (lead && !!ctx.span)), told = (S['d:' + n.id] || '').split('\n').filter(Boolean), full = !calm && !again && (!brief || st === 'added'), shown = Object.keys(was).length || S['r:' + n.id];
   const line = (t, size, o = {}, most = 9) => { const mark = o.icon ? 16 * z : 0, all = t ? wrap(t, size * z, space - mark, o.w, most) : []; if (t && all.at(-1).endsWith('…') && !t.trim().endsWith('…')) cut.push(o.icon === 'shield' ? 'limits' : 'words'); for (const [i, s] of all.entries()) rows.push({ t: s, size: size * z, h: (size * .82 + 5.5) * z, w: width(s, size * z, o.w) + mark, mark, o: { ...o, icon: i ? null : o.icon } }); };
   const small = (t, o, most) => line(t, 12, { c: 'var(--mute)', ...o }, most), pills = [];
   // the old value follows the new one, in the same line where it fits

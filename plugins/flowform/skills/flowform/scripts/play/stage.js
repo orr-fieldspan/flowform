@@ -267,7 +267,7 @@ function createStage(root, on = {}) {
     for (const n in els) {
       const s = els[n], here = new Set(marks.links.flatMap(k => s.kin[k] || [k])), lit = k => here.has(k) || (!!inn && k.split('|').some((x, i) => i !== 1 && x.startsWith(inn + '/'))); s.classList.toggle('dim', !!marks.dim || !!inn);
       for (const e of s.querySelectorAll('.ff-node,.ff-tile,.ff-frame,.ff-minus')) { const id = e.dataset.id; e.classList.toggle('on', marks.nodes.includes(id)); e.classList.toggle('lit', marks.nodes.includes(id) || near.has(id) || (!!inn && (id === inn || id.startsWith(inn + '/')))); }
-      for (const e of s.querySelectorAll('.ff-link,.ff-words')) { const k = e.dataset.key; e.classList.toggle('on', here.has(k)); e.classList.toggle('lit', lit(k)); }
+      for (const e of s.querySelectorAll('.ff-link,.ff-words')) { const keys = (e.dataset.keys || e.dataset.key).split(' '); e.classList.toggle('on', keys.some(k => here.has(k))); e.classList.toggle('lit', keys.some(lit)); }
       for (const e of s.querySelectorAll('.ff-shared')) e.classList.toggle('lit', e.dataset.keys.split(' ').some(lit));
       if (s.glow) s.glow.remove(); const ways = marks.dim ? [] : [...new Set([...here].flatMap(k => (s.ways[k] ? s.ways[k].parts.map(p => `<path d="${p.getAttribute('d')}" stroke-width="${2 * s.ways[k].half + 7}"/>`) : [])))]; s.glow = null; if (!ways.length) continue;
       const g = (s.glow = document.createElementNS('http://www.w3.org/2000/svg', 'g')); g.setAttribute('class', 'ff-glow'); g.innerHTML = ways.join(''); s.insertBefore(g, s.querySelector(':scope>.ff-shared,:scope>.ff-link'));

@@ -129,7 +129,7 @@ const tests = {
     assert(pack.wait > 60 && pack.start - pack.arrive === pack.wait, 'it waits before anybody works on it, and longer when it comes round again');
   },
   'the way in words has one line for each stop'() {
-    assert.deepEqual(A.journey(level(ORDER)), ['Start: Customer orders.', '1. Read the order (Clerk, 5 min). Reads Stock list. 1.1 rounds on average.', 'Decision: In stock? Gets: checked order. 8 in 10: yes, ends with Sent. 2 in 10: no.', '2. Pack it (Clerk, 11 min). Gets: checked order (yes). Waits 1 h 5 min. 1 in 10 goes back to Read the order: wrong item.', 'End: Sent (after 1 h 22 min). Gets: parcel.']);
+    assert.deepEqual(A.journey(level(ORDER)), ['Start: Customer orders.', '1. Read the order (Clerk, 5 min). Reads Stock list. 1.1 rounds on average.', 'Decision: In stock? Gets: checked order. 8 in 10: yes, ends with Sent. 2 in 10: no.', '2. Pack it (Clerk, 10 min). Gets: checked order (yes). Waits 1 hour. 1 in 10 goes back to Read the order: wrong item.', 'End: Sent (after 1 h 22 min). Gets: parcel.']);
   },
   'a stop has the number that stands on its tile, also in a map that is opened inside a step'() {
     const lv = level(OUTER, { 'write.flow': INNER }), opened = new Set(['write']), nos = Story.journey(lv, lv.R.main, { opened }).map(s => s.no).filter(Boolean), drawn = [...N.draw(lv, { opened, motion: false }).svg.matchAll(/>(\d+[a-z]?(?:\.\d+[a-z]?)*)<\/text>/g)].map(m => m[1]);
@@ -147,7 +147,7 @@ const tests = {
     const said = A.journey(level(POSTER)).join('\n'); assert.match(said, /Waits until Thursday/); assert.match(said, /3 in 10 go back to Draw it: changes, 3 h 25 min more each time/); assert.match(said, /Nobody knows how long the work takes/);
     assert.match(Story.tell(Story.journey(level(POSTER.replace('until Thursday', 'until tue, thu'))).find(s => s.id === 'look')).join('. '), /Waits until Tue, Thu: 2 days 2 h on average/);
     assert.deepEqual(['until tue, thu', 'unknown', '3h?'].map(Story.waits), ['waits until Tue, Thu', 'nobody knows how long it waits', 'waits 3 hours']); assert.deepEqual(['unknown', '20m'].map(Story.works), ['nobody knows how long the work takes', '20 min of work']);
-    assert.deepEqual([.875, .125, .8, .17].map(Story.often), ['7 in 8', '1 in 8', '8 in 10', '17%'], 'two shares that make a whole still do when they are said');
+    assert.deepEqual([.875, .125, .8, .17].map(Story.often), ['7 in 8', '1 in 8', '8 in 10', '17%'], 'two shares that make a whole still do when they are said'); assert.deepEqual([.08, .09, .11, .22, .32].map(Story.often), ['8%', '1 in 10', '1 in 10', '2 in 10', '3 in 10'], 'and a small one is not rounded up by a quarter');
   },
   'a sum with a step that has no time yet says that it is the least, and names the step'() {
     const lv = level(POSTER), h = Story.headline(lv); assert.deepEqual([h.now, h.gaps], ['3 days 16 h+', 'Plus the time for “Print it”, which is not on the map yet']); assert.deepEqual(A.times(lv).one_run.no_time_yet, ['Print it']);
@@ -439,6 +439,37 @@ const tests = {
   'two shares side by side are in one kind of number'() {
     const said = (a, b) => Story.change(N.compare(level(ORDER.replace('p: 80%', `p: ${a}`)), level(ORDER.replace('p: 80%', `p: ${b}`)))).flatMap(x => x.lines);
     assert.deepEqual([['75%', '~70%'], ['80%', '82%?'], ['80%', '80%?'], ['80%?', '~80%'], ['80%', '~80%'], ['80%', 'unknown']].map(x => said(...x)), [['Yes: 75% → about 70% of orders'], ['Yes: 80% → about 82% of orders'], ['Yes: 8 in 10 orders, now an estimate'], ['Yes: 8 in 10 orders, no longer an estimate'], ['Yes: 8 in 10 → about 8 in 10 orders'], ['Yes: 8 in 10 orders → nobody knows how often']]);
+  },
+  'several shares side by side are in one kind of number, and an end that several ways lead to is told once'() {
+    const go = (...ps) => Story.shares(ps); assert.deepEqual([go(.37, .3, .33), go(.8, .2), go(.875, .125), go(.5, .3, .2), go(.8, .125, .075), go(28 / 30, 2 / 30), go(.27, .002), go(.5, null)], [['37%', '30%', '33%'], ['8 in 10', '2 in 10'], ['7 in 8', '1 in 8'], ['half', '3 in 10', '2 in 10'], ['80%', '13%', '8%'], ['93%', '7%'], ['27%', '0.2%'], ['half', '']]);
+    assert.deepEqual(Story.shares([.37, .3], 'trip'), ['37% of trips', '30% of trips']); assert.deepEqual(Story.shares([.7, .3], 'trip'), ['7 in 10 trips', '3 in 10 trips']);
+    const { R } = A.load(example('plant-shop-inbox', 'proposed.flow')).lv, ends = Story.elsewhere(R, R.main.end.id); assert.deepEqual(ends.map(e => e.way.end.name), ['Answered by the desk', 'Never answered']); assert(R.paths.filter(w => w.end.id === ends[0].way.end.id).length > 1);
+    assert(Math.abs(ends.reduce((t, e) => t + e.share, 0) + R.paths.filter(w => w.end.id === R.main.end.id).reduce((t, w) => t + w.share, 0) - 1) < .001); assert.equal(ends[0].way.mass, Math.max(...R.paths.filter(w => w.end.id === ends[0].way.end.id).map(w => w.mass)));
+  },
+  'the wait and the work of a stop are those of one round, and "before" names only what differs'() {
+    const pair = dir => { const files = Object.fromEntries(['proposed.flow', 'today.flow'].map(f => [f, example(dir, f).files[f]])), at = main => A.load({ main, files }).lv; return N.compare(at('today.flow'), at('proposed.flow')); }, stops = D => Object.fromEntries(Story.journeys(D, D.to.R.main).map(s => [s.id, s]));
+    // the entry goes back to its writer less often now, but it still lies there for four days each time
+    const lots = pair('auction-catalogue'), { read, copy } = stops(lots); assert(read.wait > 6000); assert.deepEqual([Math.round(read.each.wait), Math.round(read.each.ct), read.was], [5760, 3, undefined]); assert(Story.tell(read, 'lot').includes('Waits about 4 days') || Story.tell(read, 'lot').includes('Waits 4 days'));
+    assert.deepEqual([copy.turns, copy.each.ct], [1, 1], 'what is done once everything is in is done once, however often it was corrected before'); assert(!Story.tell(copy, 'lot').some(l => /rounds/.test(l)));
+    const was = (dir, id) => { const w = stops(pair(dir))[id].was; return [w.other, Math.round(w.ct), Math.round(w.wait)]; }; assert.deepEqual([was('garage-approvals', 'inspect'), was('recruiting-shortlist', 'ring'), was('recruiting-shortlist', 'write')], [[false, 40, 0], [false, 0, 5760], [true, 50, 0]]);
+  },
+  'a change is told in words that a client knows'() {
+    const at = (step, more = '', end = 'done', first = 't starts s') => level(`title: x\nunit: order\nagent bot "Note writer" limits: "sends nothing"\nrole r "Clerk"\ntrigger t "Order comes in"\n${step}\n${more}\nend e "Told" status: ${end}\n${first}\ns -> e`), step = more => at(`step s "Write it" ${more}`);
+    const go = (a, b) => { const x = Story.change(N.compare(a, b)).find(b => b.id === 's') || { effect: '', lines: [] }; return [x.effect, ...x.lines]; }, both = (a, b) => go(step(a), step(b));
+    // how often it is done stands with the time it takes, and a number that only became a guess has not changed
+    assert.deepEqual(both('by: r ct: 3m times: 60', 'by: r ct: ~2h'), ['3 hours → 2 hours', 'Work: 60 × 3 min → about 2 hours']); assert.deepEqual(both('by: r times: 60', 'by: r'), ['', 'Work: 60 times → done once']); assert.deepEqual(both('by: r ct: 4m times: 9 parallel: 3', 'by: r ct: 4m times: 9'), ['12 min → 36 min', 'Work: 9 × 4 min, 3 at once → 9 × 4 min']);
+    assert.deepEqual([both('by: r ct: 4m', 'by: r ct: ~4m?'), both('by: r ct: 4m?', 'by: r ct: 4m'), both('by: r ct: 4m', 'by: r ct: ~4m')], [['', 'Work: 4 min, now an estimate'], ['', 'Work: 4 min, no longer an estimate'], ['']]);
+    assert.deepEqual(both('by: bot cost: "5 SEK"', 'by: bot cost: "~10 SEK"'), ['', 'Cost: 5 SEK → about 10 SEK'], 'ten crowns are no ten seconds');
+    // what a person did is nobody's work any more; a person's time that is missing is said, and an agent's is not
+    assert.deepEqual(both('by: r ct: 90m', 'by: bot'), ["1 h 30 min of people's work → none", 'Note writer does it now, not Clerk']); assert.deepEqual(both('by: r ct: 90m', 'by: r'), ['1 h 30 min → no time given']); assert.deepEqual(both('by: bot ct: 90m', 'by: bot'), ['', 'Work: 1 h 30 min → none']);
+    // what a step that is new comes after, how long it takes and how long it lies there
+    const fresh = more => go(at('step z "Read it" by: r', 'z -> s', 'done', 't starts z').g ? at('', '', 'done', 't starts e') : null, step(more)); assert.deepEqual(fresh('by: r ct: ~5m wait: ~3d role: "if quiet: day 3"').slice(1), ['Done by Clerk (if quiet: day 3)', 'Comes right after “Order comes in”', 'Takes: about 5 min of work, after waiting about 3 days']);
+    assert.deepEqual(fresh('by: r wait: ~7d role: "every day"').slice(1), ['Done by Clerk: every day', 'Comes right after “Order comes in”', 'Waits about 7 days']); assert.deepEqual(fresh('by: r ct: unknown wait: unknown').slice(3), ['Nobody knows how long the work takes', 'Nobody knows how long it waits']);
+    // an end that counts for something else, in the words and on the picture
+    const ends = [['dropped', 'aside', 'No longer counts as lost'], ['done', 'aside', 'No longer counts as done'], ['done', 'dropped', 'Now counts as lost'], ['aside', 'done', 'Now counts as done']];
+    for (const [x, y, say] of ends) { const D = N.compare(at('step s "Write it" by: r', '', x), at('step s "Write it" by: r', '', y)); assert.deepEqual(Story.change(D).find(b => b.id === 'e').lines, [say]); const svg = N.draw(D, { motion: false }).svg.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); assert(svg.includes(say[0].toLowerCase() + say.slice(1)), say); assert(!/ending now/.test(svg)); }
+    // a lead that has one more step done gives work to whoever does it
+    const D = (() => { const files = Object.fromEntries(['proposed.flow', 'today.flow'].map(f => [f, example('trip-plans', f).files[f]])), at = main => A.load({ main, files }).lv; return N.compare(at('today.flow'), at('proposed.flow')); })(), lead = Story.change(D).find(b => b.id === 'lead'); assert(lead.lines.includes('Now: gives work to Trip checker')); assert.equal(lead.effect, '');
   },
   // ---- how an agent does its job ----
   'an agent that gets a tool, a question or a skill has changed, and the words and the marks say so'() {
