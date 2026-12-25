@@ -35,6 +35,14 @@ module.exports = {
   starts: { mail: 'mail|brief|post\\b', phone: 'telefo|bel(?:t|len)\\b|gebeld', chat: 'chat|bericht|whatsapp|sms|appje',
     clock: 'elke|ieder|dagelijks|wekelijks|maandelijks|jaarlijks|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag|einde? van|maandeinde|deadline|\\d uur',
     form: 'formulier|website|online|web|portaal|app\\b|webshop' },
+  // what a client says, or the author asks already, that changes what the kit asks for
+  says: {
+    call: 'gesprek|telefoon|bezoek|interview|vergadering|afspraak', uncounted: '(?:niemand|nooit|niet)(?!\\p{L}).{0,30}(?:weet|weten|telt|tellen|geteld|bijgehouden)|(?:weet|telt) (?:dat )?(?:niemand|niet)',
+    atonce: 'meteen|direct|onmiddellijk|ter plekke|in hetzelfde (?:gesprek|telefoontje)|dezelfde (?:dag|ochtend|middag|avond)|terwijl .{0,20}wacht',
+    settings: 'instructies|prompts?|instellingen|toegang|(?:web|internet|mail|bestanden|gegevens).{0,40}(?:openen|gebruiken)', many: 'hoeveel (?!tijd|werk)|hoe vaak|welk deel|van (?:de tien|elke)', lies: 'hoe lang|wanneer',
+    long: 'hoe lang|hoeveel (?:tijd|werk)',
+    secret: 'onder ons(?= *(?:[,.:;!]|$| gezegd))|tussen ons(?= *(?:[,.:;!]|$| gezegd))|blijft (?:tussen|onder) ons|in vertrouwen|vertrouwelijk|niet (?:doorvertellen|verder vertellen|opschrijven|noteren|vermelden)|(?:zeg|vertel|schrijf) (?:dat|het|dit).{0,20} niet',
+  },
   words: {
     // who and what is on a map
     'Person': 'Persoon', 'Role': 'Rol', 'AI agent': 'AI-agent', 'AI model': 'AI-model', 'AI supervisor': 'AI-toezicht', 'Software': 'Software', 'Outside software': 'Externe software', 'Data store': 'Gegevens',
@@ -64,6 +72,7 @@ module.exports = {
     'goal': 'doel', 'instructions': 'instructies', 'way of working': 'werkwijze', 'tools': 'hulpmiddelen', 'sent back': 'gaat terug', 'done by': 'gedaan door', 'runs in': 'draait in', 'times': 'hoe vaak', 'at once': 'tegelijk', 'people together': 'personen samen', 'done together': 'aantal per keer', 'most rounds': 'rondes hooguit', 'limit': 'grens', 'cost': 'kosten', 'income': 'inkomsten', 'source': 'bron', 'data': 'gegevens', 'region': 'regio', 'review': 'controle', 'channel': 'kanaal', 'kind': 'soort', 'form': 'vorm', 'capacity': 'capaciteit',
     'deterministic': 'met vaste regels', 'reasoning': 'met eigen oordeel', 'human': 'een mens', 'live': 'in gebruik', 'partial': 'deels', 'experiment': 'op proef', 'absent': 'gebeurt niet', 'done': 'klaar', 'dropped': 'gaat verloren', 'aside': 'apart', 'true': 'ja', 'system': 'software',
     'personal': 'persoonsgegevens', 'health': 'gezondheidsgegevens', 'payment': 'betaalgegevens', 'secret': 'geheim',
+    'read only': 'alleen lezen', 'read and write': 'lezen en schrijven', 'drafts only': 'alleen concepten',
     'can use {list}': 'kan gebruiken: {list}', 'can now use {list}': 'kan nu gebruiken: {list}', 'can no longer use {list}': 'kan niet meer gebruiken: {list}', 'what it can use is not said any more': 'wat hij kan gebruiken wordt niet meer gezegd', 'works only with what it gets': 'werkt alleen met wat binnenkomt', 'nobody knows what it can use': 'niemand weet wat hij kan gebruiken', '{w}: {x} → {x2}': '{w}: {x} → {x2}', 'everything': 'alles',
     'how it is done is not said any more': 'hoe het gebeurt wordt niet meer gezegd', 'asks: {w}': 'vraagt: {w}', 'asks: {w} and {n} more': 'vraagt: {w} en nog {n}', 'goes through: {w}': 'loopt na: {w}', 'goes through: {w} and {n} more': 'loopt na: {w} en nog {n}', 'now also: {w}': 'nu ook: {w}', 'now also asks: {w}': 'vraagt nu ook: {w}', 'no longer: {w}': 'niet meer: {w}', 'no longer asks: {w}': 'vraagt niet meer: {w}', 'goes through it in another order': 'loopt het in een andere volgorde na',
     'follows {x}': 'volgt {x}', 'no longer follows {x}': 'volgt niet meer {x}', 'follows {x}, not {x2}': 'volgt {x}, niet {x2}', 'the skill {list}': 'skill {list}', 'the skills {list}': 'skills {list}', 'the instructions {list}': 'instructies {list}',
@@ -92,5 +101,55 @@ module.exports = {
     // the picture in words, for people who hear it
     'How the work goes': 'Hoe het werk loopt', 'How it ends': 'Hoe het afloopt', 'Besides that': 'Daarnaast', 'Who and what takes part': 'Wie en wat er meedoet', 'if {w}': 'bij “{w}”', 'if so': 'zo ja', 'if not': 'zo nee', 'in {p} of cases': 'in {p} van de gevallen', 'it goes to {w}': 'verder naar {w}', 'it goes to {w} as "{w2}"': 'verder naar {w} als “{w2}”', 'it goes back to {w}': 'terug naar {w}', 'once {list} are done': 'zodra {list} klaar zijn', 'all at the same time': 'alles tegelijk', '{w} runs {list}': '{w} leidt {list}',
     '{t} of which {t2} is waiting': '{t}, waarvan {t2} wachten', 'run by {w}': 'draait op {w}', 'model: {w}': 'model: {w}', 'can use: {x}': 'kan gebruiken: {x}', 'nobody knows yet what else': 'niemand weet nog wat verder', 'nothing': 'niets', 'how: {w}': 'hoe: {w}', 'limits: {w}': 'grenzen: {w}',
+  },
+  page: {
+    // around the pictures
+    'Today': 'Nu', 'Proposed': 'Voorstel', 'What changes': 'Wat er verandert', 'Inside “{}”': 'Binnen “{}”', 'Process map': 'Proceskaart', 'Where this map is': 'Waar deze kaart staat', 'Close': 'Sluiten', 'Play': 'Afspelen',
+    'Pause': 'Pauze', 'Open the map inside': 'De kaart hierbinnen openen',
+    'These are still pictures. In a browser every step can be tapped, to see what it does and what it gets.': 'Dit zijn stilstaande afbeeldingen. In een browser kunt u elke stap aantikken om te zien wat die doet en wat die krijgt.',
+    'An interactive process map: {}. Tap anything to read what it does, what it gets and how long it takes.': 'Een interactieve proceskaart: {}. Tik iets aan om te lezen wat het doet, wat het krijgt en hoe lang het duurt.',
+    'Steps with a magnifier open the map inside them.': 'Stappen met een vergrootglas openen de kaart die erin zit.',
+    'Switch between how it works today, the proposal, and what changes.': 'Wissel tussen hoe het nu werkt, het voorstel en wat er verandert.',
+    // what a tap shows
+    'Done by {}': 'Gedaan door {}', 'Outside software': 'Externe software', 'on {}': 'op {}', 'in {}': 'in {}', '{}, from {}': '{}, van {}', '{}, which also runs {}': '{}, ook voor {}',
+    '{}, which also serves {}': '{}, ook voor {}', 'waits {}': 'wacht {}', '{} people': '{} personen', 'by hand, there is no API': 'met de hand, er is geen API', 'logs in as {}': 'logt in als {}', 'Goal': 'Doel',
+    'How it is done': 'Hoe het gebeurt', 'Can use': 'Gebruikt', 'Skill': 'Skill', 'Instructions': 'Instructies', 'Limits': 'Grenzen', 'How often': 'Hoe vaak', 'Reached after': 'Bereikt na', 'Comes in': 'Komt binnen',
+    'Ways out': 'Uitgangen', 'Goes out': 'Gaat eruit', 'Runs on': 'Draait op', 'Model': 'Model', 'Good to know': 'Goed om te weten', 'Written down': 'Staat op papier', 'In someone\'s head': 'In iemands hoofd', 'Lost': 'Verloren',
+    'Outside the company': 'Buiten het bedrijf', 'Learns from every case': 'Leert van elk geval', 'Learns sometimes': 'Leert soms', 'Does not learn': 'Leert niet', 'What it takes to know': 'Wat men moet weten',
+    'Where that knowledge lives': 'Waar die kennis zit', 'How it learns': 'Hoe ervan geleerd wordt', 'Where the know-how lives': 'Waar de kennis zit', 'step that does not learn': 'stap die niet leert',
+    'steps that do not learn': 'stappen die niet leren',
+    // below the pictures, and the sheet with the numbers
+    'Not on the picture': 'Staat niet in de afbeelding', 'Our estimates. Are they right?': 'Onze schattingen. Kloppen ze?', 'What we still need to know': 'Wat we nog moeten weten', 'What it should bring': 'Wat het moet opleveren',
+    'est. = rests on an estimate. New numbers are targets until somebody has measured them.': 'gesch. = berust op een schatting. Nieuwe cijfers zijn doelen totdat iemand ze heeft gemeten.',
+    'The usual way is the time at the top of the picture; the average counts the slow ways too.': 'De gewone weg is de tijd boven in de afbeelding; het gemiddelde telt ook de trage wegen mee.', 'A month = {}.': 'Een maand = {}.',
+    '+ = there is more to it: nobody has timed {} yet.': '+ = er komt nog iets bij: voor {} heeft nog niemand de tijd gemeten.', 'unknown': 'niet bekend', 'not known': 'niet bekend', 'nobody knows': 'weet niemand',
+    'under {}': 'minder dan {}', '{} to {}': '{} tot {}', 'up to {}': 'tot {}', 'a month': 'per maand', 'one {}, on average': 'per {}, gemiddeld', 'Where {} end': 'Hoe {} eindigen', 'dropped': 'gaat verloren',
+    'set aside': 'blijft liggen', 'Time from the start until': 'Tijd vanaf het begin tot', '{}, the usual way': '{}, gewone weg', '{}, on average': '{}, gemiddeld', 'Work of your own people': 'Werk van uw mensen',
+    'Work of others': 'Werk van anderen', 'What it brings in': 'Wat het opbrengt', 'What the map says it costs': 'Wat het volgens de kaart kost',
+    // what is asked, and what we guessed
+    '"{}"': '“{}”', 'about {}': 'ongeveer {}', 'maybe {}': 'misschien {}', '{} of {}': '{} van de {}', 'nobody knows how long': 'niemand weet hoe lang',
+    'How many {} do you get in a normal month?': 'Hoeveel {} krijgt u in een normale maand?', 'Out of {}, how many go each way: {}?': 'Hoe verdelen {} zich: {}?', '10 {} that get this far': '10 {} die zo ver komen',
+    'how many {}': 'hoeveel {}', 'Nobody counts these yet. Could someone keep a tally for two weeks?': 'Dit telt nog niemand. Kan iemand het twee weken lang turven?',
+    'Nobody counts this yet. Could someone keep a tally for two weeks: {}?': 'Dit telt nog niemand. Kan iemand het twee weken lang turven: {}?',
+    'What can {} open by itself, such as the web, your mail or your files?': 'Wat kan {} zelf openen, zoals het web, uw mail of uw bestanden?',
+    'What can {} open by themselves, such as the web, your mail or your files?': 'Wat kunnen {} zelf openen, zoals het web, uw mail of uw bestanden?', 'And may I see the instructions?': 'En mag ik de instructies zien?',
+    'And may I see the instructions of {}?': 'En mag ik de instructies van {} zien?', 'What does {} look at before it is done?': 'Waar let {} op voordat het klaar is?',
+    'What do {} look at before they are done?': 'Waar letten {} op voordat het klaar is?', 'May I see the instructions?': 'Mag ik de instructies zien?', '{} (for {})': '{} (voor {})',
+    'how long does it usually take until this comes back?': 'hoe lang duurt het meestal voordat dit terugkomt?',
+    'How long does it usually take until each of these comes back: {}?': 'Hoe lang duurt het meestal voordat elk van deze terugkomt: {}?',
+    'how long does {} usually lie there before this starts?': 'hoe lang ligt het meestal voordat dit begint?',
+    'How long does {2} usually lie there before each of these starts: {1}?': 'Hoe lang ligt het meestal voordat elk van deze stappen begint: {1}?',
+    'how much hands-on work is this for a normal {}?': 'hoeveel werktijd kost dit normaal gesproken?',
+    'How much hands-on work is each of these for a normal {2}: {1}?': 'Hoeveel werktijd kost elk van deze stappen normaal gesproken: {1}?', ', out of {}': ', van {}', ', out of {} that get this far': ', van {} die zo ver komen',
+    'it lies there {} first': 'ligt eerst {}', '{} of work': '{} werk', 'From {} to {}: {} go back': 'Van {} naar {}: {} gaan terug', 'From {} to {}: it lies there {}': 'Van {} naar {}: ligt {}',
+    // the message to the client and the reply
+    'Hi [name],': 'Hallo [naam],', 'This is how I understood "{}". The picture is attached.': 'Zo heb ik “{}” begrepen. De afbeelding zit in de bijlage.', 'By these numbers, {}.': 'Volgens deze cijfers {}.',
+    '{} end as "{}"': 'eindigen {} als “{}”', '{} as "{}"': '{} als “{}”', 'What I could not tell from our call': 'Wat ik uit ons gesprek niet kon opmaken',
+    'One thing I could not tell from our call': 'Eén ding dat ik uit ons gesprek niet kon opmaken', 'What I could not tell from what you sent me': 'Wat ik niet kon opmaken uit wat u mij stuurde',
+    'One thing I could not tell from what you sent me': 'Eén ding dat ik niet kon opmaken uit wat u mij stuurde', 'My own guesses. Correct any that are off': 'Mijn eigen schattingen. Verbeter wat niet klopt',
+    'If anything else looks wrong, just tell me.': 'Klopt er verder iets niet, laat het me dan weten.', '[your name]': '[jouw naam]', 'Thank you.': 'Hartelijk dank.',
+    'The time stays as it was: {} from the start until "{}".': 'De tijd blijft gelijk: {} vanaf het begin tot “{}”.',
+    'From the start until "{}" it usually takes {} now. On the last picture it was {}.': 'Vanaf het begin tot “{}” duurt het nu meestal {}. In de vorige afbeelding was het {}.', 'What I still do not know': 'Wat ik nog niet weet',
+    'One thing I still do not know': 'Eén ding dat ik nog niet weet',
   },
 };

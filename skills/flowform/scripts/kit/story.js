@@ -3,10 +3,11 @@
 // all of them come from journey() in tools/story.js. The words are the client's own, as they stand in the map.
 // If this does not sound like the call, the map shows connections and not a process.
 const { tool } = require('./where.js'), { all, labour, spell, part, stop } = require('./words.js'), { average } = require('./numbers.js');
-const { journey, turn } = tool('story.js'), { FLOW, linkKey } = tool('parse.js'), { fmt, mins } = tool('time.js');
+const { journey, turn } = tool('story.js'), { FLOW, linkKey } = tool('parse.js'), { fmt, mins } = tool('time.js'), { tongue } = tool('tongue.js');
 
 const STATE = { 'as-is': 'as it works today', proposed: 'as proposed' }, STOP = { dropped: 'There it just stops', aside: 'It is set aside', done: '' };
-const low = t => t.charAt(0).toLowerCase() + t.slice(1), name = x => x.replace(/[?.]$/, ''), some = v => (/^unknown$/i.test(v) ? 'nobody knows how often' : part(v));
+// a name inside a sentence begins small, except for an abbreviation and in a language that writes its nouns large
+const inside = s => t => ((tongue(s.language) || {}).nouns ? t : t.replace(/^\p{Lu}(?!\p{Lu})/u, c => c.toLowerCase())), name = x => x.replace(/[?.]$/, ''), some = v => (/^unknown$/i.test(v) ? 'nobody knows how often' : part(v));
 const steps = m => m.g.nodes.some(n => n.kind === 'step');
 
 // arrows that take the work on without a word about what it has become. An end is named after what came of the work, so the arrow into it needs none
@@ -57,7 +58,7 @@ function story(m) {
     also.push({ share: P.reduce((t, p) => t + p.mass, 0) / whole, then: [...tell(at < 0 ? list : list.slice(0, at), top), ...(join ? [{ id: join.id, joins: join.name, no: no[join.id] || undefined }] : [])] });
   }
   const lies = g.nodes.filter(n => n.a.wait && mins(n.a.wait)).sort((a, b) => mins(b.a.wait) - mins(a.a.wait))[0], a = average(m), top = a.ways[R.paths.indexOf(R.main)] || a.ways[0];
-  return { title: g.title, unit: g.unit || 'case', state: g.state, story: way, also, takes: top && top.total ? { total: fmt(top.total), work: labour(top.work), not_all: top.open || undefined, end: R.main.end && R.main.end.name } : undefined, lies_longest: lies && { before: lies.name, wait: lies.a.wait }, gaps: gaps(m) };
+  return { title: g.title, unit: g.unit || 'case', language: g.language, state: g.state, story: way, also, takes: top && top.total ? { total: fmt(top.total), work: labour(top.work), not_all: top.open || undefined, end: R.main.end && R.main.end.name } : undefined, lies_longest: lies && { before: lies.name, wait: lies.a.wait }, gaps: gaps(m) };
 }
 
 const at = x => (x.no ? `${x.no} ` : ''), round = b => { const t = [b.work && `${spell(b.work)} of work`, b.waits && `${spell(b.waits)} of waiting`].filter(Boolean); return t.length ? `, ${all(t)} each time` : ''; };
@@ -65,7 +66,7 @@ const back = b => `${at(b)}"${b.to}"${b.max ? `, ${b.max} time${b.max === '1' ? 
 
 // a line for each stop on the main way, to read on a phone. The number in front of a step is the one it has on the picture
 function short(s) {
-  const when = v => (/^until\b/i.test(v) ? spell(v).replace(/^until /, 'on ') : /^unknown$/i.test(v) ? 'after a wait nobody has timed' : `after ${spell(v)}`), rows = [], often = w => (w.share && w.share !== 'unknown' ? ` ${some(w.share)}` : ''), one = v => v.split(' and ')[0];
+  const low = inside(s), when = v => (/^until\b/i.test(v) ? spell(v).replace(/^until /, 'on ') : /^unknown$/i.test(v) ? 'after a wait nobody has timed' : `after ${spell(v)}`), rows = [], often = w => (w.share && w.share !== 'unknown' ? ` ${some(w.share)}` : ''), one = v => v.split(' and ')[0];
   const inner = x => (x.joins ? `then on at ${at(x)}"${x.joins}"` : x.kind === 'gate' ? `${x.what} ${x.ways.map(w => `"${w.answer}"${often(w)}`).join(', ')}` : x.kind === 'end' ? ends(x) : `${x.no ? `(${x.no}) ` : ''}${x.who ? `${x.who}: ${low(name(x.what))}` : name(x.what)}`);
   let on = ''; // the answer that the next line follows, when others were told in between
   const add = (t, x) => { rows.push(`${on ? `If "${on}": ` : ''}${x && x.no ? `(${x.no}) ` : ''}${t}`); on = ''; };
@@ -79,7 +80,7 @@ function short(s) {
 }
 
 function text(s) {
-  const out = [], often = v => (v ? ` (${some(v)})` : ''), waits = v => v.split(' and ').map(w => spell(w)).join(' and ');
+  const out = [], low = inside(s), often = v => (v ? ` (${some(v)})` : ''), waits = v => v.split(' and ').map(w => spell(w)).join(' and ');
   const pieces = l => l.map(x => (x.what ? `${x.what} (${x.thing})` : x.thing) + (x.share ? `, ${some(x.share)} of the time` : ''));
   const line = x => {
     if (x.joins) return `it goes on at ${at(x)}"${x.joins}".`; if (x.again) return ends(x) + '.';

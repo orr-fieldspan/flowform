@@ -79,9 +79,9 @@ function pictures(e) {
   return still.size;
 }
 async function page(e) {
-  const f = k => path.join('examples', e.name, e.files[k]), to = path.join(out, 'pages', e.name + '.html'), home = { root: repo, dir: `examples/${e.name}` };
+  const f = k => path.join('examples', e.name, e.files[k]), to = path.join(out, 'pages', e.name + '.html');
   await node(cli, 'book', f('today'), to, '--with', f('proposed'), ...(e.files.notes ? ['--notes', f('notes')] : []), '--repo', repo);
-  fs.writeFileSync(to, dress(fs.readFileSync(to, 'utf8'), read(path.join(root, f('today'))), read(path.join(root, f('proposed'))), () => home));
+  fs.writeFileSync(to, dress(fs.readFileSync(to, 'utf8'), read(path.join(root, f('today'))), read(path.join(root, f('proposed')))));
 }
 
 // the live page, with those of its examples that say the same

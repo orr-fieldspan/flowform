@@ -2,7 +2,7 @@
 // through and the skill it follows. A page that can be clicked shows the same for the step that is open.
 // Under a picture of a change it is the change of the agents themselves: only who is new or works in another way has a card, and on
 // it a plus stands before what is new, a line through what is gone and a pencil before what is different or said for the first time.
-const { byId } = require('./parse.js'), { n1 } = require('./solid.js'), { piece, coin } = require('./pieces.js'), { text, width, wrap, esc } = require('./type.js'), { spoken, kept } = require('./tongue.js');
+const { byId, online } = require('./parse.js'), { n1 } = require('./solid.js'), { piece, coin } = require('./pieces.js'), { text, width, wrap, esc } = require('./type.js'), { spoken, kept } = require('./tongue.js');
 const { emblem, face, hue, slab, bead, beadW, badge, pill, pillW, token, KIND, STATUS } = require('./nodes.js'), { signOf } = require('./gear.js'), { beside } = require('./story.js');
 const EDGE = 32, mute = 'var(--mute)', LINE = 17, GAP = 8, LEFT = 74; // LEFT: where the answers begin, right of the figure and the questions
 
@@ -61,8 +61,8 @@ function cast(k, nodes, ctx, W) {
     if (links.length) row(links.every(([l]) => l.skill) ? (links.length > 1 ? 'Skills' : 'Skill') : 'Follows', y => {
       for (const [l, st] of links) {
         // nobody can follow a link in a picture, so it also says where the file is
-        const lead = st ? 18 : 0, t = wrap(l.name, 12.4, room - 22 - lead, 600, 1)[0], body = text(LEFT + lead + 21, y, t, 12.4, { w: 600, c: 'var(--ask)', ...look(st) }), file = (l.file || '').replace(/^\.\//, ''), x = LEFT + lead + 29 + width(t, 12.4, 600);
-        s += (st ? sign(st, LEFT + 6.5, y) : '') + token(k, { as: 'skill', sign: { icon: 'book' } }, LEFT + lead + 8, y - 4.2, 8.4) + (l.href ? `<a href="${esc(l.href)}">${body}</a>` : body) + (file && file !== l.name ? text(x, y, wrap(file, 11.6, LEFT + room - x, 500, 1)[0] || '', 11.6, { c: mute }) : ''); y += 20;
+        const { href } = online(l, ctx.opt.home), lead = st ? 18 : 0, t = wrap(l.name, 12.4, room - 22 - lead, 600, 1)[0], body = text(LEFT + lead + 21, y, t, 12.4, { w: 600, c: 'var(--ask)', ...look(st) }), file = (l.file || '').replace(/^\.\//, ''), x = LEFT + lead + 29 + width(t, 12.4, 600);
+        s += (st ? sign(st, LEFT + 6.5, y) : '') + token(k, { as: 'skill', sign: { icon: 'book' } }, LEFT + lead + 8, y - 4.2, 8.4) + (href ? `<a href="${esc(href)}">${body}</a>` : body) + (file && file !== l.name ? text(x, y, wrap(file, 11.6, LEFT + room - x, 500, 1)[0] || '', 11.6, { c: mute }) : ''); y += 20;
       }
       return y;
     });

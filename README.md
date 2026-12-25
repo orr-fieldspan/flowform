@@ -67,7 +67,7 @@ Give your agent the transcript of a call, and get back a map the client recognis
 | Codex, Cursor, Gemini CLI and some 70 other agents | `npx skills add orr-fieldspan/flowform` |
 | Any other chat | paste [this text](docs/any-chat.md) |
 
-Then say: *"Map how they do it today"*, and add the transcript or your notes. The [quickstart](docs/quickstart.md) goes from the first call to the proposal.
+Then say: *"Map how they do it today"*, and add the transcript or your notes. The [quickstart](docs/quickstart.md) goes from the first call to the proposal. The map, the page and the message can be in your client's language: Spanish, German, French, Portuguese, Italian, Dutch and Hebrew so far.
 
 ## Agents first
 On a Flowform map an agent is a job, not a product. "Claude Code" can do six jobs in one process, and "Gemini" can be the model of six agents. Each job gets its own line, with its own goal and limits, and the picture shows what they share:

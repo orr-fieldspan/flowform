@@ -4,7 +4,7 @@ module.exports = {
   code: 'pt', name: 'Portuguese', own: 'Português',
   common: 'da dos das de com uma um para os ao não em pelo pela que se sem',
   point: ',', group: '.', group4: true, est: 'est.', to: 'a', hourly: 'por hora', quotes: ['“', '”'], run: ['caso', 'casos'],
-  and: 'e', of: de, single: v => v < 2, // 1,5 dia
+  and: 'e', of: de, many: u => de(u).replace(/^das/, 'Quantas').replace(/^dos/, 'Quantos').replace(/^de/, 'Que quantidade de'), single: v => v < 2, // 1,5 dia
   units: { s: ['# s'], m: ['# min'], h: ['# h'], d: ['# dia', '# dias'], w: ['# semana', '# semanas'], mo: ['# mês', '# meses'], y: ['# ano', '# anos'] },
   days: 'dom seg ter qua qui sex sáb',
   step: 'a etapa #', join: { 'de a': 'da', 'a a': 'à', 'em a': 'na', 'por a': 'pela' },
@@ -34,6 +34,13 @@ module.exports = {
   starts: { mail: 'e-?mail|correio|carta', phone: 'telefon|ligac|liga\\b', chat: 'chat|mensag|whatsapp|sms',
     clock: 'cada|todo (?:dia|mes)|todos os|todas as|toda|diari|seman|mensal|anual|segunda|terca|quarta|quinta|sexta|sabado|domingo|fim d|prazo|as \\d',
     form: 'formular|site|web|on-?line|portal|app\\b|aplicativo|loja' },
+  // what a client says, or the author asks already, that changes what the kit asks for
+  says: {
+    call: 'ligacao|chamada|reuniao|entrevista|visita|conversa', uncounted: '(?:ninguem|nunca|nao)(?!\\p{L}).{0,24}(?:sab|sei|cont[aoe]|anot)',
+    atonce: 'na hora|imediat|no mesmo (?:momento|dia)|na mesma (?:ligacao|visita|hora|manha|tarde)|enquanto espera', settings: 'instrucoes|prompts?|configurac|(?:abr|acess|usa).{0,40}(?:web|internet|e-?mail|arquivos|dados)',
+    many: 'quant[oa]s|com que frequencia|que (?:parte|porcentagem)|de cada|de dez', lies: 'quanto tempo|quando', long: 'quanto (?:tempo|trabalho)',
+    secret: 'entre nos(?= *(?:[,.:;!]|$))|fi[cq]\\w+ (?:so )?entre nos|em confianca(?= *(?:[,.:;!]|$))|confidencial|nao (?:lhes? |o |a |me )*(?:conte|contem|diga|digam|fale|falem|repita|repitam|escreva|escrevam|anote|anotem|coloque|coloquem|ponha|ponham|mencione|mencionem)(?![\\p{L}])|nao saia daqui',
+  },
   words: {
     // who and what is on a map
     'Person': 'Pessoa', 'Role': 'Função', 'AI agent': 'Agente de IA', 'AI model': 'Modelo de IA', 'AI supervisor': 'Supervisor de IA', 'Software': 'Software', 'Outside software': 'Software externo', 'Data store': 'Dados',
@@ -63,6 +70,7 @@ module.exports = {
     'goal': 'objetivo', 'instructions': 'instruções', 'way of working': 'forma de trabalhar', 'tools': 'ferramentas', 'sent back': 'volta', 'done by': 'feito por', 'runs in': 'funciona em', 'times': 'vezes', 'at once': 'ao mesmo tempo', 'people together': 'pessoas juntas', 'done together': 'tamanho do lote', 'most rounds': 'máximo de voltas', 'limit': 'limite', 'cost': 'custo', 'income': 'receita', 'source': 'fonte', 'data': 'dados', 'region': 'região', 'review': 'verificação', 'channel': 'canal', 'kind': 'tipo', 'form': 'forma', 'capacity': 'capacidade',
     'deterministic': 'com regras fixas', 'reasoning': 'raciocinando', 'human': 'uma pessoa', 'live': 'em uso', 'partial': 'em parte', 'experiment': 'em teste', 'absent': 'não é feito', 'done': 'concluído', 'dropped': 'se perde', 'aside': 'à parte', 'true': 'sim', 'system': 'software',
     'personal': 'dados pessoais', 'health': 'dados de saúde', 'payment': 'dados de pagamento', 'secret': 'segredo',
+    'read only': 'só leitura', 'read and write': 'leitura e escrita', 'drafts only': 'só rascunhos',
     'can use {list}': 'pode usar {list}', 'can now use {list}': 'agora pode usar {list}', 'can no longer use {list}': 'não pode mais usar {list}', 'what it can use is not said any more': 'não se diz mais o que pode usar', 'works only with what it gets': 'trabalha só com o que recebe', 'nobody knows what it can use': 'ninguém sabe o que pode usar', '{w}: {x} → {x2}': '{w}: {x} → {x2}', 'everything': 'tudo',
     'how it is done is not said any more': 'não se diz mais como é feito', 'asks: {w}': 'pergunta: {w}', 'asks: {w} and {n} more': 'pergunta: {w} e mais {n}', 'goes through: {w}': 'verifica: {w}', 'goes through: {w} and {n} more': 'verifica: {w} e mais {n}', 'now also: {w}': 'agora também: {w}', 'now also asks: {w}': 'agora também pergunta: {w}', 'no longer: {w}': 'não faz mais: {w}', 'no longer asks: {w}': 'não pergunta mais: {w}', 'goes through it in another order': 'faz em outra ordem',
     'follows {x}': 'segue {x}', 'no longer follows {x}': 'não segue mais {x}', 'follows {x}, not {x2}': 'segue {x}, não {x2}', 'the skill {list}': 'a skill {list}', 'the skills {list}': 'as skills {list}', 'the instructions {list}': 'as instruções {list}',
@@ -91,5 +99,55 @@ module.exports = {
     // the picture in words, for people who hear it
     'How the work goes': 'Como o trabalho avança', 'How it ends': 'Como termina', 'Besides that': 'Além disso', 'Who and what takes part': 'Quem e o que participa', 'if {w}': 'se “{w}”', 'if so': 'se sim', 'if not': 'se não', 'in {p} of cases': 'em {p} dos casos', 'it goes to {w}': 'passa para {w}', 'it goes to {w} as "{w2}"': 'passa para {w} como “{w2}”', 'it goes back to {w}': 'volta para {w}', 'once {list} are done': 'quando terminam {list}', 'all at the same time': 'tudo ao mesmo tempo', '{w} runs {list}': '{w} conduz {list}',
     '{t} of which {t2} is waiting': '{t}, dos quais {t2} de espera', 'run by {w}': 'funciona com {w}', 'model: {w}': 'modelo: {w}', 'can use: {x}': 'pode usar: {x}', 'nobody knows yet what else': 'ainda não se sabe o que mais', 'nothing': 'nada', 'how: {w}': 'como: {w}', 'limits: {w}': 'limites: {w}',
+  },
+  page: {
+    // around the pictures
+    'Today': 'Hoje', 'Proposed': 'Proposta', 'What changes': 'O que muda', 'Inside “{}”': 'Dentro de “{}”', 'Process map': 'Mapa do processo', 'Where this map is': 'Onde está este mapa', 'Close': 'Fechar', 'Play': 'Reproduzir',
+    'Pause': 'Pausar', 'Open the map inside': 'Abrir o mapa que está dentro',
+    'These are still pictures. In a browser every step can be tapped, to see what it does and what it gets.': 'Estas são imagens paradas. Em um navegador, dá para tocar em cada etapa e ver o que ela faz e o que recebe.',
+    'An interactive process map: {}. Tap anything to read what it does, what it gets and how long it takes.': 'Um mapa interativo do processo: {}. Toque em qualquer elemento para ler o que faz, o que recebe e quanto tempo leva.',
+    'Steps with a magnifier open the map inside them.': 'As etapas com uma lupa abrem o mapa que está dentro delas.',
+    'Switch between how it works today, the proposal, and what changes.': 'Alterne entre como funciona hoje, a proposta e o que muda.',
+    // what a tap shows
+    'Done by {}': 'Feito por {}', 'Outside software': 'Software externo', 'on {}': 'em {}', 'in {}': 'em {}', '{}, from {}': '{}, de {}', '{}, which also runs {}': '{}, também para {}',
+    '{}, which also serves {}': '{}, também para {}', 'waits {}': 'espera {}', '{} people': '{} pessoas', 'by hand, there is no API': 'à mão, não há API', 'logs in as {}': 'entra como {}', 'Goal': 'Objetivo',
+    'How it is done': 'Como é feito', 'Can use': 'Usa', 'Skill': 'Skill', 'Instructions': 'Instruções', 'Limits': 'Limites', 'How often': 'Com que frequência', 'Reached after': 'Chega-se após', 'Comes in': 'Entra',
+    'Ways out': 'Saídas', 'Goes out': 'Sai', 'Runs on': 'Funciona com', 'Model': 'Modelo', 'Good to know': 'Bom saber', 'Written down': 'Está escrito', 'In someone\'s head': 'Na cabeça de alguém', 'Lost': 'Perdeu-se',
+    'Outside the company': 'Fora da empresa', 'Learns from every case': 'Aprende com cada caso', 'Learns sometimes': 'Aprende às vezes', 'Does not learn': 'Não aprende', 'What it takes to know': 'O que é preciso saber',
+    'Where that knowledge lives': 'Onde está esse conhecimento', 'How it learns': 'Como aprende', 'Where the know-how lives': 'Onde está o conhecimento', 'step that does not learn': 'etapa que não aprende',
+    'steps that do not learn': 'etapas que não aprendem',
+    // below the pictures, and the sheet with the numbers
+    'Not on the picture': 'Não está na imagem', 'Our estimates. Are they right?': 'Nossas estimativas. Estão certas?', 'What we still need to know': 'O que ainda precisamos saber', 'What it should bring': 'O que deve trazer',
+    'est. = rests on an estimate. New numbers are targets until somebody has measured them.': 'est. = baseia-se em uma estimativa. Os números novos são metas até que alguém os tenha medido.',
+    'The usual way is the time at the top of the picture; the average counts the slow ways too.': 'O caminho habitual é o tempo no alto da imagem; a média conta também os caminhos lentos.', 'A month = {}.': 'Um mês = {}.',
+    '+ = there is more to it: nobody has timed {} yet.': '+ = há algo mais: ninguém mediu ainda {}.', 'unknown': 'não se sabe', 'not known': 'não se sabe', 'nobody knows': 'ninguém sabe', 'under {}': 'menos de {}',
+    '{} to {}': '{} a {}', 'up to {}': 'até {}', 'a month': 'por mês', 'one {}, on average': 'por {}, em média', 'Where {} end': 'Resultado {of}', 'dropped': 'se perde', 'set aside': 'fica de lado',
+    'Time from the start until': 'Tempo do início até', '{}, the usual way': '{}, caminho habitual', '{}, on average': '{}, em média', 'Work of your own people': 'Trabalho da sua equipe', 'Work of others': 'Trabalho de outros',
+    'What it brings in': 'O que isso rende', 'What the map says it costs': 'Quanto custa segundo o mapa',
+    // what is asked, and what we guessed
+    '"{}"': '“{}”', 'about {}': 'cerca de {}', 'maybe {}': 'talvez {}', '{} of {}': '{} em cada {}', 'nobody knows how long': 'ninguém sabe quanto tempo',
+    'How many {} do you get in a normal month?': '{:many} vocês recebem em um mês normal?', 'Out of {}, how many go each way: {}?': 'Como se dividem {}: {}?', '10 {} that get this far': '10 {} que chegam até aqui',
+    'how many {}': 'quantos {}', 'Nobody counts these yet. Could someone keep a tally for two weeks?': 'Ninguém conta isso ainda. Alguém poderia anotar durante duas semanas?',
+    'Nobody counts this yet. Could someone keep a tally for two weeks: {}?': 'Ninguém conta isso ainda. Alguém poderia anotar durante duas semanas: {}?',
+    'What can {} open by itself, such as the web, your mail or your files?': 'O que {} consegue abrir sem ajuda, por exemplo a web, seu e-mail ou seus arquivos?',
+    'What can {} open by themselves, such as the web, your mail or your files?': 'O que {} conseguem abrir sem ajuda, por exemplo a web, seu e-mail ou seus arquivos?',
+    'And may I see the instructions?': 'E posso ver as instruções?', 'And may I see the instructions of {}?': 'E posso ver as instruções de {}?', 'What does {} look at before it is done?': 'O que {} verifica antes de terminar?',
+    'What do {} look at before they are done?': 'O que {} verificam antes de terminar?', 'May I see the instructions?': 'Posso ver as instruções?', '{} (for {})': '{} (para {})',
+    'how long does it usually take until this comes back?': 'quanto tempo costuma levar até voltar?',
+    'How long does it usually take until each of these comes back: {}?': 'Quanto tempo costuma levar até voltar cada uma destas etapas: {}?',
+    'how long does {} usually lie there before this starts?': 'quanto tempo costuma ficar parado antes de começar?',
+    'How long does {2} usually lie there before each of these starts: {1}?': 'Quanto tempo costuma ficar parado antes de cada uma destas etapas: {1}?',
+    'how much hands-on work is this for a normal {}?': 'quanto tempo de trabalho isso costuma exigir?',
+    'How much hands-on work is each of these for a normal {2}: {1}?': 'Quanto tempo de trabalho costuma exigir cada uma destas etapas: {1}?', ', out of {}': ', de {}', ', out of {} that get this far': ', de {} que chegam até aqui',
+    'it lies there {} first': 'antes fica parado {}', '{} of work': '{} de trabalho', 'From {} to {}: {} go back': 'De {} para {}: {} voltam atrás', 'From {} to {}: it lies there {}': 'De {} para {}: fica parado {}',
+    // the message to the client and the reply
+    'Hi [name],': 'Olá, [nome],', 'This is how I understood "{}". The picture is attached.': 'Foi assim que entendi “{}”. A imagem está em anexo.', 'By these numbers, {}.': 'Por esses números, {}.',
+    '{} end as "{}"': '{} terminam em “{}”', '{} as "{}"': '{} em “{}”', 'What I could not tell from our call': 'O que não ficou claro na nossa conversa',
+    'One thing I could not tell from our call': 'Uma coisa que não ficou clara na nossa conversa', 'What I could not tell from what you sent me': 'O que não ficou claro no que você me enviou',
+    'One thing I could not tell from what you sent me': 'Uma coisa que não ficou clara no que você me enviou', 'My own guesses. Correct any that are off': 'Minhas próprias estimativas. Corrija o que estiver errado',
+    'If anything else looks wrong, just tell me.': 'Se algo mais parecer errado, é só me dizer.', '[your name]': '[seu nome]', 'Thank you.': 'Agradeço muito.',
+    'The time stays as it was: {} from the start until "{}".': 'O tempo não muda: {} do início até “{}”.',
+    'From the start until "{}" it usually takes {} now. On the last picture it was {}.': 'Do início até “{}” agora costuma levar {}. Na última imagem eram {}.', 'What I still do not know': 'O que ainda não sei',
+    'One thing I still do not know': 'Uma coisa que ainda não sei',
   },
 };

@@ -190,8 +190,8 @@ is('a map that does not say how the AI does its job says that the message will a
 is('the message asks what the AI can open, and for its instructions', /What can "Reply writer" open by itself.*may I see the instructions\?/.test(confirm(read(ai))));
 is('the message asks what an AI can open also when the map shows one thing it reads', /What can "Reply writer" open by itself/.test((mail('tools: unknown'), fs.appendFileSync(ai, '\nstore faq "Help pages"\ndraft reads faq'), confirm(read(ai)))));
 is('look warns when an AI that must not send is able to', /^look "Reply writer" must not send, and it can use "mail"/m.test(mail('tools: mail')) && !/must not send/.test(mail(said)) && !/open by itself/.test(confirm(read(ai))));
-const shown = home => dress('<style></style><main></main>', read(ai), null, home), bare = shown(), linked = shown(() => ({ root: 'https://example.com/acme/blob/main', dir: 'maps' }));
-is('the page says how the AI does its job, and what a person looks at', /<h3>Reply writer<\/h3><ol><li>Who wrote it\?<\/li>/.test(bare) && bare.includes('Mail (drafts only)') && bare.includes('Would I say it like that?'));
+const shown = (...more) => { const to = path.join(tmp, 'ai.html'); spawnSync(process.execPath, [path.join(root, 'tools', 'cli.js'), 'book', ai, to, ...more], { cwd: tmp }); return fs.readFileSync(to, 'utf8').split('id="data"')[0]; }, bare = shown(), linked = shown('--repo', 'https://example.com/acme/blob/main/maps');
+is('the picture on the page says how the AI does its job, and what a person looks at; the text below does not say it again', ['How each', 'Who wrote it?', 'drafts only', 'Would I say it like that?'].every(t => bare.includes(t)) && !/Who wrote it|Would I say/.test(dress('<style></style><main></main>', read(ai))));
 is('a skill file becomes a link only with the address of its repository', !/<a href/.test(bare) && linked.includes('<a href="https://example.com/acme/blob/main/maps/skills/reply/SKILL.md"'));
 
 // Others copy these scripts into their own projects, and many of those say that every script in them is a module.

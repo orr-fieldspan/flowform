@@ -35,6 +35,12 @@ module.exports = {
     folder: 'קבצ|קובץ|תיקי|מסמכ|מסמך|ארכיון|דרייב|pdf', book: 'ידע|מדריך|נוהל|נהלים|כללים|ויקי', plug: 'api|ממשק|חיבור', user: 'אנשים|עמית|אדם' },
   starts: { mail: 'מייל|דוא״ל|דואל|מכתב|דואר', phone: 'טלפון|מתקשר|שיחת|שיחה|מצלצל', chat: 'צ׳אט|צ\'אט|הודע|וואטסאפ|ווטסאפ|sms',
     clock: 'כל (?:יום|שבוע|חודש|בוקר|ערב|שנה|רבעון)|יומי|שבועי|חודשי|סוף (?:ה)?(?:יום|שבוע|חודש|שנה)|מועד|בשעה', form: 'טופס|אתר|אינטרנט|אונליין|פורטל|אפליקציה|חנות' },
+  // what a client says, or the author asks already, that changes what the kit asks for
+  says: {
+    call: 'שיח[הת]|פגיש[הת]|ראיון|ביקור|טלפון', uncounted: '(?:אף אחד|אף פעם|לא).{0,20}(?:יודע|סופר|ספר|רושמ|רשמ|רשום)', atonce: 'מיד|מייד|בו במקום|אותה (?:שיחה|פגישה|שעה)|אותו (?:יום|רגע)|תוך כדי',
+    settings: 'הנחיות|הוראות|פרומפט|הגדרות|(?:לפתוח|גישה|להשתמש).{0,40}(?:אינטרנט|מייל|קבצים|נתונים)', many: 'כמה (?!זמן|עבודה)|איזה (?:חלק|אחוז)|מתוך|מכל', lies: 'כמה זמן|מתי', long: 'כמה (?:זמן|עבודה)',
+    secret: 'בינינו(?= *(?:[,.:;!]|$))|(?:שיישאר|יישאר|נשאר|שזה) בינינו|בסוד|סודי|לא לפרסום|לא לציטוט|אל ת(?:גיד|גידי|גידו|ספר|ספרי|ספרו|כתוב|כתבי|כתבו|רשום|רשמי|רשמו|זכיר|זכירי|זכירו)(?![\\p{L}])|שלא ייצא מכאן',
+  },
   words: {
     // who and what is on a map
     'Person': 'אדם', 'Role': 'תפקיד', 'AI agent': 'סוכן AI', 'AI model': 'מודל AI', 'AI supervisor': 'מפקח AI', 'Software': 'תוכנה', 'Outside software': 'תוכנה חיצונית', 'Data store': 'נתונים',
@@ -51,8 +57,8 @@ module.exports = {
     // on the road and beside the lines
     'one {one}': '{one}', 'by {w}': 'ב{w}', 'by {who}': 'ע״י {who}', 'both at the same time': 'שניהם במקביל', 'all {n} at the same time': 'כל ה{n} במקביל', 'waits for both': 'מחכה לשניהם', 'waits for all {n}': 'מחכה לכל ה{n}', 'share unknown': 'חלק לא ידוע', 'how often is unknown': 'לא ידוע באיזו תדירות',
     '{p} redone': '{p} נעשה שוב', 'done again': 'נעשה שוב', 'each round': 'כל סבב', 'at most once': 'פעם אחת לכל היותר', 'at most twice': 'פעמיים לכל היותר', 'at most {n} times': '{n} פעמים לכל היותר', 'led to {s}': 'הוביל ל{s}', 'led to {w}': 'הוביל ל{w}', 'led to {s} before': 'הוביל קודם ל{s}', 'led to {w} before': 'הוביל קודם ל{w}',
-    'the way of the work': 'הדרך של העבודה', 'sent back, done again': 'חוזר ונעשה שוב', 'asks for help or uses a tool': 'מבקש עזרה או משתמש בכלי', 'reads': 'קורא', 'writes down': 'רושם', 'writes': 'רושם', 'checks': 'בודק',
-    'read by': 'נקרא ע״י', 'writes to': 'רושם אל', 'written by': 'נרשם ע״י', 'uses': 'מפעיל את', 'used by': 'מופעל ע״י', 'asks': 'שואל את', 'asked by': 'נשאל ע״י', 'checked by': 'נבדק ע״י', 'pays': 'משלם אל', 'paid by': 'משולם ע״י', 'runs': 'מנהל את', 'run by': 'מנוהל ע״י', 'assigns': 'מקצה עבודה אל', 'assigned by': 'מקבל עבודה מאת',
+    'the way of the work': 'הדרך של העבודה', 'sent back, done again': 'חוזר ונעשה שוב', 'asks for help or uses a tool': 'מבקש עזרה או משתמש בכלי', 'reads': 'קורא מתוך', 'writes down': 'רושם', 'writes': 'רושם', 'checks': 'בודק',
+    'read by': 'נקרא ע״י', 'writes to': 'רושם בתוך', 'written by': 'נרשם ע״י', 'uses': 'מפעיל את', 'used by': 'מופעל ע״י', 'asks': 'שואל את', 'asked by': 'נשאל ע״י', 'checked by': 'נבדק ע״י', 'pays': 'מעביר תשלום אל', 'paid by': 'משולם ע״י', 'runs': 'מנהל את', 'run by': 'מנוהל ע״י', 'assigns': 'מקצה עבודה אל', 'assigned by': 'מקבל עבודה מאת',
     'escalates to': 'מעלה את הטיפול אל', 'steps in for': 'נכנס במקום', 'starts': 'מתחיל את', 'started by': 'מתחיל בעקבות', 'hands to': 'מעביר אל', 'gets it from': 'מקבל מאת', 'back to': 'חוזר אל', 'on to': 'ממשיך אל', 'sends back to': 'מחזיר אל',
     // what became of it in a change
     'new number': 'מספר חדש', 'new {k}': 'חדש: {k}', 'no more {k}': 'ירד: {k}', 'other {k}': 'השתנה: {k}', 'was {p} redone': 'קודם {p} נעשה שוב', 'waited {t}': 'קודם המתנה {t}', 'waited until {days}': 'קודם המתנה עד {days}', 'waited unknown': 'קודם המתנה לא ידועה', 'was: {x}': 'קודם: {x}',
@@ -64,6 +70,7 @@ module.exports = {
     'goal': 'מטרה', 'instructions': 'הנחיות', 'way of working': 'דרך העבודה', 'tools': 'כלים', 'sent back': 'חוזר אחורה', 'done by': 'מי מבצע', 'runs in': 'היכן פועל', 'times': 'מספר פעמים', 'at once': 'במקביל', 'people together': 'אנשים יחד', 'done together': 'כמה יחד', 'most rounds': 'מספר סבבים מרבי', 'limit': 'הגבלה', 'cost': 'עלות', 'income': 'הכנסה', 'source': 'מקור', 'data': 'נתונים', 'region': 'אזור', 'review': 'בדיקה', 'channel': 'ערוץ', 'kind': 'סוג', 'form': 'צורה', 'capacity': 'קיבולת',
     'deterministic': 'לפי כללים קבועים', 'reasoning': 'בשיקול דעת', 'human': 'אדם', 'live': 'בשימוש', 'partial': 'חלקי', 'experiment': 'בניסוי', 'absent': 'לא נעשה', 'done': 'הושלם', 'dropped': 'הולך לאיבוד', 'aside': 'בצד', 'true': 'כן', 'system': 'תוכנה',
     'personal': 'נתונים אישיים', 'health': 'מידע רפואי', 'payment': 'פרטי תשלום', 'secret': 'סודי',
+    'read only': 'קריאה בלבד', 'read and write': 'קריאה וכתיבה', 'drafts only': 'טיוטות בלבד',
     'can use {list}': 'יכול להשתמש ב{list}', 'can now use {list}': 'יכול עכשיו להשתמש ב{list}', 'can no longer use {list}': 'כבר לא יכול להשתמש ב{list}', 'what it can use is not said any more': 'כבר לא כתוב במה הוא משתמש', 'works only with what it gets': 'עובד רק עם מה שהוא מקבל', 'nobody knows what it can use': 'אף אחד לא יודע במה הוא משתמש', '{w}: {x} → {x2}': '{w}: {x} ← {x2}', 'everything': 'הכול',
     'how it is done is not said any more': 'כבר לא כתוב איך זה נעשה', 'asks: {w}': 'שואל: {w}', 'asks: {w} and {n} more': 'שואל: {w} ועוד {n}', 'goes through: {w}': 'עובר על: {w}', 'goes through: {w} and {n} more': 'עובר על: {w} ועוד {n}', 'now also: {w}': 'עכשיו גם: {w}', 'now also asks: {w}': 'עכשיו שואל גם: {w}', 'no longer: {w}': 'כבר לא: {w}', 'no longer asks: {w}': 'כבר לא שואל: {w}', 'goes through it in another order': 'עובר על זה בסדר אחר',
     'follows {x}': 'פועל לפי {x}', 'no longer follows {x}': 'כבר לא פועל לפי {x}', 'follows {x}, not {x2}': 'פועל לפי {x}, לא לפי {x2}', 'the skill {list}': 'הסקיל {list}', 'the skills {list}': 'הסקילים {list}', 'the instructions {list}': 'ההנחיות {list}',
@@ -74,7 +81,7 @@ module.exports = {
     // the list of what a change does
     'by {who}, a new agent': 'ע״י {who}, סוכן חדש', 'now by {who}, was {x}': 'עכשיו ע״י {who}, קודם {x}', 'now by {who}, a new agent, was {x}': 'עכשיו ע״י {who}, סוכן חדש, קודם {x}', '{x}, was {x2}': '{x}, קודם {x2}', 'limits now “{w}”': 'הגבלות עכשיו: “{w}”', 'limits now “{w}”, were “{w2}”': 'הגבלות עכשיו: “{w}”, קודם “{w2}”',
     'the way from {s} to {s2}': 'הדרך מ{s} ל{s2}', 'the way back from {s} to {s2}': 'הדרך חזרה מ{s} ל{s2}', 'a way from {s} to {s2}': 'דרך מ{s} ל{s2}', 'a way back from {s} to {s2}': 'דרך חזרה מ{s} ל{s2}', 'the way from {s}': 'הדרך מ{s}', 'the second round of {s}': 'הסבב השני של {s}', 'a second round of {s}': 'סבב שני של {s}', '“{w}” to “{w2}”': '“{w}” אל “{w2}”', 'now leads to {s}, before to {s2}': 'מוביל עכשיו ל{s}, קודם ל{s2}',
-    '“{w}” now leads to {s}': '“{w}” מוביל עכשיו ל{s}', '“{w}” now leads back to {s}': '“{w}” מחזיר עכשיו ל{s}', '“{w}” no longer leads to {s}': '“{w}” כבר לא מוביל ל{s}', '“{w}” no longer leads back to {s}': '“{w}” כבר לא מחזיר ל{s}', '{s} now reads {s2}': '{s} קורא עכשיו את {s2}', '{s} now writes to {s2}': '{s} רושם עכשיו אל {s2}', '{s} no longer reads {s2}': '{s} כבר לא קורא את {s2}', '{s} no longer writes to {s2}': '{s} כבר לא רושם אל {s2}',
+    '“{w}” now leads to {s}': '“{w}” מוביל עכשיו ל{s}', '“{w}” now leads back to {s}': '“{w}” מחזיר עכשיו ל{s}', '“{w}” no longer leads to {s}': '“{w}” כבר לא מוביל ל{s}', '“{w}” no longer leads back to {s}': '“{w}” כבר לא מחזיר ל{s}', '{s} now reads {s2}': '{s} קורא עכשיו את {s2}', '{s} now writes to {s2}': '{s} רושם עכשיו ב{s2}', '{s} no longer reads {s2}': '{s} כבר לא קורא את {s2}', '{s} no longer writes to {s2}': '{s} כבר לא רושם ב{s2}',
     'a question': 'שאלה', 'an end': 'סיום', 'a start': 'התחלה', 'and {n} more': 'ועוד {n}', 'and {n} more, marked on the map': 'ועוד {n}, מסומנים במפה',
     // how to read the picture
     'the work: each step fills in a line': 'העבודה: כל שלב ממלא שורה', 'green when it is new': 'ירוקה כשהיא חדשה', 'blue when it changed': 'כחולה כשהיא השתנתה', 'work that waits: more cards, a longer wait': 'עבודה שמחכה: יותר דפים, המתנה ארוכה יותר', 'a share that nobody knows yet': 'חלק שעדיין לא ידוע לאף אחד', 'a split without a question: all at the same time': 'פיצול בלי שאלה: הכול במקביל', 'the wider the road, the more {units}': 'ככל שהדרך רחבה יותר, יש יותר {units}', "an agent's hat shows its job": 'הכובע של סוכן מראה מה תפקידו',
@@ -92,5 +99,50 @@ module.exports = {
     // the picture in words, for people who hear it
     'How the work goes': 'איך העבודה מתקדמת', 'How it ends': 'איך זה נגמר', 'Besides that': 'מלבד זאת', 'Who and what takes part': 'מי ומה משתתף', 'if {w}': 'אם “{w}”', 'if so': 'אם כן', 'if not': 'אם לא', 'in {p} of cases': 'ב{p} מהמקרים', 'it goes to {w}': 'ממשיך אל {w}', 'it goes to {w} as "{w2}"': 'ממשיך אל {w} בתור “{w2}”', 'it goes back to {w}': 'חוזר אל {w}', 'once {list} are done': 'כשמסתיימים {list}', 'all at the same time': 'הכול במקביל', '{w} runs {list}': '{w} מנהל את {list}',
     '{t} of which {t2} is waiting': '{t}, מתוכם {t2} המתנה', 'run by {w}': 'רץ על {w}', 'model: {w}': 'מודל: {w}', 'can use: {x}': 'יכול להשתמש: {x}', 'nobody knows yet what else': 'עוד לא ידוע מה עוד', 'nothing': 'כלום', 'how: {w}': 'איך: {w}', 'limits: {w}': 'הגבלות: {w}',
+  },
+  page: {
+    // around the pictures
+    'Today': 'היום', 'Proposed': 'ההצעה', 'What changes': 'מה משתנה', 'Inside “{}”': 'בתוך ״{}״', 'Process map': 'מפת תהליך', 'Where this map is': 'איפה המפה הזאת נמצאת', 'Close': 'סגירה', 'Play': 'הפעלה', 'Pause': 'השהיה',
+    'Open the map inside': 'לפתוח את המפה שבפנים',
+    'These are still pictures. In a browser every step can be tapped, to see what it does and what it gets.': 'אלה תמונות קבועות. בדפדפן אפשר ללחוץ על כל שלב ולראות מה קורה בו ומה הוא מקבל.',
+    'An interactive process map: {}. Tap anything to read what it does, what it gets and how long it takes.': 'מפת תהליך אינטראקטיבית: {}. לחצו על כל פריט כדי לקרוא מה הוא עושה, מה הוא מקבל וכמה זמן זה לוקח.',
+    'Steps with a magnifier open the map inside them.': 'שלבים עם זכוכית מגדלת פותחים את המפה שבתוכם.', 'Switch between how it works today, the proposal, and what changes.': 'אפשר לעבור בין המצב היום, ההצעה ומה שמשתנה.',
+    // what a tap shows
+    'Done by {}': 'מי עושה: {}', 'Outside software': 'תוכנה חיצונית', 'on {}': 'על {}', 'in {}': 'בתוך {}', '{}, from {}': '{}, מ{}', '{}, which also runs {}': '{}, גם עבור {}', '{}, which also serves {}': '{}, גם עבור {}',
+    'waits {}': 'המתנה {}', '{} people': '{} אנשים', 'by hand, there is no API': 'ידנית, אין API', 'logs in as {}': 'כניסה בשם {}', 'Goal': 'מטרה', 'How it is done': 'איך זה נעשה', 'Can use': 'משתמש', 'Skill': 'סקיל',
+    'Instructions': 'הנחיות', 'Limits': 'הגבלות', 'How often': 'כמה פעמים', 'Reached after': 'מגיעים אחרי', 'Comes in': 'נכנס', 'Ways out': 'לאן ממשיכים', 'Goes out': 'יוצא', 'Runs on': 'רץ על', 'Model': 'מודל',
+    'Good to know': 'טוב לדעת', 'Written down': 'כתוב', 'In someone\'s head': 'בראש של מישהו', 'Lost': 'אבד', 'Outside the company': 'מחוץ לעסק', 'Learns from every case': 'לומד מכל מקרה', 'Learns sometimes': 'לומד לפעמים',
+    'Does not learn': 'לא לומד', 'What it takes to know': 'מה צריך לדעת', 'Where that knowledge lives': 'איפה הידע הזה נמצא', 'How it learns': 'איך לומדים מזה', 'Where the know-how lives': 'איפה הידע נמצא',
+    'step that does not learn': 'שלב שלא לומד', 'steps that do not learn': 'שלבים שלא לומדים',
+    // below the pictures, and the sheet with the numbers
+    'Not on the picture': 'מה שלא רואים בתמונה', 'Our estimates. Are they right?': 'ההערכות שלנו. הן נכונות?', 'What we still need to know': 'מה עוד אנחנו צריכים לדעת', 'What it should bring': 'מה זה אמור לתת',
+    'est. = rests on an estimate. New numbers are targets until somebody has measured them.': 'בהערכה = מבוסס על הערכה. המספרים החדשים הם יעד עד שמישהו ימדוד אותם.',
+    'The usual way is the time at the top of the picture; the average counts the slow ways too.': 'הדרך הרגילה היא הזמן שמופיע בראש התמונה; הממוצע כולל גם את הדרכים האיטיות.', 'A month = {}.': 'חודש = {}.',
+    '+ = there is more to it: nobody has timed {} yet.': '+ = יש עוד זמן שלא נספר: אף אחד עוד לא מדד את {}.', 'unknown': 'לא ידוע', 'not known': 'לא ידוע', 'nobody knows': 'אף אחד לא יודע', 'under {}': 'פחות מ{}',
+    '{} to {}': '{} עד {}', 'up to {}': 'עד {}', 'a month': 'בחודש', 'one {}, on average': 'ל{}, בממוצע', 'Where {} end': 'מה יוצא {of}', 'dropped': 'הולך לאיבוד', 'set aside': 'נשאר בצד',
+    'Time from the start until': 'הזמן מההתחלה עד', '{}, the usual way': '{}, בדרך הרגילה', '{}, on average': '{}, בממוצע', 'Work of your own people': 'העבודה של הצוות', 'Work of others': 'העבודה של אחרים',
+    'What it brings in': 'מה זה מכניס', 'What the map says it costs': 'כמה זה עולה לפי המפה',
+    // what is asked, and what we guessed
+    '"{}"': '״{}״', 'about {}': 'בערך {}', 'maybe {}': 'אולי {}', '{} of {}': '{} מתוך {}', 'nobody knows how long': 'אף אחד לא יודע כמה זמן', 'How many {} do you get in a normal month?': 'כמה {} יש לכם בחודש רגיל?',
+    'Out of {}, how many go each way: {}?': 'מתוך {}, כמה לכל כיוון: {}?', '10 {} that get this far': '10 {} שהגיעו עד לכאן', 'how many {}': 'כמה {}',
+    'Nobody counts these yet. Could someone keep a tally for two weeks?': 'את זה אף אחד עוד לא סופר. מישהו יכול לרשום את זה במשך שבועיים?',
+    'Nobody counts this yet. Could someone keep a tally for two weeks: {}?': 'את זה אף אחד עוד לא סופר. מישהו יכול לרשום במשך שבועיים: {}?',
+    'What can {} open by itself, such as the web, your mail or your files?': 'לאילו דברים יש ל{} גישה, למשל לאינטרנט, למייל או לקבצים שלכם?',
+    'What can {} open by themselves, such as the web, your mail or your files?': 'לאילו דברים יש ל{} גישה, למשל לאינטרנט, למייל או לקבצים שלכם?', 'And may I see the instructions?': 'ואפשר לראות את ההנחיות?',
+    'And may I see the instructions of {}?': 'ואפשר לראות את ההנחיות של {}?', 'What does {} look at before it is done?': 'מה {} אמור לבדוק לפני שזה מוכן?',
+    'What do {} look at before they are done?': 'מה {} אמורים לבדוק לפני שזה מוכן?', 'May I see the instructions?': 'אפשר לראות את ההנחיות?', '{} (for {})': '{} (עבור {})',
+    'how long does it usually take until this comes back?': 'כמה זמן עובר בדרך כלל עד שזה חוזר?', 'How long does it usually take until each of these comes back: {}?': 'כמה זמן עובר בדרך כלל עד שכל אחד מאלה חוזר: {}?',
+    'how long does {} usually lie there before this starts?': 'כמה זמן זה מחכה בדרך כלל לפני שמתחילים?',
+    'How long does {2} usually lie there before each of these starts: {1}?': 'כמה זמן זה מחכה בדרך כלל לפני כל אחד מהשלבים האלה: {1}?', 'how much hands-on work is this for a normal {}?': 'כמה זמן עבודה זה דורש בדרך כלל?',
+    'How much hands-on work is each of these for a normal {2}: {1}?': 'כמה זמן עבודה דורש בדרך כלל כל אחד מהשלבים האלה: {1}?', ', out of {}': ', מתוך {}', ', out of {} that get this far': ', מתוך {} שהגיעו עד לכאן',
+    'it lies there {} first': 'לפני זה המתנה של {}', '{} of work': '{} של עבודה', 'From {} to {}: {} go back': 'מ{} אל {}: {} חוזרים', 'From {} to {}: it lies there {}': 'מ{} אל {}: המתנה של {}',
+    // the message to the client and the reply
+    'Hi [name],': 'היי [שם],', 'This is how I understood "{}". The picture is attached.': 'כך הבנתי את ״{}״. התמונה מצורפת.', 'By these numbers, {}.': 'לפי המספרים האלה, {}.', '{} end as "{}"': 'עבור {} הסוף הוא ״{}״',
+    '{} as "{}"': 'עבור {} ״{}״', 'What I could not tell from our call': 'מה שלא היה לי ברור מהשיחה שלנו', 'One thing I could not tell from our call': 'דבר אחד שלא היה לי ברור מהשיחה שלנו',
+    'What I could not tell from what you sent me': 'מה שלא היה לי ברור ממה ששלחתם', 'One thing I could not tell from what you sent me': 'דבר אחד שלא היה לי ברור ממה ששלחתם',
+    'My own guesses. Correct any that are off': 'ההערכות שלי. תקנו אותי אם משהו לא נכון', 'If anything else looks wrong, just tell me.': 'אם עוד משהו נראה לא נכון, פשוט תגידו לי.', '[your name]': '[השם שלך]',
+    'Thank you.': 'תודה רבה.', 'The time stays as it was: {} from the start until "{}".': 'הזמן לא השתנה: {} מההתחלה עד ״{}״.',
+    'From the start until "{}" it usually takes {} now. On the last picture it was {}.': 'מההתחלה עד ״{}״ זה לוקח עכשיו בדרך כלל {}. בתמונה הקודמת זה היה {}.', 'What I still do not know': 'מה שעוד לא ברור לי',
+    'One thing I still do not know': 'דבר אחד שעוד לא ברור לי',
   },
 };

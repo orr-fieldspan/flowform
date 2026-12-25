@@ -6,14 +6,17 @@
 //   quotes    the other way round: words in quotes on the map that nobody said like that
 //   secrets   what sounds as if it was said in confidence, and a word of it that stands on the map all the same
 // It only lists. What belongs on the map is for whoever writes it to say.
-// Numbers are read in digits in any language, and in words in English: "an hour and a half", "one in five", "sixteen hundred".
-const { quotes } = require('./read.js'), { tool } = require('./where.js'), { ACTORS } = tool('parse.js');
+// Numbers are read in digits in any language, and in words in English: "an hour and a half", "one in five", "sixteen hundred". What is
+// small talk it can only tell in English too, so of a call in another language nothing is left out.
+const { quotes } = require('./read.js'), { tool } = require('./where.js'), { ACTORS } = tool('parse.js'), { besides, bare } = tool('tongue.js');
 
 const SMALL = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
 const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
 // in minutes; "a day" may be a day of waiting or a day of work, so both fit
 const UNIT = { second: [1 / 60], sec: [1 / 60], minute: [1], min: [1], hour: [60], hr: [60], h: [60], day: [1440, 480], week: [10080, 7200, 2400], fortnight: [20160, 14400], month: [43200, 40320, 44640, 30240, 31680, 28800], year: [525600] };
-const unit = w => UNIT[w] || UNIT[(w || '').replace(/s$/, '')];
+// the same behind a number in digits, in the languages that a map can be in: "90 minutos", "5 Tage"
+const ABROAD = { minute: /^(minut(os?|en|i|es?|o)|דקות|דקה|דק)$/, hour: /^(horas?|stunden?|heures?|or[ae]|uur|uren|שעות|שעה)$/, day: /^(d[ií]as?|tage?n?|jours?|giorn[io]|dag(en)?|ימים|יום)$/, week: /^(semanas?|wochen?|semaines?|settiman[ae]|we(ek|ken)|שבועות|שבוע)$/, month: /^(m(es|eses|ês)|monate?n?|mois|mes[ei]|maand(en)?|חודשים|חודש)$/ };
+const unit = w => UNIT[w] || UNIT[(w || '').replace(/s$/, '')] || UNIT[Object.keys(ABROAD).find(k => ABROAD[k].test(w))];
 const PART = { half: 1 / 2, third: 1 / 3, thirds: 1 / 3, quarter: 1 / 4, quarters: 1 / 4, fifth: 1 / 5, tenth: 1 / 10 };
 const MONEY = /^(euros?|pounds?|quid|dollars?|bucks|francs?|shekels?|kron[ae]r?|rupees?|rand|cents?|pence)$/, SIGN = /^[£$€₪¥]$/;
 const MONTHS = /^(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december)$/;
@@ -124,6 +127,8 @@ const UNUSED = /\b((do|does|did)(n't| not)|never|nobody|no one|hardly( ever)?|st
 const STOPPED = /\b(stopped|used to|no longer|not any ?more|(don't|doesn't|isn't|won't)( \w+){0,3} any ?more|broke|broken|gave up|given up|(turned|switched) (it )?off|ran out|(nobody|no one) (noticed|knows|knew|told|has|had))\b/i;
 // "between us", "don't tell her", "please don't write that down", "she hasn't told the others"
 const SECRET = /\b(?:(?:just|strictly|is|that's|stays?) between (?:us|you and me)\b|between (?:us|you and me)(?=[,.!:])|(?:this|that|it) (?:has to |should |must )?stays? (?:with us|with you|between us|here|in this room)\b(?! (?:until|till|for|over|overnight|an?) )|(?:leave|leaves) this room\b|keep (?:that|this|it) (?:to yourself|quiet|between us)\b|off the record\b|in confidence\b|confidential(?:ly)?\b|(?:don't|do not) quote me\b|(?:please |but |and |so |, |^)(?:don't|do not) (?:tell (?:her|him|them|anyone|anybody|the others)|(?:write|put|repeat|mention) (?:that|this|it))\b|(?:I|we) (?:don't|do not) want (?:that|this|it) (?:in|on) (?:any|an?|the|that|your)\b|(?:hasn't|haven't|has not|have not) (?:told (?:the others|anyone|anybody|them|him|her)|announced)\b|(?:isn't|is not|not) official yet\b|(?:nobody|no one) (?:else )?(?:should|must|is supposed to|is to) know\b|you (?:didn't|did not) hear (?:that|this|it)\b|leave (?:that|this) (?:one )?out\b|(?:not for|(?:doesn't|does not|shouldn't|should not|must not|mustn't) (?:go|belong|appear|be) (?:in|on|into)) (?:the|your|that|any) (?:map|drawing|picture|report|record|notes?|minutes)\b|(?:not|never) (?:on|in) (?:the|your) (?:map|drawing|picture|report|record|notes?|minutes),? please\b)/i;
+// one word in seven of a call in English is one of these, and hardly one in thirty of any other
+const COMMON = /^(the|and|you|that|we|they|is|it|of|to)$/, foreign = text => { const l = words(text); return l.length > 40 && l.filter(w => COMMON.test(w)).length < .09 * l.length; };
 const YES = /^\W*(yes|yeah|yep|yup|right|exactly|correct|true|sure|about|roughly|more or less|that's (it|right|about))\b/i;
 const NUMBER = new Set([...SMALL.slice(2), ...TENS, 'hundred', 'thousand', 'dozen', 'half', 'quarter', 'quarters']);
 const words = t => t.toLowerCase().replace(/’/g, "'").match(/[\p{L}\d']+/gu) || [], flat = t => ` ${words(t).join(' ')} `, sentences = t => t.split(/(?<=[.!?…])\s+/);
@@ -143,6 +148,7 @@ const around = (t, n) => { const a = Math.max(0, n.from - 60), b = Math.min(t.le
 
 // maps: what kit/read.js gives, one or several (today and the proposal); text: the call
 function missed(maps, text, others = []) {
+  const abroad = foreign(text), rest = s => (SECRET.test(s) ? s.replace(SECRET, ' ') : abroad ? besides('secret', s) : null), even = abroad ? bare : s => s; // rest: what else is said in a sentence that asks for silence
   const files = maps.flatMap(function inner(m) { return [m, ...Object.values(m.maps || {}).flatMap(inner)]; }).filter((m, i, a) => a.findIndex(x => x.text === m.text) === i), { talk, host, table } = turns(text);
   const lines = files.flatMap(m => m.text.split('\n').filter(l => l.trim() && !/^\s*(source|state|baseline):/.test(l)).map(holds));
   // the call in pieces: a question, and some forty words of the answer at a time
@@ -152,8 +158,9 @@ function missed(maps, text, others = []) {
     if (!host && !t.on) bit = null;
     for (const s of sentences(t.text)) {
       // in confidence: the sentence that says so, and the one before it where it says nothing else ("Don't tell her.")
-      if (SECRET.test(s)) {
-        const own = heavy(s.replace(SECRET, ' ')).length > 1, last = bit && bit.parts[bit.parts.length - 1];
+      const beside = rest(s);
+      if (beside != null) {
+        const own = heavy(beside).length > 1, last = bit && bit.parts[bit.parts.length - 1];
         if (!own && last && last.text === prev) { open.pop(); bit.parts.pop(); bit.text = bit.parts.map(p => p.text).join(' '); bit.n = words(bit.text).length; if (!bit.n) { ask = bit.ask; bits.pop(); bit = null; } }
         secrets.push({ line: t.no, text: own || !prev ? s : `${prev} ${s}` }); prev = s; continue;
       }
@@ -191,10 +198,10 @@ function missed(maps, text, others = []) {
   const quoted = files.flatMap(m => m.text.split('\n').flatMap((line, i) => { const c = line.replace(/^(?:"[^"]*"|[^"#])*/, ''); return c.startsWith('#') ? quotes(c).filter(q => words(q).length > 2).map(q => ({ map: m.file, line: i + 1, text: q })) : []; }));
   const strange = quoted.filter(q => !q.text.split(/\.\.\.|…/).every(p => said.includes(flat(p)) || like(p))), left = out.filter(x => x.kind === 'answer').length;
   // a word that was said in confidence and nowhere else, and that stands on the map
-  const actors = files.flatMap(m => m.g.nodes.filter(n => ACTORS.includes(n.kind)).map(n => `${n.id} ${n.name}`)), free = new Set([...open, ...actors, 'owner boss manager office workshop staff team colleague customer client people'].flatMap(heavy)), leaks = secrets.flatMap(x => [...new Set(words(x.text.replace(SECRET, ' ')).filter(w => w.length > 4))].flatMap(w => { const [s] = heavy(w); if (!s || free.has(s)) return []; const hit = files.flatMap(m => m.text.split('\n').map((l, i) => ({ map: m.file, line: i + 1, l }))).find(y => heavy(y.l).includes(s)); return hit ? [{ word: w, said: x.line, map: hit.map, line: hit.line }] : []; }));
+  const actors = files.flatMap(m => m.g.nodes.filter(n => ACTORS.includes(n.kind)).map(n => `${n.id} ${n.name}`)), free = new Set([...open, ...actors, 'owner boss manager office workshop staff team colleague customer client people'].flatMap(s => heavy(even(s)))), leaks = secrets.flatMap(x => [...new Set(words(even(rest(x.text) ?? x.text)).filter(w => w.length > 4))].flatMap(w => { const [s] = heavy(w); if (!s || free.has(s)) return []; const hit = files.flatMap(m => m.text.split('\n').map((l, i) => ({ map: m.file, line: i + 1, l }))).find(y => heavy(even(y.l)).includes(s)); return hit ? [{ word: w, said: x.line, map: hit.map, line: hit.line }] : []; }));
   // another call, or a map in another language: then every line would be on the list, and the list says nothing
   const other = bits.length > 9 && left > .9 * bits.length && strange.length > .7 * quoted.length;
-  return { answers: bits.length, onTheMap: bits.length - left, ...(other ? { other } : {}), ...(table.length > 3 ? { table: [table[0], table[table.length - 1]] } : {}), missed: out, ...(secrets.length ? { secrets } : {}), ...(leaks.length ? { leaks } : {}), programs: programs.filter(p => !programs.some(q => q !== p && q.name.toLowerCase().includes(p.name.toLowerCase()))), quotes: strange };
+  return { answers: bits.length, onTheMap: bits.length - left, ...(other ? { other } : {}), ...(abroad ? { foreign: true } : {}), ...(table.length > 3 ? { table: [table[0], table[table.length - 1]] } : {}), missed: out, ...(secrets.length ? { secrets } : {}), ...(leaks.length ? { leaks } : {}), programs: programs.filter(p => !programs.some(q => q !== p && q.name.toLowerCase().includes(p.name.toLowerCase()))), quotes: strange };
 }
 
 // The lists in words, for one text or several: what is most like a fact of this work comes first, the rest in short. Small talk stays out unless `all` asks for it.
@@ -202,14 +209,15 @@ const LEAST = 2, short = (t, n) => { const s = t.replace(/\*\*/g, '').trim(); re
 function tell(list, map, all) {
   const say = r => {
     if (r.other) return `${r.call}: next to nothing in this text is on the map, and hardly a quote on the map is in this text. Is it the right call, and are both in the same language?`;
-    const by = r.missed.filter(x => all || x.weight >= LEAST).sort((a, b) => b.weight - a.weight), n = Math.min(16, Math.max(10, Math.round(by.length / 6))), first = by.slice(0, by.length < n + 6 ? by.length : n), shown = by.slice(first.length, all ? undefined : 60), left = r.missed.length - first.length - shown.length;
+    const whole = all || r.foreign, by = r.missed.filter(x => whole || x.weight >= LEAST).sort((a, b) => b.weight - a.weight), n = Math.min(16, Math.max(10, Math.round(by.length / 6))), first = by.slice(0, by.length < n + 6 ? by.length : n), shown = by.slice(first.length, whole ? undefined : 60), left = r.missed.length - first.length - shown.length;
     const line = (x, long) => `  line ${String(x.line).padEnd(5)}${x.kind === 'number' && x.text.replace(/[.!]$/, '') !== x.numbers[0] ? `${x.numbers[0]}:  ` : ''}${x.ask ? `"${short(x.ask, long ? 90 : 50)}"  ` : ''}${x.kind === 'number' ? x.text : short(x.text, long ? 260 : 100)}`, rows = (l, long) => l.sort((a, b) => a.line - b.line).map(x => line(x, long));
     const out = [`${r.call}: of ${r.answers} pieces of the answers, ${r.onTheMap} left something on the map.${r.missed.length ? '' : ' Nothing got lost.'}`];
+    if (r.foreign) out.push('This call is not in English. A number in words cannot be found in it, only one in digits, and which lines matter most cannot be told either. So nothing is left out below; read the call once more yourself, for the numbers first.');
     // a number that is missing makes the sums wrong, so it is not to drown among the words
     const sums = first.filter(x => x.numbers.length), other = first.filter(x => !x.numbers.length), nowhere = 'nowhere on the map or in a comment of it';
     if (sums.length) out.push(`${sums.length > 1 ? 'Numbers' : 'A number'} that somebody said, and ${nowhere}. Each one belongs on a line of the map, or to something else:`, ...rows(sums, true));
     if (other.length) out.push(`${sums.length ? 'Also said' : 'Said'}, and ${nowhere}:`, ...rows(other, true));
-    if (shown.length) out.push('These too, in short. More of it is talk:', ...rows(shown));
+    if (shown.length) out.push(r.foreign ? 'These too, in short:' : 'These too, in short. More of it is talk:', ...rows(shown));
     if (left) out.push(`${left} more ${left === 1 ? 'looks' : 'look'} like small talk; --all prints ${left === 1 ? 'it' : 'them'} too.`);
     if (r.table) out.push(`The table in lines ${r.table.join(' to ')} was not compared, only the notes in it. Count it, and put the sums on the map.`);
     if (r.secrets) out.push('Sounds as if it was said in confidence. Keep it off the map, the message and the page, and do not write there that you left something out:', ...r.secrets.map(x => `  line ${String(x.line).padEnd(5)}${short(x.text, 260)}`));
