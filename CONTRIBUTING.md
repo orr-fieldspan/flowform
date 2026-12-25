@@ -14,7 +14,7 @@ Thank you for helping. Everything changes through pull requests, so every change
 - **A change to the spec or schema** (a Flowform Enhancement Proposal, FEP). Open an issue first for anything beyond a fix.
 - **Tools**: importers from other formats, exporters, renderers, validators.
 - **The live page** in `play/`, one file for each part. [`docs/live-editor.md`](docs/live-editor.md) says how it is built. Look at a change on a phone too.
-- **The kit for consultants and their agents** in `skills/flowform/`. Try a change on the cases in [`evals/`](evals/README.md), and add a case for whatever went wrong for you.
+- **The kit for consultants and their agents** in [`plugins/flowform/`](plugins/flowform). Try a change on the cases in [`evals/`](evals/README.md), and add a case for whatever went wrong for you.
 
 ## Rules for a pull request
 1. One topic per pull request.

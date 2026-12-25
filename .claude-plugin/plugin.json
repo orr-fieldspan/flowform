@@ -1,9 +1,0 @@
-{
-  "name": "flowform",
-  "description": "From a client call to a process map: how it works today, what to ask, what to change, and one page to show it on.",
-  "author": { "name": "Flowform" },
-  "homepage": "https://github.com/orr-fieldspan/flowform",
-  "repository": "https://github.com/orr-fieldspan/flowform",
-  "license": "Apache-2.0",
-  "keywords": ["process map", "workflow", "consulting", "discovery", "as-is", "to-be"]
-}

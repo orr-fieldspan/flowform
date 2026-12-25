@@ -6,12 +6,12 @@ The tools need only Node.js 18 or newer: `npx -y github:orr-fieldspan/flowform l
 
 ## Start here
 - [For agents](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/AGENTS.md): what to do for each kind of request
-- [Map a process from a call or notes](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/skills/flowform/SKILL.md): the method, step by step; install it with `npx skills add orr-fieldspan/flowform`
+- [Map a process from a call or notes](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/plugins/flowform/skills/flowform/SKILL.md): the method, step by step; install it with `npx skills add orr-fieldspan/flowform`
 - [Without a shell](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/docs/any-chat.md): the method and the whole language in one text
 
 ## Reference
-- [Teams of AI agents](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/skills/flowform/references/agents.md): who does which job, limits, hand-overs, checks
-- [Awkward cases](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/skills/flowform/references/hard-cases.md): piles, second rounds, seasons, several ways in
+- [Teams of AI agents](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/plugins/flowform/skills/flowform/references/agents.md): who does which job, limits, hand-overs, checks
+- [Awkward cases](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/plugins/flowform/skills/flowform/references/hard-cases.md): piles, second rounds, seasons, several ways in
 - [Specification](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/SPEC.md): the full model, and how times and shares add up
 - [JSON Schema](https://raw.githubusercontent.com/orr-fieldspan/flowform/main/schema/flowform.schema.json): the YAML and JSON form
 
