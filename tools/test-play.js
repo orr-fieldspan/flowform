@@ -299,7 +299,7 @@ const tests = {
     assert.equal(wrote(), '<!--'); assert.equal(wrote({ RegExp: function () { throw new SyntaxError('look back'); } }), '', 'a browser too old for the page keeps the pictures');
   },
   'what stands at an edge of the window leaves room for the keyboard of an iPhone, and nothing needs a browser of this year'() {
-    const css = fs.readFileSync(path.join(__dirname, '../play/style.css'), 'utf8'), edge = css.match(/[^{}]+\{[^{}]*\}/g).filter(r => /position:fixed|^\s*dialog\{.*max-height/.test(r)); assert(edge.length > 2); for (const r of edge) assert.match(r, /var\(--below\)/, r.slice(0, 90));
+    const css = fs.readFileSync(path.join(__dirname, '../play/style.css'), 'utf8'), edge = css.match(/[^{}]+\{[^{}]*\}/g).filter(r => /position:fixed|\ndialog\{.*max-height/.test(r)); assert(edge.length > 2); for (const r of edge) assert.match(r, /var\(--below\)/, r.slice(0, 90));
     const late = require('./bundle.js').page().match(/Promise\.withResolvers|Array\.fromAsync|\.(union|intersection|difference|isSubsetOf|isSupersetOf|isDisjointFrom)\(|\.(values|keys|entries)\(\)\.(map|filter|some|every|find|forEach|reduce|flatMap|toArray|take|drop)\(|light-dark\(|@starting-style|field-sizing/g); assert.equal(late, null, `Safari 16.4 does not know ${late}`);
   },
   async 'the page on this computer opens only with its key, writes only files of its map, and hears of every change'() {
