@@ -104,6 +104,7 @@ Their corrections are the best facts you get. Change today.flow: the new number 
 - Tell the story from the map alone, as if you had never heard the call. Is it what they told you?
 - Does every step have by:, and does every way lead to an end?
 - Do the shares of every gate add up to 100%, or say unknown?
+- Does a -> lead to something that has had its turn? That is a way back: write back, with p: and the time of the second round.
 - Does the end fit what they told you? 120 enquiries a month times the shares on the way has to come to their "nine or ten contracts". Where one share is unknown, that count gives it. Is it more by your map? Then some leave the way where it does not show it yet: "these two are good, take one" is a gate.
 - Is every short name that an arrow uses declared above, and is every declared thing used?
 - Does every number have their words behind it, or a question mark?
