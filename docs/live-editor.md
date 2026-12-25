@@ -31,6 +31,7 @@ It also works the other way round: **Copy it as a Mermaid flowchart**, let any c
 - **Compare.** Today, the changes and the proposal are one picture. **What changes** walks through them: a card for everybody whose work changes, one for what the new way needs, and one with where 100 of them end, before and after. Smaller changes are in the list. **Race them** sends one piece of work through both versions. A change to an agent shows as a change to its job: each new or dropped tool, question or skill has its own mark. What makes a change less safe, such as a limit or a sign-off that is gone, stands on top, also when an agent asks you to say yes.
 - **See the team.** Every agent is a job. The page shows which jobs share a program or a model, and who can use what: who has a browser, who reads the mail, who works only with what it is given. A box called "Claude Code" becomes its separate jobs with one press.
 - **Change it.** Tap a step to edit it or to add what comes next, or write the text. **Fix all** makes every repair the check offers, also for a map that somebody pasted in the manner of YAML, JSON or plain lines. Everything can be undone.
+- **In the client's own language.** With `language: he` at the top of a map the whole page speaks Hebrew, and page and map run from right to left. Spanish, German, French, Portuguese, Italian and Dutch work the same way. Times can be typed as people say them, such as "eine halbe Stunde" or "שעתיים". What an agent gets stays in English.
 
 ## For agents
 Pick the way that fits where you run.
@@ -84,5 +85,10 @@ The page draws with the same code as `flowform render`, so a map looks the same 
 | The answers for agents | `tools/api.js` |
 | All of it in one file; the link to the files | `tools/bundle.js`, `tools/play.js` |
 | A whole map in an address | `tools/link.js` |
+| Its words in other languages, and which are missing | `live` in `tools/tongue-*.js`, `tools/phrases.js` |
+
+**A sentence on the page** stands in the code in English, where the page says it: ``tr`Follow one ${name}` ``. Its words stand under `live` in the file of each language, in `tools/tongue-de.js` as `'Follow one {}': '{} begleiten'`. `node tools/phrases.js de` lists what has no words in German yet, and the tests fail while there is one. In a translation `{}` is the next value, `{2}` the second one, `{2:of}` stands for "of the orders", and any other name behind the colon, such as `{:dat}`, asks the file of the language for that form.
+
+**A map that is read from the right** is drawn like every other, with its words and signs turned round, and shown in a mirror. All places in `play/stage.js` are places on the screen; what a picture says about its own is turned once, in `pictures()`.
 
 `node tools/test-play.js` tests what stands behind the page, also with hundreds of broken maps, and `node tools/test-mermaid.js` the flowcharts. In another project copy `play/` into the folder of `cli.js`.

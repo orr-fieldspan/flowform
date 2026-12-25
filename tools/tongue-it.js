@@ -331,7 +331,7 @@ module.exports = {
     'ends with {}': 'finisce con {}', 'mostly ends with {}': 'quasi sempre finisce con {}', 'Only for {}: {}': 'Solo {}: {}', 'Only for some: {}': 'Solo in alcuni casi: {}',
     'then back to {}': 'poi torna a {}', 'Some {} go back to {}': 'Una parte {:of} torna a {}', '{} goes back to {}': '{} torna a {}', '{} more each time': '{} in più ogni volta',
     'Goes on in {} places at the same time': 'Continua in {} posti allo stesso tempo', 'Plus the time for {}, which is not on the map yet': 'Più il tempo di {}, che non è ancora sulla mappa',
-    '{} or {}': '{} o {}', 'Nobody knows how many end as {}': 'Nessuno sa quanti {} finiscono con {}', '{} of {} end as {}': '{1} {2:of} finiscono con {3}', 'Never finished': 'Mai finito',
+    '{} or {}': '{} o {}', 'Nobody knows how many end as {}': 'Nessuno sa quanti finiscono con {}', '{} of {} end as {}': '{1} {2:of} finiscono con {3}', 'Never finished': 'Mai finito',
     '{} lost': '{} persi', 'none lost': 'niente va perso', 'for one of {} ways; nobody knows how often each is taken': 'per una di {} strade; nessuno sa con quale frequenza si prende ognuna',
     'for {}': 'per {}', 'the others take about {}': 'gli altri richiedono circa {}', 'per {}, {} of it work': 'per {}, di cui {} di lavoro', 'per {}, all of it waiting': 'per {}, tutta attesa',
     'per {}, no waiting': 'per {}, senza attesa', 'at least {}': 'almeno {}', 'Frees {} a month': 'Libera {} al mese', 'Frees {}': 'Libera {}',

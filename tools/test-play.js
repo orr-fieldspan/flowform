@@ -2,7 +2,8 @@
 // usage: node tools/test-play.js    checks what stands behind the live page: the way of one piece of work, who does what, maps inside
 // maps, edits to the text, the page itself, its link to the files, and that odd and broken maps never stop it
 const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), vm = require('vm'), { spawnSync } = require('child_process');
-const A = require('./api.js'), N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), Jobs = require('./jobs.js'), { team, shares } = require('./team.js'), { parse, facts, linkKey } = require('./parse.js');
+const A = require('./api.js'), N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), Jobs = require('./jobs.js'), { team, shares } = require('./team.js'), { parse, facts, linkKey } = require('./parse.js'), Tongue = require('./tongue.js'), { sentences } = require('./phrases.js');
+const speak = (language, f) => Tongue.speak({ language, nodes: [], links: [], zones: [] }, f, true);
 const map = (text, more = {}) => ({ files: { 'map.flow': text, ...more }, main: 'map.flow' }), level = (text, more) => A.load(map(text, more)).lv, folder = path.join(__dirname, '../examples');
 const example = (dir, main) => ({ main, files: Object.fromEntries(fs.readdirSync(path.join(folder, dir)).filter(f => f.endsWith('.flow')).map(f => [f, fs.readFileSync(path.join(folder, dir, f), 'utf8')])) });
 
@@ -445,6 +446,52 @@ const tests = {
       }
     }
     assert(roads > 20);
+  },
+
+  // ---- the page in the language of its map ----
+  'every sentence of the page has its words in every language, and each word stands for one that the page says'() {
+    const all = [...sentences().keys()], turned = t => t.replace(/^\p{L}/u, c => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase())), said = new Set(all.flatMap(t => [t, turned(t)])); assert(all.length > 700, 'the sentences are found');
+    for (const L of Tongue.LANGUAGES) {
+      assert.deepEqual(all.filter(t => !Tongue.wording(t, L)), [], `${L.name} has no words for these. See: node tools/phrases.js ${L.code}`); assert.deepEqual(Object.keys(L.live).filter(t => !said.has(t)), [], `${L.name}: the page does not say these any more`);
+      for (const [en, to] of Object.entries(L.live)) {
+        const n = en.split('{}').length - 1; let k = 0; for (const [, at, form] of to.matchAll(/\{(\w*)(?::(\w+))?\}/g)) { const i = at ? +at : ++k; assert(i > 0 && i <= n, `${L.name}: "${en}" has no value ${at || i} for "${to}"`); assert(!form || form === 'of' || typeof L[form] === 'function', `${L.name}: there is no form ${form}`); }
+        assert(to.trim() === to && !/ {2}|\{\s|"/.test(to) && to !== '', `${L.name}: ${to}`); assert.equal(/[.?!]$/.test(to), /[.?!]$/.test(en), `${L.name}: "${en}" and "${to}" end in another way`);
+      }
+    }
+  },
+  'a time on the page can be typed in again, in every language and as people say it'() {
+    const mins = require('./time.js').mins, read = t => T.duration(Tongue.heard(t));
+    for (const { code } of Tongue.LANGUAGES) speak(code, () => { for (const d of ['40s', '5m', '30m', '1h', '1h 30m', '2h', '5h 20m', '1d', '2d', '1d 4h', '10d']) { const shown = Story.time(mins(d)); assert.equal(mins(read(shown)), mins(d), `${code}: ${shown}`); } assert.equal(T.portion(Tongue.heard(Tongue.spoken('40%'))), '40%', code); });
+    for (const [code, t, want] of [['de', 'eine halbe Stunde', 30], ['fr', 'une heure et demie', 90], ['es', 'media hora', 30], ['pt', 'uma hora e meia', 90], ['it', 'mezz’ora', 30], ['nl', 'anderhalf uur', 90], ['he', 'שעתיים', 120], ['he', 'שעה וחצי', 90], ['de', '2 hours', 120]]) speak(code, () => assert.equal(mins(read(t)), want, t));
+    speak('de', () => assert.equal(read('bald'), null)); assert.equal(Tongue.heard('1 Std.'), '1 Std.', 'a map in English is not listened to in another language');
+  },
+  'names, numbers and shares stand in a sentence as the language wants them'() {
+    const says = (code, unit, p) => { const { g } = level(`title: A\nlanguage: ${code}\nunit: ${unit}`); return Tongue.speak(g, () => Story.of(p, Story.unitOf(g)), true).replace(/\u00a0/g, ' '); };
+    for (const [code, unit, want] of [['de', 'Auftrag / Aufträge', '73 % der Aufträge'], ['es', 'pedido / pedidos', '73% de los pedidos'], ['fr', 'commande / commandes', '73 % des commandes'], ['it', 'ordine / ordini', '73% degli ordini'], ['pt', 'fatura / faturas', '73% das faturas'], ['nl', 'factuur / facturen', '73% van de facturen'], ['he', 'רכב / רכבים', '73% מהרכבים']]) assert.equal(says(code, unit, .73), want);
+    assert.equal(says('de', 'offener Fall / offene Fälle', .6), '6 von 10 offenen Fällen'); speak('it', () => assert.equal(Tongue.listed(['<bdi>Ada</bdi>', '<bdi>Eva</bdi>']), '<bdi>Ada</bdi> ed <bdi>Eva</bdi>')); speak('he', () => assert.equal(Tongue.listed(['<bdi>דנה</bdi>', '<bdi>Claude</bdi>']), '<bdi>דנה</bdi> ו־<bdi>Claude</bdi>'));
+  },
+  'what the check finds is said in words, and each of these sentences still fits what the check writes'() {
+    const head = 'title: A\nrole a "Ann"\ntrigger t "Mail"\nstep s "Do it" by: a ct: 5m\nt -> s "mail"\n', gate = head + 'gate g "Fine?"\nend e "Done"\nend f "Lost" status: dropped\ns -> g "it"\n', met = new Set();
+    for (const text of [
+      head + 'role x "Bo"\nend e "Done"\ns -> e "it"', head.replace('role', 'agent') + 'step c "Check it" by: a ct: 5m\nend e "Done"\ns -> c "it"\nc -> e "it"', head.replace('role a "Ann"', 'agent a "Claude"\nagent b "Agent"') + 'step c "Send it" by: b\nstep d "File"\ns -> c "it"\nc -> d "it"',
+      gate + 'g -> e "yes" p: 60%\ng -> f "no" p: 30%', gate + 'g -> e "yes"', gate + 'end h "Other"\ng -> e "yes" p: 60%\ng -> f "no" p: 40%\ng -> h "hm"', gate + 'end h "Other"\ng -> e "yes" p: 60%\ng -> f "no"\ng -> h "hm"', 'title: A\nrole a "Ann"\nstep s "Do it" by: a ct: 5m\nstep q "More" by: a ct: 5m\nend e "Done"\ns -> e "it" p: 50%\ns -> q "it" p: 50%',
+      head + 'end e "Done"\nstep q "More" by: a ct: 5m\ns -> e "it"\ne -> q "it"', head + 'step q "More" by: a ct: 5m\nend e "Done"\ns -> q "it"\nq -> e "it"\nq back s "wrong"', 'title: A\nlanguage: de\nunit: Rechnung\nrole a "Anna"\ntrigger t "Post"\nstep s "Prüfen" by: a ct: 5m drill: nix.flow\nend e "Fertig"\nt -> s "Post"\ns -> e "alles"',
+    ]) for (const { text: t, level } of A.gaps(map(text))) if (level !== 'note') { const said = speak('de', () => Story.found(t)); if (said.toLowerCase() !== t.toLowerCase()) met.add(said.replace(/„[^“]*“|\d+/g, '')); assert(!/ct:|p:|by:/.test(Story.found(t)) || said.toLowerCase() === t.toLowerCase(), t); }
+    assert(met.size >= 18, `${met.size} of the sentences came up:\n${[...met].join('\n')}`);
+  },
+  'a map that is read from the right stands in a mirror, and the page knows where everything is in it'() {
+    const src = fs.readFileSync(path.join(__dirname, '../play/stage.js'), 'utf8'), pictures = new Function(`${src.slice(src.indexOf('function pictures('), src.indexOf('\nfunction createStage('))}\nreturn pictures;`)(), FF = f => require(`./${f}.js`);
+    const show = (code, was) => pictures(FF, { doc: code, id: 1, now: map(`language: ${code}\n${ORDER}`), was: was && map(`language: ${code}\n${was}`), want: was ? ['before', 'both', 'after'] : ['after'], first: 'after', opened: [], portrait: false }, {}), en = show('en'), he = show('he', ORDER.replace('ct: 5m', 'ct: 9m'));
+    assert(!en.mirror && he.mirror); assert(en.box.mail.cx < en.box.read.cx && he.box.mail.cx > he.box.read.cx, 'the work goes from right to left'); assert(en.rects.after[0] < en.w - en.rects.after[2] + 200);
+    for (const name of ['before', 'both', 'after']) {
+      const turned = (he.layers[name].match(/scale\(-1,1\)/g) || []).length; assert(turned > 20, `${name}: the words are turned back`); const [x0, , x1] = he.rects[name]; assert(x0 < x1);
+      for (const [id, b] of Object.entries(he.boxes[name])) { assert(b.all[0] < b.all[2] && b.cx > b.all[0] - 1 && b.cx < b.all[2] + 1, `${name}: ${id}`); const at = he.layers[name].match(new RegExp(`class="ff-node[^"]*" data-id="${id}"[^>]*translate\\(([-\\d.]+),`)); if (at) assert(Math.abs(he.w - at[1] - b.cx) < 60, `${name}: ${id} stands at ${b.cx}, and in the drawing at ${at[1]}`); }
+    }
+    const { page } = require('./bundle.js'), still = page({ start: { after: map(`language: he\n${ORDER}`) } }); assert.match(still, /<p dir="rtl">/); assert.doesNotMatch(page({ start: { after: map(ORDER) } }), /<p dir="rtl">/);
+  },
+  'a short form such as דו״ח may have a plain quote mark in it, also in a file that is linked'() {
+    const { versions } = require('./play.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), f = path.join(dir, 'map.flow'), text = ORDER.replace('"Read the order"', '"לקרוא דו"ח"');
+    try { fs.writeFileSync(f, text); const { after } = versions(f); assert(after.files['map.flow'].includes('"לקרוא דו״ח"')); assert.equal(A.load(after).lv.g.nodes.find(n => n.id === 'read').name, 'לקרוא דו״ח'); assert.equal(A.load(after).errors.length, 0); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   },
 
   // ---- whatever somebody types ----

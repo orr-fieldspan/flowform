@@ -453,4 +453,29 @@ function change(D, pre = '', inside = []) {
   }
   return out;
 }
-module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works, least, gaps, slack, lies, lacks, dropped, outcomes, chapters, even };
+// ---- what the check finds, for a person ----
+// The check speaks to whoever writes the map. This is for somebody who does not: without the keys, and in the language of the map. What is
+// rare stays as the check puts it.
+const FOUND = [
+  [/^"([^"]*)" takes no part in anything on this map/, a => tr`“${a}” takes no part in anything on this map`],
+  [/^agent "([^"]*)" has no limits:/, a => tr`Agent “${a}” has no limits. Say what it may not do alone`],
+  [/^agent "([^"]*)" is named after a product/, a => tr`Agent “${a}” is named after a product, which does not say what it does. An agent is one job`],
+  [/^agent "([^"]*)" has a name that fits any agent/, a => tr`Agent “${a}” has a name that fits any agent, which does not say what it does. An agent is one job`],
+  [/^"([^"]*)" checks its own work: it does "([^"]*)" and then "([^"]*)"/, (a, b, c) => tr`“${a}” checks its own work: it does “${b}” and then “${c}”. Give the checking to somebody else, best with another model`],
+  [/^step "([^"]*)" has no performer/, a => tr`Step “${a}” has nobody doing it`],
+  [/^gate "([^"]*)" needs at least two ways out/, a => tr`Decision “${a}” needs at least two ways out`],
+  [/^gate "([^"]*)": shares add to (\S+%)/, (a, n) => tr`Decision “${a}”: shares add to ${spoken(n)}, not 100%`],
+  [/^gate "([^"]*)": way to "([^"]*)" has no share/, (a, b) => tr`Decision “${a}”: way to “${b}” has no share`],
+  [/^gate "([^"]*)": the other ways already make up 100%, so nothing is left for the way to "([^"]*)"/, (a, b) => tr`Decision “${a}”: the other ways already make up 100%, so nothing is left for the way to “${b}”`],
+  [/^every arrow out of "([^"]*)" has a share, but they/, a => tr`Every arrow out of “${a}” has a share, but nobody chooses there. Put a decision behind it`],
+  [/^end "([^"]*)" has work after it/, a => tr`“${a}” is an end, but work goes on after it`],
+  [/^nothing says what sets a run off/, () => tr`Nothing says what sets a run off`],
+  [/^a run can stop after (".*") without an end/, l => tr`A run can stop after ${quoted([...l.matchAll(/"([^"]*)"/g)].map(m => m[1]))} without an end`],
+  [/^the map does not say how often work goes back from "([^"]*)" to "([^"]*)"/, (a, b) => tr`The map does not say how often work goes back from “${a}” to “${b}”`],
+  [/^drill map not found: (.+)/, f => tr`The map inside is missing: ${f}`],
+  [/^unit: (.+) needs its plural behind it/, a => tr`“${a}” needs its plural behind it, as in “${'Rechnung / Rechnungen'}”`],
+  [/^nothing leads to "([^"]*)", so it never happens/, a => tr`Nothing leads to “${a}”, so it never happens`],
+];
+const found = t => { for (const [re, say] of FOUND) { const m = t.match(re); if (m) return say(...m.slice(1).map(w => (w[0] === '"' ? w : iso(w)))); } return cap(t); };
+
+module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works, least, gaps, slack, lies, lacks, dropped, outcomes, chapters, even, found };

@@ -58,7 +58,7 @@ send -> sent
 |---|---|---|
 | the language | `tools/parse.js` and `tools/language.js`, `SPEC.md`, `schema/`; tests keep them in step | the sheet in `docs/any-chat.md` |
 | the tools and the picture | `tools/` | `skills/flowform/scripts/tools/` |
-| what the tools add in another language | the file of the language, such as `tools/tongue-es.js`. A new language is a copy of one with other words, and a line in `tools/tongue.js`; `tools/test-tongue.js` says what is missing. A new sentence on the page or in the message goes through `tell()` and needs its words under `page` in every one of these files | `skills/flowform/scripts/tools/` |
+| what the tools add in another language | the file of the language, such as `tools/tongue-es.js`. A new language is a copy of one with other words, and a line in `tools/tongue.js`; `tools/test-tongue.js` says what is missing. A new sentence on the page or in the message goes through `tell()` and needs its words under `page` in every one of these files; one on the live page goes through `` tr`…` `` and needs them under `live`, and `node tools/phrases.js` says which are missing | `skills/flowform/scripts/tools/` |
 | the live page | `play/`; [`docs/live-editor.md`](docs/live-editor.md) says how it is built | `skills/flowform/scripts/play/` |
 | the notation sheet | `tools/notation.js` | `docs/notation.html`, `docs/img/read.svg`, `docs/img/signs.svg` |
 | the skill | `skills/flowform/SKILL.md`, `references/`, `scripts/flowform.js`, `scripts/kit/` | the example in `docs/any-chat.md` |

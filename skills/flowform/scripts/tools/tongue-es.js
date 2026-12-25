@@ -329,7 +329,7 @@ module.exports = {
     'Nobody knows how long the work takes': 'Nadie sabe cuánto dura el trabajo', 'ends with {}': 'acaba en {}', 'mostly ends with {}': 'casi siempre acaba en {}', 'Only for {}: {}': 'Solo {}: {}',
     'Only for some: {}': 'Solo en algunos casos: {}', 'then back to {}': 'luego vuelve a {}', 'Some {} go back to {}': 'Parte {:of} vuelve a {}', '{} goes back to {}': '{} vuelve a {}',
     '{} more each time': '{} más cada vez', 'Goes on in {} places at the same time': 'Sigue en {} sitios a la vez',
-    'Plus the time for {}, which is not on the map yet': 'Más el tiempo de {}, que aún no está en el mapa', '{} or {}': '{} o {}', 'Nobody knows how many end as {}': 'Nadie sabe cuántos {} acaban en {}',
+    'Plus the time for {}, which is not on the map yet': 'Más el tiempo de {}, que aún no está en el mapa', '{} or {}': '{} o {}', 'Nobody knows how many end as {}': 'Nadie sabe cuántos acaban en {}',
     '{} of {} end as {}': '{1} {2:of} acaban en {3}', 'Never finished': 'Nunca se termina', '{} lost': '{} se pierden', 'none lost': 'no se pierde nada',
     'for one of {} ways; nobody knows how often each is taken': 'para uno de {} caminos; nadie sabe con qué frecuencia se toma cada uno', 'for {}': 'para {}',
     'the others take about {}': 'los demás tardan alrededor de {}', 'per {}, {} of it work': 'por {}, con {} de trabajo', 'per {}, all of it waiting': 'por {}, todo es espera',
@@ -389,6 +389,6 @@ module.exports = {
     'Every arrow out of “{}” has a share, but nobody chooses there. Put a decision behind it': 'Cada camino que sale de “{}” tiene su parte, pero ahí nadie decide. Ponga una decisión detrás',
     '“{}” is an end, but work goes on after it': '“{}” es un final, pero el trabajo sigue después', 'Nothing leads to “{}”, so it never happens': 'Nada lleva a “{}”, así que nunca ocurre',
     'Nobody knows how long the work waits before {}': 'Nadie sabe cuánto espera el trabajo antes de {}', 'at least {} of waiting': 'al menos {} de espera', '{} of {}': '{} {2:of}', 'by {}': 'por {}',
-    'none': '0 %', '{} go back to {}': '{} vuelven a {}',
+    'none': '0%', '{} go back to {}': '{} vuelven a {}',
   },
 };

@@ -20,29 +20,6 @@ function createPanels(app) {
   });
 
   // ---- check: lines nobody can read, gaps in the map, guesses to confirm ----
-  // The check speaks to whoever writes the map. Here is what a person sees who does not: without the keys, and in the language of the
-  // map. What is rare stays as the check puts it.
-  const each = t => listed([...t.matchAll(/"([^"]*)"/g)].map(m => `“${iso(m[1])}”`)), SAID = [
-    [/^"([^"]*)" takes no part in anything on this map/, a => tr`“${a}” takes no part in anything on this map`],
-    [/^agent "([^"]*)" has no limits:/, a => tr`Agent “${a}” has no limits. Say what it may not do alone`],
-    [/^agent "([^"]*)" is named after a product/, a => tr`Agent “${a}” is named after a product, which does not say what it does. An agent is one job`],
-    [/^agent "([^"]*)" has a name that fits any agent/, a => tr`Agent “${a}” has a name that fits any agent, which does not say what it does. An agent is one job`],
-    [/^"([^"]*)" checks its own work: it does "([^"]*)" and then "([^"]*)"/, (a, b, c) => tr`“${a}” checks its own work: it does “${b}” and then “${c}”. Give the checking to somebody else, best with another model`],
-    [/^step "([^"]*)" has no performer/, a => tr`Step “${a}” has nobody doing it`],
-    [/^gate "([^"]*)" needs at least two ways out/, a => tr`Decision “${a}” needs at least two ways out`],
-    [/^gate "([^"]*)": shares add to (\S+%)/, (a, n) => tr`Decision “${a}”: shares add to ${spoken(n)}, not 100%`],
-    [/^gate "([^"]*)": way to "([^"]*)" has no share/, (a, b) => tr`Decision “${a}”: way to “${b}” has no share`],
-    [/^gate "([^"]*)": the other ways already make up 100%, so nothing is left for the way to "([^"]*)"/, (a, b) => tr`Decision “${a}”: the other ways already make up 100%, so nothing is left for the way to “${b}”`],
-    [/^every arrow out of "([^"]*)" has a share, but they/, a => tr`Every arrow out of “${a}” has a share, but nobody chooses there. Put a decision behind it`],
-    [/^end "([^"]*)" has work after it/, a => tr`“${a}” is an end, but work goes on after it`],
-    [/^nothing says what sets a run off/, () => tr`Nothing says what sets a run off`],
-    [/^a run can stop after (".*") without an end/, l => tr`A run can stop after ${each(l)} without an end`],
-    [/^the map does not say how often work goes back from "([^"]*)" to "([^"]*)"/, (a, b) => tr`The map does not say how often work goes back from “${a}” to “${b}”`],
-    [/^drill map not found: (.+)/, f => tr`The map inside is missing: ${f}`],
-    [/^unit: (.+) needs its plural behind it/, a => tr`“${a}” needs its plural behind it, as in “${'Rechnung / Rechnungen'}”`],
-    [/^nothing leads to "([^"]*)", so it never happens/, a => tr`Nothing leads to “${a}”, so it never happens`],
-  ];
-  const human = t => { for (const [re, say] of SAID) { const m = t.match(re); if (m) return say(...m.slice(1).map(w => (w[0] === '"' ? w : iso(w)))); } return cap(t); };
   // the piece of the picture that a finding is about
   const target = w => { const lv = app.fileLevel(app.side(), w.file), n = lv && w.line && (lv.g.nodes.find(n => n.line === w.line) || lv.g.links.find(l => l.line === w.line)); return n ? { lv, n } : null; };
   const GUESS = { ct: v => tr`${v} work`, wait: v => tr`${v} waiting`, p: v => tr`${v} of them`, times: v => tr`${v} times`, people: v => tr`${v} people`, batch: v => tr`${v} together`, cost: v => tr`${v} each time` };
@@ -57,7 +34,7 @@ function createPanels(app) {
     el.innerHTML = `${app.gaps.html(gaps)}
       ${!E.length && !W.length ? `<h3>${tr`The map adds up`}</h3><p class="muted">${tr`Every line can be read, every decision adds to 100%, and every way has an end.`}</p>` : ''}
       ${E.length ? `<h3>${E.length > 1 ? tr`${E.length} lines the map cannot read` : tr`One line the map cannot read`}</h3><ul class="list">${E.map((e, i) => `<li><div><span class="mk bad" aria-hidden="true">!</span><span class="more"><span dir="auto">${esc(e.text)}</span><small dir="auto">${tr`Line ${e.line}: ${esc((has(files, e.file) || '').split('\n')[e.line - 1] || '')}`}</small><span class="row2">${free && e.fix ? `<button type="button" class="btn main" data-fix="${i}">${does(e)}</button>` : ''}<button type="button" class="btn" data-line="${i}">${tr`Show in the text`}</button></span></span></div></li>`).join('')}</ul>` : ''}
-      ${look ? `<h3>${tr`${look} to look at`}</h3><ul class="list">${W.map((w, i) => (asked(w) ? '' : `<li><div><span class="mk ${w.level === 'error' ? 'bad' : 'warn'}" aria-hidden="true">!</span><span class="more"><span dir="auto">${esc(human(w.text))}</span>${w.inner ? `<small>${tr`Inside ${bdi(w.inner)}`}</small>` : ''}${target(w) || (free && w.fix) ? `<span class="row2">${heap && LUMP.test(w.text) ? `<button type="button" class="btn main" data-do="split">${tr`Make each job an agent`}</button>` : ''}${free && w.fix ? `<button type="button" class="btn main" data-note="${i}">${does(w)}</button>` : ''}${target(w) ? `<button type="button" class="btn" data-see="${i}">${tr`Show on the map`}</button>` : ''}</span>` : ''}</span></div></li>`)).join('')}</ul>` : ''}
+      ${look ? `<h3>${tr`${look} to look at`}</h3><ul class="list">${W.map((w, i) => (asked(w) ? '' : `<li><div><span class="mk ${w.level === 'error' ? 'bad' : 'warn'}" aria-hidden="true">!</span><span class="more"><span dir="auto">${esc(Story.found(w.text))}</span>${w.inner ? `<small>${tr`Inside ${bdi(w.inner)}`}</small>` : ''}${target(w) || (free && w.fix) ? `<span class="row2">${heap && LUMP.test(w.text) ? `<button type="button" class="btn main" data-do="split">${tr`Make each job an agent`}</button>` : ''}${free && w.fix ? `<button type="button" class="btn main" data-note="${i}">${does(w)}</button>` : ''}${target(w) ? `<button type="button" class="btn" data-see="${i}">${tr`Show on the map`}</button>` : ''}</span>` : ''}</span></div></li>`)).join('')}</ul>` : ''}
       ${est.length ? `<h3>${est.length > 1 ? tr`${est.length} guesses to confirm` : tr`One guess to confirm`}</h3><p class="muted">${tr`Ask the people who do the work.`}</p><ul class="list">${est.map((g, i) => `<li><div><span class="mk tbc" aria-hidden="true">?</span><span class="more"><strong>${esc(g.say)}</strong><small dir="auto">${esc(g.what)}</small>${free ? `<span class="row2"><button type="button" class="btn" data-sure="${i}">${icon('check')}${tr`Confirmed`}</button><button type="button" class="btn" data-guess="${i}">${tr`Change`}</button></span>` : ''}</span></div></li>`).join('')}</ul>` : ''}
       <div class="btns">${free && ready > 1 ? `<button type="button" class="btn main" data-do="all">${icon('check')}${tr`Fix all ${ready}`}</button>` : ''}<button type="button" class="btn" data-do="chat">${icon('copy')}${tr`Copy for a chat with an AI`}</button></div>`;
   }

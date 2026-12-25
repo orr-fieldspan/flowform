@@ -344,7 +344,7 @@ module.exports = {
     'Only for {}: {}': 'Seulement {} : {}', 'Only for some: {}': 'Seulement dans certains cas : {}', 'then back to {}': 'puis revient à {}', 'Some {} go back to {}': 'Une partie {:of} revient à {}',
     '{} goes back to {}': '{} revient à {}', '{} more each time': '{} de plus à chaque fois', 'Goes on in {} places at the same time': 'Continue à {} endroits en même temps',
     'Plus the time for {}, which is not on the map yet': 'Plus la durée de {}, qui n’est pas encore sur la carte', '{} or {}': '{} ou {}',
-    'Nobody knows how many end as {}': 'Personne ne sait combien de {} finissent en {}', '{} of {} end as {}': '{1} {2:of} finissent en {3}', 'Never finished': 'Jamais terminé', '{} lost': '{} se perdent',
+    'Nobody knows how many end as {}': 'Personne ne sait combien finissent en {}', '{} of {} end as {}': '{1} {2:of} finissent en {3}', 'Never finished': 'Jamais terminé', '{} lost': '{} se perdent',
     'none lost': 'rien ne se perd', 'for one of {} ways; nobody knows how often each is taken': 'pour l’un des {} chemins ; personne ne sait à quelle fréquence chacun est pris', 'for {}': 'pour {}',
     'the others take about {}': 'les autres prennent environ {}', 'per {}, {} of it work': 'par {}, dont {} de travail', 'per {}, all of it waiting': 'par {}, uniquement de l’attente',
     'per {}, no waiting': 'par {}, sans attente', 'at least {}': 'au moins {}', 'Frees {} a month': 'Libère {} par mois', 'Frees {}': 'Libère {}',
@@ -406,6 +406,6 @@ module.exports = {
     'Every arrow out of “{}” has a share, but nobody chooses there. Put a decision behind it': 'Chaque chemin après « {} » a sa part, mais rien ne s’y décide. Placez une décision derrière',
     '“{}” is an end, but work goes on after it': '« {} » est une fin, mais le travail continue après', 'Nothing leads to “{}”, so it never happens': 'Rien ne mène à « {} », donc cela n’arrive jamais',
     'Nobody knows how long the work waits before {}': 'Personne ne sait combien de temps le travail attend avant {}', 'at least {} of waiting': 'au moins {} d’attente', '{} of {}': '{} {2:of}',
-    'by {}': 'par {}', 'none': '0 %', '{} go back to {}': '{} reviennent à {}',
+    'by {}': 'par {}', 'none': '0 %', '{} go back to {}': '{} reviennent à {}',
   },
 };
