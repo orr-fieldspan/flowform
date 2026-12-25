@@ -394,5 +394,6 @@ module.exports = {
     'Any AI chat can translate the map. Copy its words, paste them into your chat, then bring the whole answer back.': 'Elke AI-chat kan de kaart vertalen. Kopieer de woorden, plak ze in uw chat en breng daarna het hele antwoord terug.',
     'Copy the words': 'Woorden kopiëren', 'The answer from your chat': 'Het antwoord uit uw chat', 'Show it as it is': 'Toch tonen',
     'There are no translated words in this text': 'Er staan geen vertaalde woorden in deze tekst',
+    'This is still missing. Type it here, or ask any AI chat.': 'Dit ontbreekt nog. Typ het hier of vraag het aan een AI-chat.', 'An agent suggests': 'Een agent stelt voor',
   },
 };

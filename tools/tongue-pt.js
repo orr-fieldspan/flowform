@@ -389,5 +389,6 @@ module.exports = {
     'Any AI chat can translate the map. Copy its words, paste them into your chat, then bring the whole answer back.': 'Qualquer chat de IA pode traduzir o mapa. Copie as palavras, cole no seu chat e traga a resposta inteira de volta.',
     'Copy the words': 'Copiar as palavras', 'The answer from your chat': 'A resposta do seu chat', 'Show it as it is': 'Mostrar mesmo assim',
     'There are no translated words in this text': 'Não há palavras traduzidas neste texto',
+    'This is still missing. Type it here, or ask any AI chat.': 'Ainda falta isto. Escreva aqui ou pergunte a qualquer chat de IA.', 'An agent suggests': 'Um agente sugere',
   },
 };

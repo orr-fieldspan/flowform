@@ -56,11 +56,21 @@ function createTongues(app) {
   // ---- the pages of the menu ----
   const { PAGES, DO, head, act } = maps;
   PAGES.tongues = () => `${head(tr`Another language`, true)}<p class="muted">${tr`Only the words change. The process stays the same.`}</p><div class="tongues">${X.ALL.map(({ code }) => { const here = code === now(); return `<button type="button" data-l="${code}"${here ? ' aria-current="true"' : ''}><strong>${name(code)}</strong>${here ? icon('check') : plan(S, code).left.length ? `<small>${app.ask.on ? tr`Claude translates it` : tr`with any AI chat`}</small>` : ''}</button>`; }).join('')}</div>`;
-  // the way for a page without Claude. A phone may close the page while somebody is in the chat, so it is written down which words were asked for
-  PAGES.words = () => { const p = plan(S, to), n = p.texts.length, m = n - p.left.length; return `${head(name(to), 'tongues')}<p class="muted">${m ? tr`${m} of ${n} are there. Copy the rest, paste them into any AI chat, then bring the whole answer back.` : tr`Any AI chat can translate the map. Copy its words, paste them into your chat, then bring the whole answer back.`}</p><div class="btns">${act('words', 'copy', tr`Copy the words`)}</div><textarea class="big wide" id="said" aria-label="${tr`The answer from your chat`}" placeholder="7 | …" spellcheck="false" autocapitalize="off"></textarea><div class="btns"><button type="button" class="btn main" data-a="said">${tr`Show the map`}</button><button type="button" class="btn" data-a="bare">${tr`Show it as it is`}</button></div>`; };
+  // The way for a page without Claude. A few words, such as a name that was changed by hand, can be typed. For more there is any AI chat.
+  let open = null;
+  PAGES.words = () => {
+    const p = (open = plan(S, to)), n = p.texts.length, m = n - p.left.length, few = p.left.length < 5, copy = act('words', 'copy', tr`Copy the words`), go = `<button type="button" class="btn main" data-a="said">${tr`Show the map`}</button>`, bare = `<button type="button" class="btn" data-a="bare">${tr`Show it as it is`}</button>`;
+    const say = few ? tr`This is still missing. Type it here, or ask any AI chat.` : m ? tr`${m} of ${n} are there. Copy the rest, paste them into any AI chat, then bring the whole answer back.` : tr`Any AI chat can translate the map. Copy its words, paste them into your chat, then bring the whole answer back.`;
+    return `${head(name(to), 'tongues')}<p class="muted">${say}</p>${few ? p.left.map((x, i) => `<label class="f"><span dir="auto">${esc(x.text)}</span><input data-w="${i}" dir="auto" autocomplete="off"></label>`).join('') + `<div class="btns">${go}${copy}${bare}</div>` : `<div class="btns">${copy}</div><textarea class="big wide" id="said" aria-label="${tr`The answer from your chat`}" placeholder="7 | …" spellcheck="false" autocapitalize="off"></textarea><div class="btns">${go}${bare}</div>`}`;
+  };
   DO.tongues = () => maps.menu('tongues');
+  // a phone may close the page while somebody is in the chat, so it is written down which words were asked for
   DO.words = () => { const p = plan(S, to); maps.kept(ASKED, { from: p.from, to, left: p.left }); app.copy(X.request(p.left, to, { from: p.from, title: app.M.B.g.title }), tr`Copied. Paste it into your AI chat`, $('#menu')); };
-  DO.said = () => { const t = $('#said').value; if (!t.trim()) return $('#said').focus(); if (!hear(t)) app.toast(tr`There are no translated words in this text`, '', null, $('#menu')); };
+  DO.said = () => {
+    const box = $('#said'), F = $$('#menu [data-w]'); if (box) { if (!box.value.trim()) box.focus(); else if (!hear(box.value)) app.toast(tr`There are no translated words in this text`, '', null, $('#menu')); return; }
+    F.forEach((f, i) => take(open, { [open.left[i].text]: f.value })); const p = plan(S, to), none = F.filter((f, i) => p.left.some(x => x.key === open.left[i].key));
+    F.forEach(f => f.setAttribute('aria-invalid', none.includes(f))); if (none.length) return none[0].focus(); $('#menu').close(); show(p);
+  };
   DO.bare = () => { $('#menu').close(); S.bare = [...new Set([...S.bare, to])]; show(plan(S, to)); };
   // an answer from a chat, wherever it was pasted
   function hear(text) {
@@ -68,6 +78,9 @@ function createTongues(app) {
     to = q.to; const p = plan(S, to); if (p.left.length) maps.menu('words'); else { $('#menu').close(); show(p); } return true;
   }
   $('#menu').addEventListener('click', e => { const l = pressed(e, 'l'); if (l) { $('#menu').close(); go(l); } });
+  // an answer from a chat is read as soon as it is pasted, and nothing is left to press
+  $('#menu').addEventListener('paste', e => { const t = (e.clipboardData && e.clipboardData.getData('text')) || ''; if ((e.target.id === 'said' || (e.target.dataset.w && t.includes('|'))) && hear(t)) e.preventDefault(); });
+  $('#menu').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.w) { e.preventDefault(); DO.said(); } });
 
   // ---- the button on top: the language one tap away, or all of them ----
   let wait = 0, near = '', doc = 0;
