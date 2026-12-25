@@ -11,7 +11,7 @@ let M = null, past = [], future = [], lastKey = '', lastAt = 0;
 const now = () => S.pending || S.after, was = () => (S.pending ? S.after : S.before || S.start), safe = (f, or) => { try { return f(); } catch (e) { console.warn('flowform:', e.message); return or; } };
 const { load } = A;
 function model() {
-  const a = load(was()), b = load(now()), D = M && M.A === a.lv && M.B === b.lv ? M.D : N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '' }, seen = {}; let beats = null;
+  const a = load(was()), b = load(now()), D = M && M.A === a.lv && M.B === b.lv ? M.D : N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '', gaps: '' }, seen = {}; let beats = null;
   M = { A: a.lv, B: b.lv, D, errors: { before: a.errors, after: b.errors }, seen, h: { A: safe(() => Story.headline(a.lv), none), B: none }, get beats() { return (beats ??= pair() ? safe(() => Story.change(D), []) : []); } };
   M.h.B = safe(() => Story.headline(b.lv, pair() ? a.lv : null), none);
 }
@@ -141,7 +141,7 @@ function headline(t = S.pos ?? STOP[S.view]) {
   if (key !== headKey) { headKey = key; el.innerHTML = `<span class="big${(two ? A.now + B.now : one).length > 13 ? ' long' : ''}">${two ? `<span>${esc(A.now)}</span>${icon('arrow')}<span>${esc(B.now)}</span>` : `<span class="hot">${esc(one)}</span>`}${est}</span><span class="sub" dir="auto"></span>`; }
   if (two) { const [a, b] = $$('.big>span:not(.est)', el); a.classList.toggle('hot', v !== 'after'); b.classList.toggle('hot', v !== 'before'); }
   const sub = v === 'before' ? A.about : v === 'after' ? B.about : B.gain || (Math.abs(d) < .5 ? `Same time per ${iso(unit)}` : `${Story.time(Math.abs(d))} ${d > 0 ? 'faster' : 'slower'} per ${iso(unit)}`), line = $('.sub', el); if (line.textContent !== sub) line.textContent = sub;
-  const said = `${two ? `${words()[0]} ${A.now}, ${words()[2].toLowerCase()} ${B.now}` : one}, ${sub}`; el.setAttribute('aria-label', `${said}. Show how the work flows`); clearTimeout(told); told = setTimeout(() => { if ($('#say').textContent !== said) $('#say').textContent = said; }, 1200);
+  const said = `${two ? `${words()[0]} ${A.now}, ${words()[2].toLowerCase()} ${B.now}` : one}, ${sub}${(v === 'before' ? A : B).gaps ? `. ${(v === 'before' ? A : B).gaps}` : ''}`; el.setAttribute('aria-label', `${said}. Show how the work flows`); clearTimeout(told); told = setTimeout(() => { if ($('#say').textContent !== said) $('#say').textContent = said; }, 1200);
 }
 function mixed(t) { if (!M) return; S.pos = linked() ? t : STOP[S.view]; $('#seg').style.setProperty('--t', S.pos); headline(S.pos); }
 $('#sum').onclick = () => { cut(); if (tour.on) tour.stop(); if (run.on) run.stop(); show('flow'); };

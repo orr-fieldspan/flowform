@@ -7,9 +7,9 @@ function createTour(app) {
     if (!app.pair() || !M.beats.length) return [];
     const A = M.A, vol = M.B.g.volume || A.g.volume, open = A.R.main.items.filter(x => !x.meanwhile).reduce((a, b) => (b.ct + b.wait > a.ct + a.wait ? b : a), { ct: 0, wait: 0 });
     return [
-      { view: 'before', title: h.A.now ? `${wa}, one ${iso(unit)} takes ${h.A.now}` : `This is ${wa.toLowerCase()}`, lines: [h.A.about && cap(h.A.about), vol && cap(vol), open.ct + open.wait ? `The biggest part: ${iso(open.name)}, ${say(open.ct + open.wait)}` : ''].filter(Boolean) },
+      { view: 'before', title: h.A.now ? `${wa}, one ${iso(unit)} takes ${h.A.now}` : `This is ${wa.toLowerCase()}`, lines: [h.A.about && cap(h.A.about), h.A.gaps, vol && cap(vol), open.ct + open.wait ? `The biggest part: ${iso(open.name)}, ${say(open.ct + open.wait)}` : ''].filter(Boolean) },
       ...M.beats.map(b => ({ ...b, view: 'changes', title: b.name, fx: b.effect })),
-      { view: 'after', last: true, title: h.A.now && h.B.now && h.A.now !== h.B.now ? '' : `This is ${wb.toLowerCase() === 'now' ? 'the map now' : `the ${wb.toLowerCase()} way`}`, huge: h.A.now && h.B.now && h.A.now !== h.B.now ? [h.A.now, h.B.now] : null, lines: [h.B.about && `${cap(iso(unit))}: ${h.B.about}`.replace(/^[^:]*: (for|per) /, (_, w) => cap(w) + ' '), h.B.gain, h.B.month ? `${Story.effort(h.B.month.before)} → ${Story.effort(h.B.month.after)} of work a month, at ${Math.round(h.B.month.n).toLocaleString('en')} ${iso(many)}` : ''].filter(Boolean), guess: h.B.guessed },
+      { view: 'after', last: true, title: h.A.now && h.B.now && h.A.now !== h.B.now ? '' : `This is ${wb.toLowerCase() === 'now' ? 'the map now' : `the ${wb.toLowerCase()} way`}`, huge: h.A.now && h.B.now && h.A.now !== h.B.now ? [h.A.now, h.B.now] : null, lines: [h.B.about && `${cap(iso(unit))}: ${h.B.about}`.replace(/^[^:]*: (for|per) /, (_, w) => cap(w) + ' '), h.B.gaps, h.B.gain, h.B.odd && `${wa} has no time yet for ${h.B.odd}`, h.B.month ? `${h.B.month.before} → ${h.B.month.after} of work a month, at ${Math.round(h.B.month.n).toLocaleString('en')} ${iso(many)}` : ''].filter(Boolean), guess: h.B.guessed },
     ];
   }
   function draw() {

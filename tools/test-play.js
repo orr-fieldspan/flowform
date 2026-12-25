@@ -148,6 +148,10 @@ const tests = {
     assert.deepEqual(['until tue, thu', 'unknown', '3h?'].map(Story.waits), ['waits until Tue, Thu', 'nobody knows how long it waits', 'waits 3 hours']); assert.deepEqual(['unknown', '20m'].map(Story.works), ['nobody knows how long the work takes', '20 min of work']);
     assert.deepEqual([.875, .125, .8, .17].map(Story.often), ['7 in 8', '1 in 8', '8 in 10', '17%'], 'two shares that make a whole still do when they are said');
   },
+  'a sum with a step that has no time yet says that it is the least, and names the step'() {
+    const lv = level(POSTER), h = Story.headline(lv); assert.deepEqual([h.now, h.gaps], ['3 days 16 h+', 'Plus the time for “Print it”, which is not on the map yet']); assert.deepEqual(A.times(lv).one_run.no_time_yet, ['Print it']);
+    const all = level(POSTER.replace('ct: unknown', 'ct: 5m')), whole = Story.headline(all); assert.deepEqual([whole.now, whole.gaps, 'no_time_yet' in A.times(all).one_run], ['3 days 16 h', '', false]);
+  },
   'a map is read once for as long as its text stays the same, and again as soon as it is another'() {
     const m = { files: { 'write.flow': INNER, 'map.flow': OUTER }, main: 'map.flow' }, one = A.load(m); assert.equal(A.load({ files: { ...m.files }, main: 'map.flow' }), one); assert.equal(A.load({ ...m, main: 'write.flow' }) === one, false);
     m.files['write.flow'] = INNER.replace(/step (\w+) +"[^"]+"/, 'step $1 "Another name"'); const two = A.load(m); assert.notEqual(two, one); assert(Object.values(two.lv.inside)[0].g.nodes.some(n => n.name === 'Another name')); delete m.files['write.flow']; assert.notEqual(A.load(m), two);
@@ -314,6 +318,18 @@ const tests = {
     const known = Story.headline(level(quick(month)), level(month)), not = Story.headline(level(quick(open)), level(open));
     assert.match(known.gain, /^Frees about .* a month$/); assert.equal(known.month.n, 100); assert.match(not.gain, /^Frees 3 min .*of people's work per order$/); assert.equal(not.month, null); assert.match(not.about, /^for one of 2 ways; nobody knows/);
   },
+  'what is won is "at least" or "up to" as long as only one of the two versions has the time of a step'() {
+    const month = ORDER.replace('unit: order', 'unit: order\nvolume: 100 orders a month'), quick = month.replace('ct: 5m', 'ct: 2m'), slow = month.replace('ct: 5m', 'ct: 9m'), open = t => t.replace(' ct: 10m', ''), gain = (a, b) => Story.headline(level(b), level(a)).gain;
+    assert.match(gain(month, quick), /^Frees about \d/); assert.match(gain(open(month), open(quick)), /^Frees about \d/, 'a time that is missing in both counts for nothing between them');
+    assert.match(gain(open(month.replace('ct: 5m', 'ct: 40m')), month), /^Frees at least \d/); assert.match(gain(open(month), month), /^Takes up to \d+ more hours/); assert.equal(Story.headline(level(month), level(open(month))).odd, '“Pack it”');
+    assert.match(gain(month, open(month)), /^Frees up to \d/); assert.match(gain(month, open(month.replace('ct: 5m', 'ct: 40m'))), /^Takes at least \d+ more hours/);
+    assert.equal(gain(open(month), quick.replace(' ct: 2m', '')), '', 'nobody can say when each version lacks another time');
+    const m = Story.headline(level(open(slow)), level(month)).month; assert.match(m.before, /^\d+ hours$/); assert.match(m.after, /^\d+\+ hours$/);
+  },
+  'two shares side by side are in one kind of number'() {
+    const said = (a, b) => Story.change(N.compare(level(ORDER.replace('p: 80%', `p: ${a}`)), level(ORDER.replace('p: 80%', `p: ${b}`)))).flatMap(x => x.lines);
+    assert.deepEqual([['75%', '~70%'], ['80%', '82%?'], ['80%', '80%?'], ['80%?', '~80%'], ['80%', '~80%'], ['80%', 'unknown']].map(x => said(...x)), [['Yes: 75% → about 70% of orders'], ['Yes: 80% → about 82% of orders'], ['Yes: 8 in 10 orders, now an estimate'], ['Yes: 8 in 10 orders, no longer an estimate'], ['Yes: 8 in 10 → about 8 in 10 orders'], ['Yes: 8 in 10 orders → nobody knows how often']]);
+  },
   // ---- how an agent does its job ----
   'an agent that gets a tool, a question or a skill has changed, and the words and the marks say so'() {
     const v = more => level(`agent checker "Fact checker" ${more}\nstep check "Check every fact" by: checker ct: 2m\nend ok "Done"\ncheck -> ok`), told = (a, b) => Story.change(N.compare(v(a), v(b))).map(t => [t.id, t.lines]);
@@ -331,7 +347,7 @@ const tests = {
     const w = A.workers(lv).team.find(j => j.id === 'checker'); assert.deepEqual(w.can_use, ['web browser', 'web search', 'files (read only)']); assert.equal(w.how.length, 5); assert.deepEqual(w.instructions, ['./skills/fact-check/SKILL.md']);
   },
   'how often each answer comes is told once, at the decision'() {
-    const D = N.compare(level(ORDER), level(ORDER.replace('p: 80%', 'p: 60%').replace('p: 20%', 'p: 40%'))); assert.deepEqual(Story.change(D).map(b => [b.id, b.lines]), [['ok', ['Yes: 8 in 10 orders \u2192 6 in 10 orders', 'No: 2 in 10 orders \u2192 4 in 10 orders']]]);
+    const D = N.compare(level(ORDER), level(ORDER.replace('p: 80%', 'p: 60%').replace('p: 20%', 'p: 40%'))); assert.deepEqual(Story.change(D).map(b => [b.id, b.lines]), [['ok', ['Yes: 8 in 10 \u2192 6 in 10 orders', 'No: 2 in 10 \u2192 4 in 10 orders']]]);
   },
   async 'an agent that asks hears the answer, what the person wrote with it, and what they changed first'() {
     const { serve } = require('./play.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), at = f => path.join(dir, f), next = ORDER.replace('ct: 5m', 'ct: 2m'); let port = 4760;

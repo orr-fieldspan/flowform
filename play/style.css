@@ -124,6 +124,7 @@ small,.small{font-size:14px}
 .was{color:var(--mute);font-size:14px}
 .trip .took{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .trip .took li,.lies{display:inline-flex;align-items:center;gap:6px;margin:0;border-radius:10px;padding:4px 10px;font-size:14px;line-height:20px;font-weight:650;background:var(--soft);transition:background .25s,color .25s}
+.trip .took .none{color:var(--mute);background:none;box-shadow:inset 0 0 0 1px var(--line)}
 .trip .took .i,.lies .i{width:16px;height:16px}
 .trip[data-on=wait] .lies{background:var(--warnbg);color:var(--warn)}
 .trip[data-on=work] .does{background:var(--tint);color:var(--accent)}

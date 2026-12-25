@@ -14,10 +14,11 @@ const time = m => {
 const labour = m => (m < 1440 ? time(m) : `${Math.round(m / 60)} hours`), effort = m => (m >= 90 ? `${Math.round(m / 60)} hours` : `${Math.round(m)} minutes`);
 // a Hebrew or Arabic name inside an English sentence keeps its own direction, and the numbers after it stay where they belong
 const iso = s => (/[\u0590-\u08ff]/.test(s) ? `\u2068${s}\u2069` : String(s ?? ''));
-const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : '');
+const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : ''), rough = v => guess(v) || /^\s*~/.test(v); // "~75%" and "75%?" are both said as "about"
 const many = u => (/[^s]s$/i.test(u) && !/(us|is|as)$/i.test(u) ? u : /[a-z]$/i.test(u) ? u.replace(/([^aeiou])y$/i, '$1ie').replace(/(s|x|ch|sh)$/i, '$1e') + 's' : u); // only words in Latin letters get an s, and only when they have none
-const often = p => { const n = Math.round(p * 10), k = Math.round(p * 8); return Math.abs(p * 10 - n) < .25 && n > 0 && n < 10 ? `${n} in 10` : k % 2 && Math.abs(p * 8 - k) < .01 ? `${k} in 8` : p > .995 ? 'all' : `${+(p * 100).toFixed(p < .1 ? 1 : 0)}%`; };
-const of = (p, unit) => { const s = often(p); return s + (s.endsWith('%') ? ' of ' : ' ') + iso(many(unit)); };
+const percent = p => `${+(p * 100).toFixed(p < .1 ? 1 : 0)}%`;
+const often = p => { const n = Math.round(p * 10), k = Math.round(p * 8); return Math.abs(p * 10 - n) < .25 && n > 0 && n < 10 ? `${n} in 10` : k % 2 && Math.abs(p * 8 - k) < .01 ? `${k} in 8` : p > .995 ? 'all' : percent(p); };
+const counted = (s, unit) => s + (s.endsWith('%') ? ' of ' : ' ') + iso(many(unit)), of = (p, unit) => counted(often(p), unit);
 const list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] || '');
 
 const HUMAN = ['person', 'role'], THINGS = ['store', 'knowledge', 'item', 'queue'], byId = g => index(g.nodes);
@@ -72,8 +73,8 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
       id: pre + id, no: num != null && P.at[id] ? num + P.at[id] : '', name: n.name, kind: n.kind, role: n.a.role || '', who: p.name, doer: p.id, by: p.kind, runtime: (f.runtime || {}).name, model: (f.model || {}).name, limits: f.limits, review: n.a.review,
       key: null, from: null, how: '', gets: '', gives: '', arrive: 0, start: 0, leave: 0, wait: 0, ct: 0, est: false, estWait: false, waitText: raw(n.a.wait), ctText: raw(n.a.ct), turns: 1, aside: false, left: false,
       uses: first ? mine.filter(use).map(l => ({ ...say(l), ct: 0 })) : [], side: [], meets: [], split: 0, depth, opens: false,
-      ways: n.kind === 'gate' ? mine.filter(l => FLOW.includes(l.type)).map(l => ({ ...say(l), p: share(l.a.p), guess: guess(l.a.p), taken: taken.has(linkKey(l)), ends: ends(linkKey(l)) })) : [],
-      back: mine.filter(l => l.type === 'rework').map(l => ({ ...say(l), p: share(l.a.p ?? l.a.rework), guess: guess(l.a.p ?? l.a.rework), max: l.a.max })),
+      ways: n.kind === 'gate' ? mine.filter(l => FLOW.includes(l.type)).map(l => ({ ...say(l), p: share(l.a.p), guess: rough(l.a.p), taken: taken.has(linkKey(l)), ends: ends(linkKey(l)) })) : [],
+      back: mine.filter(l => l.type === 'rework').map(l => ({ ...say(l), p: share(l.a.p ?? l.a.rework), guess: rough(l.a.p ?? l.a.rework), max: l.a.max })),
     };
     out.push(s); return s;
   };
@@ -191,28 +192,48 @@ function minutes(level) {
 }
 
 // The message on top: how long one run takes, for how many of them, and what that makes in a month.
+// While a step has no time yet, a sum is the least that it can be, and says so: "3 h 49 min+"
+const quoted = names => list(names.map(n => `“${iso(n)}”`)), least = way => (way.total ? time(way.total) + (way.untimed && way.untimed.length ? '+' : '') : ''), gaps = way => (way.untimed && way.untimed.length ? `Plus the time for ${quoted(way.untimed)}, which is not on the map yet` : '');
+const lacks = (way, s) => !s.ct && !s.ctText && s.kind === 'step' && !!way.untimed && way.untimed.includes(s.name);
+// The people's steps without a time on any way, { id: name }. A step that lacks it in both versions counts for nothing between them; one that lacks
+// it in only one of them makes that sum too small, so what is won or lost is "at least" or "up to", and with both kinds nobody can say.
+function open(level) {
+  const out = {}, id = name => (level.g.nodes.find(n => n.name === name) || { id: name }).id;
+  for (const p of level.R.paths) if (p.share !== 0) { for (const n of p.untimed || []) out[id(n)] = n; for (const x of p.steps) if (x.rolled && level.inside[x.to]) for (const [i, n] of Object.entries(open(level.inside[x.to]))) out[`${x.to}/${i}`] = n; }
+  return out;
+}
+const plus = (s, yes) => (yes ? s.replace(/(\d)(?=\D*$)/, '$1+') : s);
 function headline(level, before) {
-  const unit = level.g.unit || 'run', R = level.R, m = R.main, was = before && before.R.main, busy = m.total - m.wait, out = { unit, now: m.total ? time(m.total) : '', was: was && was.total ? time(was.total) : '', better: was ? was.total - m.total : 0, guessed: R.guessed || !!(before && before.R.guessed), about: '', gain: '' };
+  const unit = level.g.unit || 'run', R = level.R, m = R.main, was = before && before.R.main, busy = m.total - m.wait, out = { unit, now: least(m), was: was ? least(was) : '', gaps: gaps(m), better: was ? was.total - m.total : 0, guessed: R.guessed || !!(before && before.R.guessed), about: '', gain: '' };
   const done = R.paths.filter(p => !p.end || p.end.status === 'done'), rest = done.filter(p => p !== m && p.share), others = rest.reduce((s, p) => s + p.share, 0), mean = others ? rest.reduce((s, p) => s + p.total * p.share, 0) / others : 0;
   if (R.weighed === false) out.about = `for one of ${R.paths.length} ways; nobody knows how often each is taken`;
   else if (R.paths.length > 1 && m.share != null) out.about = `for ${of(m.share, unit)}` + (mean > m.total * 1.5 && others > .02 ? `, the others take about ${time(mean)}` : ''); else out.about = busy > .001 && m.wait ? `per ${iso(unit)}, ${time(busy)} of it work` : m.total ? `per ${iso(unit)}, ${m.wait ? 'all of it waiting' : 'no waiting'}` : '';
   if (before && (m.work || was.work)) {
     const a = people(before), b = people(level), v = [R, before.R].every(r => r.weighed !== false) && volume(level.g.volume || before.g.volume, unit), d = a - b, on = v ? d * v.month : d;
-    if (Math.abs(d) > .5) { const t = v ? `about ${effort(Math.abs(on))}` : labour(Math.abs(d)); out.gain = `${d > 0 ? `Frees ${t}` : `Takes ${v ? t.replace(/(\w+)$/, 'more $1') : t + ' more'}`} of people's work ${v ? 'a month' : `per ${iso(unit)}`}`; out.month = v ? { n: v.month, before: a * v.month, after: b * v.month } : null; }
+    const x = open(before), y = open(level), only = (p, q) => Object.keys(p).filter(i => !Object.hasOwn(q, i)), low = only(x, y).length > 0, high = only(y, x).length > 0, rough = low !== high ? (low === (d > 0) ? 'at least ' : 'up to ') : v ? 'about ' : '';
+    if (Math.abs(d) > .5 && !(low && high)) { const t = rough + (v ? effort : labour)(Math.abs(on)); out.gain = `${d > 0 ? `Frees ${t}` : `Takes ${v ? t.replace(/(\w+)$/, 'more $1') : t + ' more'}`} of people's work ${v ? 'a month' : `per ${iso(unit)}`}`; out.month = v ? { n: v.month, before: plus(effort(a * v.month), Object.keys(x).length), after: plus(effort(b * v.month), Object.keys(y).length) } : null; out.odd = quoted(only(x, y).map(i => x[i])); }
   }
   return out;
 }
 
 // ---- a line of the map, said by the one whose story it is ----
 const VERB = { ...SENDS, hand: 'hands work to', assigns: 'gives work to', runs: 'runs' };
-const plain = v => String(v).replace(/\s*\?\s*$/, ''), spell = v => (guess(v) || /^\s*~/.test(v) ? 'about ' : '') + (/^\s*~?\s*[\d.]+\s*[dhmsw]/i.test(v) && !/\.\./.test(v) ? time(mins(v)) : days(plain(v).replace(/^\s*~\s*/, '')));
+const plain = v => String(v).replace(/\s*\?\s*$/, ''), spell = v => (rough(v) ? 'about ' : '') + (/^\s*~?\s*[\d.]+\s*[dhmsw]/i.test(v) && !/\.\./.test(v) ? time(mins(v)) : days(plain(v).replace(/^\s*~\s*/, '')));
 const cost = l => [l.a.ct && spell(l.a.ct), l.a.wait && `${l.a.ct ? 'then ' : ''}waits ${spell(l.a.wait)}`].filter(Boolean).join(', ');
 function act(l, by) {
   const to = iso(by[l.to].name); if (!l.label) return ['gate', 'end'].includes(by[l.to].kind) && l.type === 'hand' ? 'passes it on' : `${VERB[l.type] || l.type} ${to}`;
   return DATA.includes(l.type) || ['calls', 'asks', 'assigns', 'escalate'].includes(l.type) ? `${iso(l.label)} (${to})` : iso(l.label);
 }
-const back = l => share(l.a.p ?? l.a.rework), does = (l, by) => act(l, by) + (l.type === 'rework' && back(l) != null ? `, ${often(back(l))}` : '') + (cost(l) ? `, ${cost(l)}` : '');
-const got = (l, by) => iso((by[l.from].kind !== 'trigger' && l.label) || by[l.from].name), part = (l, unit) => { const p = share(l.a.p); return p == null ? '' : (guess(l.a.p) ? 'about ' : '') + of(p, unit); };
+// how often, as it is written on a line: p: 30%? is "about 3 in 10 requests", and nothing where nobody knows
+const back = l => l.a.p ?? l.a.rework, counts = (v, unit) => (share(v) == null ? '' : (rough(v) ? 'about ' : '') + (unit ? of(share(v), unit) : often(share(v)))), sure = v => [share(v), guess(v), rough(v)].join();
+// The same share before and after, in one kind of number: "75% → about 70% of requests", not "75% → about 7 in 10"
+function shift(p, q, unit) {
+  const [a, b] = [p, q].map(share), [x, y] = [p, q].map(v => (rough(v) ? 'about ' : '')); if (a == null || b == null) return [p, q].map(v => counts(v, unit) || 'nobody knows how often').join(' → ');
+  const equal = percent(a) === percent(b); if (equal && guess(p) !== guess(q)) return `${unit ? of(b, unit) : often(b)}, ${guess(q) ? 'now' : 'no longer'} an estimate`;
+  const say = [a, b].map(often), [m, n] = (equal || say[0] !== say[1]) && say[0].slice(-1) === say[1].slice(-1) ? say : [a, b].map(percent); return `${x}${m} → ${y}${unit ? counted(n, unit) : n}`;
+}
+const does = (l, by) => [act(l, by), l.type === 'rework' && counts(back(l)), cost(l)].filter(Boolean).join(', ');
+const got = (l, by) => iso((by[l.from].kind !== 'trigger' && l.label) || by[l.from].name), part = (l, unit) => counts(l.a.p, unit);
 const gets = (l, by, unit) => got(l, by) + (by[l.from].kind !== 'trigger' && part(l, unit) ? ` (${part(l, unit)})` : '');
 
 // ---- how somebody does the job ----
@@ -318,16 +339,17 @@ function change(D, pre = '', inside = []) {
     }
     // how often each answer comes out of a decision is news about the decision, not about the step behind it
     if (quiet && s === 'changed' && by[l.from].kind === 'gate' && calm(l.from) && act(al[k], by) === act(l, by) && cost(al[k]) === cost(l)) {
-      const n = q => part(q, unit) || 'nobody knows how often'; if (n(al[k]) === n(l)) continue; const t = at(l.from); t.more.push(`${cap(iso(l.label || by[l.to].name))}: ${n(al[k])} → ${n(l)}`); t.links.push(keyIn(pre, l)); t.nodes.push(up(l.to)); continue;
+      if (sure(al[k].a.p) === sure(l.a.p)) continue; const t = at(l.from); t.more.push(`${cap(iso(l.label || by[l.to].name))}: ${shift(al[k].a.p, l.a.p, unit)}`); t.links.push(keyIn(pre, l)); t.nodes.push(up(l.to)); continue;
     }
     if (step && s !== 'changed' && calm(l.from) && calm(l.to)) {
       const t = at(id); t.more.push(s === 'added' ? `Then: ${iso(by[l.to].name)}` : `No longer goes on to ${iso(by[l.to].name)}`); t.links.push(keyIn(pre, l)); if (s === 'added') t.nodes.push(up(other)); continue;
     }
     const t = at(id);
     if (s === 'added') t[mine ? 'now' : 'got'].push(step && mine ? null : say(l)); else if (s === 'removed') t[mine ? 'gone' : 'lost'].push(step && mine ? null : say(l)); else {
-      // the same work at another price is one short line, other work is told in full
-      const o = al[k], x = say(o), y = say(l), same = (mine ? act : got)(o, by) === (mine ? act : got)(l, by), n = q => (mine ? [q.type === 'rework' && back(q) != null && often(back(q)), cost(q)].filter(Boolean).join(', ') || 'no time set' : part(q, unit) || 'nobody knows how often');
-      if (x !== y) t.more.push(same && n(o) !== n(l) ? `${mine ? cap(act(l, by)) : got(l, by)}: ${n(o)} → ${n(l)}` : `${mine ? 'Does' : 'Gets'}: ${x} → ${y}`);
+      // the same work at another price, or less often, is one short line with what differs; other work is told in full
+      const o = al[k], x = say(o), y = say(l), same = (mine ? act : got)(o, by) === (mine ? act : got)(l, by), [p, q] = [o, l].map(z => (mine ? back(z) : z.a.p)), rarer = sure(p) !== sure(q) && (!mine || l.type === 'rework'), dearer = mine && cost(o) !== cost(l);
+      const full = z => [counts(back(z)), cost(z)].filter(Boolean).join(', ') || 'no time set', price = z => cost(z) || 'no time set', news = rarer && dearer ? `${full(o)} → ${full(l)}` : rarer ? shift(p, q, mine ? '' : unit) : `${price(o)} → ${price(l)}`;
+      if (x !== y) t.more.push(same && (rarer || dearer) ? `${cap(mine ? act(l, by) : got(l, by))}: ${news}` : `${mine ? 'Does' : 'Gets'}: ${x} → ${y}`);
     }
     t.links.push(keyIn(pre, l)); if (s !== 'removed' || t.mark === 'removed') t.nodes.push(up(other));
   }
@@ -350,4 +372,4 @@ function change(D, pre = '', inside = []) {
   }
   return out;
 }
-module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works };
+module.exports = { iso, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works, least, gaps, lacks };
