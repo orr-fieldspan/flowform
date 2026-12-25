@@ -2,7 +2,7 @@
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const icon = (n, more = '') => `<svg class="i ${more}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : ''), low = s => (/^\p{Lu}(?!\p{Lu})/u.test(s) && document.documentElement.lang !== 'de' ? s[0].toLowerCase() + s.slice(1) : s), has = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : null);
+const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : ''), uncap = s => (/^\p{Lu}(?!\p{Lu})/u.test(s) && document.documentElement.lang !== 'de' ? s[0].toLowerCase() + s.slice(1) : s), has = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : null);
 // The page speaks the language that its map is written in (`language: he`). tr`Follow one ${name}` is a sentence of the page with finished values in it
 // and spoken() a word of the tools; tools/tongue-xx.js has the words for both, and without them they stay English.
 const Tongue = FF('tongue'); let voice = null;

@@ -11,7 +11,7 @@ function createFlow(app) {
   }
   // one stop: what brought the work, who has it, how long, and what else happens there
   function row(s, i, u, lacks) {
-    if (s.pass) return ''; const alone = s.who === s.name, who = s.kind === 'trigger' ? s.role : s.kind === 'gate' ? tr`a decision` : s.kind === 'end' ? '' : alone ? spoken(app.form.KIND[s.by]) : s.who, was = s.was && [s.was.other && iso(s.was.who), s.was.longer && [s.was.ct && say(s.was.ct), s.was.wait && tr`waited ${say(s.was.wait)}`].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+    if (s.pass) return ''; const alone = s.who === s.name, who = s.kind === 'trigger' ? s.role : s.kind === 'gate' ? tr`a decision` : s.kind === 'end' ? '' : alone ? app.form.KIND[s.by] : s.who, was = s.was && [s.was.other && iso(s.was.who), s.was.longer && [s.was.ct && say(s.was.ct), s.was.wait && tr`waited ${say(s.was.wait)}`].filter(Boolean).join(', ')].filter(Boolean).join(', ');
     const more = Story.tell({ ...s, wait: 0, ways: [], uses: [] }, u), uses = s.uses.map(x => `${Story.used(x)}`), into = s.answer || (s.gets && s.gets !== s.last ? s.gets : '');
     return `<li class="${[s.gone && 'gone', s.aside && 'aside', s.depth && 'deep'].filter(Boolean).join(' ')}" data-at="${esc(s.id)}" style="--c:${tone(s.by)}">
       ${s.key || s.wait ? `<div class="leg">${into ? `<span class="${s.answer ? 'ans' : 'is'}" dir="auto">${esc(into)}</span>` : ''}${s.wait ? `<span class="lies">${tr`waits ${say(s.wait)}`}${s.estWait ? est() : ''}</span>` : ''}</div>` : ''}
