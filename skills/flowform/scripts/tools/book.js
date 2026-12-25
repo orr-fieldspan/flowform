@@ -7,7 +7,7 @@
 // notes: { "<map>": { "<node id>": { k, loop, knows, lives, learns } } }, every field optional
 // The page speaks the language of its first map, as the pictures do.
 const T = require('./tongue.js'), { spoken } = T;
-const ff = require('./flowform.js'), { linkKey, byId, endsAs, facts: resolve, shared, online } = require('./parse.js'), { KIND, ENDNAME, REVIEW, show, pick, effort, price } = require('./nodes.js'), { facts: told } = require('./lines.js'), { path } = require('./path.js'), { using } = require('./words.js'), { esc } = ff;
+const ff = require('./flowform.js'), { linkKey, byId, endsAs, facts: resolve, shared, online } = require('./parse.js'), { KIND, ENDNAME, REVIEW, pause, pick, effort, price } = require('./nodes.js'), { facts: told } = require('./lines.js'), { path } = require('./path.js'), { using } = require('./words.js'), { esc } = ff;
 
 // Every word that the page itself says. {} stands for a name or a number. Under `page` in tools/tongue-es.js and the like stands each of
 // them in another language.
@@ -16,7 +16,7 @@ const WORDS = {
   hint: 'These are still pictures. In a browser every step can be tapped, to see what it does and what it gets.',
   about: 'An interactive process map: {}. Tap anything to read what it does, what it gets and how long it takes.', maps: 'Steps with a magnifier open the map inside them.', two: 'Switch between how it works today, the proposal, and what changes.',
   // what a tap shows
-  done: 'Done by {}', software: 'Outside software', on: 'on {}', in: 'in {}', from: '{}, from {}', runs: '{}, which also runs {}', serves: '{}, which also serves {}', waits: 'waits {}', people: '{} people', hand: 'by hand, there is no API', login: 'logs in as {}',
+  done: 'Done by {}', software: 'Outside software', on: 'on {}', in: 'in {}', from: '{}, from {}', runs: '{}, which also runs {}', serves: '{}, which also serves {}', people: '{} people', hand: 'by hand, there is no API', login: 'logs in as {}',
   goal: 'Goal', way: 'How it is done', uses: 'Can use', skill: 'Skill', instructions: 'Instructions', limits: 'Limits', often: 'How often', after: 'Reached after', comes: 'Comes in', ways: 'Ways out', goes: 'Goes out', runtime: 'Runs on', model: 'Model', more: 'Good to know',
   // what --notes adds: where the know-how of a step lives, and whether the step learns
   written: 'Written down', head: 'In someone\'s head', lost: 'Lost', external: 'Outside the company', closed: 'Learns from every case', partial: 'Learns sometimes', broken: 'Does not learn',
@@ -34,7 +34,7 @@ function facts(n, { g, R }, { at, on } = path(g, R), home) {
   const ends = R.paths.filter(p => p.end && p.end.id === n.id), times = [...new Set(ends.filter(p => p.total).map(p => spoken(ff.fmt(p.total))))], share = ends.length && R.paths.length > 1 && ends.every(p => p.share != null) ? ends.reduce((t, p) => t + p.share, 0) : null;
   // one product can run several agents, and one model can serve them: name the others
   const with_ = k => { const q = f[k], others = q ? (team[k].find(t => (q.id ? t.id === q.id : t.name === q.name)) || { agents: [] }).agents.filter(id => id !== own.id) : []; return q ? [others.length ? say(k === 'runtime' ? 'runs' : 'serves', q.name, T.listed(others.map(id => by[id].name))) : q.name] : []; };
-  const rest = [spoken(effort(a)), spoken(price(a)), a.wait && say('waits', spoken(show(a.wait))), +own.a.holders > 1 && say('people', own.a.holders), pick(REVIEW, a.review) && spoken(REVIEW[a.review][0]), own.a.api === 'none' && say('hand'), f.as && say('login', (by[f.as] || { name: f.as }).name)].filter(Boolean);
+  const rest = [spoken(effort(a)), spoken(price(a)), a.wait && spoken(pause(a.wait)), +own.a.holders > 1 && say('people', own.a.holders), pick(REVIEW, a.review) && spoken(REVIEW[a.review][0]), own.a.api === 'none' && say('hand'), f.as && say('login', (by[f.as] || { name: f.as }).name)].filter(Boolean);
   return { kind: [kind, zone && !free && say(zone.kind === 'local' ? 'on' : 'in', zone.name)].filter(Boolean).join(', '), role: a.role || (own !== n && own.a.role) || '', rows: [
     // first how the job is done, then what comes and goes, then what it stands on
     [say('goal'), own.a.goal ? [own.a.goal] : []], [say('way'), (f.way || []).map((p, i) => (f.way.length > 1 ? `${i + 1}  ` : '') + p.text)], [say('uses'), using(f.uses).map(spoken)],

@@ -18,14 +18,27 @@ const STATUS = { added: ['New', 'M-4.6,0H4.6M0,-4.6V4.6'], removed: ['Gone', 'M-
 const risky = r => (r ? [r.review && 'human sign-off is gone', r.limits && `limit gone: “${r.limits}”`, r.as && `uses the login of ${r.as}`].filter(Boolean) : []);
 // a value from a map may be any word, also one that every object knows, such as "constructor"
 const pick = (table, name) => (Object.hasOwn(table, name || '') ? table[name] : undefined);
-const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v).replace(/\s*\.{2,3}\s*/, '–'), days = t => t.replace(/\b(mon|tue|wed|thu|fri|sat|sun)(?=\b|day|s?day)/g, d => d[0].toUpperCase() + d.slice(1));
+const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v).replace(/\s*\.{2,3}\s*/, '–');
+// Days of the week as one says them: "until Tue, Thu", three or more in a row by the first and the last, "until Mon–Thu, Sat", and the
+// five that people work on, here or in a country where the week begins on Sunday, as "until a workday"
+const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], A_DAY = '(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*', LIST = new RegExp(`\\b${A_DAY}(?:(?:\\s*,\\s*(?:and |or )?|\\s+(?:and|or)\\s+|\\s+)${A_DAY}\\b)+`, 'gi');
+const inRow = list => {
+  const on = new Set(list.match(new RegExp(A_DAY, 'gi')).map(d => WEEK.findIndex(w => d.toLowerCase().startsWith(w.toLowerCase())))), has = i => on.has((i + 7) % 7), rows = [...on].sort((a, b) => a - b).filter(i => on.size === 7 || !has(i - 1)).map(i => { let n = 1; while (n < 7 && has(i + n)) n++; return [i, n]; });
+  if (on.size > 6 || !rows.some(([, n]) => n > 2)) return null; if (on.size === 5 && rows.length < 2 && [0, 6].includes(rows[0][0])) return 'a workday';
+  return rows.flatMap(([i, n]) => (n > 2 ? [`${WEEK[i]}–${WEEK[(i + n - 1) % 7]}`] : [...Array(n)].map((_, k) => WEEK[(i + k) % 7]))).join(', ');
+};
+const days = t => (/^until\b/i.test(t) ? t.replace(LIST, m => inRow(m) || m) : t).replace(/\b(mon|tue|wed|thu|fri|sat|sun)(?=\b|day|s?day)/g, d => d[0].toUpperCase() + d.slice(1));
+
+// How long the work lies there: "waits 3h", "waits until a workday", or "wait unknown" when nobody can say it; over: not any more
+const nobody = v => /^unknown\b/i.test(v || ''), pause = (v, over) => (nobody(v) ? (over ? 'no longer waits' : 'wait unknown') : `${over ? 'no longer ' : ''}waits ${days(show(v))}`);
+const ago = (old, k) => (old ? `was ${days(old)}` : `no ${k} before`); // what a number was before a change, k: 'wait' or 'cost'
 
 // How much work something is, in words that can be added up: "6 × 4m work, 3 at once". What it costs: "costs 0.30 USD each time".
 const count = v => readCount(v).v || 1, together = a => Math.min(count(a.times), count(a.parallel)); // how many work at the same time
 // each: the time of one of them stands with it
 const often = (a, each) => { const n = k => count(a[k]), side = together(a); return [n('times') > 1 && side < n('times') && `${show(a.times)} times${each && a.ct ? ` ${show(a.ct)}` : ''}`, side > 1 && `${side} at once`, n('people') > 1 && `${show(a.people)} people`, n('batch') > 1 && `for ${show(a.batch)} together`].filter(Boolean); };
-const effort = a => { const n = count(a.times), side = together(a); return a.ct ? [`${n > 1 ? `${show(a.times)} × ` : ''}${show(a.ct)} work`, side > 1 && `${side < n ? side : 'all'} at once`, ...often({ people: a.people, batch: a.batch })].filter(Boolean).join(', ') : ''; };
-const price = a => (a.cost ? `costs ${show(a.cost).replace(/\s*\/\s*h\b/, ' an hour')}${/\/\s*h\b/.test(a.cost) || count(a.times) < 2 ? '' : ' each time'}` : '');
+const effort = a => { const n = count(a.times), side = together(a); return a.ct ? [`${n > 1 ? `${show(a.times)} × ` : ''}${nobody(a.ct) ? 'work time unknown' : `${show(a.ct)} work`}`, side > 1 && `${side < n ? side : 'all'} at once`, ...often({ people: a.people, batch: a.batch })].filter(Boolean).join(', ') : ''; };
+const price = a => (nobody(a.cost) ? 'cost unknown' : a.cost ? `costs ${show(a.cost).replace(/\s*\/\s*h\b/, ' an hour')}${/\/\s*h\b/.test(a.cost) || count(a.times) < 2 ? '' : ' each time'}` : '');
 
 // ---- a map can come from anyone, so nothing in it may reach the page as markup, and nothing in it may call home ----
 const colour = c => (/^(#[0-9a-f]{3,8}|[a-z]+|(rgb|hsl)a?\([\d\s.,%/deg]+\))$/i.test(c || '') ? c : undefined);
@@ -134,7 +147,7 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   const line = (t, size, o = {}, most = 9) => { const mark = o.icon ? 16 * z : 0, all = t ? wrap(t, size * z, space - mark, o.w, most) : []; if (t && all.at(-1).endsWith('…') && !t.trim().endsWith('…')) cut.push(o.icon === 'shield' ? 'limits' : 'words'); for (const [i, s] of all.entries()) rows.push({ t: s, size: size * z, h: (size * .82 + 5.5) * z, w: width(s, size * z, o.w) + mark, mark, o: { ...o, icon: i ? null : o.icon } }); };
   const small = (t, o, most) => line(t, 12, { c: 'var(--mute)', ...o }, most), pills = [];
   // the old value follows the new one, in the same line where it fits
-  const and = (t, o, old) => { const tail = old && `, was ${old}`, w = width(t, 12 * z, o.w) + width(tail || '', 12 * z, 700); if (tail && w <= space) rows.push({ t, size: 12 * z, h: 15.34 * z, w, o: { ...o, tail: [tail, blue.c] } }); else { small(t, o); if (old) small(`was ${old}`, blue, 3); } };
+  const and = (t, o, k, what) => { const old = k in was && ago(was[k], what), tail = old && `, ${old}`, w = width(t, 12 * z, o.w) + width(tail || '', 12 * z, 700); if (tail && w <= space) rows.push({ t, size: 12 * z, h: 15.34 * z, w, o: { ...o, tail: [tail, blue.c] } }); else { small(t, o); if (old) small(old, blue, 3); } };
   if (st && !again) pills.push({ first: 1, t: STATUS[st][0], o: gone ? { icon: STATUS[st][1], fill: 'var(--card)', ink: 'var(--removed)' } : { icon: STATUS[st][1], fill: `var(--${st})`, ink: 'var(--card)', line: `var(--${st})` } });
   const own = { w: 700, c: gone ? 'var(--removed)' : loud, strike: gone }, from = rows.length, does = verb ? spoken(verb[0]) : ''; line(verb ? kept(`${does} ${n.name}`) : n.name, big, own, 4);
   if (verb) { const r = rows[from]; r.o = { ...own, w: 600, c: gone || calm ? own.c : verb[1], tail: [kept(r.t.slice(does.length)), own.c] }; r.t = kept(does); }
@@ -149,10 +162,11 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   const share = ctx.share && ctx.share(n);
   small(share, { c: loud, w: 700 });
   for (const t of brief ? (shown ? [] : told.slice(0, 1)) : told) small(t, { ...blue, c: `var(--${st || 'changed'})` }, brief ? 3 : 4);
-  // time and money share a line where they fit into one; "6 × 4m work, 3 at once" breaks after the work
+  // time and money share a line where they fit into one; "6 × 4m work, 3 at once" breaks after the work. Where an agent does now what
+  // somebody had to spend time on, there is only an old time
   const says = { c: loud, w: 600 }, fits = t => width(t, 12 * z, 600) <= space, both = [cost.work, cost.price.replace(/^costs /, '')].join(' · '), [work, more] = fits(cost.work) ? [cost.work] : cost.work.split(/, (.*)/);
   if (cost.work && cost.price && !('work' in was) && !('price' in was) && fits(both)) small(both, says);
-  else { if (more) small(`${work},`, says); if (work) and(more || work, says, was.work); if (cost.price) and(cost.price, says, was.price); }
+  else { if (more) small(`${work},`, says); if (work) and(more || work, says, 'work', 'time'); else if ('work' in was) small(`was ${was.work}`, blue, 3); if (cost.price) and(cost.price, says, 'price', 'cost'); }
   if (!again && ctx.redo) for (const [t, o] of ctx.redo[n.id] || []) small(t, { icon: 'again', ...o }, 4);
   // on a phone a card says who goes on at the same time, and for whom it waits
   if (ctx.wide && !again) for (const t of ctx.apart.slice().reverse()) if (t.id === n.id) small(t.fork ? `goes to ${span(t.nos)} at the same time` : `waits for ${span(t.nos)}`, { c: loud, w: 600 });
@@ -163,13 +177,16 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   const named = room > 200 && !lead, kit = lead || free || !full ? [] : gear(n, ctx).filter((q, i, all) => named || q.as !== 'tool' || all.findIndex(o => o.as === 'tool' && alike(o.sign, q.sign)) === i).map(q => { const t = named ? wrap(q.name + (q.note ? ` (${q.note})` : ''), 11.6 * z, space - 24 * z, 500, 1)[0] : ''; return { ...q, t, w: 20 * z + (named ? 5 * z + width(t, 11.6 * z, 500) : 0) }; });
   for (const q of kit) { const r = rows.at(-1), gap = (named ? 12 : 4) * z; if (r.kit && r.w + gap + q.w <= Math.max(space, 0) + .01) { r.w += gap + q.w; r.kit.push(q); } else rows.push({ kit: [q], h: (r.kit ? 24 : 27) * z, w: q.w }); }
   const rv = again ? '' : checked(n), low = { ink: 'var(--mute)' };
-  if (cost.wait && !(ctx.rest && ctx.rest(n))) { pills.push({ wait: `waits ${cost.wait}`, calm }); if (was.wait) pills.push({ say: `was ${days(was.wait)}` }); } // else it stands on the road, where the work waits
-  else if (was.wait && !cost.wait) pills.push({ say: `no longer waits ${days(was.wait)}` });
+  if (cost.wait && !(ctx.rest && ctx.rest(n))) { pills.push({ wait: pause(cost.wait), calm }); if ('wait' in was) pills.push({ say: ago(was.wait, 'wait') }); } // else it stands on the road, where the work waits
+  else if (was.wait && !cost.wait) pills.push({ say: pause(was.wait, true) });
   if (risk.review) pills.push({ t: REVIEW.human[0], o: { icon: REVIEW.human[1], ink: 'var(--lost)', strike: true } });
   if (pick(REVIEW, rv) && (!calm || rv === 'human')) pills.push({ t: REVIEW[rv][0], o: calm ? { icon: REVIEW[rv][1], ...low } : rv === 'human' ? { icon: REVIEW[rv][1], fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : { icon: REVIEW[rv][1] } });
   if (a.api === 'none' && full) pills.push({ t: 'By hand, no API', o: low });
   if (a.mode === 'deterministic' && full) pills.push({ t: 'Fixed rules, no AI', o: low });
-  const login = risk.as || (opt.security && !opt.status && ctx.known[n.id].as); if (login) pills.push({ t: `login of ${by[login] ? by[login].name : login}`, o: { icon: 'key', ...(risk.as ? { ink: 'var(--lost)' } : low) } });
+  // no tag is wider than its card, so somebody with a long name is called by the first part of it: "login of Noa" for "Noa, owner of the
+  // bakery". A name without such a part stands there as words, in as many lines as it takes
+  const login = risk.as || (opt.security && !opt.status && ctx.known[n.id].as), whose = login && (by[login] ? by[login].name : login), tag = login && [whose, whose.split(/\s*[,(]/)[0]].filter(Boolean).find(t => pillW(`login of ${kept(t)}`, z, 'key') <= Math.max(INNER + 8, room || 0));
+  if (tag) pills.push({ t: `login of ${tag}`, o: { icon: 'key', ...(risk.as ? { ink: 'var(--lost)' } : low) } }); else if (login) small(`login of ${whose}`, { icon: 'key', ...(risk.as ? red : {}) }, 4);
   // pills share a row while they fit
   const size = q => (q.say ? width(q.say, 12 * z, 700) : pillW(q.wait || q.t, z, q.wait || q.o.icon)), group = list => { const out = []; for (const q of list) { const r = out[out.length - 1], w = size(q); if (r && r.w + 5 + w <= Math.max(INNER, room || 0)) { r.w += 5 + w; r.q.push(q); } else out.push({ w, q: [q], h: q.say ? 16.5 * z : 19 * z + 5 }); } return out; };
   const all = [...group(pills.filter(q => q.first)), ...rows, ...group(pills.filter(q => !q.first))];
@@ -180,7 +197,7 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
       if (r.q) { if (!r.q[0].first && !low) { low = 1; yy += 4; } let l = from(r); for (const q of r.q) { const w = size(q), v = q.wait ? waits(k, q.wait, z) : q; s += q.say ? text(l, yy + (r.h < 18 * z ? 10.4 : 13.6) * z, q.say, n1(12 * z), blue) : pill(l + w / 2, n1(yy), v.t, { ...v.o, ...(q.calm ? { ink: 'var(--mute)' } : {}), z }); l += w + 5; } yy += r.h; continue; }
       if (r.kit) { yy += r.h; let l = from(r); for (const q of r.kit) { s += token(k, q, l + 10 * z, yy - 12.5 * z, 10 * z) + (q.t ? text(l + 25 * z, yy - 8.4 * z, q.t, n1(11.6 * z), { c: 'var(--mute)' }) : ''); l += q.w + (q.t ? 12 : 4) * z; } continue; }
       yy += r.h; const l = from(r), sign = r.mark || 0, t = side !== 'middle' ? text(side === 'end' ? x : l + sign, yy - 4.4 * z, r.t, n1(r.size), { ...r.o, a: side === 'end' ? 'end' : '' }) : text(x + sign / 2, yy - 4.4 * z, r.t, n1(r.size), { ...r.o, a: 'middle' });
-      if (r.o.icon) s += glyph(r.o.icon, l + 6 * z, yy - 8.2 * z, 12.5 * z, r.o.strike ? r.o.c : 'var(--mute)');
+      if (r.o.icon) s += glyph(r.o.icon, l + 6 * z, yy - 8.2 * z, 12.5 * z, r.o.strike || r.o.icon === 'key' ? r.o.c : 'var(--mute)');
       s += t;
     }
     return s;
@@ -304,4 +321,4 @@ const glow = (beat, shape) => `<g class="anim" opacity="0"><animate attributeNam
 const badge = (x, y, st, r = 11) => `<g transform="translate(${n1(x)},${n1(y)}) scale(${+(r / 11).toFixed(3)})"><circle r="11" fill="var(--${st === 'risk' ? 'lost' : st})" stroke="var(--card)" stroke-width="2"/><path d="${STATUS[st][1]}" fill="none" stroke="var(--card)" stroke-width="2.6" stroke-linecap="round"/></g>`;
 // opens the map inside
 const plus = (x, y) => `<g class="ff-plus" transform="translate(${n1(x)},${n1(y)})"><circle r="11" fill="var(--drill)" stroke="var(--card)" stroke-width="2"/>${glyph('search', .3, .3, 11.5, 'var(--card)', 2.6)}</g>`;
-module.exports = { FREE, SIGN, PILE, FEET, LIP, actor, being, reach, together, glow, figure, words, gear, token, takes, days, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS, MARKED, PEOPLE, checked, risky, often, span };
+module.exports = { FREE, SIGN, PILE, FEET, LIP, actor, being, reach, together, glow, figure, words, gear, token, takes, days, pause, ago, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS, MARKED, PEOPLE, checked, risky, often, span };

@@ -63,16 +63,16 @@ const performer = (by, n) => (n.a.by === 'nobody' ? NOBODY : n.a.by ? by[n.a.by]
 // `after` lists the stretches that have to be over first.
 function stretches(by, drills, known) {
   let id = 0;
-  const cost = (x, m, o, work = x.work, sum = x.cost) => { const r = readMoney(m), v = (r.v || 0) * (r.hourly ? work / 60 : o && o.times / o.batch); if (v) sum[r.currency] = (sum[r.currency] || 0) + v; };
+  const cost = (x, m, o, work = x.work, sum = x.cost) => { const r = readMoney(m); if (r.unknown && sum === x.cost) x.openCost = true; const v = (r.v || 0) * (r.hourly ? work / 60 : o && o.times / o.batch); if (v) sum[r.currency] = (sum[r.currency] || 0) + v; };
   const many = a => { const o = Object.fromEntries(['times', 'people', 'batch'].map(k => [k, readCount(a[k]).v || 1])); return { ...o, turns: a.parallel ? Math.ceil(o.times / readCount(a.parallel).v) : o.times }; };
-  const empty = more => ({ id: ++id, wait: 0, ct: 0, work: 0, inside: 0, estWait: false, estWork: false, cost: {}, income: {}, ...more });
+  const empty = more => ({ id: ++id, wait: 0, ct: 0, work: 0, inside: 0, estWait: false, estWork: false, openWait: false, openCost: false, cost: {}, income: {}, ...more }); // open: nobody knows it
   // adds the times written in `a` to a stretch; a day of a person's work is 8 hours, a machine works around the clock
   const put = (x, a, who) => {
     const c = readTime(a.ct), w = readTime(a.wait), o = many(a), ct = (c.v || 0) * o.turns, had = x.work;
     if (who === NOBODY) x.wait += ct;
     else { x.ct += ct; x.work += (PEOPLE.includes(who.kind) ? c.work || 0 : c.v || 0) * o.times * o.people / o.batch; }
     x.wait += (w.v || 0) * o.turns;
-    x.estWait ||= w.guess || !!w.range; x.estWork ||= c.guess || !!c.range;
+    x.estWait ||= w.guess || !!w.range; x.estWork ||= c.guess || !!c.range; x.openWait ||= !!w.unknown;
     cost(x, a.cost, o, x.work - had); // a rate counts for the hours it is written with
     cost(x, a.income, o, x.work - had, x.income);
     return x;

@@ -6,7 +6,7 @@
 // login of somebody is used now.
 // An agent that only stands on the steps it does shows its changes there: another model, other limits, a new goal.
 // marks: which steps of the run are new or changed, for the time rows
-const { linkKey, byId, facts, shared } = require('./parse.js'), { pct } = require('./time.js'), { drawn } = require('./layout.js'), { KIND, REVIEW, PEOPLE, show, often, pick, checked } = require('./nodes.js'), { list } = require('./words.js'), { manner } = require('./story.js');
+const { linkKey, byId, facts, shared } = require('./parse.js'), { pct } = require('./time.js'), { drawn } = require('./layout.js'), { KIND, REVIEW, PEOPLE, show, days, pause, effort: labour, often, pick, checked } = require('./nodes.js'), { list } = require('./words.js'), { manner } = require('./story.js');
 const HINTS = ['at', 'icon', 'tint', 'fg', 'image', 'initials', 'scale'], TAKEN = ['runtime', 'model', 'on', 'as', 'limits', 'drill']; // only looks; what a step takes from its agent, and an agent from what runs it
 const real = a => Object.fromEntries(Object.entries(a).filter(([k]) => !HINTS.includes(k)));
 const WORD = { ct: 'work', wait: 'waiting', p: 'share', rework: 'sent back', by: 'done by', on: 'runs in', role: 'note', holders: 'people', drill: 'map inside', as: 'login', api: 'API', mode: 'way of deciding', step: 'kind of step', status: 'ending', load: 'in use', orchestrator: 'conductor', via: 'goes through', mark: 'milestone', runtime: 'run by', goal: 'goal', instructions: 'instructions', how: 'way of working', tools: 'tools', times: 'times', parallel: 'at once', people: 'people together', batch: 'done together', max: 'most rounds' };
@@ -28,7 +28,7 @@ function diff(a, b) {
     // a share that was counted, 6/26, compares with one in percent only as a percentage
     if (k === 'p') return `was ${/%/.test(y || '') ? p.replace(/(\d+)\/(\d+)$/, (m, a, b) => pct(a / b)) : p}`;
     if (['ct', 'cost'].includes(k)) return `was ${p}`;
-    if (k === 'wait') return y == null ? `no longer waits ${p}` : `waited ${p}`;
+    if (k === 'wait') return y == null ? pause(p, true) : p === 'unknown' ? 'wait was unknown' : `waited ${days(p)}`;
     if (k === 'rework') return `was ${p} redone`;
     if (k === 'max') return y == null ? 'no limit any more' : `was at most ${p} times`;
     return `${y == null ? 'no more' : 'other'} ${WORD[k] || k}`;
@@ -75,7 +75,7 @@ function diff(a, b) {
     risk(n.id, { review: unsigned(n.id, n), limits: loose && less.join('; '), as: uses !== login(o, fa) && uses });
     if (unsigned(n.id, n) || (hand(n, bn) && [u.review, v.review].every(r => !r || r === 'human'))) drop('review'); if (loose) drop('limits'); if (uses) drop('as');
     const has = k => keys.includes(k), was = (k, spot = k) => { if (has(k) && (v[k] || k === 'wait')) old[spot] = bare(u[k]); };
-    if (has('by') && u.by) old.who = nm(u.by); if (WORK.some(has) && (u.ct || v.ct)) { old.work = effort(u, has); old.raw = Object.fromEntries(WORK.map(k => [k, u[k]])); }
+    if (has('by') && u.by) old.who = nm(u.by); if (WORK.some(has) && (u.ct || v.ct)) { old.work = v.ct ? effort(u, has) : labour({ ...u, ct: u.ct.replace(/\?\s*$/, '') }); old.raw = Object.fromEntries(WORK.map(k => [k, u[k]])); }
     was('wait'); was('cost', 'price'); if (has('limits') && v.limits) old.limits = u.limits || '';
     const said = k => (WORK.includes(k) ? 'work' : { by: 'who', cost: 'price' }[k] || k) in old, how = ['tools', 'how', 'instructions'], rank = k => (LOUD.indexOf(k) + 1 || 99);
     for (const k of keys.filter(k => !said(k) && !how.includes(k)).concat(how.find(has) || []).sort((x, y) => rank(x) - rank(y))) short.push(...(how.includes(k) ? manner(u, v).map(lower) : [newly(k, u[k], v[k])]));
@@ -90,7 +90,7 @@ function diff(a, b) {
     if (!o) { S[key] = 'added'; changes.push(['+', tell(l) + (l.label ? `, "${l.label}"` : ''), key]); continue; }
     risk(k, { review: unsigned(k) });
     const keys = differ(o.a, l.a), named = (o.label || '') !== (l.label || ''); if (!keys.length && !named) continue;
-    S[key] = 'changed'; if (keys.includes('p') && o.a.p) S['p:' + k] = brief('p', o.a.p, l.a.p); S['w:' + k] = [...new Set([...keys.filter(q => q !== 'review' || !S['r:' + k]).map(q => brief(q, o.a[q], l.a[q])), ...(named && o.label ? [`was "${o.label}"`] : [])])].slice(0, 2).join(', ');
+    S[key] = 'changed'; if (keys.includes('p') && o.a.p) S['p:' + k] = brief('p', o.a.p, l.a.p); S['w:' + k] = [...new Set([...keys.filter(q => q !== 'review' || !S['r:' + k]).map(q => brief(q, o.a[q], l.a[q])), ...(named && o.label ? [`was “${o.label}”`] : [])])].slice(0, 2).join(', ');
     changes.push(['~', `${tell(l)}: ${[...(named ? [`"${o.label || 'no words'}" → "${l.label || 'no words'}"`] : []), ...keys.map(q => full(q, o.a[q], l.a[q]))].join('; ')}`, key, key, [...(named ? ['label'] : []), ...keys]]);
   }
   for (const l of a.links) if (!bl[linkKey(l)]) { U.links.push(l); S['l:' + linkKey(l)] = 'removed'; risk(linkKey(l), { review: unsigned(linkKey(l)) }); changes.push(['−', tell(l) + (l.label ? `, "${l.label}"` : ''), 'l:' + linkKey(l)]); }

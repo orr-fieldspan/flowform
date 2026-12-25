@@ -23,12 +23,12 @@ const NUM = '\\d[\\d,]*(?:\\.\\d+)?', EST = '(?: est\\.)?', UNIT = { s: 's|secs?
 const ANY = `(?:${Object.values(UNIT).join('|')})(?![a-z])`, SPAN = `${NUM} ?${ANY}(?: ${NUM} ?${ANY})*`, DAY = '(?:[Ss]un|[Mm]on|[Tt]ue|[Ww]ed|[Tt]hu|[Ff]ri|[Ss]at)[a-z]*', SIGN = '[$€£₪]', PRICE = `(?:${SIGN} ?${NUM}|${NUM} ?(?:${SIGN}|[A-Za-z]{3})(?![A-Za-z]))(?: ?/ ?h(?:ours?|r)?(?![a-z])| an hour)?`, NO = '\\d+(?:[a-z]\\d*)*', TO = '(?: ?\\.\\. ?|–)'; // a range as a map says it, and as the tools show it
 const VALUE = {
   t: `[~+]?(?:${NUM}(?: ?${ANY})?(?: ${NUM} ?${ANY})*(?:${TO}| to ))?${SPAN}\\+?${EST}`, // 45m, ~3d, 10m..15m est., 5d to 2w+
-  p: `(?:(?:under|over|up to|about) )?~?(?:${NUM}%?${TO})?(?:${NUM}%\\+?|\\d+/\\d+)${EST}`, m: `~?(?:${NUM}${TO})?${PRICE}(?: \\+ ${PRICE})*${EST}`, n: `~?(?:${NUM}${TO})?${NUM}${EST}`,
-  days: `${DAY}(?:(?:,? and |,? or |, ?| )${DAY})*${EST}`,
+  p: `(?:(?:under|over|up to|about) )?~?(?:${NUM}%?${TO})?(?:${NUM}%\\+?|\\d+/\\d+)${EST}`, m: `~?(?:${NUM}${TO})?${PRICE}(?: \\+ ${PRICE})*\\+?${EST}`, n: `~?(?:${NUM}${TO})?${NUM}${EST}`,
+  days: `(?:a workday|${DAY}(?:(?:,? and |,? or |, ?| |–)${DAY})*)${EST}`, // Tue, Fri; Mon–Thu, Sat
 };
 // what can stand in a slot of a phrase: a value, the number of a step or several of them, a step or a name in quotes; and x is
 // anything, in the language too, w what the map says, who somebody on it, list several names, one and units what it is about
-const SLOT = { ...VALUE, no: NO, nos: `${NO}(?:, ${NO})* (?:and|to) ${NO}`, s: `step ${NO}|“[^”]*”`, x: '.+?', k: '[^,]+', w: '.+?', who: '.+?', list: '.+?', one: '.+?', units: '.+?' };
+const SLOT = { ...VALUE, no: NO, nos: `${NO}(?:, ${NO})* (?:and|to) ${NO}`, s: `[Ss]tep ${NO}|“[^”]*”`, x: '.+?', k: '[^,]+', w: '.+?', who: '.+?', list: '.+?', one: '.+?', units: '.+?' };
 const WHOLE = Object.fromEntries(Object.entries(VALUE).map(([k, r]) => [k, new RegExp(`^${r}$`)])), HARD = 'x w who list one units'.split(' ');
 
 const NB = '\u00a0', number = (s, L) => { const [n, d] = String(s).replace(/,/g, '').split('.'); return (n.length > (L.group4 ? 3 : 4) ? n.replace(/\B(?=(\d{3})+$)/g, L.group) : n) + (d ? L.point + d : ''); };
@@ -39,7 +39,7 @@ const say = {
   n: (v, L) => { const [t, est] = guessed(v, L); return t.replace(/ ?\.\. ?|–/, range(L)).replace(new RegExp(NUM, 'g'), n => number(n, L)) + est; },
   p: (v, L) => { const [t, est] = guessed(v, L), m = t.match(/^(under|over|up to|about) (.*)$/); return m ? L.words[`${m[1]} {p}`].replace('{p}', (_, at, to) => behind(to, at, say.p(m[2], L), L)) + est : t.replace(/%?(?: ?\.\. ?|–)/, range(L)).replace(new RegExp(NUM, 'g'), n => number(n, L)).replace('%', L.percent || '%') + est; },
   m: (v, L) => { const [t, est] = guessed(v, L); return t.replace(/ ?\.\. ?|–/, range(L)).replace(new RegExp(NUM, 'g'), n => number(n, L)).replace(/ an hour/g, ` ${L.hourly}`).replace(/(\d) (?=[A-Za-z$€£₪])/g, `$1${NB}`) + est; },
-  days: (v, L) => { const [t, est] = guessed(v, L), names = L.days.split(' '), all = t.match(new RegExp(DAY, 'g')).map(d => names['sun mon tue wed thu fri sat'.split(' ').indexOf(d.slice(0, 3).toLowerCase())]); return all.join(', ') + est; },
+  days: (v, L) => { const [t, est] = guessed(v, L), names = L.days.split(' '), day = d => names['sun mon tue wed thu fri sat'.split(' ').indexOf(d.slice(0, 3).toLowerCase())]; return (t === 'a workday' ? L.workday : t.split(/,? and |,? or |, ?| /).map(p => p.split('–').map(day).join('–')).join(', ')) + est; },
   t: (v, L) => {
     const [t, est] = guessed(v, L), [, sign, body, more] = t.match(/^([~+]?)(.*?)(\+?)$/), both = body.split(/ ?\.\. ?|–| to /).map(p => [...p.matchAll(new RegExp(`(${NUM}) ?(${ANY})?`, 'g'))].map(m => [m[1], m[2] && Object.keys(UNIT).find(u => new RegExp(`^(?:${UNIT[u]})$`).test(m[2]))])), [a, b] = both;
     const last = b || a, out = l => l.map(([n, u], i) => forms(n, u || last[last.length - 1][1], L, more && l === last && l.length === 1 ? '+' : '')).reduce((x, y) => (L.also ? L.also(x, y) : `${x} ${y}`));
@@ -133,7 +133,7 @@ function fill({ to, keys }, given, q) {
   const { L } = q, val = {};
   keys.forEach((k, i) => {
     const v = given[i], as = slot(k);
-    val[k] = as === 'x' || as === 'k' ? find(v, q) ?? (lost(v), v) : as === 's' ? (v[0] === '“' ? quoted(v.slice(1, -1), L) : JOIN + L.step.replace('#', v.slice(5))) : as === 'nos' ? (/ to /.test(v) ? v.replace(' to ', ` ${L.to} `) : list(v.split(/, | and /), L)) : as === 'list' ? several(v, L)
+    val[k] = as === 'x' || as === 'k' ? find(v, q) ?? (lost(v), v) : as === 's' ? (v[0] === '“' ? quoted(v.slice(1, -1), L) : JOIN + (v[0] === 'S' ? cased(L.step, true) : L.step).replace('#', v.slice(5))) : as === 'nos' ? (/ to /.test(v) ? v.replace(' to ', ` ${L.to} `) : list(v.split(/, | and /), L)) : as === 'list' ? several(v, L)
       : as === 'one' ? (q.unit ? v : L.run[0]) : as === 'units' ? (q.units ? v : L.run[1]) : say[as] ? say[as](v, L) : v;
     if (['w', 'who', 'list'].includes(as) && !q.seen.has(v)) lost(v.replace(/ and /g, ' '));
   });

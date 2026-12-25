@@ -62,6 +62,7 @@ function run(g, drills = {}) {
     const { chain, busy } = longest(x, last, t), all = last ? over.get(last) : 0, again = new Map();
     for (const [f, rows] of x.extra) for (const [key, e] of rows) { const on = e.on && chain.has(f), have = again.get(key); if (have) { e.n.forEach((k, i) => { have.n[i] += k; }); have.on ||= on; } else again.set(key, { ...e, n: e.n.slice(), on }); }
     const stretches = [...x.items.map(i => [i, n(i)]), ...[...again.values()].flatMap(e => parts(e.v).map((i, k) => [i, e.n[k]]))], adds = m => { const out = {}; for (const [i, k] of stretches) for (const c in i[m]) out[c] = (out[c] || 0) + i[m][c] * k; return out; };
+    const open = k => [...new Set(stretches.filter(([i]) => i[k]).map(([i]) => (i.at || by[i.l.to]).name))];
     const clock = new Map(x.items.map(i => [i.id, [t.begun.get(i), over.get(i)]]));
     const items = listed(x, chain, i => clock.get(i.id), again), staff = items.filter(i => ['person', 'role'].includes(i.kind));
     return {
@@ -69,6 +70,8 @@ function run(g, drills = {}) {
       marks: x.visits.filter(v => v.N && v.node.a.mark).map(v => ({ name: v.node.a.mark, at: over.get(v.N) })).sort((a, b) => a.at - b.at),
       work: sum(stretches.map(([i, k]) => i.work * k)), staff: sum(staff.map(i => i.work)), wait: Math.max(0, all - busy), total: all, cost: adds('cost'), income: adds('income'),
       share: x.unknown ? null : x.p, atMost: Math.min(1, x.p), mass: x.mass, branches: x.branches, untimed: untimed(x, items),
+      // what the map calls unknown: before whom the work waits for nobody knows how long, and whose work costs nobody knows what
+      unwaited: open('openWait'), unpriced: open('openCost'),
     };
   }
   // The time table in run order. Extra rounds are added to the row they repeat; a step that only happens in extra rounds gets a
@@ -115,7 +118,7 @@ function run(g, drills = {}) {
 
   // ---- all ways together ----
   const done = paths.filter(x => !x.end || x.end.status === 'done'), often = l => l.reduce((a, b) => (!a || b.mass > a.mass ? b : a), null);
-  const main = often(g.nodes.map(n => done.filter(p => p.end && p.end.id === n.id)).find(p => p.length) || done) || often(paths) || { steps: [], items: [], marks: [], work: 0, staff: 0, wait: 0, total: 0, cost: {}, income: {}, share: 1, atMost: 1, mass: 1, untimed: [], branches: [] };
+  const main = often(g.nodes.map(n => done.filter(p => p.end && p.end.id === n.id)).find(p => p.length) || done) || often(paths) || { steps: [], items: [], marks: [], work: 0, staff: 0, wait: 0, total: 0, cost: {}, income: {}, share: 1, atMost: 1, mass: 1, untimed: [], unwaited: [], unpriced: [], branches: [] };
   const known = l => l.every(x => x.share != null), whole = sum(paths.map(x => x.mass)) || 1, mean = (l, f) => sum(l.map(x => f(x) * x.share)) / (sum(l.map(x => x.share)) || 1);
   const part = status => { const l = paths.filter(x => x.end && x.end.status === status); return known(l) ? sum(l.map(x => x.share)) / whole : null; };
   const kinds = m => [...new Set(paths.flatMap(x => Object.keys(x[m])))], dropped = part('dropped');

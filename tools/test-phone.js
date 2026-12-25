@@ -72,6 +72,11 @@ const tests = {
     has(all(node(both.svg, 'send')), ['Changed', 'was']); has(all(node(both.svg, 'file')), ['Gone']); has(all(node(both.svg, 'draft')), ['Changed', 'was “Draft a reply”']); assert(!all(node(was.svg, 'send')).includes('Changed'));
   },
   // ---- maps inside a step ----
+  'the summary of a change ends between two facts and never within one, and a name is not cut at all'() {
+    const now = MAIL('\nknowledge past "Past answers to the same question"\nsend reads past').replace('"Read and send" by: clerk ct: 2m wait: 1h', '"Read, correct and send" by: owner ct: 5m wait: until mon, tue, wed, thu, sat cost: 1200.50 EUR role: "knows the customers"') + '\nrole owner "Noa, owner of the bakery and its shop"', t = words(change(MAIL(), now, { portrait: true }).svg), at = t.indexOf('Changed'), says = t.slice(t.indexOf('What changes'), t.indexOf('New mail'));
+    has(says.join(' '), ['was “Read and send” now by Noa, owner of the bakery and its shop, was Clerk', '5m work, was 2m · waits until Mon–Thu, Sat, was 1h costs 1200.50 EUR, no cost before']); assert(at > 0 && says.every(l => !l.includes('…') || / · …$|^…$/.test(l)), says.join(' | '));
+    for (const [a, b] of pairs) for (const l of words(change(a, b, { portrait: true }).svg)) assert(!/^“[^”]*” (now|no longer)…$/.test(l), `${b}: ${l}`);
+  },
   'a map inside a step opens in its place, and the work goes through it'() {
     const level = inside('role p "Pat"\ntrigger t "Book"\nstep a "Read the book" by: p drill: ./in.flow\nstep b "Tell others" by: p ct: 5m\nend e "Told"\nt starts a\na -> b "notes"\nb -> e', IN), { svg, report: r } = opened(level); assert.equal(faults(r), ''); assert(svg.includes('class="ff-minus"'), 'it can be closed again'); const ids = Object.keys(r.box), at = q => ids.find(id => id.endsWith(q));
     for (const [x, y] of [['t', 'read'], ['read', 'note'], ['note', 'b'], ['b', 'e']]) { const [p, q] = [x, y].map(k => (r.box[k] ? k : at('/' + k) || at(k))); assert(top(r, q) > top(r, p), `${y} under ${x}`); assert.equal(on(r, p), on(r, q), `${x} and ${y} on one road`); }

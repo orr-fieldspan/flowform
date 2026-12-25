@@ -2,7 +2,7 @@
 // who hear it instead of seeing it. The time rows are in rows.js, the agents one by one in cast.js.
 const { linkKey, byId } = require('./parse.js'), { fmt, labour, money, pct, many, volume, people } = require('./time.js'), { n1 } = require('./solid.js');
 const { piece, coin, cards } = require('./pieces.js'), { LINE, look, sample, crossing } = require('./lines.js'), { text, width, wrap, esc } = require('./type.js'), { spoken, kept, ended, listed, between } = require('./tongue.js');
-const { pill, pillW, badge, bead, beadW, plus, placeTag, placeOf, takes, days, show, pick, span, risky, gear, token, FREE, KIND, ENDNAME, STATUS, MARKED } = require('./nodes.js'), { beside, narrow, near, EDGE } = require('./rows.js'), { using } = require('./words.js');
+const { pill, pillW, badge, bead, beadW, plus, placeTag, placeOf, takes, pause, ago, show, pick, span, risky, gear, token, FREE, KIND, ENDNAME, STATUS, MARKED } = require('./nodes.js'), { beside, narrow, near, EDGE } = require('./rows.js'), { using } = require('./words.js');
 const mute = 'var(--mute)';
 const good = R => R.paths.filter(p => !p.end || p.end.status === 'done');
 
@@ -11,11 +11,11 @@ function numbers(g, R, was) {
   const m = R.main, one = many(g.unit || 'run'), v = volume(g.volume, g.unit), out = [], pair = (f, a = was, b = R) => (a ? (f(a) === f(b) ? f(b) : `${f(a)} → ${f(b)}`) : f(b)), time = f => { const all = [was, R].filter(Boolean).map(f); return x => near(f(x), all); };
   const span = good(R).map(p => p.total), lo = fmt(Math.min(...span)), hi = fmt(Math.max(...span)), open = span.length > 1 && m.share == null && lo !== hi;
   // while some steps have no time yet, what the others take is only the least that it can be
-  const least = (x, some = [x.main]) => (some.some(p => p.untimed.length) ? '+' : ''), gaps = m.untimed.length;
-  if (m.total || (was && was.main.total)) out.push([open && !was ? `${lo} to ${hi}${least(R)}` : pair(x => time(q => q.main.total)(x) + least(x)), (R.paths.length > 1 && m.share != null ? `for ${pct(m.share, R.digits)} of ${one}` : 'from start to finish') + (gaps ? `, ${gaps === 1 ? 'one step has' : `${gaps} steps have`} no time yet` : R.guessed || (was && was.guessed) ? ', estimated' : '')]);
+  const least = (x, some = [x.main], ...also) => (some.some(p => ['untimed', ...also].some(k => p[k].length)) ? '+' : ''), late = (x, some) => least(x, some, 'unwaited'), gaps = m.untimed.length, holes = m.unwaited.length;
+  if (m.total || (was && was.main.total)) out.push([open && !was ? `${lo} to ${hi}${late(R)}` : pair(x => time(q => q.main.total)(x) + late(x)), (R.paths.length > 1 && m.share != null ? `for ${pct(m.share, R.digits)} of ${one}` : 'from start to finish') + (gaps ? `, ${gaps === 1 ? 'one step has' : `${gaps} steps have`} no time yet` : holes ? `, ${holes === 1 ? 'one wait is' : `${holes} waits are`} unknown` : R.guessed || (was && was.guessed) ? ', estimated' : '')]);
   // what the map marks as a milestone matters more than the end
   for (const q of m.marks.slice(0, 2)) { const old = was && was.main.marks.find(o => o.name === q.name); out.push([old && fmt(old.at) !== fmt(q.at) ? [old, q].map(o => near(o.at, [old.at, q.at])).join(' → ') : fmt(q.at), `until ${q.name}`]); }
-  const mean = x => (x && x.average ? time(q => (q.average ? q.average.total : 0))(x) : ''), usual = pair(time(x => x.main.total)); if (!open && mean(R) && (!was || mean(was)) && pair(mean) !== usual) out.push([pair(x => mean(x) + least(x, x.paths)), 'on average, waiting included']);
+  const mean = x => (x && x.average ? time(q => (q.average ? q.average.total : 0))(x) : ''), usual = pair(time(x => x.main.total)); if (!open && mean(R) && (!was || mean(was)) && pair(mean) !== usual) out.push([pair(x => mean(x) + late(x, x.paths)), 'on average, waiting included']);
   else if (!was && m.work && (m.wait || beside(m))) {
     // whose work it is, where agents or programs have a part in it that nobody gives a time for
     const by = byId(g.nodes), theirs = Math.abs(m.work - m.staff) < 1e-6 && m.items.some(x => by[x.doer] && !['person', 'role'].includes(by[x.doer].kind));
@@ -24,7 +24,7 @@ function numbers(g, R, was) {
   const hours = x => { const t = people(x) * v.month / 60; return `${v.about ? '~' : ''}${t < 10 ? +t.toFixed(1) : Math.round(t)}h`; };
   if (v && people(R) != null && (!was || people(was) != null) && (people(R) || (was && people(was)))) out.push([pair(x => hours(x) + (v.about ? '' : least(x, x.paths))), "of your people's work a month"]);
   // the ways can differ in what they cost and bring in, and then no single run has this sum
-  const both = [was, R].filter(Boolean); for (const what of ['cost', 'income']) { const sum = x => (x.weighed ? money(x.expected[what]) : ''), mixed = both.some(x => new Set(x.paths.map(p => JSON.stringify(p[what]))).size > 1); if (R.weighed && (!was || was.weighed) && (sum(R) || (was && sum(was)))) out.push([pair(x => sum(x) || '0'), `${mixed ? 'average ' : ''}${what} per ${g.unit || 'run'}`]); }
+  const both = [was, R].filter(Boolean); for (const what of ['cost', 'income']) { const sum = x => (x.weighed ? money(x.expected[what]) : ''), mixed = both.some(x => new Set(x.paths.map(p => JSON.stringify(p[what]))).size > 1); if (R.weighed && (!was || was.weighed) && (sum(R) || (was && sum(was)))) out.push([pair(x => (sum(x) || '0') + (what === 'cost' && x.paths.some(p => p.unpriced.length) ? '+' : '')), `${mixed ? 'average ' : ''}${what} per ${g.unit || 'run'}`]); }
   // what gets lost is called by its name, as long as there is only one way to get lost. Where nobody knows how often some of it gets
   // lost, the rest is the least that it can be
   const dead = p => p.end && p.end.status === 'dropped', lost = x => ({ open: x.finishes == null, p: +(x.finishes == null ? x.paths.filter(dead).reduce((s, p) => s + (p.share || 0), 0) : 1 - x.finishes).toFixed(6) }), names = [...new Set(both.flatMap(x => x.paths).filter(p => dead(p) && p.share !== 0).map(p => p.end.name))], named = `end as “${names[0]}”`;
@@ -32,6 +32,12 @@ function numbers(g, R, was) {
   // green when it is less than before, red when it is more, and neither when nobody can tell
   if ((!now.open || now.p) && (now.p || old.p || old.open)) out.push([pair(say), names.length === 1 && width(named, 12, 500) < 210 ? named : 'dropped, never finished', !now.open && now.p < old.p ? 'added' : (old.open || now.open) && was && !(now.p > old.p && !old.open) ? 'ink' : now.p ? 'lost' : 'added']);
   return out;
+}
+// Facts with a dot between them, in so many lines at most. One that has no room is left out as a whole, for “no longer…” says nothing,
+// and three dots at the end say that there is more on the tile
+function dotted(t, w, most) {
+  const all = t.split(' · '), lines = n => wrap(kept(all.slice(0, n).join(' · ') + (n < all.length ? ' · …' : '')), 13, w, 500); let n = all.length; while (n > 1 && lines(n).length > most) n--;
+  return n > 1 ? lines(n) : wrap(t, 13, w, 500, most);
 }
 // news: what gist() says of a picture of a change
 function header(g, R, W, was, news) {
@@ -67,10 +73,11 @@ function header(g, R, W, was, news) {
       s += badge(EDGE + 8, y - 4.4, st, 8) + text(EDGE + 23, y, what, 13, { w: 700 }); if (slim) y += 19;
       let x = left, alone = false; for (const { no, name, kind, say: told } of items) {
         const say = told && spoken(told); // it is cut here, so it has to be finished
-        const nw = no ? 2 * beadW(no, .6) + 7 : 0, nm = name ? wrap(name, 13, end - left - nw, 700, 1)[0] : '', tail = kind ? 6 + width(kind, 13, 500) : 0, bw = nm ? width(nm, 13, 700) + tail + 8 : 0;
-        if (x > left && (say || alone || x + nw + bw > end)) { x = left; y += 19; } alone = !!say;
-        if (no) s += bead(x + nw / 2 - 3, y - 4.4, no, `var(--${st === 'risk' ? 'lost' : st})`, .6); if (nm) s += text(x + nw, y, nm, 13, { w: 700, c: st === 'removed' ? mute : undefined }) + (tail ? text(x + nw + width(nm, 13, 700) + 6, y, kind, 13, { c: mute }) : ''); x += nw + bw;
-        if (say) { const room = end - x, trim = t => kept(t.replace(/^· | ·$/g, '')), first = room > 120 || !nm ? wrap(say, 13, room, 500)[0] : '', more = trim(say.slice(first.length).trim()), under = more ? wrap(more, 13, end - left - nw, 500, 2) : []; s += first ? text(x, y, trim(first), 13) : ''; for (const t of under) { y += 17; s += text(left + nw, y, trim(t), 13); } } else x += 12;
+        const nw = no ? 2 * beadW(no, .6) + 7 : 0, tail = kind ? 6 + width(kind, 13, 500) : 0, above = name ? wrap(name, 13, end - left - nw - tail, 700, 3) : [], nm = above.pop() || '', bw = nm ? width(nm, 13, 700) + tail + 8 : 0, bold = { w: 700, c: st === 'removed' ? mute : undefined };
+        if (x > left && (say || alone || above.length || x + nw + bw > end)) { x = left; y += 19; } alone = !!say || above.length > 0;
+        if (no) s += bead(x + nw / 2 - 3, y - 4.4, no, `var(--${st === 'risk' ? 'lost' : st})`, .6); for (const t of above) { s += text(x + nw, y, t, 13, bold); y += 17; }
+        if (nm) s += text(x + nw, y, nm, 13, bold) + (tail ? text(x + nw + width(nm, 13, 700) + 6, y, kind, 13, { c: mute }) : ''); x += nw + bw;
+        if (say) { const room = end - x, trim = t => kept(t.replace(/^· | ·$/g, '')), first = room > 120 || !nm ? wrap(say, 13, room, 500)[0] : '', more = trim(say.slice(first.length).trim()), under = more ? dotted(more, end - left - nw, slim ? 4 : 2) : []; s += first ? text(x, y, trim(first), 13) : ''; for (const t of under) { y += 17; s += text(left + nw, y, trim(t), 13); } } else x += 12;
       }
       y += 23;
     }
@@ -81,15 +88,16 @@ function header(g, R, W, was, news) {
 // What a change comes down to: what to look at twice, what is new, what is different and what is gone, as [status, word,
 // [{ no, name, kind, say }]]. What several steps have in common is said once, and a way is only worth a word when it is between two
 // who were there before and still are.
+const cap = t => t.replace(/^[a-z]/, c => c.toUpperCase()), several = t => t.replace(/^(no longer )?(use|wait|cost)s\b/, '$1$2'); // of several steps: "use the login of Noa"
 function gist(g, nodes, ctx) {
   const { status: S, at, by, way } = ctx, no = n => at[n.id] || '999', brief = id => (at[id] ? `step ${at[id]}` : `“${by[id].name}”`), stays = id => !['added', 'removed'].includes(S['n:' + id]) && nodes.includes(by[id]), low = t => t.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
   // an agent that nobody knew before is introduced where it takes over
   const who = n => { const p = by[n.a.by]; return p && p.name + (S['n:' + p.id] === 'added' && ['agent', 'supervisor'].includes(p.kind) ? ', a new agent' : ''); };
   // what is said about one of them: first who does it, then what they work with and by, then the numbers
-  const facts = { risk: n => risky(S['r:' + n.id]), added: n => { const now = takes(n, ctx); return n.kind !== 'step' ? [] : [who(n) && `by ${who(n)}`, now.work, now.wait && `waits ${now.wait}`, now.price].filter(Boolean); }, removed: () => [],
+  const facts = { risk: n => risky(S['r:' + n.id]), added: n => { const now = takes(n, ctx); return n.kind !== 'step' ? [] : [who(n) && `by ${who(n)}`, now.work, now.wait && pause(now.wait), now.price].filter(Boolean); }, removed: () => [],
     changed: n => {
-      const was = S['o:' + n.id] || {}, now = takes(n, ctx), then = (k, t) => was[k] && t && `${t}, was ${days(was[k])}`;
-      return [was.name && `was “${was.name}”`, was.who && who(n) && `now by ${who(n)}, was ${was.who}`, was.limits != null && `limits now “${n.a.limits || (by[n.a.by] && by[n.a.by].a.limits)}”${was.limits ? `, were “${was.limits}”` : ''}`, ...(S['d:' + n.id] || '').split('\n'), then('work', now.work), then('wait', now.wait && `waits ${now.wait}`) || (was.wait && !now.wait && `no longer waits ${days(was.wait)}`), then('price', now.price)].filter(Boolean);
+      const was = S['o:' + n.id] || {}, now = takes(n, ctx), then = (k, t, what) => k in was && t && `${t}, ${ago(was[k], what)}`;
+      return [was.name && `was “${was.name}”`, was.who && who(n) && `now by ${who(n)}, was ${was.who}`, was.limits != null && `limits now “${n.a.limits || (by[n.a.by] && by[n.a.by].a.limits)}”${was.limits ? `, were “${was.limits}”` : ''}`, ...(S['d:' + n.id] || '').split('\n'), then('work', now.work, 'time') || (was.work && `was ${was.work}`), then('wait', now.wait && pause(now.wait), 'wait') || (was.wait && !now.wait && pause(was.wait, true)), then('price', now.price, 'cost')].filter(Boolean);
     } };
   const path = l => (l.from === l.to ? `second round of ${brief(l.to)}` : `way ${l.type === 'rework' ? 'back ' : ''}from ${brief(l.from)} to ${brief(l.to)}`), ways = {
     risk: l => ({ name: `the ${path(l)}`, say: risky(S['r:' + linkKey(l)]).join(' · ') }),
@@ -102,9 +110,9 @@ function gist(g, nodes, ctx) {
     const here = (t, k) => (st === 'risk' ? !!S['r:' + k] : S[t + k] === st), says = new Map(nodes.filter(n => here('n:', n.id)).sort((a, b) => no(a).localeCompare(no(b), 'en', { numeric: true })).map(n => [n, facts[st](n)])), on = [...says.keys()].filter(n => st !== 'changed' || !S['r:' + n.id] || says.get(n).length), all = new Map(), names = new Map();
     for (const n of on) if (at[n.id] && st !== 'added') for (const t of says.get(n)) all.set(t, [...(all.get(t) || []), n]);
     const same = [...all].filter(([, l]) => l.length > 1).sort((a, b) => b[1].length - a[1].length).slice(0, 3), more = n => says.get(n).filter(t => !same.some(q => q[0] === t));
-    for (const [t, l] of same) { const name = span(l.map(n => at[n.id])); names.set(name, [...(names.get(name) || []), t]); }
+    for (const [t, l] of same) { const name = cap(span(l.map(n => at[n.id]))); names.set(name, [...(names.get(name) || []), several(t)]); }
     const alone = on.filter(n => more(n).length || !same.some(q => q[1].includes(n))).map(n => ({ no: at[n.id], name: n.name, kind: st === 'added' && n.kind !== 'step' ? { gate: 'a question', end: 'an end', trigger: 'a start' }[n.kind] || low(KIND[n.kind]) : '', say: more(n).join(' · ') }));
-    const say = [...[...names].map(([name, l]) => ({ name, say: l.join(' · ') })), ...alone, ...g.links.filter(l => here('l:', linkKey(l)) && (st === 'risk' || (stays(l.from) && stays(l.to))) && !way.swapped.includes(linkKey(l)) && !way.moved[linkKey(l)]).map(l => ways[st](l)), ...(st === 'changed' ? g.links.filter(l => way.moved[linkKey(l)]).map(ways.moved) : [])].filter(Boolean), most = 7;
+    const say = [...[...names].map(([name, l]) => ({ name, say: l.join(' · ') })), ...alone, ...[...g.links.filter(l => here('l:', linkKey(l)) && (st === 'risk' || (stays(l.from) && stays(l.to))) && !way.swapped.includes(linkKey(l)) && !way.moved[linkKey(l)]).map(l => ways[st](l)), ...(st === 'changed' ? g.links.filter(l => way.moved[linkKey(l)]).map(ways.moved) : [])].filter(Boolean).map(q => ({ ...q, name: cap(q.name) }))], most = 7;
     return say.length && [st, { risk: 'Risk', added: 'New', changed: 'Changed', removed: 'Gone' }[st], say.length > most ? [...say.slice(0, most - 1), { say: `and ${say.length - most + 1} more, marked on the map` }] : say];
   }).filter(Boolean);
 }
@@ -158,7 +166,7 @@ function describe(g, nodes, ctx) {
     const into = way.segments.filter(s => s.to === id), met = into.length > 1 && R.paths.map(p => into.filter(s => p.items.some(x => x.key === s.key))).find(q => q.length > 1);
     const goes = out.map(s => { const l = gate && s.first ? s.first : s.l; return `${mark('l:' + s.key)}${gate ? `${say(`if ${l.label || 'so'}`)}${odds(l.a.p)} ` : ''}${say(`it goes to ${nm(s.to)}${!gate && s.name ? ` as "${s.name}"` : ''}`)}`; });
     const again = back.filter(l => l.from === id).map(l => { const p = l.a.p ?? l.a.rework; return `${mark('l:' + linkKey(l))}${gate || l.label ? `${say(`if ${l.label || 'not'}`)}${odds(p)} ` : p ? `${say(`in ${show(p)} of cases`)} ` : ''}${say(`it goes back to ${nm(l.to)}`)}`; });
-    return `${mark('n:' + id)}${nm(id)}${met ? `, ${say(`once ${listed(met.map(s => at[s.from] || by[s.from].name))} are done`)}` : ''}${at[id] ? also([who && `by ${who.name}`, cost.work, cost.price, cost.wait && `waits ${cost.wait}`]) : ''}: ${[...goes, ...again].join('; ')}${!gate && new Set(out.map(s => s.to)).size > 1 ? `; ${say('all at the same time')}` : ''}.`;
+    return `${mark('n:' + id)}${nm(id)}${met ? `, ${say(`once ${listed(met.map(s => at[s.from] || by[s.from].name))} are done`)}` : ''}${at[id] ? also([who && `by ${who.name}`, cost.work, cost.price, cost.wait && pause(cost.wait)]) : ''}: ${[...goes, ...again].join('; ')}${!gate && new Set(out.map(s => s.to)).size > 1 ? `; ${say('all at the same time')}` : ''}.`;
   });
   const lead = way.stages.map(({ id, on: team }) => `${say(`${by[id].name} runs ${listed(team.map(nm))}`)}.`);
   const besides = g.links.filter(l => !mine.has(linkKey(l)) && !back.includes(l) && !way.told.includes(l)).map(l => `${mark('l:' + linkKey(l))}${by[l.from].name} ${say({ reads: 'reads', writes: 'writes to', rework: 'sends back to', checks: 'checks', money: 'pays', calls: 'uses', runs: 'runs', asks: 'asks', assigns: 'assigns', escalate: 'escalates to', event: 'starts' }[l.type] || 'hands to')} ${by[l.to].name}${also([l.label && `"${l.label}"`, l.a.p && show(l.a.p)])}.`);

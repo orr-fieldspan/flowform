@@ -20,8 +20,9 @@ function em(c) {
 const measure = (t, size, weight = 700) => { let s = 0; for (const c of String(t)) s += em(c); return s * size * (weight < 600 ? .985 : 1); }; // of these very words
 const width = (t, size, weight) => measure(spoken(t), size, weight);
 
-// Breaks at spaces, and inside a word only when the word alone is too wide. `lines` caps the result and ends it with …
-function wrap(t, size, max, weight = 700, lines = 99) { return broken(spoken(t), size, max, weight, lines).map(kept); }
+// Breaks at spaces, and inside a word only when the word alone is too wide. A number and the word that calls it a guess stay together.
+// `lines` caps the result and ends it with …
+function wrap(t, size, max, weight = 700, lines = 99) { const guess = estimate(), tied = '\u00a0' + guess.trim(); return broken(spoken(t).split(guess).join(tied), size, max, weight, lines).map(l => kept(l.split(tied).join(guess))); }
 function broken(t, size, max, weight, lines) {
   const out = [], width = measure; let cur = '';
   const words = String(t ?? '').split(/[^\S\u00a0]+/).filter(Boolean).flatMap(w => {

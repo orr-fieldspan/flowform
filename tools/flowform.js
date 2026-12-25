@@ -6,7 +6,7 @@ const { parse, plain, byId, linkKey, facts, DATA } = require('./parse.js'), { ru
 const { layout: place, drawn, turns, U, RIM, BEND } = require('./layout.js'), { outline } = require('./outline.js'), { hosts, panel, DOES } = require('./panel.js'), { routeAll, commons, placeTags, finish } = require('./route.js');
 const { studio, n1, mix } = require('./solid.js'), { look, dress, track, road, streak, strip, crossings, broad, LIFT, LIE, gaps, redone, linkText, put } = require('./lines.js'), { cards, PITCH } = require('./pieces.js');
 const { header, gist, legend, describe, ST } = require('./page.js'), { timeBlock } = require('./rows.js'), { cast } = require('./cast.js'), { diff } = require('./diff.js'), { play, signal, drop } = require('./motion.js');
-const { text, width, measure, wrap, esc } = require('./type.js'), { speak, spoken, tongue, rtl, back } = require('./tongue.js'), { FREE, actor, crew, hue, slab, stage, bead, beadW, plus, pill, pillW, takes, days, show, THINGS, MARKED } = require('./nodes.js'), { IC } = require('./icons.js'), { JOBS } = require('./hats.js'), brands = require('./brands.js'), theme = require('./theme.js');
+const { text, width, measure, wrap, esc } = require('./type.js'), { speak, spoken, tongue, rtl, back } = require('./tongue.js'), { FREE, actor, crew, hue, slab, stage, bead, beadW, plus, pill, pillW, takes, days, pause, show, THINGS, MARKED } = require('./nodes.js'), { IC } = require('./icons.js'), { JOBS } = require('./hats.js'), brands = require('./brands.js'), theme = require('./theme.js');
 
 // The typeface, and what moves by itself: on paper and for readers who asked their system for less motion it stands still.
 // Work that waits stands in a row in a still picture, and comes and goes in one that moves.
@@ -82,7 +82,7 @@ const SIZE = z => (z > 1 ? 1.5 : 1.36), line = m => (!m ? 1 : m <= 60 ? 2 : m <=
 const called = (id, { at, by }) => (at[id] ? `step ${at[id]}` : by[id].name);
 function onRoad(s, ctx) {
   // what comes in has its name from here where the map gives it none, so that name is no news
-  const { by, z, status: S, said, on, lines, stops, way, unit } = ctx, gate = by[s.from].kind === 'gate', named = gate || s.back || !!s.name, l = gate && s.first ? s.first : s.l, no = s.keys.map(k => on[k]).find(Boolean) || '', w = broad(s.flow), size = SIZE(z) * (s.back ? .82 : 1), due = ctx.hold(s), n = !due.own && way.segments.some(o => o.to === s.to && o.flow > s.flow) ? 1 : Math.min(ctx.few && ctx.few(s) ? 2 : 9, line(due.long)), long = n > 1 ? `waits ${due.say}` : '';
+  const { by, z, status: S, said, on, lines, stops, way, unit } = ctx, gate = by[s.from].kind === 'gate', named = gate || s.back || !!s.name, l = gate && s.first ? s.first : s.l, no = s.keys.map(k => on[k]).find(Boolean) || '', w = broad(s.flow), size = SIZE(z) * (s.back ? .82 : 1), due = ctx.hold(s), n = !due.own && way.segments.some(o => o.to === s.to && o.flow > s.flow) ? 1 : Math.min(ctx.few && ctx.few(s) ? 2 : 9, line(due.long)), long = n > 1 ? pause(due.say) : '';
   const work = { size, rise: 38 * (SIZE(z) - size), n, fills: lines(s), all: stops, half: [w * LIE / 2 + LIFT, w / 2], no, late: n > 1, sign: long && [long, pillW(long, z * 1.16, 'clock'), 26 * z], right: !!ctx.wide }, none = { t: [], w: 0, h: 0 };
   // on a phone there is room beside the road, and a card says itself what leaves it at its left
   const narrow = ctx.across ? ctx.across(s.from, s.to) : 0, told = ctx.wide && (s.back || ((ctx.wide[s.from] || {}).on || []).includes(s.key)), t = told ? { head: none, meta: none } : linkText(l, z, { room: ctx.wide && (narrow || (ctx.wide[s.to] ? Math.min(250, ctx.wide[s.to].r - 60) : 180)), st: named ? s.keys.map(k => S['l:' + k]).find(v => v === 'added') : undefined, what: s.keys.map(k => S['w:' + k]).filter(Boolean).join(', '), old: S['p:' + s.keys.find(k => S['w:' + k])], risk: s.keys.map(k => S['r:' + k]).find(Boolean), calm: ctx.opt.status && (s.back ? !S['l:' + s.key] : !named || !way.fresh(s)), was: way.moved[s.key] && called(way.moved[s.key].to, ctx), way: s.back && !gate ? null : { card: !gate, name: s.name || (by[s.from].kind === 'trigger' ? `one ${unit || 'run'}` : '') }, said: { ...said[linkKey(l)], ...(due.own && n > 1 && l === s.l ? { wait: true } : {}) } });
@@ -126,9 +126,9 @@ const layout = (g, opt = {}) => {
   return place(g, { ...opt, run: ctx.R, way, back: 60, size: (n, C) => { ctx.lean ??= leaning(g, way, C, by, turns(g, way, C), opt.leans); return actor(n, ctx); }, head: q => actor(by[q.id], ctx).head,
     room: (l, round) => {
       if (l.keys) {
-        // behind a gate there can be a row of cards besides the answer
+        // behind a gate there can be a row of cards besides the answer; and the sign over them ends before the number of the next step
         const [t, more] = onRoad(l, ctx), w = wide(t), h = t.head.h + t.meta.h, q = more || t, long = i => q.card[i] + q.card.row[i] + (i && q.sign ? q.sign[2] : 0);
-        return { w: Math.max(long(0) + 76, Math.min(136, w + 22) + (more ? long(0) + 14 : 0)) + (meets(l) ? 40 : 0) + (parts(l) ? 72 : 0), h: round ? h + 24 : more ? h + 54 + long(1) : Math.max(long(1) + 44, h + 30) };
+        return { w: Math.max(long(0) + 76, Math.min(136, w + 22) + (more ? long(0) + 14 : 0), q.sign ? q.sign[1] + 32 : 0) + (meets(l) ? 40 : 0) + (parts(l) ? 72 : 0), h: round ? h + 24 : more ? h + 54 + long(1) : Math.max(long(1) + 44, h + 30) };
       }
       const k = linkKey(l); if (mine.has(k)) return { w: 0, h: 0 };
       const t = linkText(l, z, { st: ctx.status['l:' + k], what: ctx.status['w:' + k], old: ctx.status['p:' + k] }), w = wide(t); return { w: w ? Math.min(136, w + 30) : 60, h: t.head.h + t.meta.h + 26 };
