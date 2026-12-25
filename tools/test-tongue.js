@@ -90,6 +90,7 @@ const SAID = [
   ['10m–15m est. work', { es: '10–15 min est. de trabajo', de: '10–15 Min. gesch. Arbeit' }], ['2–4 est. × 2h work', { es: '2–4 est. × 2 h de trabajo', he: 'עבודה 2-4 בהערכה × שעתיים' }],
   ['until Tue or Thu is 2d 2h on average', { es: 'hasta mar, jue son 2 días 2 h en promedio', de: 'bis Di, Do sind es im Schnitt 2 Tage 2 Std.' }],
   ['15% est. and 10% est. go back to step 3', { es: '15% est. y 10% est. vuelven al paso 3', de: '15 % gesch. und 10 % gesch. gehen zurück zu Schritt 3', he: '15% בהערכה ו־10% בהערכה חוזרים לשלב 3' }],
+  ['Agents and programs without a time are left out', { de: 'Agenten und Programme ohne Zeit sind nicht mitgezählt', nl: 'Agents en programma’s zonder tijd tellen niet mee' }],
   ['no time yet for “А”.', { de: 'noch ohne Zeit: „А“.', fr: 'encore sans durée : « А ».' }], ['now human sign-off, was checked by AI', { de: 'jetzt Mensch gibt frei, vorher von KI geprüft', es: 'ahora aprobación humana, antes revisado por IA' }],
 ];
 

@@ -98,7 +98,7 @@ const missed = { all: null }; // a Set in here collects the English that has no 
 const latin = t => /[A-Za-z]{2}/.test(t);
 const and = (a, b, L) => (typeof L.and === 'function' ? L.and(a, b) : `${a} ${L.and} ${b}`);
 const list = (l, L) => (l.length < 2 ? l.join('') : and(l.slice(0, -1).join(', '), l[l.length - 1], L));
-const flip = t => t.replace(/^([^\p{L}\d]*)(\p{L})/u, (m, a, c) => a + (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()));
+const begun = (t, f) => t.replace(/^([^\p{L}\d]*)(\p{L})/u, (m, a, c) => a + f(c)), raise = t => begun(t, c => c.toUpperCase()), flip = t => begun(t, c => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()));
 
 // The words for one text, or null where the language has none
 function find(t, q) {
@@ -107,7 +107,7 @@ function find(t, q) {
   for (const k in WHOLE) if (WHOLE[k].test(t) && (k !== 'm' || !WHOLE.t.test(t))) return say[k](t, L);
   if (/(?<! est)\.$/.test(t)) { const o = find(t.slice(0, -1), q); return o == null ? o : `${o}.`; }
   // whole phrases before those with slots, and the same words at the beginning of a sentence or inside one
-  const other = flip(t), { whole } = phrases(L), turned = o => (t[0] === t[0].toLowerCase() && L.nouns && !L.small.split(' ').includes(o.split(/[ ,:]/)[0]) ? o : flip(o));
+  const other = flip(t), { whole } = phrases(L), turned = o => (t[0] !== t[0].toLowerCase() ? raise(o) : L.nouns && !L.small.split(' ').includes(o.split(/[ ,:]/)[0]) ? o : flip(o));
   if (whole.has(t)) return whole.get(t); if (whole.has(other)) return turned(whole.get(other));
   const end = t.match(/^(.*?)(,| →|:)$/); if (end) { const o = find(end[1], q); if (o != null) return o + arrow(end[2], L); }
   const direct = match(t, q); if (direct != null) return direct; if (other !== t) { const o = match(other, q); if (o != null) return turned(o); }

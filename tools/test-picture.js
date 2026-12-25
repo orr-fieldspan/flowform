@@ -114,6 +114,10 @@ const tests = {
     const { svg } = draw(`unit: car\nrole me "Me"\ntrigger t "Car"\nstep a "Look" by: me ct: 5m\nstep b "Mend" by: me\nend e "Done"\nt starts a\na -> b\nb -> e`); has(all(svg), ['5m+', 'one step has no time yet', 'No time yet for Mend']);
   },
 
+  'only an agent that has no time is said to be left out, also where two ways meet'() {
+    const t = MAIL('\nagent finder "Order finder"\nstep find "Find the order" by: finder ct: 3m\nsort -> find "order number"\nfind -> send "order"'), said = m => words(draw(m).svg).join(' '); assert(!said(t).includes('left out')); has(said(t.replace('by: finder ct: 3m', 'by: finder')), ['Agents without a time are left out']);
+  },
+
   // ---- what a change brings ----
   'the sum of a row has a plus when nobody said how long a person works on a step'() {
     const some = MAIL().replace(' by: clerk ct: 2m', ' by: clerk'), rows = m => words(draw(m, { bare: true, foot: 720 }).report.times.map(t => t.svg).join('')); assert(rows(MAIL()).includes('1h 16m'), rows(MAIL()).join(' | ')); assert(rows(some).some(w => /^1h \d+m\+$/.test(w)), rows(some).join(' | '));
@@ -132,6 +136,40 @@ const tests = {
     const t = to => `role me "Me"\ntrigger t "Order"\nstep a "Look" by: me ct: 5m\ngate g "All there?"\nstep b "Ask" by: me ct: 5m\nstep c "Pack" by: me ct: 5m\nstep d "Send" by: me ct: 5m\nend e "Done"\nt starts a\na -> g\ng -> b "no" p: 20%\ng -> ${to} "yes" p: 80%\nb -> c\nc -> d\nd -> e`, { svg } = change(t('c'), t('d')), w = all(svg);
     has(w, [/now leads to step \d, before to step \d/, /led to step \d before/]); assert(!words(svg).includes('Gone'));
   },
+  'beside the new share stands the old one, both counted in the same way, and before anything else that changed'() {
+    const ask = (p, more = '') => MAIL().replace('p: 15%?', `p: ${p}${more}`), back = (a, b) => words(stretch(change(a, b).svg, 'send|rework|draft')); assert.deepEqual(back(ask('3/20'), ask('10%', ' ct: 20m')), ['wrong answer', '10% redone', 'was 15%', 'each round:', '20m work', 'new number']);
+    has(back(ask('3/20'), ask('2/20')).join(' | '), ['2/20 redone | was 3/20']); has(back(ask('15%', ' ct: 9m'), ask('15%', ' ct: 5m')).join(' | '), ['each round: | 5m work | was 9m']);
+  },
+  'a way back with a time of its own says that each round takes it, on the road, on a phone and on a tile'() {
+    const own = MAIL().replace('p: 15%?', 'p: 15% ct: 20m wait: 2h'); has(all(stretch(draw(own).svg, 'send|rework|draft')), ['15% redone | each round: | 20m work | waits 2h']); has(all(draw(own, { portrait: true }).svg), ['each round: | 20m work']);
+    has(words(node(draw(MAIL('\ndraft back draft "too long" p: 5% ct: 3m')).svg, 'draft')).join(' '), ['too long, 5% redone, each round: 3m work']); assert(!all(draw(MAIL()).svg).includes('each round'), 'without one it is what the steps take');
+  },
+  'only what the map says itself is new or changed: the name that the tools give to what comes in stays pale'() {
+    const now = MAIL().replace('mail starts sort', 'step log "Log it" by: clerk ct: 1m\nmail starts log\nlog -> sort "logged mail"'), said = (key, w) => stretch(change(MAIL(), now).svg, key).match(new RegExp(`fill="([^"]*)"[^>]*>${w}<`))[1]; assert.equal(said('mail|event|log', 'one run'), 'var(--mute)'); assert.equal(said('log|hand|sort', 'logged mail'), 'var(--added)');
+  },
+  'a line that is gone says what it did, and a road that is gone where it led'() {
+    const with_ = (more, l) => MAIL(`\nstore book "Old answers"\n${more}`), a = change(with_('draft reads book\nsort writes book'), with_('sort writes book')).svg, b = change(with_('draft reads book\nsort writes book'), with_('draft reads book')).svg;
+    has(stretch(a, 'draft|reads|book'), [/line-through[^>]*>read by step 2</]); has(stretch(b, 'sort|writes|book'), [/line-through[^>]*>writes to</, /line-through[^>]*>Old answers</]); assert(!all(a).includes('led to'));
+  },
+  'how much gets lost is green when it is less than before and red when it is more, also when nobody knows all of it'() {
+    const t = (no, lost) => `unit: order\nrole me "Me"\ntrigger t "Order"\nstep a "Look" by: me ct: 5m\ngate g "Which?"\nend e "Sent" status: done\nend no "Told no" status: dropped\nend lost "Forgotten" status: dropped\nt starts a\na -> g\ng -> e "yes" p: ${lost === 'unknown' ? lost : `${100 - no - lost}%`}\ng -> no "no" p: ${no}%\ng -> lost "silence" p: ${lost}${lost === 'unknown' ? '' : '%'}`;
+    const top = (a, b) => { const { svg } = b ? change(a, b) : draw(a), at = svg.indexOf('>dropped, never finished<'), said = [...svg.slice(0, at).matchAll(/fill="var\(--(\w+)\)"[^>]*>([^<]*)<\/text>/g)].slice(b ? -2 : -1).map(m => [m[2], m[1]]); return said.flat().join(' '); };
+    assert.equal(top(t(13, 'unknown')), '13%+ lost'); assert.equal(top(t(13, 'unknown'), t(6, 2)), '13%+ → same 8% added'); assert.equal(top(t(13, 'unknown'), t(13, 9)), '13%+ → same 22% ink'); assert.equal(top(t(6, 2), t(13, 'unknown')), '8% → same 13%+ lost'); assert.equal(top(t(6, 2), t(6, 9)), '8% → same 15% lost');
+  },
+  'a sum of work says whose it is when agents have a part in it without a time'() {
+    const t = MAIL().replace(' ct: 1m', '').replace(' ct: 2m', ''); has(all(draw(t).svg), ["2m 21s | of that is people's work"]); has(all(draw(MAIL().replace(' review: human', '')).svg), ['of that is work']);
+  },
+  'below a change it says what is new in how an agent does its job, beside what was there before'() {
+    const job = (tools, how, more = '') => MAIL().replace('runtime: desk limits: "never answers', `runtime: desk`).replace('agent writer "Reply writer" runtime: desk', `agent writer "Reply writer" runtime: desk tools: "${tools}" how: "${how}"${more}`);
+    const a = job('mail, files', 'Is it polite? Is it short?'), b = job('mail (read only), web search', 'Is it polite? Does every number have a source?', ' instructions: skills/reply/SKILL.md').replace('limits: "never sends"', 'limits: "never sends; never promises a date"'), { svg } = change(a, b), low = svg.slice(svg.indexOf('>What changes in how the job is done<')), t = all(low);
+    has(t, ['Reply writer', 'Changed', 'everything → read only', 'web search', 'Does every number have a source?', 'reply', 'skills/reply/SKILL.md', 'never promises a date']); assert(!t.includes('Mail sorter'), 'who works as before has no card');
+    for (const gone of ['files', 'Is it short?']) assert.match(low, new RegExp(`line-through[^>]*>${gone.replace('?', '\\?')}<`)); for (const same of ['Is it polite?', 'never sends']) assert.match(low, new RegExp(`fill="var\\(--mute\\)"[^>]*>${same.replace('?', '\\?')}<`));
+    assert(!all(change(MAIL(), MAIL().replace('ct: 1m', 'ct: 2m')).svg).includes('What changes in how'), 'a time is no way of working'); has(all(change(MAIL(), MAIL('\nagent judge "Judge" how: "Is it true?"\nstep look "Look again" by: judge\n').replace('draft -> send "draft" review: human', 'draft -> look "draft"\nlook -> send "good draft"')).svg), ['What changes in how the job is done', 'Is it true?']);
+    has(all(change(a, b, { portrait: true }).svg), ['What changes in how the job is done', 'everything → read only']);
+  },
+  'a program whose name has a comma in it stands in quotes in the legend'() {
+    has(all(draw(MAIL().replace('"Claude Code"', '"Claude Code, one long chat"')).svg), ['“Claude Code, one long chat” does 2 jobs']); has(all(draw(MAIL()).svg), ['Claude Code does 2 jobs']);
+  },
   'what is gone is crossed out where it stood'() {
     const { svg } = change('supplier-bills/today', 'supplier-bills/proposed'); has(all(svg), ['Forgotten in a mailbox', 'does not happen any more', 'did not exist']); assert.match(svg, /line-through[^>]*>Forgotten/); before(all(svg), 'New', 'Gone');
   },
@@ -139,6 +177,7 @@ const tests = {
   // ---- where things stand ----
   'the road begins at the left, however long it is, and tiles of one row are equally tall'() {
     for (let n = 2; n < 16; n++) { const { report } = draw(chain(n)); assert(report.box.t.cx < report.w * .4, `${n} steps: it begins at ${report.box.t.cx} of ${report.w}`); assert.equal(report.crossings, 0); }
+    for (let n = 3; n < 10; n++) { const { report } = draw(chain(n, '\nstep x "Beside it" by: me ct: 5m\ns0 -> x "copy"\nx -> s2 "other paper"')); assert(report.box.t.cx < report.w * .4 && report.box.t.cx < report.box.s0.cx, `${n} steps, two of them side by side: it begins at ${report.box.t.cx} of ${report.w}`); }
     const { report } = draw('newsletter/newsletter'), foot = id => Math.round(report.box[id].all[3]); assert.deepEqual([foot('find'), foot('write')], [foot('check'), foot('check')]);
   },
   'where two ways want the same side of a tile, the one that most of the work takes has it'() {
@@ -147,6 +186,12 @@ const tests = {
   },
   'a question with three answers sends the third one along between the rows, without a side step'() {
     for (const [n, key] of [['freight-quotes/today', 'reply|hand|silent'], ['landscaping-quotes/today', 'reply|hand|silent'], ['renovation-extras/proposed', 'noted|hand|declined']]) { const way = groups(draw(n).svg, `class="ff-link" data-key="${key}"`)[0].match(/ d="([^"]*)"/)[1]; assert.equal((way.match(/A/g) || []).length, 2, `${n}: ${way}`); }
+  },
+  'where one road passes under another it stops short of it, so nobody turns off there'() {
+    const { svg, report } = draw('bug-reports/proposed'); assert(report.bridges > 0); assert.equal([...svg.matchAll(/<g stroke-linecap="butt"><path [^>]*stroke="var\(--bed\)"/g)].length, report.bridges);
+  },
+  'an end that is gone stands near the question that led to it'() {
+    const { report } = change('bug-reports/today', 'bug-reports/proposed'), [x, y] = ['cx', 'all'].map(k => [report.box.unheard, report.box.gets].map(b => (k === 'cx' ? b.cx : b.all[1]))); assert(Math.abs(x[0] - x[1]) < 40 && Math.abs(y[0] - y[1]) < 260, `${x} ${y}`);
   },
   'no road runs over anybody, and nothing is hidden'() {
     for (const n of ['newsletter/newsletter', 'supplier-bills/today', 'supplier-bills/proposed', 'dubbing/head', 'hotel-groups/today', 'solar-installs/proposed', 'returns']) { const { report } = draw(n); assert.equal(report.crossings, 0, n); assert.deepEqual(report.covered, [], n); }

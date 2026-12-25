@@ -12,7 +12,7 @@ const tests = {
     for (const [id, text] of Object.entries(MAPS)) { const g = parse(text), bad = check({ g, R: run(g), text }).filter(x => x.level === 'error' && !/drill/.test(x.text)); assert.deepEqual(bad.map(x => x.text), [], id); }
   },
   'every kind of thing, every verb and every job has its sign'() {
-    const [things, between, numbers] = GLANCE.map(([, list]) => list.map(q => q.lines[0])), said = new Set(between.map(t => VERBS[t.split(' ')[1]])); for (const k of KINDS) assert(things.some(t => t.startsWith(`${k} `)), k); for (const [v, line] of Object.entries(VERBS)) assert(said.has(line) || v === 'waits', v);
+    const [things, arrows, all] = GLANCE.map(([, list]) => list.map(q => q.lines[0])), numbers = all.filter(t => !t.includes(' back ')), between = [...arrows, ...all.filter(t => t.includes(' back '))], said = new Set(between.map(t => VERBS[t.split(' ')[1]])); for (const k of KINDS) assert(things.some(t => t.startsWith(`${k} `)), k); for (const [v, line] of Object.entries(VERBS)) assert(said.has(line) || v === 'waits', v);
     // each of them can be written like that
     const g = parse(`title: All\n${things.join('\n')}\n${numbers.filter(t => !t.startsWith('volume:')).map((t, i) => `step n${i} "N" ${t}`).join('\n')}`); assert.equal(g.nodes.length + g.zones.length, things.length + numbers.length - 1); for (const t of between) assert.equal(parse(`title: A\n${[...new Set(t.split(' ').filter((w, i) => i === 0 || i === 2))].map(id => `step ${id} "S"`).join('\n')}\n${t}`).links.length, 1, t);
     const hats = cut(page, 'class="hats"', '</section>'); for (const job of Object.keys(JOBS)) assert(hats.includes(`<code>${job}</code>`), job);

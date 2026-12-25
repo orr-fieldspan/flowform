@@ -40,18 +40,21 @@ sort -> kind   "sorted mail"
 kind -> sent   "a question"  p: 70%
 kind -> sales  "an offer"    p: 25%
 kind -> lost   "in the spam folder"  p: 5%`,
-  both: top('Where is my parcel?') + `agent finder "Order finder"
+  both: top('Where is my parcel?') + `agent sorter "Mail sorter"
+agent finder "Order finder"
 agent caller "Courier caller"
 agent writer "Reply writer"
 
 trigger mail "Mail about a parcel"
+step sort    "Read the mail"     by: sorter
 step find    "Find the order"    by: finder
 step call    "Ask the courier"   by: caller
 step write   "Write the answer"  by: writer
 end  sent    "Answered"
 
-mail starts find
-mail starts call
+mail starts sort
+sort -> find   "order number"
+sort -> call   "parcel number"
 find -> write  "order"
 call -> write  "place of the parcel"
 write -> sent  "answer"`,
@@ -159,27 +162,28 @@ pay -> draft     "paid refund"
 draft -> send    "draft"
 send back draft  "wrong answer"  p: 15%
 send -> sent`,
-  before: top('Answer the support mail') + `agent writer  "Reply writer"  limits: "never sends"
-role  clerk   "Clerk"
+  before: top('Answer the support mail') + `agent  writer  "Reply writer"  how: "What do they want?"  limits: "never sends"
+role   clerk   "Clerk"
+system post    "Mail program"
 
 trigger mail "New mail"
 step find    "Look up the order"  by: clerk   ct: 5m
-step draft   "Draft a reply"      by: writer  ct: 10m
-step send    "Read and send"      by: clerk   ct: 2m  review: human
+step draft   "Draft a reply"      by: writer  ct: 10m  review: human
+step send    "Send it"            by: post
 end  sent    "Answered"
 
 mail starts find
 find -> draft  "order"
-draft -> send  "draft"
+draft -> send  "signed draft"
 send -> sent`,
-  after: top('Answer the support mail') + `agent writer  "Reply writer"  limits: "never sends"
-agent checker "Fact checker"
-role  clerk   "Clerk"
+  after: top('Answer the support mail') + `agent  writer  "Reply writer"  how: "What do they want? Is it polite?"  limits: "never sends"
+agent  checker "Fact checker"  tools: "web search"  how: "Is it still true?"
+system post    "Mail program"
 
 trigger mail "New mail"
 step draft   "Draft a reply"      by: writer   ct: 2m
 step check   "Check the facts"    by: checker  ct: 1m
-step send    "Read and send"      by: clerk    ct: 2m
+step send    "Send it"            by: post
 end  sent    "Answered"
 
 mail starts draft
@@ -258,6 +262,7 @@ const laid = (x, y, s, ...ways) => at(x, y, s, road(ways.map(([w, ...pts]) => ({
 const ROAD = laid(-29, -2, .58, [24, [0, 0], [100, 0]]), AGAIN = laid(-29, 11, .52, [24, [0, 0], [112, 0]], [14, [94, 0], [94, -60], [18, -60], [18, 0]]), MEET = laid(-29, -1, .52, [22, [0, -32], [56, -32], [56, 0], [112, 0]], [22, [0, 32], [56, 32], [56, 0], [112, 0]]);
 const stage = k => `<path d="M-34,-6h68v24a7,7 0 0 1 -7,7h-54a7,7 0 0 1 -7,-7z" fill="var(--stage-side)"/><rect x="-34" y="-14" width="68" height="35" rx="7" fill="var(--stage)" stroke="var(--stage-line)" stroke-width="1.4"/>${at(-17, 8, .4, `<g>${figure({ kind: 'agent', name: '', a: {} }, { hat: { job: 'captain', c: JOBS.captain[0] } }).draw(k)}</g>`)}`;
 const bar = (fill, more = '') => k => `<rect x="-26" y="-9" width="52" height="18" rx="3" fill="${typeof fill === 'function' ? fill(k) : fill}"${more}/>`;
+const HOW = () => [-10, 0, 10].map(y => `<circle cx="-18" cy="${y}" r="3" fill="var(--c)"/><path d="M-9,${y}H${y ? 20 : 12}" stroke="var(--mute)" stroke-width="3" stroke-linecap="round"/>`).join('');
 const STOPS = [
   { map: 'work', title: 'The paper is the work', say: 'Follow it from the gold button to the green sign. A map tells what happens to one piece of work on its way, here to one mail.', moves: true, note: 'Three dots … stand for words that are left out there. The whole map as text has all of them.', lines: [
     ['trigger mail', 'It starts at the gold button.'],
@@ -273,8 +278,8 @@ const STOPS = [
     ['end lost', 'Red: the work is dropped, and nobody finishes it.'],
     ['', 'The pile beside an end is as high as its share.', k => at(0, 24, 1.25, pile(k, 15, 'done'))]] },
   { map: 'both', title: 'Without a question, all start at once', say: 'Two arrows out of one place are two things that go on at the same time.', moves: true, lines: [
-    [['mail starts find', 'mail starts call'], 'Both start at the same time. Their numbers share a figure: 1a and 1b.', k => bead(-16, 0, '1a', '#cc7a00', 1.1) + bead(18, 0, '1b', '#0891b2', 1.1)],
-    [['find -> write', 'call -> write'], 'Where the roads meet, the next step waits for both.', () => MEET]] },
+    [['sort -> find', 'sort -> call'], 'Both start at the same time, so they share a number: 2a and 2b.', k => bead(-16, 0, '2a', '#cc7a00', 1.1) + bead(18, 0, '2b', '#0891b2', 1.1)],
+    [['find -> write', 'call -> write'], 'Where the roads meet, the next step waits for both. After a question it does not wait, for only one of them brings something.', () => MEET]] },
   { map: 'who', title: 'The figure says who does it', say: 'You see people, AI agents, software and outsiders apart before you read a word.', moves: true, lines: [
     ['agent taker', 'A robot is an AI agent with one job.'],
     ['role packer', 'A badge is a role. Here three people share it.'],
@@ -284,18 +289,18 @@ const STOPS = [
   { hats: true, title: 'The hat says which job an agent has', say: 'An agent is its job, not the program that runs it. One Claude Code can wear six hats on one map. The words in the name pick the hat, and icon: picks another one.' },
   { map: 'how', cards: true, side: true, title: 'How an agent does its job', say: 'The small signs on its tile say what it works with. Below the map it has a card that says the rest.', lines: [
     [['agent checker runtime model'], 'What runs it, and what it thinks with.', k => ['Claude Code', 'Claude Opus'].map((t, i) => coin(k, signOf(t), i * 34 - 17, 0, 14)).join('')],
-    ['agent checker tools', 'All that it can open and use.', tokens('web browser', 'web search')],
+    ['agent checker tools', 'All that it can open and use, and nothing else.', tokens('web browser', 'web search')],
     ['agent checker instructions', 'The skill or the prompt that it follows. On a page this is a link.', tokens({ as: 'skill', sign: { icon: 'book' } })],
-    ['agent checker how', 'What it goes through to do the job.', () => [-10, 0, 10].map(y => `<circle cx="-18" cy="${y}" r="3" fill="var(--c)"/><path d="M-9,${y}H${y ? 20 : 12}" stroke="var(--mute)" stroke-width="3" stroke-linecap="round"/>`).join('')],
+    ['agent checker how', 'What it goes through to do the job.', HOW],
     ['agent checker limits', 'What it may not do on its own.', tokens({ as: 'skill', sign: { icon: 'shield' } })]] },
-  { map: 'conduct', title: 'One agent can run the others', say: 'The work still takes its own road. It crosses the stage of the one who is in charge.', moves: true, lines: [
+  { map: 'conduct', title: 'One agent can run the others', say: 'It stands at the head of a stage. The work still takes its own road, across that stage.', moves: true, lines: [
     ['agent lead', 'The captain hands out the work and stays in charge until it is done.'],
-    [['lead runs sort', 'lead runs draft', 'lead runs check'], 'Whoever stands on the stage is run by the captain.', stage]] },
+    [['lead runs sort', 'lead runs draft', 'lead runs check'], 'The pale platform is the stage: whoever stands on it is run by the captain.', stage]] },
   { map: 'things', title: 'What they read, write and use', say: 'Thin lines are not the way of the work. They say what a step needs: brown is data, blue is a question or a tool.', lines: [
     [['draft reads orders', 'store orders'], 'Data that is read. The arrow points to the reader.'],
     [['draft reads rules', 'knowledge rules'], 'Knowledge: what they look things up in.'],
     [['pay writes bank'], 'Data that is written: a heavier line with a full head.', () => at(-34, 0, 1.6, sample(LINE.writes))],
-    [['draft calls label', 'pay asks maya'], 'A tool that is used, or somebody who is asked.', () => at(-34, 0, 1.6, sample(LINE.control))],
+    [['draft calls label', 'pay asks maya'], 'A tool that is used, or somebody who is asked. The work itself stays at the step.', () => at(-34, 0, 1.6, sample(LINE.control))],
     ['external bank', 'The mouse pointer: there is no API, so somebody has to click.']] },
   { map: 'trust', security: true, broad: true, title: 'Where it runs, whose login it uses, who checks it', say: 'Three things that a careful reader asks about every agent. Where a map does not say it, ask.', lines: [
     [['zone cloud', 'agent sorter on'], 'It runs in the cloud.', () => placeTag(0, 0, 'cloud', 1.5)],
@@ -303,9 +308,9 @@ const STOPS = [
     ['agent writer as', 'It logs in as Maya. A map shows logins when you ask for the security view, and a change always shows new ones.', tag('login of Maya', { icon: 'key', ink: 'var(--mute)' })],
     ['step sort review', 'A fixed rule checks the result.', review('rule')],
     ['step draft review', 'Another AI checks it.', review('model')],
-    ['step send review', 'A person signs it off. This is the strongest of the three, so it is black.', review('human', { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' })]] },
+    ['step send review', 'A person signs it off, at the step where this stands. It is the strongest of the three, so it is black.', review('human', { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' })]] },
   { map: 'time', times: true, title: 'How long it takes', say: 'Under a map there is a row for every way through it, and all rows have one scale.', lines: [
-    ['step sort ct', 'Work, in the colour of whoever does it: as long as somebody is busy with it.', bar(JOBS.funnel[0])],
+    ['step sort ct', 'Full colour is work: somebody is busy with it, and the colour says who.', bar(JOBS.funnel[0])],
     ['step send wait', 'Hatched is waiting: it lies there until somebody has time.', bar(hatch, ' stroke="var(--wait)" stroke-opacity=".6"')],
     ['send back draft', 'The round arrow is what is done again. 15% go back, and on average that is 8 more minutes for every mail, 3 of them work.', k => bar(JOBS.pen[0], ' fill-opacity=".3"')(k) + glyph('again', 0, 0, 12, 'var(--ink)', 2)],
     ['step draft ct', 'A question mark makes it a guess: the map says est. beside it.', tag('10m est.', {})],
@@ -314,7 +319,8 @@ const STOPS = [
     ['+ step check', 'New.', () => badge(0, 0, 'added', 17)],
     [['- step draft ct', '+ step draft ct'], 'Changed, with what it was before.', () => badge(0, 0, 'changed', 17)],
     ['- step find', 'Gone. It stays in the picture, struck through.', () => badge(0, 0, 'removed', 17)],
-    [['- step send review'], 'Look at this first: the change took away what made it safe.', () => badge(0, 0, 'risk', 17)]] },
+    ['- step draft review', 'Look at this first: the change took away what made it safe. No person signs the reply off any more.', () => badge(0, -11, 'risk', 15) + pill(0, 11, 'sign-off', { icon: 'user', ink: 'var(--lost)', strike: true })],
+    [['- agent writer how', '+ agent writer how'], 'Every agent that is new or works in another way has a card below the map: what it can use now, and what it goes through.', k => HOW(k) + badge(-18, 10, 'added', 7.5)]] },
   { map: 'inside', opens: true, title: 'A map inside a step', say: 'A map stays small, because a step can hold a map of its own.', lines: [
     ['step draft drill', 'The magnifier: there is a map inside.', () => at(0, 0, 1.6, plus(0, 0))],
     ['', 'Opened, it lies on a sheet of its own in the place of the step. Its steps are numbered 1.1, 1.2 and so on.', k => bead(-17, 0, '1.1', JOBS.search[0], 1.1) + bead(19, 0, '1.2', JOBS.pen[0], 1.1)]] },
@@ -322,17 +328,17 @@ const STOPS = [
 // One whole map, read aloud: [what a reader says, which statements draw what it is about, where its letter stands if that is not at the
 // first of them]. 'head', 'rows' and 'cards' are the parts above and below the map.
 const TALE = [
-  ['The map follows one mail. About 60 come in a day, and 70% of them are answered after 1h 14m.', ['title: Answer', 'unit: mail', 'volume: ~60'], ['head']],
+  ['The map follows one mail. About 60 come in a day. The usual way takes 1h 14m, and 70% of them go that way.', ['title: Answer', 'unit: mail', 'volume: ~60'], ['head']],
   ['It starts at a gold button. A mail comes in, or somebody fills in the form: two buttons mean one or the other.', ['trigger mail', 'trigger form', 'mail starts sort', 'form starts sort'], ['trigger mail', 'trigger form']],
-  ['The mail sorter is an AI agent. It sorts the mail in 5 seconds and fills in the first line of the paper. The shield is its limit: it never answers.', ['step sort', 'sort -> kind']],
+  ['The mail sorter is an AI agent, and Claude Code runs it. It sorts the mail in 5 seconds and fills in the first line of the paper. The shield is its limit: it never answers.', ['step sort', 'sort -> kind', 'system desk']],
   ['Now there is a question, and every mail takes one way out. 70% go straight on, so that road is the widest.', ['gate kind', 'kind -> draft']],
   ['10% are offers and go on to sales: that is the grey sign. 5% lie in the spam folder, and nobody ever answers them: that is the red one.', ['end sales', 'end lost', 'kind -> sales', 'kind -> lost'], ['end sales', 'end lost']],
-  ['A person decides about money. These mails wait 2 days for Maya, who needs about 5 minutes for one. The wave in ~5m means about.', ['kind -> money', 'person maya', 'step money', 'money -> draft'], ['kind -> money']],
+  ['A person decides about money. These mails wait 2 days for Maya, the owner, who needs about 5 minutes for one: ~ means about.', ['kind -> money', 'person maya', 'step money', 'money -> draft'], ['kind -> money']],
   ['The reply writer reads old answers and drafts a reply. The same program runs it as the sorter, but with a larger model. 40s est. is a guess: nobody has measured it yet.', ['step draft', 'system desk', 'store answers', 'draft reads answers']],
   ['The draft waits an hour until a clerk has time. Work that waits stands in a row.', ['draft -> send', 'step send'], ['draft -> send']],
   ['A clerk reads it and sends it. The black sign says that a person signs it off: nothing goes out without one.', ['step send', 'role clerk']],
-  ['3 of 20 drafts are wrong. They go back to step 3, and after that they wait for a clerk again.', ['send back draft']],
-  ['The green sign is the end: 85% of the mails are answered. The pile beside a sign is as high as its share.', ['end sent', 'send -> sent']],
+  ['3 of 20 drafts are wrong. They go back to step 3, and all that comes after it happens once more, the waiting too.', ['send back draft']],
+  ['The green sign is the end: 85% of the mails are answered, the 70% and the 15% about money. The pile beside a sign is as high as its share.', ['end sent', 'send -> sent']],
   ['How long it takes, with a row for every way. Of the 1h 14m only 3m 13s are work. With money back it takes 2 days, because of the wait for Maya.', [], ['rows']],
   ['How each agent does its job: what it can use, what it goes through, the skill that it follows and what it may not do.', ['agent sorter', 'agent writer'], ['cards']],
 ];
@@ -354,7 +360,7 @@ function shorten({ text, keys }) {
   return head + (some.length < all.length ? ' …' : '') + some.map(m => m[0]).join('');
 }
 // one statement in colour: the kind or the verb, the names, the keys; the first lines of a map have a key and nothing else
-const ink = t => (t.startsWith('#') ? `<em>${esc(t)}</em>` : /^[a-z]+: /.test(t) ? esc(t).replace(/^([a-z]+:)/, '<i>$1</i>') : esc(t).replace(/&quot;(.*?)&quot;/g, '<q>&quot;$1&quot;</q>').replace(/(^|\s)([a-z]+:)(?=\s|$)/g, '$1<i>$2</i>').replace(/^([+-] )?(\S+)( \S+)?/, (m, sign = '', a, b = '') => `${sign && `<s>${sign.trim()}</s> `}${a in KINDS_ ? `<b>${a}</b>${b}` : b ? `${a} <b>${b.trim()}</b>` : a}`));
+const ink = t => (t.startsWith('#') ? `<em>${esc(t)}</em>` : /^[a-z]+: /.test(t) ? esc(t).replace(/^([a-z]+:)/, '<i>$1</i>') : esc(t).replace(/&quot;(.*?)&quot;/g, '<q>&quot;$1&quot;</q>').replace(/(^|\s)([a-z]+:)(?=\s|$)/g, '$1<i>$2</i>').replace(/^([+-] )?(\S+)( \S+)?/, (m, sign = '', a, b = '') => `${sign && `<s${sign === '+ ' ? ' class="new"' : ''}>${sign.trim()}</s> `}${a in KINDS_ ? `<b>${a}</b>${b}` : b ? `${a} <b>${b.trim()}</b>` : a}`));
 
 // everything that the page knows about a map: who is on it, and what each of its statements draws
 function about(id) {
@@ -383,10 +389,12 @@ const THINGS = { person: 'maya "Maya"', role: 'clerk "Clerk" holders: 2', agent:
 const share = (label, p) => () => text(0, 5, `${label} · ${p}`, 13.5, { a: 'middle', w: 700 }), below = (...t) => () => t.map((q, i) => text(0, -2 + i * 15, q, 12.6, { a: 'middle', w: 700 })).join(''), late = { icon: 'clock', fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' };
 const NUMBERS = [
   ['ct: 5m', 'How long somebody works on it: `40s`, `5m`, `3h 30m` or `2d`. A person works 8 hours a day', tag('5m work', {})], ['wait: 2d', 'How long it lies there before that. A day of waiting has 24 hours', tag('waits 2d', late)],
-  ['p: 15%', 'The share that goes this way, also as `3/20`. The ways out of a question make up 100%, and a way back can be one of them', share('yes', '15%')],
-  ['ct: ~5m', 'About 5 minutes, as somebody said it', tag('~5m work', {})], ['ct: 5m?', 'A guess that nobody has confirmed yet', tag('5m est.', {})], ['ct: 10m..15m', 'Between the two', tag('10m–15m', {})],
-  ['p: unknown', 'Nobody knows it yet, so it is a question to ask. For a time, the sum gets a plus', share('no', '?%')], ['wait: until thu', 'Until the next Thursday, so three and a half days on average', tag('until Thu', { ...late, z: .9 })], ['max: 3', 'On a way back: how many times at most', below('at most', '3 times')],
-  ['ct: 4m times: 6', 'Done six times for one piece of work; `parallel:` says how many at once', tag('6 × 4m', {})], ['cost: 0.30 USD', 'What it costs each time', below('costs', '0.30 USD')], ['volume: ~60 mails a day', 'How many there are. This one stands at the top of the file, and of the picture', below('~60 mails', 'a day')],
+  ['wait: until tue, fri', 'Until the next Tuesday or Friday. A map counts it as 1d 19h, which is the average', tag('until Tue, Fri', { ...late, z: .8 })],
+  ['ct: ~5m', 'About 5 minutes, as somebody said who knows it', tag('~5m work', {})], ['ct: 5m?', 'A guess, whoever made it. It says est. until somebody confirms it', tag('5m est.', {})], ['ct: 10m..15m', 'Between the two', tag('10m–15m', {})],
+  ['ct: unknown', 'Nobody knows it yet, so it is a question to ask, and the sum gets a plus. It can stand for every number', below('no · ?%', '1h 14m+')], ['p: 15%', 'The share that goes this way, also as `3/20`. The ways out of a question make up 100%', share('yes', '15%')],
+  ['kind back sort p: 15%', 'A way back from a question is one of its ways out, so its share is a part of the 100%', () => AGAIN],
+  ['send back draft ct: 10m', 'What one more round takes in all. Without it, everything since that step is done again, the waiting too', below('each round:', '10m work')], ['send back draft max: 3', 'How many rounds there are at most', below('at most', '3 times')], ['ct: 4m times: 6', 'Done six times for one piece of work; `parallel:` says how many at once', tag('6 × 4m', {})],
+  ['cost: 0.30 USD', 'What it costs each time, or `90 USD/h` for an hour of work', below('costs', '0.30 USD')], ['income: 900 USD', 'What comes in at an end, or at a step', below('brings in', '900 USD')], ['volume: ~60 mails a day', 'How many there are. This one stands at the top of the file, and of the picture', below('~60 mails', 'a day')],
 ];
 const GLANCE = [['Who and what stands on a map', Object.entries(KINDS_).map(([kind, t]) => ({ lines: [`${kind} ${THINGS[kind]}`], say: cap(t), draw: EVERY[kind] || one(kind) }))], ['What goes between them', Object.entries(VERB).map(([verb, t]) => ({ lines: [LINES[verb][0]], say: cap(t), draw: LINES[verb][1] }))], ['How a number is written', NUMBERS.map(([line, say, draw]) => ({ lines: [line], say, draw }))]];
 
@@ -443,7 +451,7 @@ function sheet({ live, repo = 'https://github.com/orr-fieldspan/flowform' } = {}
   // the pictures of a stop, for a wide page and for a phone: [wide, tall], each a list of drawings
   let uid = 0; const both = (f, foot = 720) => [false, true].map(portrait => { const report = {}, o = { bare: true, minW: 0, theme: 'page', motion: false, portrait, uid: `n${uid++}`, store: k, report, foot: portrait ? 400 : foot }; return f(o, svg => (portrait ? cut(svg, [14, report.ink[1], report.w - 14, report.ink[3]]) : cut(svg, report.ink)), report); });
   const draw = stop => {
-    if (stop.change) { const [a, b] = stop.change.map(id => known[id].g), d = ff.diff(a, b), [A, B] = [ff.run(a), ff.run(b)]; return both((o, trim) => [trim(ff.render(d.union, { ...o, status: d.status, security: true, ribbons: [{ R: A }, { R: B, hl: marks(A, B) }] }))]); }
+    if (stop.change) { const [a, b] = stop.change.map(id => known[id].g), d = ff.diff(a, b), [A, B] = [ff.run(a), ff.run(b)]; return both((o, trim, report) => [trim(ff.render(d.union, { ...o, status: d.status, security: true, ribbons: [{ R: A }, { R: B, hl: marks(A, B) }] })), block(report.cast, o.foot)], 800); }
     if (stop.opens) { const m = nest.load(f => MAPS[f] || MAPS['./' + f] || null, stop.map); return both((o, trim) => [new Set(), new Set(nest.openable(m))].map((opened, i) => { const r = nest.draw(m, { ...o, uid: `${o.uid}${'ab'[i]}`, opened, ribbons: [{ R: m.R }] }); Object.assign(o.report, r.report); return trim(r.svg); })); }
     const { g } = known[stop.map], R = ff.run(g);
     return both((o, trim, report) => { const svg = ff.render(g, { ...o, motion: !!stop.moves, security: stop.security, ribbons: [{ R }] }); return stop.times ? report.times.map(t => block(t, o.foot)) : [trim(svg), ...(stop.cards ? [block(report.cast, o.foot)] : [])]; }, stop.cards ? 576 : 720);
@@ -563,7 +571,7 @@ nav button{border:1px solid var(--edge);background:var(--card);border-radius:999
 .signs li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:center;padding:12px 14px 12px 8px;border-radius:20px;transition:background .2s}.signs li[data-on]{cursor:pointer}.signs li.on,.signs li[data-on]:hover{background:var(--floor2)}
 .sign{display:block;width:72px;height:auto;overflow:visible}.signs p{line-height:1.38}.broad .signs li{grid-template-columns:118px minmax(0,1fr)}.broad .sign{width:118px}
 code,pre{font-family:var(--mono);font-size:13.5px;line-height:1.5}.signs code{color:var(--mute)}.signs div>code{display:block;margin-top:5px;padding-left:1.4em;text-indent:-1.4em;overflow-wrap:anywhere}
-:is(code,pre) b{color:var(--drill);font-weight:700}:is(code,pre) i{font-style:normal;color:var(--data)}:is(code,pre) q{quotes:none;color:var(--ink)}:is(code,pre) s{text-decoration:none;font-weight:800;color:var(--lost)}
+:is(code,pre) b{color:var(--drill);font-weight:700}:is(code,pre) i{font-style:normal;color:var(--data)}:is(code,pre) q{quotes:none;color:var(--ink)}:is(code,pre) s{text-decoration:none;font-weight:800;color:var(--lost)}:is(code,pre) s.new{color:var(--added)}
 details{margin-top:14px}summary{cursor:pointer;font-weight:600;color:var(--drill);padding:10px 0;width:fit-content}.texts{display:flex;flex-wrap:wrap;gap:18px}.texts>div{flex:1 1 420px;position:relative}.texts h3{font-size:15px;margin:0 0 8px}
 pre{background:var(--floor2);border-radius:18px;padding:16px 18px;color:var(--mute)}pre>span:first-of-type{padding-right:84px}pre span{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding-left:1.6em;text-indent:-1.6em;border-radius:6px}pre span[data-on]{cursor:pointer}pre span.on,pre span[data-on]:hover{background:color-mix(in srgb,var(--drill) 13%,transparent)}
 .note{color:var(--mute);font-size:15px;margin-top:22px}.texts a{display:inline-block;padding:12px 0}.copy{position:absolute;right:10px;top:34px;border:1px solid var(--edge);background:var(--card);border-radius:999px;font-size:14px;font-weight:600;padding:6px 14px}

@@ -70,7 +70,7 @@ function beside(way, chain, by, nodes) {
 function foldRows(pos, held, per) {
   const n = pos.length, all = pos[n - 1] + 1, w = Math.ceil(all / Math.ceil(all / per)), best = [{ v: 0 }];
   for (let i = 1; i <= n; i++) for (let j = 0; j < i; j++) {
-    const len = pos[i - 1] - pos[j] + 1, v = best[j].v + (i === n && len < w ? (j && len < 2 ? 9 : 0) : (w - len) ** 2) + 40 * Math.max(0, len - per) + (held.has(j) ? 30 : 0); if (!best[i] || v < best[i].v) best[i] = { v, j };
+    const len = pos[i - 1] - pos[j] + 1, v = best[j].v + (i === n && len < w ? (j && len < 2 ? 9 : 0) : (w - len) ** 2 + (!j && len < 2 ? 9 : 0)) + 40 * Math.max(0, len - per) + (held.has(j) ? 30 : 0); if (!best[i] || v < best[i].v) best[i] = { v, j };
   }
   const row = []; for (let i = n, cut = []; ; ) { cut.unshift(best[i].j); i = best[i].j; if (!i) { for (let k = 0, r = -1; k < n; k++) { if (cut.includes(k)) r++; row[k] = r; } return row; } }
 }
@@ -126,7 +126,7 @@ function place(g, opt) {
   const met = table(); for (const p of R.paths) for (const x of p.items) { const q = x.key && way.segments.find(s => s.key === x.key); for (const i of q ? [q.from, q.to] : [x.from, x.to]) if (i && !(i in met)) met[i] = Object.keys(met).length; }
   // home: a way back to somebody the run has already met, which has to go against the reading direction
   const dim = l => gone(l.from, opt) || gone(l.to, opt) || (opt.status || {})['l:' + linkKey(l)] === 'removed';
-  const links = [...way.segments.map(s => ({ from: s.from, to: s.to, flow: true, w: dim(s.l) ? .2 : 1 })), ...(way.gone || []).map(s => ({ from: s.from, to: s.to, flow: true, w: .2 })), ...g.links.filter(l => !mine.has(linkKey(l))).flatMap(l => (l.a.via ? [{ ...l, to: l.a.via }, { ...l, from: l.a.via }] : [l])).map(l => ({ from: l.from, to: l.to, flow: dim(l) && FLOW.includes(l.type), w: dim(l) ? .2 : l.type === 'rework' ? .4 : 1 }))]
+  const links = [...way.segments.map(s => ({ from: s.from, to: s.to, flow: true, w: dim(s.l) ? .2 : 1 })), ...(way.gone || []).map(s => ({ from: s.from, to: s.to, flow: true, w: .3 })), ...g.links.filter(l => !mine.has(linkKey(l))).flatMap(l => (l.a.via ? [{ ...l, to: l.a.via }, { ...l, from: l.a.via }] : [l])).map(l => ({ from: l.from, to: l.to, flow: dim(l) && FLOW.includes(l.type), w: dim(l) ? .2 : l.type === 'rework' ? .4 : 1 }))]
     .filter(l => l.from in by && l.to in by && l.from !== l.to).map(l => ({ a: by[l.from], b: by[l.to], flow: l.flow, home: met[l.to] < met[l.from], w: l.w, round: l.flow ? round.get(by[l.from] + '>' + by[l.to]) : 0 })), faint = nodes.map(n => gone(n.id, opt));
   const sign = nodes.map(n => n.kind === 'gate'), known = facts(g), zone = nodes.map(n => 1 + g.zones.findIndex(q => q.id === known[n.id].on));
   const turn = (a, b, c) => Math.sign((cx[b] - cx[a]) * (lv[c] - lv[a]) - (lv[b] - lv[a]) * (cx[c] - cx[a]));

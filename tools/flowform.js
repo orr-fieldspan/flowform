@@ -61,7 +61,8 @@ const context = (g, opt) => {
     if (kind === 'gate') return []; const out = way.segments.filter(s => s.from === id && nth(s.to) > nth(id)), into = way.segments.filter(s => s.to === id && nth(s.from) && nth(s.from) < nth(id)), met = R.paths.map(p => into.filter(s => p.items.some(x => x.key === s.key))).reduce((a, b) => (b.length > a.length ? b : a), []);
     return [out.length > 1 && { id, fork: true, nos: out.map(s => way.at[s.to]), keys: out.map(s => s.key), say: `${all_(out.length)} at the same time` }, met.length > 1 && { id, nos: met.map(s => way.at[s.from]), keys: met.map(s => s.key), say: `waits for ${all_(met.length)}` }].filter(Boolean);
   });
-  return { g, by, opt, R, way, old, among, lines, apart, hold, quiet, at: way.at, on: way.on, heads, known, crew: team, unit: g.unit, time, redo, said, tint, stops: Math.max(1, ...main.map(s => s.done.length)), place: places.size > 1 ? byId(g.nodes, n => g.zones.find(q => q.id === known[n.id].on)) : byId(), beside: n => THINGS.includes(n.kind) && !onway.has(n.id) && !way.at[n.id],
+  const was = opt.status && opt.before && plain(opt.before);
+  return { before: was && { by: byId(was.nodes), f: facts(was) }, g, by, opt, R, way, old, among, lines, apart, hold, quiet, at: way.at, on: way.on, heads, known, crew: team, unit: g.unit, time, redo, said, tint, stops: Math.max(1, ...main.map(s => s.done.length)), place: places.size > 1 ? byId(g.nodes, n => g.zones.find(q => q.id === known[n.id].on)) : byId(), beside: n => THINGS.includes(n.kind) && !onway.has(n.id) && !way.at[n.id],
     rest: n => (opt.status || !way.segments.some(s => s.to === n.id && by[s.from]) ? 0 : rest[n.id] || 0), sheets: n => (!opt.status && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? Math.max(1, Math.round(24 * ends[n.id].s)) : 0), z: opt.portrait ? 1.3 : 1, status: S, share: n => (n.kind === 'end' && R.paths.length > 1 && ends[n.id] && ends[n.id].known ? `${pct(ends[n.id].s, R.digits)} of ${all}` : '') };
 };
 // Where the words of a gate stand: below it like those of every sign (2), above it when a way goes down from there (0), and beside it
@@ -148,7 +149,7 @@ function floorOf(head, on) {
 }
 
 function render(g, opt = {}) {
-  g = plain(g);
+  if (g.before && !opt.before) opt = { ...opt, before: g.before }; g = plain(g); // before: in a picture of a change, the whole map as it was
   const ctx = context(g, opt), { by, R, way, status: S, z, known } = ctx, L = opt.layout || layout(g, opt), P = L.P, spot = byId(g.nodes.filter(n => P[n.id]), n => P[n.id]), slim = !!L.wide, turn = slim ? byId() : turns(g, way, spot, [60, 60]), lean = ctx.lean = slim ? byId(g.nodes, n => (L.wide[n.id] ? 0 : 1)) : leaning(g, way, spot, by, turn, opt.leans), all = drawn(g), nodes = slim ? all.filter(n => P[n.id]).sort((a, b) => P[a.id][1] - P[b.id][1]) : all.filter(n => P[n.id]), rows = opt.ribbons || [], was = rows.length > 1 ? rows[0].R : null;
   const k = opt.store || studio(`f${opt.uid ?? hash(JSON.stringify([g, S, P, way.at, way.on, opt.theme, opt.portrait, opt.bare, opt.motion, opt.security, rows.length]))}-`);
   ctx.tall = L.tall; if (slim) Object.assign(ctx, hosts(g, ctx), { wide: L.wide, across: L.across, round: L.round, seen: new Set(), few: s => !L.wide[s.to] }); // few: on a phone a road to the side is short
@@ -312,7 +313,7 @@ function render(g, opt = {}) {
   let y = top + H, foot = ''; const zoom = big === 1 ? '' : ` scale(${big})`, add = t => { foot += `<g transform="translate(0,${n1(y)})${zoom}">${t.svg}</g>`; y += t.h * big; };
   add(legend(g, all, links, ctx, page, k, { said: slim ? 9 : asides.length }));
   times(page).forEach(add);
-  if (!opt.status) add(cast(k, all, ctx, page));
+  if (!opt.status || ctx.before) add(cast(k, all, ctx, page));
   if (g.source) { const t = wrap('Source: ' + g.source, 12, page - 64, 500, 3); add({ svg: t.map((s, i) => text(32, 8 + i * 16, s, 12, { c: 'var(--mute)' })).join(''), h: 6 + t.length * 16 }); }
   const h = Math.ceil(y + 8), floor = `<rect width="${w}" height="${h}" fill="${k.linear([[0, 'var(--floor)'], [.55, 'var(--floor2)'], [1, 'var(--floor3)']], 0, 0, .8, 1)}"/><rect width="${w}" height="${h}" fill="${k.radial([[0, 'var(--glow)', .95], [1, 'var(--glow)', 0]], .4, .22, .6)}"/>`;
   if (opt.report) Object.assign(opt.report, report, { h, map: Math.round(top + H) }); // how far down the map goes, before what is told below it
