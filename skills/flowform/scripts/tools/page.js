@@ -16,14 +16,21 @@ function numbers(g, R, was) {
   // what the map marks as a milestone matters more than the end
   for (const q of m.marks.slice(0, 2)) { const old = was && was.main.marks.find(o => o.name === q.name); out.push([old && fmt(old.at) !== fmt(q.at) ? [old, q].map(o => near(o.at, [old.at, q.at])).join(' → ') : fmt(q.at), `until ${q.name}`]); }
   const mean = x => (x && x.average ? time(q => (q.average ? q.average.total : 0))(x) : ''), usual = pair(time(x => x.main.total)); if (!open && mean(R) && (!was || mean(was)) && pair(mean) !== usual) out.push([pair(x => mean(x) + least(x, x.paths)), 'on average, waiting included']);
-  else if (!was && m.work && (m.wait || beside(m))) out.push([labour(m.work) + least(R), beside(m) ? 'of work in all, some of it side by side' : 'of that is work']);
+  else if (!was && m.work && (m.wait || beside(m))) {
+    // whose work it is, where agents or programs have a part in it that nobody gives a time for
+    const by = byId(g.nodes), theirs = Math.abs(m.work - m.staff) < 1e-6 && m.items.some(x => by[x.doer] && !['person', 'role'].includes(by[x.doer].kind));
+    out.push([labour(m.work) + least(R), beside(m) ? 'of work in all, some of it side by side' : theirs ? "of that is people's work" : 'of that is work']);
+  }
   const hours = x => { const t = people(x) * v.month / 60; return `${v.about ? '~' : ''}${t < 10 ? +t.toFixed(1) : Math.round(t)}h`; };
   if (v && people(R) != null && (!was || people(was) != null) && (people(R) || (was && people(was)))) out.push([pair(x => hours(x) + (v.about ? '' : least(x, x.paths))), "of your people's work a month"]);
   // the ways can differ in what they cost and bring in, and then no single run has this sum
   const both = [was, R].filter(Boolean); for (const what of ['cost', 'income']) { const sum = x => (x.weighed ? money(x.expected[what]) : ''), mixed = both.some(x => new Set(x.paths.map(p => JSON.stringify(p[what]))).size > 1); if (R.weighed && (!was || was.weighed) && (sum(R) || (was && sum(was)))) out.push([pair(x => sum(x) || '0'), `${mixed ? 'average ' : ''}${what} per ${g.unit || 'run'}`]); }
-  // what gets lost is called by its name, as long as there is only one way to get lost
-  const lost = x => (x.finishes == null ? null : +(1 - x.finishes).toFixed(6)), names = [...new Set(both.flatMap(x => x.paths).filter(p => p.end && p.end.status === 'dropped' && p.share !== 0).map(p => p.end.name))], named = `end as “${names[0]}”`;
-  if (R.finishes != null && (lost(R) || (was && lost(was)))) out.push([pair(x => (lost(x) == null ? 'unknown' : pct(lost(x), x.digits))), names.length === 1 && width(named, 12, 500) < 210 ? named : 'dropped, never finished', lost(R) ? 'lost' : 'added']);
+  // what gets lost is called by its name, as long as there is only one way to get lost. Where nobody knows how often some of it gets
+  // lost, the rest is the least that it can be
+  const dead = p => p.end && p.end.status === 'dropped', lost = x => ({ open: x.finishes == null, p: +(x.finishes == null ? x.paths.filter(dead).reduce((s, p) => s + (p.share || 0), 0) : 1 - x.finishes).toFixed(6) }), names = [...new Set(both.flatMap(x => x.paths).filter(p => dead(p) && p.share !== 0).map(p => p.end.name))], named = `end as “${names[0]}”`;
+  const now = lost(R), old = was ? lost(was) : now, say = x => { const q = lost(x); return q.open && !q.p ? 'unknown' : pct(q.p, x.digits) + (q.open ? '+' : ''); };
+  // green when it is less than before, red when it is more, and neither when nobody can tell
+  if ((!now.open || now.p) && (now.p || old.p || old.open)) out.push([pair(say), names.length === 1 && width(named, 12, 500) < 210 ? named : 'dropped, never finished', !now.open && now.p < old.p ? 'added' : (old.open || now.open) && was && !(now.p > old.p && !old.open) ? 'ink' : now.p ? 'lost' : 'added']);
   return out;
 }
 // news: what gist() says of a picture of a change
@@ -98,7 +105,7 @@ function gist(g, nodes, ctx) {
     for (const [t, l] of same) { const name = span(l.map(n => at[n.id])); names.set(name, [...(names.get(name) || []), t]); }
     const alone = on.filter(n => more(n).length || !same.some(q => q[1].includes(n))).map(n => ({ no: at[n.id], name: n.name, kind: st === 'added' && n.kind !== 'step' ? { gate: 'a question', end: 'an end', trigger: 'a start' }[n.kind] || low(KIND[n.kind]) : '', say: more(n).join(' · ') }));
     const say = [...[...names].map(([name, l]) => ({ name, say: l.join(' · ') })), ...alone, ...g.links.filter(l => here('l:', linkKey(l)) && (st === 'risk' || (stays(l.from) && stays(l.to))) && !way.swapped.includes(linkKey(l)) && !way.moved[linkKey(l)]).map(l => ways[st](l)), ...(st === 'changed' ? g.links.filter(l => way.moved[linkKey(l)]).map(ways.moved) : [])].filter(Boolean), most = 7;
-    return say.length && [st, { risk: 'Risk', added: 'New', changed: 'Changed', removed: 'Gone' }[st], say.length > most ? [...say.slice(0, most - 1), { say: `and ${say.length - most + 1} more` }] : say];
+    return say.length && [st, { risk: 'Risk', added: 'New', changed: 'Changed', removed: 'Gone' }[st], say.length > most ? [...say.slice(0, most - 1), { say: `and ${say.length - most + 1} more, marked on the map` }] : say];
   }).filter(Boolean);
 }
 
@@ -124,7 +131,7 @@ function legend(g, nodes, links, ctx, W, k, { said = 0 } = {}) {
   const here = nodes.filter(n => crew[n.id] && S['n:' + n.id] !== 'removed'), team = {};
   for (const n of here) { const c = crew[n.id]; for (const [as, q] of [['runs', c.host === c.model ? null : c.host], ['model', c.model]]) if (q) { const t = team[as + (q.id || q.name)] ??= { as, q, jobs: new Set(), steps: 0 }; t.jobs.add(`${n.a.by || n.id} ${c.hat ? c.hat.job : ''}`); t.steps++; } }
   const one = here.find(n => crew[n.id].hat); if (one) items.push(["an agent's hat shows its job", 27, `<g transform="translate(10,11) scale(.29)">${piece(k, 'agent', { hat: crew[one.id].hat })}</g>`]);
-  const teams = Object.values(team); for (const { as, q, jobs, steps } of teams) if (jobs.size > 1 || teams.length < 4) items.push([as === 'runs' ? `${q.name} does ${jobs.size > 1 ? `${jobs.size} jobs` : 'this job'}${steps > jobs.size ? ` in ${steps} steps` : ''}` : `${q.name} is the model of ${jobs.size > 1 ? `${jobs.size} agents` : 'this agent'}`, 27, coin(k, q.mark, 10, 0, 9.5), `class="ff-team" data-${as === 'runs' ? 'runtime' : 'model'}="${esc(q.id || q.name)}"`]);
+  const teams = Object.values(team), told = q => (q.name.includes(',') ? `“${q.name}”` : q.name); for (const { as, q, jobs, steps } of teams) if (jobs.size > 1 || teams.length < 4) items.push([as === 'runs' ? `${told(q)} does ${jobs.size > 1 ? `${jobs.size} jobs` : 'this job'}${steps > jobs.size ? ` in ${steps} steps` : ''}` : `${told(q)} is the model of ${jobs.size > 1 ? `${jobs.size} agents` : 'this agent'}`, 27, coin(k, q.mark, 10, 0, 9.5), `class="ff-team" data-${as === 'runs' ? 'runtime' : 'model'}="${esc(q.id || q.name)}"`]);
   const where = {}; for (const n of nodes) { const z = S['n:' + n.id] !== 'removed' && g.zones.find(q => q.id === known[n.id].on); if (z) (where[placeOf(z.kind)[1]] ??= { kind: z.kind, names: new Set() }).names.add(z.name); }
   // the signs in the last row of a tile; a picture of a change shows them only on what is new
   const signs = nodes.filter(n => !FREE.includes(n.kind) && (!opt.status || S['n:' + n.id] === 'added')).flatMap(n => gear(n, ctx)); for (const [as, t] of [['tool', 'what it can use'], ['skill', 'written instructions that it follows']]) { const one = signs.find(q => q.as === as); if (one) items.push([t, 27, `<g transform="translate(10,0) scale(.86)">${token(k, one, 0, 0)}</g>`]); }

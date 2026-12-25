@@ -1,12 +1,12 @@
 // What a change did to a map: both versions as one map, what became of each part of it, and the changes in words.
 // status: 'n:<node>' and 'l:<link>' -> added, removed or changed; 'w:<link>' -> what changed about it, in a few words. For a node the
 // picture shows the new value in its place and the old one beside it: 'o:<node>' -> { name, who, work, wait, price, limits } as they
-// were. What has no place on a tile is said in short sentences, one for each line of 'd:<node>'. What a reader has to see before all
+// were, and 'p:<link>' -> the words of 'w:' that are about its share. What has no place on a tile is said in short sentences, one for each line of 'd:<node>'. What a reader has to see before all
 // else has a place of its own, 'r:<node>' or 'r:<link>' -> { review, limits, as }: a person no longer signs off, a limit is gone, the
 // login of somebody is used now.
 // An agent that only stands on the steps it does shows its changes there: another model, other limits, a new goal.
 // marks: which steps of the run are new or changed, for the time rows
-const { linkKey, byId, facts, shared } = require('./parse.js'), { drawn } = require('./layout.js'), { KIND, REVIEW, PEOPLE, show, often, pick, checked } = require('./nodes.js'), { list } = require('./words.js'), { manner } = require('./story.js');
+const { linkKey, byId, facts, shared } = require('./parse.js'), { pct } = require('./time.js'), { drawn } = require('./layout.js'), { KIND, REVIEW, PEOPLE, show, often, pick, checked } = require('./nodes.js'), { list } = require('./words.js'), { manner } = require('./story.js');
 const HINTS = ['at', 'icon', 'tint', 'fg', 'image', 'initials', 'scale'], TAKEN = ['runtime', 'model', 'on', 'as', 'limits', 'drill']; // only looks; what a step takes from its agent, and an agent from what runs it
 const real = a => Object.fromEntries(Object.entries(a).filter(([k]) => !HINTS.includes(k)));
 const WORD = { ct: 'work', wait: 'waiting', p: 'share', rework: 'sent back', by: 'done by', on: 'runs in', role: 'note', holders: 'people', drill: 'map inside', as: 'login', api: 'API', mode: 'way of deciding', step: 'kind of step', status: 'ending', load: 'in use', orchestrator: 'conductor', via: 'goes through', mark: 'milestone', runtime: 'run by', goal: 'goal', instructions: 'instructions', how: 'way of working', tools: 'tools', times: 'times', parallel: 'at once', people: 'people together', batch: 'done together', max: 'most rounds' };
@@ -25,7 +25,9 @@ function diff(a, b) {
   const brief = (k, x, y) => {
     const p = say(k, x).replace(/ est\.$/, '');
     if (x == null) return ['ct', 'wait', 'p', 'rework', 'cost'].includes(k) ? 'new number' : `new ${k === 'max' ? 'limit' : WORD[k] || k}`;
-    if (['ct', 'p', 'cost'].includes(k)) return `was ${p}`;
+    // a share that was counted, 6/26, compares with one in percent only as a percentage
+    if (k === 'p') return `was ${/%/.test(y || '') ? p.replace(/(\d+)\/(\d+)$/, (m, a, b) => pct(a / b)) : p}`;
+    if (['ct', 'cost'].includes(k)) return `was ${p}`;
     if (k === 'wait') return y == null ? `no longer waits ${p}` : `waited ${p}`;
     if (k === 'rework') return `was ${p} redone`;
     if (k === 'max') return y == null ? 'no limit any more' : `was at most ${p} times`;
@@ -88,7 +90,7 @@ function diff(a, b) {
     if (!o) { S[key] = 'added'; changes.push(['+', tell(l) + (l.label ? `, "${l.label}"` : ''), key]); continue; }
     risk(k, { review: unsigned(k) });
     const keys = differ(o.a, l.a), named = (o.label || '') !== (l.label || ''); if (!keys.length && !named) continue;
-    S[key] = 'changed'; S['w:' + k] = [...new Set([...keys.filter(q => q !== 'review' || !S['r:' + k]).map(q => brief(q, o.a[q], l.a[q])), ...(named && o.label ? [`was "${o.label}"`] : [])])].slice(0, 2).join(', ');
+    S[key] = 'changed'; if (keys.includes('p') && o.a.p) S['p:' + k] = brief('p', o.a.p, l.a.p); S['w:' + k] = [...new Set([...keys.filter(q => q !== 'review' || !S['r:' + k]).map(q => brief(q, o.a[q], l.a[q])), ...(named && o.label ? [`was "${o.label}"`] : [])])].slice(0, 2).join(', ');
     changes.push(['~', `${tell(l)}: ${[...(named ? [`"${o.label || 'no words'}" → "${l.label || 'no words'}"`] : []), ...keys.map(q => full(q, o.a[q], l.a[q]))].join('; ')}`, key, key, [...(named ? ['label'] : []), ...keys]]);
   }
   for (const l of a.links) if (!bl[linkKey(l)]) { U.links.push(l); S['l:' + linkKey(l)] = 'removed'; risk(linkKey(l), { review: unsigned(linkKey(l)) }); changes.push(['−', tell(l) + (l.label ? `, "${l.label}"` : ''), 'l:' + linkKey(l)]); }

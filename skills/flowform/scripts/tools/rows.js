@@ -201,7 +201,7 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
   if (roads > 1) note('all rows have one scale', ...(wider ? ['only very short pieces are drawn wider'] : [])); else if (wider) note('very short pieces are drawn wider than they are');
   const gaps = [...new Set(R.paths.flatMap(p => p.untimed))]; if (gaps.length) note(`no time yet for ${listed(gaps)}`);
   // what nobody expects a time for, and still might miss: a machine that takes seconds
-  const idle = k => R.paths.some(p => p.total && p.items.some(q => { const d = by[q.doer]; return !q.ct && d && (k ? AGENTS : ['system']).includes(d.kind) && (by[spot(q)] || {}).kind === 'step'; })), left = [idle(1) && 'agents', idle(0) && 'programs'].filter(Boolean); if (left.length) note(`${left.join(' and ')} without a time are left out`);
+  const idle = k => R.paths.some(p => p.total && p.items.some(q => { const d = by[q.doer]; return d && (k ? AGENTS : ['system']).includes(d.kind) && (by[spot(q)] || {}).kind === 'step' && !p.items.some(o => o.ct && spot(o) === spot(q)); })), left = [idle(1) && 'agents', idle(0) && 'programs'].filter(Boolean); if (left.length) note(`${left.join(' and ')} without a time are left out`);
   if (notes.length) for (const t of wrap(ended(notes.join('. ') + '.'), 12, W - 2 * EDGE - 16, 500)) { s += text(EDGE, y + 4, t, 12, { c: mute }); y += 16.5; }
   return { svg: s, h: y + 12 };
 }
