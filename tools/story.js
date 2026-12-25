@@ -1,7 +1,7 @@
 // A map in plain words: how one piece of work moves from start to end, how long that takes, and what a new version changes. The
 // page, the pull request and an agent all get their sentences here. Everything said is read off the map, and a guess stays one.
 // Within speak() of tongue.js the sentences are in the language of the map: tr`…` finds the words for each, and without it they stay English.
-const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, plural, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND, days, risky } = require('./nodes.js'), { tr, spoken, foreign, leftward, runs, listed } = require('./tongue.js');
+const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, plural, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND, days, risky, unbound } = require('./nodes.js'), { tr, spoken, foreign, leftward, runs, listed } = require('./tongue.js');
 
 // ---- numbers, the way people say them ----
 const clock = m => {
@@ -343,6 +343,9 @@ function beside(now, was, k) {
   return out;
 }
 
+// What somebody may not do alone, as a sentence. "none" and "unknown" are answers too.
+const bounds = (t, as = iso) => (unbound(t) ? cap(spoken(unbound(t))) : tr`Limits: ${as(t)}`);
+
 // ---- what a new version changes ----
 const NUM = [['ct', 'Work'], ['wait', 'Waiting'], ['times', 'Times'], ['parallel', 'At once'], ['people', 'People together'], ['batch', 'Done together'], ['cost', 'Cost'], ['income', 'Income']];
 // What changed about a participant itself; how it looks and where it stands is not news. o and n are { n: node, f: facts }.
@@ -354,7 +357,7 @@ function news(o, n, by, intro = () => []) {
   if (a.role !== b.role && b.role) out.push(cap(iso(b.role)));
   if (a.goal !== b.goal && b.goal) out.push(tr`Goal: ${iso(b.goal)}`);
   if (a.review !== b.review) out.push({ human: tr`A person signs off`, model: tr`An AI check was added`, rule: tr`An automatic check was added` }[b.review] || tr`Is no longer checked`);
-  if (a.limits !== b.limits) out.push(b.limits ? tr`Limits: ${iso(b.limits)}` : tr`Has no limits any more`);
+  if (a.limits !== b.limits) { const had = a.limits && !unbound(a.limits); if (had && (!b.limits || unbound(b.limits) === 'no limits')) out.push(tr`Has no limits any more`); else if (b.limits) out.push(bounds(b.limits)); }
   out.push(...manner(a, b));
   if (a.by === b.by) {
     const [r, s, m, t] = ['runtime', 'model'].flatMap(k => [name(o.f[k]), name(n.f[k])]);
@@ -387,7 +390,7 @@ function change(D, pre = '', inside = []) {
   const at = (id, spot = id) => (beats[id] ??= { key: up(id), id: up(spot), name: by[id].name, kind: by[id].kind, mark: st(id) || 'changed', effect: '', lines: [], nodes: [up(spot)], links: [], inside, now: [], gone: [], got: [], lost: [], more: [], own: [], odds: [] });
   const fresh = (id, intro) => (a[id] && b[id] ? news({ n: a[id], f: fa[id] || {} }, { n: b[id], f: fb[id] || {}, zones }, by, intro) : []);
   // an agent that is new with its steps is introduced at the first of them
-  const intro = id => { const n = b[id], f = fb[id] || {}; if (!n || told.has(id) || a[id]) return []; told.add(id); const run = [f.runtime && tr`runs on ${iso(f.runtime.name)}`, f.model && tr`thinks with ${iso(f.model.name)}`].filter(Boolean).join(', '); return [[spoken(KIND[n.kind]), run].filter(Boolean).join(', '), n.a.goal && tr`Goal: ${iso(n.a.goal)}`, n.a.limits && tr`Limits: ${iso(n.a.limits)}`, ...manner({}, n.a)].filter(Boolean); };
+  const intro = id => { const n = b[id], f = fb[id] || {}; if (!n || told.has(id) || a[id]) return []; told.add(id); const run = [f.runtime && tr`runs on ${iso(f.runtime.name)}`, f.model && tr`thinks with ${iso(f.model.name)}`].filter(Boolean).join(', '); return [[spoken(KIND[n.kind]), run].filter(Boolean).join(', '), n.a.goal && tr`Goal: ${iso(n.a.goal)}`, n.a.limits && bounds(n.a.limits), ...manner({}, n.a)].filter(Boolean); };
   for (const n of D.g.nodes) {
     if (!st(n.id)) continue;
     if (hidden.has(n.id)) {
@@ -436,7 +439,7 @@ function change(D, pre = '', inside = []) {
     const t = beats[id], n = by[id];
     if (t) {
       const { now, gone, got: more1, lost, more, own, odds } = t, who = n.kind === 'step' && by[n.a.by]; for (const k of ['now', 'gone', 'got', 'lost', 'more', 'own', 'odds']) delete t[k]; t.nodes = [...new Set(t.nodes)];
-      if (t.mark === 'added') t.lines.push([who ? tr`Done by ${iso(who.name)}` : spoken(KIND[n.kind]), n.a.role && iso(n.a.role)].filter(Boolean).join(': '), ...(who ? intro(who.id) : []), ...line(x => tr`Gets: ${x}`, more1), ...(answers(id) || line(n.kind === 'gate' ? x => tr`Answers: ${x}` : x => tr`Does: ${x}`, now)), ...line(x => tr`Takes: ${x}`, [n.a.ct && (blank(n.a.ct) ? works(n.a.ct) : tr`${spell(n.a.ct)} of work`), n.a.wait && (blank(n.a.wait) ? waits(n.a.wait) : tr`after waiting ${spell(n.a.wait)}`)]), ...(n.a.limits ? [tr`Limits: ${iso(n.a.limits)}`] : []));
+      if (t.mark === 'added') t.lines.push([who ? tr`Done by ${iso(who.name)}` : spoken(KIND[n.kind]), n.a.role && iso(n.a.role)].filter(Boolean).join(': '), ...(who ? intro(who.id) : []), ...line(x => tr`Gets: ${x}`, more1), ...(answers(id) || line(n.kind === 'gate' ? x => tr`Answers: ${x}` : x => tr`Does: ${x}`, now)), ...line(x => tr`Takes: ${x}`, [n.a.ct && (blank(n.a.ct) ? works(n.a.ct) : tr`${spell(n.a.ct)} of work`), n.a.wait && (blank(n.a.wait) ? waits(n.a.wait) : tr`after waiting ${spell(n.a.wait)}`)]), ...(n.a.limits ? [bounds(n.a.limits)] : []));
       else if (t.mark === 'removed') { const left = n.kind === 'end' && A.R.paths.filter(p => p.end && p.end.id === id && p.share).reduce((s, p) => s + p.share, 0); if (left) t.lines.push(cap(tr`${of(left, unit)} ended here`)); else if (n.kind === 'end') t.lines.push(...(A.R.paths.some(p => p.end && p.end.id === id && p.share == null) ? [tr`Nobody knows how many ended here`] : [])); else t.lines.push(...(who ? [tr`Was done by ${iso(who.name)}`] : []), ...line(x => tr`Did: ${x}`, gone)); }
       else {
         t.lines.push(...(hidden.has(id) ? [] : fresh(id, intro)), ...own, ...line(x => tr`Now: ${x}`, now), ...line(x => tr`No longer: ${x}`, gone), ...line(x => tr`Now gets: ${x}`, more1), ...line(x => tr`No longer gets: ${x}`, lost), ...more);
@@ -478,4 +481,4 @@ const FOUND = [
 ];
 const found = t => { for (const [re, say] of FOUND) { const m = t.match(re); if (m) return say(...m.slice(1).map(w => (w[0] === '"' ? w : iso(w)))); } return cap(t); };
 
-module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works, least, gaps, slack, lies, lacks, dropped, outcomes, chapters, even, found };
+module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, bounds, beside, toolNote, inOne, waits, works, least, gaps, slack, lies, lacks, dropped, outcomes, chapters, even, found };

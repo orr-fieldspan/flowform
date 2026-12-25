@@ -240,6 +240,26 @@ const tests = {
     assert.match(A.revise(m, { edits: [{ old_text: 'by: clerk', new_text: 'by: x' }] }).wrong[0], /stands there 2 times/); assert.match(A.revise(m, { edits: [{ old_text: 'nowhere', new_text: '' }] }).wrong[0], /not there/);
     assert.deepEqual(A.revise(m, { files: { 'spare.flow': 'title: Spare' } }).loose, ['spare.flow']);
   },
+  'an agent that calls a function from memory is understood, or hears in words what fits'() {
+    const text = description => ({ type: 'string', description }), open = { properties: { files: { type: 'object', additionalProperties: { type: 'string' }, description: 'Names to texts' }, main: text('The main map'), before: text('The version before'), list: { type: 'array', description: 'Small changes' }, view: { type: 'string', enum: ['now', 'before'], description: 'Which one' } }, required: ['files'] }, f = x => A.fit(open, x, { files: ['string'], before: ['object'] });
+    assert.deepEqual(f({ files: { a: 'x' }, main: null, before: { a: 'y' }, list: { old: 1 }, view: 'NOW ' }), { q: { files: { a: 'x' }, before: { a: 'y' }, list: [{ old: 1 }], view: 'now' }, note: '' });
+    assert.deepEqual(f('the text').q, { files: 'the text' }); assert.deepEqual(f({ text: 'x' }), { q: { files: 'x' }, note: 'There is no text here, so it was taken as files. This function takes files, main, before, list and view.' });
+    const odd = f(JSON.parse('{"files":"x","title":"y","__proto__":{"main":"z"}}')); assert.deepEqual(odd.q, { files: 'x' }); assert.match(odd.note, /^There is no title or __proto__ here\. /);
+    assert.equal(f().error, 'Give files (an object). Names to texts.'); assert.match(f({ main: 'x', title: 'y' }).error, /^Give files .* There is no title here\./); assert.equal(f({ files: ['x'] }).error, 'Give files in another way (an object). Names to texts.');
+    assert.match(f({ files: { a: 5, b: 'x' } }).error, /^In files, a has to be text\./); assert.equal(f({ files: 'x', view: 'later' }).error, 'view is one of now or before.'); assert.match(f({ files: 'x', main: {} }).error, /^Give main in another way \(text\)/); assert.equal(f({ files: 'x', main: 7 }).q.main, '7');
+    assert.deepEqual(A.fit({ properties: {} }, { who: 1 }), { q: {}, note: 'There is no who here. This function takes no input.' }); assert.deepEqual(A.fit({ properties: {} }, 'hello'), { q: {}, note: '' });
+  },
+  'the earlier version of a map is one of the files, a text, or a version of its own with the same names'() {
+    const was = ORDER, now = ORDER.replace('ct: 5m', 'ct: 2m'), told = q => { const { after, before, error } = A.bring(q); return error || [after.main, before && before.main, before ? A.changes(before, after).changes.length : 0]; };
+    assert.deepEqual(told({ files: { 'map.flow': now, 'old.flow': was }, before: 'old.flow' }), ['map.flow', 'old.flow', 1]); assert.deepEqual(told({ files: { './map.flow': now }, main: './map.flow', before: was }), ['map.flow', 'map.flow', 1]);
+    assert.deepEqual(told({ files: { 'a.flow': now }, before: { files: { 'a.flow': was }, main: 'a.flow' } }), ['a.flow', 'a.flow', 1]); assert.deepEqual(told({ files: { 'a.flow': now }, before: { 'a.flow': was } }), ['a.flow', 'a.flow', 1]); assert.deepEqual(told({ files: now }), ['map.flow', null, 0]);
+    assert.deepEqual(told({ files: { 'map.flow': now.replace('unit: order', 'unit: order\nbaseline: ./old.flow'), 'old.flow': was } }), ['map.flow', 'old.flow', 1], 'the map itself says which one');
+    // a map inside that only one of them brings is the same in both
+    const inner = { 'in.flow': ORDER }, deep = t => t.replace('step pack "Pack it"', 'step pack "Pack it" drill: ./in.flow'), r = A.bring({ files: { 'map.flow': deep(now), ...inner }, before: { 'map.flow': deep(was) } }); assert.deepEqual(Object.keys(r.before.files).sort(), ['in.flow', 'map.flow']); assert.equal(A.changes(r.before, r.after).changes.length, 1);
+    // a box of a flowchart that is called something else is the same step
+    const chart = 'flowchart LR\n  A([Order]) --> B[Pack it]\n  B --> C([Sent])'; assert.deepEqual(told({ files: chart.replace('Pack it', 'Pack it well'), before: chart }), ['map.flow', 'map.flow', 1]); assert.deepEqual(told({ files: { 'b.mmd': chart.replace('Pack it', 'Pack it well'), 'a.mmd': chart }, before: 'a.mmd' }), ['b.mmd', 'a.mmd', 1]);
+    assert.match(told({ files: { 'map.flow': now }, before: 'old.flow' }), /^There is no file old\.flow in files\. For before, give /); assert.match(told({ files: { 'map.flow': now }, main: 'x.flow' }), /^There is no file x\.flow/); assert.match(told({ files: {} }), /^Give the text of the map/); assert.match(told({ files: now, before: {} }), /^Give the text of the earlier version/);
+  },
   'every repair is made, one after the other, and a name is looked for before a line is made for it'() {
     const m = map(ORDER.replace('role clerk', 'rol clerk').replace('step read', 'stpe read').replace('by: clerk ct: 5m', 'by: clrk ct: 5m').replace('p: 80%', 'p: 80').replace('read -> ok', 'raed -> ok')), r = A.repair(m);
     assert.equal(r.files['map.flow'], ORDER); assert.equal(r.made.length, 5); assert.notEqual(m.files['map.flow'], ORDER, 'what was handed in stays as it was'); assert.deepEqual(A.repair(map(ORDER)).made, []);
@@ -347,6 +367,12 @@ const tests = {
     const kind = t => t.replace('status: dropped', 'status: done'); assert.deepEqual([h(kind(month), kind(some)).kept, h(kind(month).replace(/ ct: \d+m/g, ''), kind(some).replace(/ ct: \d+m/g, '')).first], ['', '“Sent”: 60% of orders → about 90%']);
     assert.deepEqual([[43200, 43201], [240, 239], [240, 230], [10, 10.4], [10, 11]].map(p => Story.even(...p)), [true, true, false, true, false]);
     const two = month.replace('end no "Told no" status: dropped', 'end no "Told no" status: dropped\nend lost "Lost" status: dropped').replace('p: 40%', 'p: 30%\nok -> lost "gone" p: 10%'); assert.equal(h(two, none).kept, 'Never finished: 40% of orders → none');
+  },
+  'somebody without limits is said to have none, and limits that nobody knows are not said to be there'() {
+    const v = more => level(`agent checker "Fact checker" ${more}\nstep check "Check every fact" by: checker ct: 2m\nend ok "Done"\ncheck -> ok`), told = (a, b) => Story.change(N.compare(v(a), v(b))).flatMap(t => t.lines);
+    assert.deepEqual(['none', ' Unknown ', 'never pays'].map(t => Story.bounds(t)), ['No limits', 'Limits unknown', 'Limits: never pays']); assert.deepEqual(['de', 'he'].map(c => speak(c, () => Story.bounds('none'))), ['Keine Grenzen', 'בלי הגבלות']);
+    assert.deepEqual([['limits: "never pays"', 'limits: none'], ['limits: "never pays"', ''], ['limits: none', ''], ['', 'limits: none'], ['limits: none', 'limits: "never pays"'], ['limits: "never pays"', 'limits: unknown']].map(p => told(...p)), [['Has no limits any more'], ['Has no limits any more'], [], ['No limits'], ['Limits: never pays'], ['Limits unknown']]);
+    assert(Story.change(N.compare(level(ORDER), level(ORDER.replace('role clerk "Clerk"', 'role clerk "Clerk"\nagent packer "Packer" limits: none').replace('step pack "Pack it" by: clerk', 'step pack "Pack it" by: packer')))).some(t => t.lines.includes('No limits')), 'also of somebody new');
   },
   'the page compares the way that most of them take now with the same way before, not with another one'() {
     // today two in ten are out of stock and wait for three days, tomorrow eight in ten for one

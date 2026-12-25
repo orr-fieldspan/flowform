@@ -1,7 +1,7 @@
 // What an agent can ask of a map, as data: what it says, what is wrong with it, what changed. The page hands these out as
 // functions and as WebMCP tools, and the command line prints them with --json, so an agent meets the same words everywhere.
 // A version is { files: { name: text }, main }.
-const N = require('./nest.js'), T = require('./text.js'), { take } = require('./redraw.js'), Story = require('./story.js'), { check, mend, due } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), { using } = require('./words.js'), Read = require('./read.js'), Jobs = require('./jobs.js'), { against } = require('./time.js');
+const N = require('./nest.js'), T = require('./text.js'), { take } = require('./redraw.js'), Story = require('./story.js'), { check, mend, due } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), { using, list } = require('./words.js'), { parse } = require('./parse.js'), Read = require('./read.js'), Jobs = require('./jobs.js'), { against } = require('./time.js');
 
 // Nobody writes on a map that was read, so the last few are kept: a page asks for the same two versions again and again.
 const kept = [];
@@ -108,6 +108,47 @@ function revise(m, { files, edits, main } = {}) {
   return { next: { files: out, main: to }, wrong, loose: given.filter(f => !all || !Object.hasOwn(all, f)) };
 }
 
+// The maps that an agent hands over to be opened: { after, before }, or { error }. files is file names to texts, or one text with
+// all of it. The earlier version is the name of one of the files, its own text, or a version of its own with the same names.
+function bring({ files, main, before } = {}) {
+  const at = f => (f ? N.join('', String(f).trim()) : ''), held = (o, f) => typeof f === 'string' && Object.hasOwn(o, f) && typeof o[f] === 'string';
+  const whole = v => {
+    if (typeof v !== 'string') return { files: Object.fromEntries(Object.entries((typeof v.files === 'object' && v.files) || v).map(([f, t]) => [at(f), t])), main: typeof v.files === 'object' ? at(v.main) : '' };
+    const u = T.unpack(v), f = Object.keys(u.files); return u.charts && f.length === 1 ? { files: { [f[0]]: u.charts[0] }, main: f[0] } : u;
+  };
+  const now = whole(files || {}), first = at(main) || now.main || Object.keys(now.files)[0]; if (!first) return { error: 'Give the text of the map in files.' };
+  const own = before && (typeof before !== 'string' || /\n/.test(before.trim())) ? whole(before) : null, base = held(now.files, first) ? at(parse(now.files[first], []).baseline) : '';
+  const old = own ? own.main || (held(own.files, first) ? first : Object.keys(own.files)[0]) : at(before) || now.before || (held(now.files, base) ? base : '');
+  if (!held(now.files, first)) return { error: `There is no file ${first} in files.` };
+  if (own ? !held(own.files, old) : old && !held(now.files, old)) return { error: own ? 'Give the text of the earlier version in before.' : `There is no file ${old} in files. For before, give the name of one of the files or the text of the earlier version.` };
+  // a flowchart becomes a map, the older one first, so that its steps keep their short names
+  const all = [...(own ? Object.keys(own.files).map(f => [own.files, f]) : []), ...Object.keys(now.files).sort((a, b) => (!own && b === old) - (!own && a === old)).map(f => [now.files, f])];
+  T.asMaps(all.map(([o, f]) => String(o[f]))).forEach((t, i) => { all[i][0][all[i][1]] = t; });
+  // a map inside that the earlier version leaves out is as it is now
+  const part = (files, main) => ({ main, files: N.reach(files, main) }); return { after: part(now.files, first), before: own ? part({ ...now.files, ...own.files }, old) : old ? part(now.files, old) : null };
+}
+
+// An agent often calls a function from memory. What it means is taken where that is clear: { q } is the input to use, and note says
+// what was taken for something else or means nothing here. Else { error } says in words what to give. also names other kinds of
+// value that a key takes.
+const KINDS = { string: 'text', object: 'an object', array: 'a list', boolean: 'true or false' };
+function fit({ properties, required = [] }, input, also = {}) {
+  const keys = Object.keys(properties), first = required[0] || keys[0], kind = v => (Array.isArray(v) ? 'array' : typeof v), takes = (k, v) => [properties[k].type, ...(also[k] || [])].includes(kind(v));
+  const wants = k => `(${KINDS[properties[k].type]}). ${properties[k].description.replace(/[^.!?]$/, '$&.')}`, all = `This function takes ${keys.length ? list(keys, 'and') : 'no input'}.`, q = {}, odd = []; let note = '';
+  if (input != null && kind(input) !== 'object') input = first ? { [first]: input } : {};
+  // one value by itself is the one that matters most, whatever name it has
+  const named = Object.keys(input || {}); if (first && named.length === 1 && !keys.includes(named[0]) && takes(first, input[named[0]])) { note = `There is no ${named[0]} here, so it was taken as ${first}. ${all}`; input = { [first]: input[named[0]] }; }
+  for (const [k, v] of Object.entries(input || {})) {
+    if (!keys.includes(k)) { odd.push(k); continue; } if (v == null) continue; const { type, enum: some, additionalProperties: texts } = properties[k];
+    const x = type === 'string' && ['number', 'boolean'].includes(typeof v) ? String(v) : type === 'array' && kind(v) === 'object' ? [v] : v; if (!takes(k, x)) return { error: `Give ${k} in another way ${wants(k)}` };
+    const one = some && some.find(e => e.toLowerCase() === x.trim().toLowerCase()); if (some && !one) return { error: `${k} is one of ${list(some)}.` };
+    const bad = texts && kind(x) === 'object' ? Object.keys(x).filter(f => typeof x[f] !== 'string') : []; if (bad.length) return { error: `In ${k}, ${list(bad, 'and')} ${bad.length > 1 ? 'have' : 'has'} to be text. Give ${k} ${wants(k)}` };
+    q[k] = one || x;
+  }
+  const lack = required.filter(k => q[k] == null || (typeof q[k] === 'string' && !q[k].trim())); if (odd.length) note = `There is no ${list(odd)} here. ${all}`;
+  return lack.length ? { error: [...lack.map(k => `Give ${k} ${wants(k)}`), note].filter(Boolean).join(' ') } : { q, note };
+}
+
 // A new version in which a product that does several steps under its own name is as many agents as it has jobs, in this map and in
 // every map inside it: { next, made, say }, or null when every agent is one job already
 function split(m) {
@@ -116,4 +157,4 @@ function split(m) {
   return made.length ? { next: { files, main: m.main }, made, say: Jobs.told(made) } : null;
 }
 
-module.exports = { load, times, journey, workers, brief, unreadable, gaps, findings, mend, repair, changes, revise, split };
+module.exports = { load, times, journey, workers, brief, unreadable, gaps, findings, mend, repair, changes, revise, bring, fit, split };

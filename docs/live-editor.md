@@ -75,11 +75,11 @@ It waits until the person keeps or discards the change, prints one line of JSON 
 | `check_map({ files, edits, repair })` | Every mistake with its line. `repair: true` also returns the repaired text |
 | `list_changes()` | What the change brings in one line (`headline`), how many of 100 end where before and after (`where_100_end`, once the map says how often each way is taken), then what differs between the two versions: in words, as keys with their value before and after, and with the file and line. `risks` says what makes the change less safe |
 | `propose_change({ reason, edits })` | Shows your version to the person, who keeps or discards it. `read_map()` tells you which, and what they wrote to you about it |
-| `open_map({ files, before })` | Opens another map |
+| `open_map({ files, before })` | Opens another map. `before` is the earlier version: its text, or the name of its file in `files` |
 | `translate_map({ language, words })` | Shows the map and the page in another language. Without `words` it lists the texts that need them |
 | `show_on_map({ step, view })` | Points the person to a step |
 
-Wherever a function takes the text of a map, a Mermaid flowchart works too. `await flowform.help()` prints all of this with every parameter.
+Wherever a function takes the text of a map, a Mermaid flowchart works too. A call that does not fit is answered in words: what to give, and what the function takes. `await flowform.help()` prints all of this with every parameter.
 
 **You only have text.** `node tools/cli.js diff before.flow after.flow --json` prints the changes as data, each with its keys before and after, its file and its line, together with what the check found and, for both versions, the times, the share of the work that gets lost (`dropped`) and the steps that have no time yet (`no_time_yet`). `where_100_end` compares where 100 of them end.
 

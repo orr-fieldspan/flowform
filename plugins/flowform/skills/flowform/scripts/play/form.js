@@ -71,7 +71,7 @@ function createForm(app) {
     // what holds for the agent holds wherever it works: what runs it and what it thinks with are shared with other jobs
     const shared = ai ? ['runtime', 'model'].map(k => [k, factsOf(lv.g)[ai.id][k], app.team.mates(pre + ai.id, k)]).filter(x => x[1]).map(([k, t, g]) => `<button type="button" class="chip" data-mates="${k}:${esc(g ? g.key : '')}"${g ? '' : ' disabled'}>${badge(t.name, t.id)}<span>${k === 'runtime' ? tr`Runs on` : tr`Thinks with`} <b>${bdi(t.name)}</b>${!g || !g.others ? '' : g.others > 1 ? `, ${tr`like ${g.others} other jobs`}` : `, ${tr`like 1 other job`}`}</span></button>`).join('') : '';
     el.innerHTML = `${head}${a.role ? `<p dir="auto">${esc(cap(a.role))}</p>` : ''}${ai && ai.a.goal ? `<p><span class="muted">${tr`Goal`}:</span> ${bdi(ai.a.goal)}</p>` : ''}
-      ${facts.length || limits ? `<ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}${limits ? `<li class="warn">${tr`Limits: ${bdi(limits)}`}</li>` : ''}</ul>` : ''}
+      ${facts.length || limits ? `<ul class="facts">${facts.map(f => `<li>${esc(f)}</li>`).join('')}${limits ? `<li class="warn">${Story.bounds(limits, bdi)}</li>` : ''}</ul>` : ''}
       ${beat && w && st === 'changed' && (beat.effect || news.length) ? `<div class="gist">${beat.effect ? `<b>${esc(beat.effect)}</b>` : ''}${news.map(l => `<div class="small">${esc(l)}</div>`).join('')}</div>` : ''}
       ${w ? app.how.card(path, free) : ''}${shared ? `<div class="shares">${shared}</div>` : ''}
       ${!w ? `<p>${S.view === 'before' ? tr`This step is new, so it is not in this version.` : tr`This step is gone in the later version.`}</p>` : ''}
