@@ -121,6 +121,7 @@ function crossing(uneven) {
 }
 
 // ---- the words that travel with a line: what it is, and under it the facts ----
+const STRONG = { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' }; // a wait, or a person who signs: nobody should miss it
 const atMost = max => `at most ${{ 1: 'once', 2: 'twice' }[max] || `${show(max)} times`}`;
 // What a line says besides its verb. On a line that goes back, the share is how often that happens. asked: it is the answer to a
 // question, which has a share like every other answer.
@@ -130,6 +131,11 @@ function facts(l, asked) {
     p: odds && (!back || asked) ? (unknown ? 'share unknown' : show(odds)) : '', again: !back ? '' : [!asked && (unknown ? 'how often is unknown' : odds && !String(l.label).includes(odds) && `${show(odds)} redone`), l.a.max && atMost(l.a.max)].filter(Boolean).join(', '),
     work: effort(l.a), cost: price(l.a), wait: l.a.wait ? `waits ${show(l.a.wait)}` : '',
   };
+}
+// A step that is sent back to itself has no road for that, so its tile says it: "the tests fail, 5% redone, at most twice"
+function redone(l) {
+  const { p, again, work, cost, wait } = facts(l, true), known = share(l.a.p ?? l.a.rework) != null;
+  return [l.label, known ? `${p} redone` : 'done again', p && !known && 'how often is unknown', again, work, cost, wait].filter(Boolean).join(', ');
 }
 // way: a stretch of the road. Its name is what the work is there; behind a gate it is the answer. said: { work, wait }, what its tile
 // already says. calm: it stays as it was while others change. led: where a way that is gone went to; was: where this one went before.
@@ -142,21 +148,21 @@ function linkText(l, z = 1, { st, what, risk, way, said = {}, calm, led, was, ro
   const line = (t, size, w, c, strike) => (t ? fold(t, size, w).map(s => ({ t: s, size: size * z, w, c, strike, h: 14.6 * z, width: width(s, size * z, w) })) : []), tag = (t, icon, more) => (t ? [{ pill: t, icon, more, h: 22 * z, width: pillW(t, z, icon) }] : []);
   const block = t => ({ t, w: Math.max(0, ...t.map(q => q.width + (q.mark ? 17 : 0))), h: t.reduce((s, q) => s + q.h, 0) });
   const answer = way && !way.card, { p, again, work, cost, wait } = facts(l, answer), rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)', by = l.a.channel && `by ${l.a.channel}`, label = way && way.card ? way.name : l.label;
-  // behind a gate the answer and how often it is given belong together; what nobody knows yet is said under the picture
-  const odds = p === 'share unknown' && way ? '' : p, said_ = [label, by].filter(Boolean).join(', '), both = `${said_} · ${odds}`, one = answer && odds && said_ && fold(both, big, 700).length === 1, verb = low ? line(said_, small, 500, gone ? dim : 'var(--mute)', gone) : line(one ? both : said_, big, 700, name, gone); if (answer && odds && !one) verb.push(...line(odds, big, 700, ink));
+  // behind a gate the answer and how often it is given belong together; ?% is a share that nobody knows yet
+  const odds = p === 'share unknown' && way ? '?%' : p, said_ = [label, by].filter(Boolean).join(', '), both = `${said_} · ${odds}`, one = answer && odds && said_ && fold(both, big, 700).length === 1, verb = low ? line(said_, small, 500, gone ? dim : 'var(--mute)', gone) : line(one ? both : said_, big, 700, name, gone); if (answer && odds && !one) verb.push(...line(odds, big, 700, ink));
   if (verb.length && fresh) verb[0].mark = st;
   const word = sign + Math.max(0, ...[...said_.split(' '), answer ? odds : ''].map(q => width(q, big * z, 700)));
-  return { word, head: block(verb), meta: block([...(answer ? [] : line(odds, big, 700, gone ? dim : ink, gone)), ...line(again, small, 700, dim, gone), ...line(led ? `led to ${led}` : was && `led to ${was} before`, small, 500, dim), ...(said.work ? [] : [...line(work, small, 500, dim), ...line(cost, small, 500, dim)]), ...(said.wait ? [] : gone ? line(wait, small, 500, dim) : tag(wait, 'clock')), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' } : {}), ...risky(risk).flatMap(t => line(t, small, 700, 'var(--lost)')), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
+  return { word, head: block(verb), meta: block([...(answer ? [] : line(odds, big, 700, gone ? dim : ink, gone)), ...line(again, small, 700, dim, gone), ...line(led ? `led to ${led}` : was && `led to ${was} before`, small, 500, dim), ...(said.work ? [] : [...line(work, small, 500, dim), ...line(cost, small, 500, dim)]), ...(said.wait ? [] : gone ? line(wait, small, 500, dim) : tag(wait, 'clock', calm || st || what ? {} : STRONG)), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? STRONG : {}), ...risky(risk).flatMap(t => line(t, small, 700, 'var(--lost)')), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
 }
 // draws a block of such words; at: [x, y of its top, anchor]
 function put(k, b, at, z = 1) {
   if (!at) return ''; let y = at[1], s = '';
   for (const q of b.t) {
     const w = q.width + (q.mark ? 17 : 0), l = at[2] === 'middle' ? at[0] - w / 2 : at[2] === 'end' ? at[0] - w : at[0];
-    if (q.pill) s += pill(l + q.width / 2, y + 2 * z, q.pill, { icon: q.icon, z, ...(q.icon === 'clock' ? { line: 'var(--wait)', over: hatch(k) } : {}), ...q.more });
+    if (q.pill) s += pill(l + q.width / 2, y + 2 * z, q.pill, { icon: q.icon, z, ...(q.icon === 'clock' && !q.more.fill ? { line: 'var(--wait)', over: hatch(k) } : {}), ...q.more });
     else s += (q.mark ? badge(l + 6.5, y + 7.4 * z, q.mark, 6.5) : '') + text(q.mark ? l + 17 : at[0], y + 11.5 * z, q.t, n1(q.size), { w: q.w, c: q.c, a: q.mark || at[2] === 'start' ? '' : at[2], strike: q.strike });
     y += q.h;
   }
   return s;
 }
-module.exports = { LINE, look, dress, track, road, streak, strip, crossings, broad, LIFT, TURN, LIE, gaps, sample, crossing, facts, atMost, linkText, put };
+module.exports = { LINE, look, dress, track, road, streak, strip, crossings, broad, LIFT, TURN, LIE, gaps, sample, crossing, facts, atMost, redone, linkText, put };

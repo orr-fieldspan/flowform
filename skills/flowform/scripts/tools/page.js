@@ -72,7 +72,7 @@ function gist(g, nodes, ctx) {
       const was = S['o:' + n.id] || {}, now = takes(n, ctx), then = (k, t) => was[k] && t && `${t}, was ${days(was[k])}`;
       return [was.name && `was “${was.name}”`, was.who && who(n) && `now by ${who(n)}, was ${was.who}`, was.limits != null && `limits now “${n.a.limits || (by[n.a.by] && by[n.a.by].a.limits)}”${was.limits ? `, were “${was.limits}”` : ''}`, ...(S['d:' + n.id] || '').split('\n'), then('work', now.work), then('wait', now.wait && `waits ${now.wait}`) || (was.wait && !now.wait && `no longer waits ${days(was.wait)}`), then('price', now.price)].filter(Boolean);
     } };
-  const path = l => `way ${l.type === 'rework' ? 'back ' : ''}from ${brief(l.from)} to ${brief(l.to)}`, ways = {
+  const path = l => (l.from === l.to ? `second round of ${brief(l.to)}` : `way ${l.type === 'rework' ? 'back ' : ''}from ${brief(l.from)} to ${brief(l.to)}`), ways = {
     risk: l => ({ name: `the ${path(l)}`, say: risky(S['r:' + linkKey(l)]).join(' · ') }),
     changed: l => { const what = S['w:' + linkKey(l)]; return what && { name: l.label ? `“${l.label}”${by[l.from].kind === 'gate' ? ` to “${by[l.from].name}”` : ''}` : `the ${path(l)}`, say: l.a.p && /^was [~\d]/.test(what) ? `now ${show(l.a.p)}, ${what}` : what }; },
     // the same way out leads elsewhere now
@@ -106,6 +106,7 @@ function legend(g, nodes, links, ctx, W, k, { said = 0 } = {}) {
   if (roads.some(q => rest(by[q.to]))) items.push(['work that waits: more cards, a longer wait', 36, some(3)]);
   if (apart.filter(t => t.fork).length && said < apart.length) items.push(['a split without a question: all at the same time', 44, crossing()]);
   if (roads.some(q => q.flow > .001 && q.flow < .9) && R.paths.every(p => p.share != null)) items.push([`the wider the road, the more ${many(g.unit || 'run')}`, 44, crossing(true)]);
+  if (roads.some(q => q.s && q.st !== 'removed' && by[q.from].kind === 'gate' && /^unknown$/i.test((q.s.first || q.s.l).a.p))) items.push(['a share that nobody knows yet', 27, text(1, 4.6, '?%', 13, { w: 700 })]);
   for (const t of Object.keys(LINE)) if (links.some(q => !q.road && look(q.l.type) === t && q.st !== 'removed')) items.push([LINE[t].name, 51, sample(LINE[t])]);
   // one product can do several jobs, and one model can stand behind several agents: that is said here, because on the map each has a tile
   const here = nodes.filter(n => crew[n.id] && S['n:' + n.id] !== 'removed'), team = {};

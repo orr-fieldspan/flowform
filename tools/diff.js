@@ -23,10 +23,11 @@ function diff(a, b) {
   const full = (k, x, y) => `${WORD[k] || k} ${say(k, x)} → ${say(k, y)}`;
   const brief = (k, x, y) => {
     const p = say(k, x).replace(/ est\.$/, '');
-    if (x == null) return ['ct', 'wait', 'p', 'rework', 'cost'].includes(k) ? 'new number' : `new ${WORD[k] || k}`;
+    if (x == null) return ['ct', 'wait', 'p', 'rework', 'cost'].includes(k) ? 'new number' : `new ${k === 'max' ? 'limit' : WORD[k] || k}`;
     if (['ct', 'p', 'cost'].includes(k)) return `was ${p}`;
     if (k === 'wait') return y == null ? `no longer waits ${p}` : `waited ${p}`;
     if (k === 'rework') return `was ${p} redone`;
+    if (k === 'max') return y == null ? 'no limit any more' : `was at most ${p} times`;
     return `${y == null ? 'no more' : 'other'} ${WORD[k] || k}`;
   };
   // what is new about somebody and has no place of its own on the tile

@@ -18,7 +18,7 @@ const STATUS = { added: ['New', 'M-4.6,0H4.6M0,-4.6V4.6'], removed: ['Gone', 'M-
 const risky = r => (r ? [r.review && 'human sign-off is gone', r.limits && `limit gone: “${r.limits}”`, r.as && `uses the login of ${r.as}`].filter(Boolean) : []);
 // a value from a map may be any word, also one that every object knows, such as "constructor"
 const pick = (table, name) => (Object.hasOwn(table, name || '') ? table[name] : undefined);
-const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v), days = t => t.replace(/\b(mon|tue|wed|thu|fri|sat|sun)(?=\b|day|s?day)/g, d => d[0].toUpperCase() + d.slice(1));
+const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v).replace(/\s*\.{2,3}\s*/, '–'), days = t => t.replace(/\b(mon|tue|wed|thu|fri|sat|sun)(?=\b|day|s?day)/g, d => d[0].toUpperCase() + d.slice(1));
 
 // How much work something is, in words that can be added up: "6 × 4m work, 3 at once". What it costs: "costs 0.30 USD each time".
 const count = v => readCount(v).v || 1, together = a => Math.min(count(a.times), count(a.parallel)); // how many work at the same time
@@ -49,7 +49,9 @@ const mark = ({ id, name }, by) => {
 // For every agent, and for every step that an agent does: { hat: { job, c }, runs, model, host }.
 // runs and model are { id, name, mark }; host is the one of them on its coin. c is the colour of the hat, one of its own for everybody.
 function crew(g, heads = []) {
-  const by = byId(g.nodes), known = facts(g), out = byId(), worn = byId(), others = [...new Set(g.nodes.map(n => (n.kind === 'step' && by[n.a.by] || {}).kind))].filter(k => ['model', 'system'].includes(k)).map(kind => hue({ kind })), chip = q => (q ? { ...q, mark: mark(q, by) } : null), set = n => (isHat(n.a.icon) ? n.a.icon : null);
+  const by = byId(g.nodes), known = facts(g), out = byId(), worn = byId(), others = [...new Set(g.nodes.map(n => (n.kind === 'step' && by[n.a.by] || {}).kind))].filter(k => ['model', 'system'].includes(k)).map(kind => hue({ kind })), set = n => (isHat(n.a.icon) ? n.a.icon : null);
+  // two chats of one program, or two models of one maker, have the same mark: each of them gets a coin of its own
+  const kin = new Map(), chip = q => { if (!q) return null; const m = mark(q, by), key = m.image || m.d || m.text, all = kin.get(key) || kin.set(key, []).get(key), me = q.id || q.name; if (!all.includes(me)) all.push(me); const turn = all.indexOf(me); return { ...q, mark: turn ? { ...m, turn } : m }; };
   for (const n of g.nodes) {
     const p = n.kind === 'step' ? by[n.a.by] : n; if (!p || !AI.includes(p.kind)) continue;
     // Its line says which hat, or its name does. "Claude Code" names a product and no job, so there each step tells what it takes.
@@ -151,6 +153,7 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   const says = { c: loud, w: 600 }, fits = t => width(t, 12 * z, 600) <= space, both = [cost.work, cost.price.replace(/^costs /, '')].join(' · '), [work, more] = fits(cost.work) ? [cost.work] : cost.work.split(/, (.*)/);
   if (cost.work && cost.price && !('work' in was) && !('price' in was) && fits(both)) small(both, says);
   else { if (more) small(`${work},`, says); if (work) and(more || work, says, was.work); if (cost.price) and(cost.price, says, was.price); }
+  if (!again && ctx.redo) for (const [t, o] of ctx.redo[n.id] || []) small(t, { icon: 'again', ...o }, 4);
   // on a phone a card says who goes on at the same time, and for whom it waits
   if (ctx.wide && !again) for (const t of ctx.apart.slice().reverse()) if (t.id === n.id) small(t.fork ? `goes to ${span(t.nos)} at the same time` : `waits for ${span(t.nos)}`, { c: loud, w: 600 });
   if (full || was.limits != null) small(ctx.known[n.id].limits, { icon: 'shield', c: 'var(--flow2)', ...(was.limits != null ? blue : {}) }, 5);

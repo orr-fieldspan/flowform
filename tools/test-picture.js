@@ -13,6 +13,10 @@ const tests = {
     for (const t of tiles) assert(t.includes('class="ff-coin"'), 'the mark of the program');
     has(all(svg), ["an agent's hat shows its job", 'Claude Code does 6 jobs', 'Gemini 3 Pro is the model of 3 agents']);
   },
+  'two chats of one program, or two models of one maker, have coins of their own, the same everywhere'() {
+    const coins = m => { const { svg } = draw(m); return ['sort', 'draft'].map(id => (shapes(svg, node(svg, id)).join('') + node(svg, id)).includes('fill="#1b1f36" stroke="#aab2cf"')); };
+    assert.deepEqual(coins(MAIL()), [false, false]); assert.deepEqual(coins(MAIL('\nsystem home "Claude Code"').replace('"Reply writer" runtime: desk', '"Reply writer" runtime: home')), [false, true]);
+  },
   'icon: picks the hat, the same agent has the same hat at each of its steps, and people have none'() {
     const { svg } = draw(`agent a "Helper" icon: mail runtime: Claude Code\nrole p "Pat"\ntrigger t "T"\nstep x "First" by: a ct: 1m\nstep y "Second" by: p ct: 1m\nstep z "Third" by: a ct: 1m\nend e "E"\nt starts x\nx -> y\ny -> z\nz -> e`), job = id => attr(node(svg, id), 'job');
     assert.deepEqual([job('x'), job('y'), job('z')], ['mail', undefined, 'mail']);
@@ -60,6 +64,14 @@ const tests = {
     const under = words(svg).join(' '); has(under, ['15% go back to step 2, at most twice']); assert(!under.includes('as often as it takes'));
     has(words(draw(MAIL()).svg).join(' '), ['go back to step 2, as often as it takes']);
   },
+  'a wait on the way back is as black as any other, and in a picture of a change it steps back'() {
+    const late = m => m.replace('p: 15%?', 'p: 15% wait: 2h'), sign = svg => { const s = stretch(svg, 'send|rework|draft'); has(all(s), ['waits 2h']); return s.slice(0, s.indexOf('waits 2h')).split('<rect').slice(-2).join().includes('fill="var(--ink)"/>'); };
+    assert.deepEqual([sign(draw(late(MAIL())).svg), sign(change(late(MAIL()), late(MAIL()).replace('ct: 1m', 'ct: 2m')).svg)], [true, false]);
+  },
+  'a share that nobody knows stands on its road, and the legend says what the sign means'() {
+    const t = `role me "Me"\ntrigger t "Call"\nstep a "Ask" by: me ct: 5m\ngate g "Yes?"\nend won "Signed" status: done\nend no "Said no" status: aside\nt starts a\na -> g\ng -> won "yes" p: unknown\ng -> no "no" p: unknown`;
+    for (const portrait of [false, true]) { const { svg } = draw(t, { portrait }); has(all(stretch(svg, 'g|hand|won')), [/yes.*\?%/s]); has(all(svg), ['a share that nobody knows yet']); } assert(!all(draw(MAIL()).svg).includes('?%'));
+  },
   'the road is as wide as the share of the work that takes it, and piles say how it ended'() {
     const t = all(draw('supplier-bills/today').svg); has(t, ['80% of bills', '17% of bills', '3% of bills', 'the wider the road, the more bills']); assert(draw('hotel-groups/today').svg.includes('class="ff-shared"'), 'where two ways run together they are one road');
   },
@@ -79,6 +91,24 @@ const tests = {
   },
   'each way to an end has a row, with its share, and ends that come at the same time share one'() {
     const t = all(draw('supplier-bills/today').svg), rows = t.slice(t.indexOf('Time for one bill')); before(rows, 'Bill paid', 'Paid after a check'); before(rows, 'Paid after a check', 'Forgotten in a mailbox'); has(rows, ['4d 12h', '9d 12h', 'after 1d', 'All rows have one scale']);
+  },
+  'a minute is as long before as after, in every row, however short some pieces are'() {
+    const waits = svg => [...svg.matchAll(/<path d="M([\d.]+),[\d.]+H([\d.]+)q([\d.]+),0 [^"]*?q0,-?[\d.]+ ([\d.]+),-?[\d.]+Z" fill="url\([^)]*\)" stroke="[^"]*" stroke-opacity="[^"]*" stroke-width="\.8"/g)].map(([, a, b, q, p]) => +(+b + +q - a + +p).toFixed(0));
+    const was = MAIL().replace('wait: 1h', 'wait: 4h').replace(' p: 15%?', ' p: 1%'), now = was.replace('by: writer ct: 2m', 'by: writer ct: 2m wait: 4h').replace('by: sorter ct: 1m', 'by: sorter ct: 1s'), all_ = waits(change(was, now, { bare: true, foot: 1100 }).report.times.map(t => t.svg).join('')); assert.equal(all_.length, 3, `${all_}`); assert(Math.max(...all_) - Math.min(...all_) <= 1, `4h are ${all_.join(', ')} wide`);
+  },
+  'what is done again says how much of it is work, and in one sentence where it goes and how often'() {
+    const t = words(draw(MAIL()).svg), again = t.join(' '); assert(t.includes('+11m') && t.includes('42s work'), t.join(' | ')); has(again, ['The round arrow is what is done again, on average: 15% est. go back to step 2, as often as it takes']); assert(!/\bpale\b/i.test(again), 'pale is what a change leaves alone');
+    has(words(draw(MAIL('\nsend back draft "too long" p: 5%')).svg).join(' '), ['15% est. and 5% go back to step 2']);
+  },
+  'a step that is sent back to itself says so on its tile, for no road can show it'() {
+    const again = MAIL('\ndraft back draft "the tests fail" p: 30%? max: 3'), tile = (svg, id = 'draft') => words(node(svg, id)).join(' ');
+    for (const portrait of [false, true]) has(tile(draw(again, { portrait }).svg), ['the tests fail, 30% est. redone, at most 3 times']);
+    has(words(draw(again).svg).join(' '), ['15% est. go back to step 2, as often as it takes and 30% est. to step 2, at most 3 times']); assert(!tile(draw(MAIL()).svg).includes('redone'));
+    const now = change(MAIL(), again).svg, gone = change(again, MAIL()).svg, less = change(again, again.replace(' max: 3', '')).svg;
+    has(all(now), ['a second round of step 2']); has(tile(now), ['new: the tests fail']); has(all(gone), ['the second round of step 2']); assert(shapes(gone, node(gone, 'draft')).join('').includes('line-through') || node(gone, 'draft').includes('line-through'), 'struck out'); has(tile(less), ['no limit any more']);
+  },
+  'below the rows it says what until a day means, and what has no time'() {
+    const t = m => words(draw(m).svg).join(' '); has(t(MAIL().replace('wait: 1h', 'wait: until thu')), ['until Thu is 3d 12h on average']); has(t(MAIL().replace('wait: 1h', 'wait: until tue, thu')), ['until Tue or Thu is 2d 2h on average']); has(t(MAIL().replace(' ct: 1m', '')), ['Agents without a time are left out']); assert(!t(MAIL()).includes('left out'));
   },
   'a number with a gap in it says so, on top as well'() {
     const { svg } = draw(`unit: car\nrole me "Me"\ntrigger t "Car"\nstep a "Look" by: me ct: 5m\nstep b "Mend" by: me\nend e "Done"\nt starts a\na -> b\nb -> e`); has(all(svg), ['5m+', 'one step has no time yet', 'No time yet for Mend']);

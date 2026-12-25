@@ -2,7 +2,7 @@
 // usage: node tools/test-phone.js    checks what a phone shows: one step under the other, and every card says what it uses
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const N = require('./nest.js');
-const { root, draw, real, all, node, stretch, groups, has, spread, MAIL, chain, go } = require('./test-eyes.js');
+const { root, draw, change, real, words, all, node, stretch, groups, has, spread, MAIL, chain, go } = require('./test-eyes.js');
 const dirs = fs.readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name), there = f => fs.existsSync(path.join(root, f + '.flow'));
 const maps = [...dirs.flatMap(d => fs.readdirSync(path.join(root, d)).filter(f => f.endsWith('.flow')).map(f => `${d}/${f.slice(0, -5)}`)), 'returns'], pairs = dirs.flatMap(d => [['today', 'proposed'], ['base', 'head'], ['today', 'newsletter']].map(p => p.map(f => `${d}/${f}`))).filter(p => p.every(there));
 const phone = (m, opt) => draw(m, { portrait: true, ...opt }), on = (r, id) => r.box[id].cx, top = (r, id) => r.box[id].all[1], foot = (r, id) => r.box[id].all[3];
@@ -82,6 +82,10 @@ const tests = {
     for (const v of versions('supplier-bills/today', 'supplier-bills/proposed', true)) assert.equal(faults(v.report), '');
   },
   // ---- anything goes ----
+  'the time rows say how much of it is work, as on a wide page'() {
+    const rows = (portrait, m) => words(m({ portrait, bare: true, foot: portrait ? 400 : 1120 }).report.times.map(t => t.svg).join('')).filter(t => /work$/.test(t)).sort(), maps = [o => draw('supplier-bills/today', o), o => change('supplier-bills/today', 'supplier-bills/proposed', o)];
+    for (const m of maps) { const [slim, wide] = [true, false].map(p => rows(p, m)); assert.deepEqual(slim, wide); has(slim.join(' '), ['13m of it work', '10m of work']); }
+  },
   'a long map is drawn in a moment'() { const t = Date.now(), { report } = phone(chain(150)); assert(Date.now() - t < 5000); assert.equal(faults(report), ''); assert.equal(report.w, 540); },
   'maps of any shape can be drawn: nobody stands on anybody, and nobody is left out'() {
     let seed = 11; const rnd = n => (seed = (seed * 48271) % 2147483647) % n;

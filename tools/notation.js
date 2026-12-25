@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // The notation on one page: every sign beside the words that draw it. The tools draw all of it, so the page cannot promise a sign that
-// no map gets. It is a map itself: a road with twelve stops, and a paper that gains a line at each of them.
+// no map gets. It is a map itself: a road with twelve stops, and a paper that gains a line at each of them. Behind the road there is one
+// whole map, read aloud: the same letter stands on the picture, beside a sentence and beside the words that draw it.
 // For a page that can show an image and nothing else there are two pictures: how to read a map, and every sign at a glance.
 // usage: node tools/notation.js [out.html | read.svg | signs.svg]      "npm run pack" renews all three in docs/
 const ff = require('./flowform.js'), { parse, linkKey, byId } = require('./parse.js'), { studio, n1 } = require('./solid.js'), { face } = require('./files.js'), { LIGHT, DARK, css, flat } = require('./theme.js');
-const { figure, crew, token, placeTag, plus, badge, bead, pill, hatch, REVIEW } = require('./nodes.js'), { card, cards, coin, pile } = require('./pieces.js'), { LINE, sample, road } = require('./lines.js'), { text, wrap } = require('./type.js');
-const { JOBS, WORN, jobOf } = require('./hats.js'), { signOf } = require('./gear.js'), { KINDS, VERB } = require('./language.js'), { conductors } = require('./path.js'), nest = require('./nest.js'), { oneText } = require('./text.js'), { marks } = require('./diff.js'), { esc } = ff;
+const { figure, crew, token, placeTag, plus, badge, bead, pill, hatch, glyph, REVIEW } = require('./nodes.js'), { card, cards, coin, pile } = require('./pieces.js'), { LINE, sample, road } = require('./lines.js'), { text, wrap } = require('./type.js');
+const { JOBS, WORN, jobOf } = require('./hats.js'), { signOf } = require('./gear.js'), { KINDS, VERB } = require('./language.js'), { conductors } = require('./path.js'), nest = require('./nest.js'), { oneText } = require('./text.js'), { marks } = require('./diff.js'), { header } = require('./page.js'), { esc } = ff;
 
 // ---- the maps on the page: one shop that answers its mail. A child map is under the name that its drill: gives it ----
 const top = (title, unit = 'mail') => `title: ${title}\nunit: ${unit}\nsource: invented example\n\n`;
@@ -196,6 +197,44 @@ end  sent    "Answered"
 mail starts draft
 draft -> send  "draft"
 send -> sent`,
+  whole: `title: Answer the support mail
+unit: mail
+volume: ~60 mails a day
+source: invented example
+
+# Who takes part. An agent is one job, so one program can run two of them.
+system desk    "Claude Code"   model: Claude Haiku
+agent  sorter  "Mail sorter"   runtime: desk  goal: "every mail has a label"  tools: "mailbox (read only)"  how: "Who wrote it? What do they want?"  limits: "never answers"
+agent  writer  "Reply writer"  runtime: desk  model: Claude Opus  goal: "a reply the clerk can send"  tools: "web search"  instructions: ./skills/reply/SKILL.md  limits: "never sends"
+role   clerk   "Clerk"         holders: 2
+person maya    "Maya"          role: "owner"
+store  answers "Old answers"
+
+# What happens to one mail, in the order in which it happens.
+trigger mail  "New mail"
+trigger form  "Form on the website"
+step sort     "Sort it"              by: sorter  ct: 5s
+gate kind     "What is it?"
+step money    "Decide on the money"  by: maya    ct: ~5m   wait: 2d
+step draft    "Draft a reply"        by: writer  ct: 40s?
+step send     "Read and send"        by: clerk   ct: 2m    wait: 1h  review: human
+end  sent     "Answered"             status: done
+end  sales    "Passed to sales"      status: aside
+end  lost     "Never answered"       status: dropped
+
+# Where the work goes next. The words in quotes say what it is by then.
+mail starts sort
+form starts sort
+sort -> kind     "sorted mail"
+kind -> draft    "a question"          p: 70%
+kind -> money    "money back"          p: 15%
+kind -> sales    "an offer"            p: 10%
+kind -> lost     "in the spam folder"  p: 5%
+money -> draft   "decision"
+draft reads answers
+draft -> send    "draft"
+send back draft  "wrong answer"        p: 3/20
+send -> sent     "reply"`,
   './draft.flow': top('Draft a reply') + `agent finder "Order finder"
 agent writer "Reply writer"
 
@@ -220,9 +259,9 @@ const ROAD = laid(-29, -2, .58, [24, [0, 0], [100, 0]]), AGAIN = laid(-29, 11, .
 const stage = k => `<path d="M-34,-6h68v24a7,7 0 0 1 -7,7h-54a7,7 0 0 1 -7,-7z" fill="var(--stage-side)"/><rect x="-34" y="-14" width="68" height="35" rx="7" fill="var(--stage)" stroke="var(--stage-line)" stroke-width="1.4"/>${at(-17, 8, .4, `<g>${figure({ kind: 'agent', name: '', a: {} }, { hat: { job: 'captain', c: JOBS.captain[0] } }).draw(k)}</g>`)}`;
 const bar = (fill, more = '') => k => `<rect x="-26" y="-9" width="52" height="18" rx="3" fill="${typeof fill === 'function' ? fill(k) : fill}"${more}/>`;
 const STOPS = [
-  { map: 'work', title: 'The paper is the work', say: 'Follow it from the gold button to the green sign. A map tells what happens to one piece of work on its way, here to one mail.', moves: true, lines: [
+  { map: 'work', title: 'The paper is the work', say: 'Follow it from the gold button to the green sign. A map tells what happens to one piece of work on its way, here to one mail.', moves: true, note: 'Three dots … stand for words that are left out there. The whole map as text has all of them.', lines: [
     ['trigger mail', 'It starts at the gold button.'],
-    ['sort -> draft', 'The paper is the work. It says what it is by now, and every step fills in a line.', paper(1)],
+    ['sort -> draft', 'The paper is the work, and the words say what it is by now. Every step fills in a line in its own colour, and the road behind glows in it.', paper(1)],
     ['step sort', 'A step has a number and somebody who does it. This one is done by an AI agent.'],
     ['step send wait', 'Work that waits stands in a row. The longer the row, the longer the wait.', row],
     ['send back draft', 'What is sent back is done again. The wider a road, the more of the work goes that way.', () => AGAIN],
@@ -258,20 +297,20 @@ const STOPS = [
     [['pay writes bank'], 'Data that is written: a heavier line with a full head.', () => at(-34, 0, 1.6, sample(LINE.writes))],
     [['draft calls label', 'pay asks maya'], 'A tool that is used, or somebody who is asked.', () => at(-34, 0, 1.6, sample(LINE.control))],
     ['external bank', 'The mouse pointer: there is no API, so somebody has to click.']] },
-  { map: 'trust', security: true, broad: true, title: 'Where it runs, whose login it uses, who checks it', say: 'Three things that a careful reader asks about every agent.', lines: [
+  { map: 'trust', security: true, broad: true, title: 'Where it runs, whose login it uses, who checks it', say: 'Three things that a careful reader asks about every agent. Where a map does not say it, ask.', lines: [
     [['zone cloud', 'agent sorter on'], 'It runs in the cloud.', () => placeTag(0, 0, 'cloud', 1.5)],
     ['zone laptop', 'It runs on the computer of a person.', () => placeTag(0, 0, 'local', 1.5)],
     ['agent writer as', 'It logs in as Maya. A map shows logins when you ask for the security view, and a change always shows new ones.', tag('login of Maya', { icon: 'key', ink: 'var(--mute)' })],
     ['step sort review', 'A fixed rule checks the result.', review('rule')],
     ['step draft review', 'Another AI checks it.', review('model')],
-    ['step send review', 'A person signs it off. This one is black, because it is the strongest.', review('human', { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' })]] },
+    ['step send review', 'A person signs it off. This is the strongest of the three, so it is black.', review('human', { fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' })]] },
   { map: 'time', times: true, title: 'How long it takes', say: 'Under a map there is a row for every way through it, and all rows have one scale.', lines: [
-    ['step sort ct', 'Work, in the colour of whoever does it.', bar(JOBS.funnel[0])],
-    ['step send wait', 'Hatched is waiting.', bar(hatch, ' stroke="var(--wait)" stroke-opacity=".6"')],
-    ['send back draft', 'Pale is done again, because it was sent back.', bar(JOBS.pen[0], ' fill-opacity=".34"')],
-    ['step draft ct', 'A question mark makes it a guess. The map says est. beside it, and the rows say that they include estimates.', tag('10m est.', {})],
-    ['step pay ct', 'Nobody knows it yet. The sum gets a plus, and the gap has its name below the rows.', tag('1h 14m+', {})]] },
-  { change: ['before', 'after'], title: 'What a change does', say: 'Two versions of a map make one picture. What stays the same turns pale, so the change stands out.', lines: [
+    ['step sort ct', 'Work, in the colour of whoever does it: as long as somebody is busy with it.', bar(JOBS.funnel[0])],
+    ['step send wait', 'Hatched is waiting: it lies there until somebody has time.', bar(hatch, ' stroke="var(--wait)" stroke-opacity=".6"')],
+    ['send back draft', 'The round arrow is what is done again. 15% go back, and on average that is 8 more minutes for every mail, 3 of them work.', k => bar(JOBS.pen[0], ' fill-opacity=".3"')(k) + glyph('again', 0, 0, 12, 'var(--ink)', 2)],
+    ['step draft ct', 'A question mark makes it a guess: the map says est. beside it.', tag('10m est.', {})],
+    ['step pay ct', 'Nobody knows it yet, so the sum gets a plus. Below the rows it says which step has no time.', tag('1h 14m+', {})]] },
+  { change: ['before', 'after'], title: 'What a change does', say: 'Two versions of a map make one picture. What stays the same turns pale and is told in short, so the change stands out.', lines: [
     ['+ step check', 'New.', () => badge(0, 0, 'added', 17)],
     [['- step draft ct', '+ step draft ct'], 'Changed, with what it was before.', () => badge(0, 0, 'changed', 17)],
     ['- step find', 'Gone. It stays in the picture, struck through.', () => badge(0, 0, 'removed', 17)],
@@ -279,6 +318,23 @@ const STOPS = [
   { map: 'inside', opens: true, title: 'A map inside a step', say: 'A map stays small, because a step can hold a map of its own.', lines: [
     ['step draft drill', 'The magnifier: there is a map inside.', () => at(0, 0, 1.6, plus(0, 0))],
     ['', 'Opened, it lies on a sheet of its own in the place of the step. Its steps are numbered 1.1, 1.2 and so on.', k => bead(-17, 0, '1.1', JOBS.search[0], 1.1) + bead(19, 0, '1.2', JOBS.pen[0], 1.1)]] },
+];
+// One whole map, read aloud: [what a reader says, which statements draw what it is about, where its letter stands if that is not at the
+// first of them]. 'head', 'rows' and 'cards' are the parts above and below the map.
+const TALE = [
+  ['The map follows one mail. About 60 come in a day, and 70% of them are answered after 1h 14m.', ['title: Answer', 'unit: mail', 'volume: ~60'], ['head']],
+  ['It starts at a gold button. A mail comes in, or somebody fills in the form: two buttons mean one or the other.', ['trigger mail', 'trigger form', 'mail starts sort', 'form starts sort'], ['trigger mail', 'trigger form']],
+  ['The mail sorter is an AI agent. It sorts the mail in 5 seconds and fills in the first line of the paper. The shield is its limit: it never answers.', ['step sort', 'sort -> kind']],
+  ['Now there is a question, and every mail takes one way out. 70% go straight on, so that road is the widest.', ['gate kind', 'kind -> draft']],
+  ['10% are offers and go on to sales: that is the grey sign. 5% lie in the spam folder, and nobody ever answers them: that is the red one.', ['end sales', 'end lost', 'kind -> sales', 'kind -> lost'], ['end sales', 'end lost']],
+  ['A person decides about money. These mails wait 2 days for Maya, who needs about 5 minutes for one. The wave in ~5m means about.', ['kind -> money', 'person maya', 'step money', 'money -> draft'], ['kind -> money']],
+  ['The reply writer reads old answers and drafts a reply. The same program runs it as the sorter, but with a larger model. 40s est. is a guess: nobody has measured it yet.', ['step draft', 'system desk', 'store answers', 'draft reads answers']],
+  ['The draft waits an hour until a clerk has time. Work that waits stands in a row.', ['draft -> send', 'step send'], ['draft -> send']],
+  ['A clerk reads it and sends it. The black sign says that a person signs it off: nothing goes out without one.', ['step send', 'role clerk']],
+  ['3 of 20 drafts are wrong. They go back to step 3, and after that they wait for a clerk again.', ['send back draft']],
+  ['The green sign is the end: 85% of the mails are answered. The pile beside a sign is as high as its share.', ['end sent', 'send -> sent']],
+  ['How long it takes, with a row for every way. Of the 1h 14m only 3m 13s are work. With money back it takes 2 days, because of the wait for Maya.', [], ['rows']],
+  ['How each agent does its job: what it can use, what it goes through, the skill that it follows and what it may not do.', ['agent sorter', 'agent writer'], ['cards']],
 ];
 // a name for every hat, as somebody could call an agent with that job
 const NAMES = { captain: 'Team lead', helmet: 'Website builder', headset: 'Phone receptionist', scholar: 'Staff trainer', beret: 'Poster designer', check: 'Invoice checker', pen: 'Reply writer', search: 'Supplier finder', calendar: 'Shift planner', globe: 'Menu translator', mail: 'Newsletter sender', calc: 'Bookkeeper', shield: 'Fraud guard', funnel: 'Mail sorter', book: 'Contract reader', chart: 'Sales analyst', eye: 'Price watcher', bell: 'Payment reminder', chat: 'Chat assistant', mic: 'Podcast narrator', table: 'Data cleaner', coin: 'Fee collector', cart: 'Stock buyer', truck: 'Parcel shipper', tool: 'Price adjuster', user: 'Candidate screener' };
@@ -298,7 +354,7 @@ function shorten({ text, keys }) {
   return head + (some.length < all.length ? ' …' : '') + some.map(m => m[0]).join('');
 }
 // one statement in colour: the kind or the verb, the names, the keys; the first lines of a map have a key and nothing else
-const ink = t => (/^[a-z]+: /.test(t) ? esc(t).replace(/^([a-z]+:)/, '<i>$1</i>') : esc(t).replace(/&quot;(.*?)&quot;/g, '<q>&quot;$1&quot;</q>').replace(/(^|\s)([a-z]+:)(?=\s|$)/g, '$1<i>$2</i>').replace(/^([+-] )?(\S+)( \S+)?/, (m, sign = '', a, b = '') => `${sign && `<s>${sign.trim()}</s> `}${a in KINDS_ ? `<b>${a}</b>${b}` : b ? `${a} <b>${b.trim()}</b>` : a}`));
+const ink = t => (t.startsWith('#') ? `<em>${esc(t)}</em>` : /^[a-z]+: /.test(t) ? esc(t).replace(/^([a-z]+:)/, '<i>$1</i>') : esc(t).replace(/&quot;(.*?)&quot;/g, '<q>&quot;$1&quot;</q>').replace(/(^|\s)([a-z]+:)(?=\s|$)/g, '$1<i>$2</i>').replace(/^([+-] )?(\S+)( \S+)?/, (m, sign = '', a, b = '') => `${sign && `<s>${sign.trim()}</s> `}${a in KINDS_ ? `<b>${a}</b>${b}` : b ? `${a} <b>${b.trim()}</b>` : a}`));
 
 // everything that the page knows about a map: who is on it, and what each of its statements draws
 function about(id) {
@@ -322,13 +378,37 @@ const LINES = {
   reads: ['draft reads orders', thin(LINE.reads)], writes: ['pay writes bank', thin(LINE.writes)], calls: ['draft calls label', thin(LINE.control)], asks: ['pay asks maya', thin(LINE.control)], checks: ['boss checks draft', thin(LINE.checks)],
   assigns: ['lead assigns clerk', () => ROAD], escalates: ['draft escalates maya', () => ROAD], pays: ['shop pays rider', () => ROAD],
 };
-const GLANCE = [['Who and what stands on a map', Object.entries(KINDS_).map(([kind, t]) => ({ lines: [kind], say: cap(t), draw: EVERY[kind] || one(kind) }))], ['What goes between them', Object.entries(VERB).map(([verb, t]) => ({ lines: [LINES[verb][0]], say: cap(t), draw: LINES[verb][1] }))]];
+const THINGS = { person: 'maya "Maya"', role: 'clerk "Clerk" holders: 2', agent: 'writer "Reply writer"', supervisor: 'guard "Chat guard"', model: 'opus "Claude Opus"', system: 'shop "Shop software"', store: 'orders "Order list"', knowledge: 'rules "House rules"', external: 'courier "Courier"', item: 'parcel "Parcel"', resource: 'ovens "Ovens" capacity: 4', queue: 'inbox "Inbox"', pool: 'past "Past customers"', trigger: 'mail "New mail"', step: 'draft "Draft a reply" by: writer', gate: 'kind "What is it?"', end: 'sent "Answered" status: done', zone: 'cloud "Our cloud" kind: cloud' };
+// what somebody writes, what it means, and how the map says it
+const share = (label, p) => () => text(0, 5, `${label} · ${p}`, 13.5, { a: 'middle', w: 700 }), below = (...t) => () => t.map((q, i) => text(0, -2 + i * 15, q, 12.6, { a: 'middle', w: 700 })).join(''), late = { icon: 'clock', fill: 'var(--ink)', ink: 'var(--card)', line: 'var(--ink)' };
+const NUMBERS = [
+  ['ct: 5m', 'How long somebody works on it: `40s`, `5m`, `3h 30m` or `2d`. A person works 8 hours a day', tag('5m work', {})], ['wait: 2d', 'How long it lies there before that. A day of waiting has 24 hours', tag('waits 2d', late)],
+  ['p: 15%', 'The share that goes this way, also as `3/20`. The ways out of a question make up 100%, and a way back can be one of them', share('yes', '15%')],
+  ['ct: ~5m', 'About 5 minutes, as somebody said it', tag('~5m work', {})], ['ct: 5m?', 'A guess that nobody has confirmed yet', tag('5m est.', {})], ['ct: 10m..15m', 'Between the two', tag('10m–15m', {})],
+  ['p: unknown', 'Nobody knows it yet, so it is a question to ask. For a time, the sum gets a plus', share('no', '?%')], ['wait: until thu', 'Until the next Thursday, so three and a half days on average', tag('until Thu', { ...late, z: .9 })], ['max: 3', 'On a way back: how many times at most', below('at most', '3 times')],
+  ['ct: 4m times: 6', 'Done six times for one piece of work; `parallel:` says how many at once', tag('6 × 4m', {})], ['cost: 0.30 USD', 'What it costs each time', below('costs', '0.30 USD')], ['volume: ~60 mails a day', 'How many there are. This one stands at the top of the file, and of the picture', below('~60 mails', 'a day')],
+];
+const GLANCE = [['Who and what stands on a map', Object.entries(KINDS_).map(([kind, t]) => ({ lines: [`${kind} ${THINGS[kind]}`], say: cap(t), draw: EVERY[kind] || one(kind) }))], ['What goes between them', Object.entries(VERB).map(([verb, t]) => ({ lines: [LINES[verb][0]], say: cap(t), draw: LINES[verb][1] }))], ['How a number is written', NUMBERS.map(([line, say, draw]) => ({ lines: [line], say, draw }))]];
 
 // The statements that a line of a stop shows, [{ id: of which map, line, text }]
 const quoted = (stop, what) => [what].flat().filter(Boolean).map(w => { const [, diff = '', rest] = w.match(/^([+-] )?(.*)$/), id = stop.change ? stop.change[diff === '- ' ? 0 : 1] : stop.map, s = find(id, rest); return { id, line: s.line, text: diff + shorten(s) }; });
 // the picture without the room around it
 const cut = (svg, [x0, y0, x1, y1], pad = 14) => svg.replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/, () => { const [x, y, w, h] = [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad].map(Math.round); return `viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}"`; });
 const size = svg => svg.match(/ width="([\d.]+)" height="([\d.]+)"/).slice(1).map(Number);
+
+// ---- letters on a picture ----
+// A letter in a bubble that speaks to the side `a`, an angle
+const bubble = (x, y, t, a) => { const R = 12.5, p = (r, d) => `${n1(Math.cos(a + d) * r)},${n1(Math.sin(a + d) * r)}`; return `<g transform="translate(${n1(x)},${n1(y)})"><path d="M${p(R, .55)}A${R},${R} 0 1 1 ${p(R, -.55)}L${p(R + 8, 0)}Z" fill="var(--drill)" stroke="var(--card)" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/>${text(0, 4.8, t, 13.5, { a: 'middle', w: 800, c: 'var(--card)' })}</g>`; };
+// The free place for a letter that is nearest to what it speaks of: { x, y, a: where to, box, on: how much of it covers something }.
+// full: the boxes that are taken
+function near([l, t, r, b], full, [min, max]) {
+  let best; const R = 16, over = (x, y) => full.reduce((s, q) => s + Math.max(0, Math.min(q[2], x + R) - Math.max(q[0], x - R)) * Math.max(0, Math.min(q[3], y + R) - Math.max(q[1], y - R)), 0);
+  for (let x = Math.max(min + R, l - 40); x <= Math.min(max - R, r + 40); x += 4) for (let y = t - 40; y <= b + 40; y += 4) {
+    const to = [Math.max(l, Math.min(r, x)), Math.max(t, Math.min(b, y))], far = Math.hypot(to[0] - x, to[1] - y), cost = over(x, y) * 4 + Math.abs(far - 23) * 5 + (x - l) * .05 + (y - t) * .15;
+    if (!best || cost < best.cost) best = { cost, on: over(x, y), x, y, a: far ? Math.atan2(to[1] - y, to[0] - x) : Math.PI / 2, box: [x - R, y - R, x + R, y + R] };
+  }
+  return best;
+}
 
 // ---- two pictures: 'read', the first stop with all of its lines, and 'signs' ----
 function picture(which) {
@@ -355,6 +435,7 @@ function picture(which) {
 // ---- the page ----
 function sheet({ live, repo = 'https://github.com/orr-fieldspan/flowform' } = {}) {
   const k = studio('n-'), known = byId(Object.keys(MAPS).map(id => ({ id })), ({ id }) => about(id));
+  const abc = i => String.fromCharCode(65 + i);
   // equal signs are drawn once
   const sign = (draw, w = 72) => { const s = draw(k); return `<svg class="sign" viewBox="${-w / 2} -32 ${w} 64" aria-hidden="true"><use href="#${k.mould('sign' + s, () => s)}"/></svg>`; };
   // on a wide page a small picture is shown larger than it was drawn, as far as there is room
@@ -372,7 +453,7 @@ function sheet({ live, repo = 'https://github.com/orr-fieldspan/flowform' } = {}
     const own = list.map(q => known[q.id].sign(q.line)).find(Boolean); if (!picture && !own) throw new Error(`notation.js: "${say}" needs a sign`);
     return `<li${on.length && !stop.times ? ` data-on="${esc(JSON.stringify(on))}"` : ''}>${sign(picture || fit(own), stop.broad ? 118 : 72)}<div><p>${esc(say)}</p>${list.map(q => `<code>${ink(q.text)}</code>`).join('')}</div></li>`;
   };
-  const whole = (id, name) => `<pre aria-label="${esc(name)}">${MAPS[id].split('\n').map((t, i) => { const on = t && known[id].draws(i + 1); return `<span${on && on.length ? ` data-on="${esc(JSON.stringify(on))}"` : ''}>${ink(t.replace(/\s+/g, ' ')) || ' '}</span>`; }).join('')}</pre>`;
+  const whole = (id, name, tale = []) => `<pre aria-label="${esc(name)}">${MAPS[id].split('\n').map((t, i) => { const by = tale.filter(q => q.lines.includes(i + 1)), on = t ? [...known[id].draws(i + 1), ...by.flatMap(q => q.own)] : []; return `<span${on.length ? ` data-on="${esc(JSON.stringify(on))}"` : ''}${by.length ? ` data-by="${by.map(q => abc(q.i)).join('')}"` : ''}>${ink(t.replace(/\s+/g, ' ')) || ' '}</span>`; }).join('')}</pre>`;
   // the same map on the live page, with the map inside it: the address carries the text
   const open = id => { if (!live) return ''; const inside = (MAPS[id].match(/ drill: (\S+)/) || [])[1], text = inside ? oneText({ main: id, files: { [id]: MAPS[id], [inside.replace('./', '')]: MAPS[inside] } }) : MAPS[id]; return `<a href="${esc(live)}#flow=${encodeURIComponent(text)}">Change it on the live page</a>`; };
   const COLOURS = ['#8a2f6b', '#db3a8c', '#e2502f', '#b86a00', '#5d7d0b', '#0b7f86', '#22327d', '#985d06', '#3b4256', '#0880a3', '#15803d', '#8b3fd9'];
@@ -382,11 +463,29 @@ function sheet({ live, repo = 'https://github.com/orr-fieldspan/flowform' } = {}
     const pics = stop.hats ? null : draw(stop), [w, h] = pics ? size(pics[0][0]) : [0, 0], side = pics && !stop.opens && (stop.side || w / h < 1.45), files = stop.change ? stop.change.map((id, j) => [id, ['Before', 'After'][j]]) : stop.opens ? [[stop.map, 'The map'], ['./draft.flow', 'draft.flow, the map inside']] : stop.map ? [[stop.map, 'The map']] : [];
     const shown = (list, tall) => `<div class="${tall ? 'tall' : 'wide'}">${stop.opens ? `<div class="two" style="grid-template-columns:${list.map(s => `${size(s)[0]}fr`).join(' ')}">${list.map((s, j) => `<div><h3>${['Closed', 'Opened'][j]}</h3>${s}</div>`).join('')}</div>` : list.map(s => (tall ? s : grow(s, side ? 672 : 1108))).join('\n')}</div>`;
     return `<section class="stop${side ? ' side' : ''}${stop.broad ? ' broad' : ''}" id="${stop.map || (stop.change ? 'change' : 'hats')}" style="--c:${COLOURS[i]}"><h2><b class="bead">${i + 1}</b>${esc(stop.title)}</h2><p class="say">${esc(stop.say)}</p>
-${pics ? `<div class="show"><figure class="pic">${pics.map(shown).join('')}</figure><ul class="signs">${stop.lines.map(l => entry(stop, l)).join('\n')}</ul></div>
+${pics ? `<div class="show"><figure class="pic">${pics.map(shown).join('')}</figure><ul class="signs">${stop.lines.map(l => entry(stop, l)).join('\n')}</ul></div>${stop.note ? `<p class="note">${esc(stop.note)}</p>` : ''}
 <details><summary>${files.length > 1 && stop.change ? 'Both maps as text' : 'The whole map as text'}</summary><div class="texts">${files.map(([id, name]) => `<div><h3>${esc(name)}</h3>${whole(id, name)}${open(id)}</div>`).join('')}</div></details>` : hats()}</section>`;
   });
+  // ---- one whole map, read aloud ----
+  // As the tool gives it: the numbers, the map, the signs on it, the time rows and the agents, with a letter at everything that is told
+  const PARTS = ['head', 'rows', 'cards'], mark = i => `class="ff-node ff-say" data-id="say-${i}"`;
+  const tale = TALE.map(([say, what, at = what.slice(0, 1)], i) => { const lines = what.map(w => find('whole', w).line), parts = at.filter(p => PARTS.includes(p)).map(p => `part-${p}`), own = [...parts, `say-${i}`]; return { say, at, i, lines, own, on: esc(JSON.stringify([...new Set(parts.length ? own : [...lines.flatMap(known.whole.draws), ...own])])) }; });
+  const aloud = both((o, trim, report) => {
+    const { g } = known.whole, by = byId(g.nodes), R = ff.run(g), W = o.foot, map = ff.render(g, { ...o, ribbons: [{ R }], legendW: W }), { box, said, full } = report; let marks_ = '';
+    for (const t of tale) for (const w of t.at) if (!PARTS.includes(w)) {
+      const { line } = find('whole', w), l = g.links.find(l => l.line === line), n = g.nodes.find(n => n.line === line), q = near(l ? said[linkKey(l)].at(-1) : box[n.id].glyph, full, o.portrait ? [14, report.w - 14] : [0, report.w]);
+      if (q.on > 0) throw new Error(`notation.js: no room for the letter ${abc(t.i)}`);
+      full.push(q.box); report.ink = report.ink.map((v, i) => (i < 2 ? Math.min : Math.max)(v, q.box[i])); marks_ += `<g ${mark(t.i)} data-on="${t.on}">${bubble(q.x, q.y, abc(t.i), q.a)}</g>`;
+    }
+    // the letter of a part stands before its name, or behind it where the page is narrow
+    const part = (name, { svg, h }) => { const t = tale.find(t => t.at.includes(name)), left = o.portrait ? 0 : 24, [x, y, a] = o.portrait ? [W - 18, 27, Math.PI] : [4, 27 + (name === 'head' ? 6 : 0), 0]; return `<svg xmlns="http://www.w3.org/2000/svg" class="ff" viewBox="${-left} 0 ${W + left} ${n1(h)}" width="${W + left}" height="${n1(h)}" aria-hidden="true"><g class="ff-node" data-id="part-${name}">${svg}</g>${t ? `<g ${mark(t.i)} data-on="${t.on}">${bubble(x, y, abc(t.i), a)}</g>` : ''}</svg>`; };
+    return [part('head', header(g, R, W)), trim(map.replace(/<\/svg>$/, marks_ + '</svg>')), part('legend', report.legend), ...report.times.map(t => part('rows', t)), part('cards', report.cast)];
+  }, 1120);
+  const read = `<section class="band all" id="whole"><h2>One whole map, read aloud</h2><p class="say">All that the stops explained comes together here. Follow the letters: each has a sentence below, and stands beside the words that draw it.</p>
+<figure class="pic">${aloud.map((list, i) => `<div class="${i ? 'tall' : 'wide'}">${list.join('\n')}</div>`).join('')}</figure>
+<div class="aloud"><ol>${tale.map(t => `<li data-on="${t.on}" data-n="${t.i}">${sign(() => bubble(-6, 0, abc(t.i), 0), 56)}<p>${esc(t.say)}</p></li>`).join('')}</ol><div class="texts"><div><h3>The whole file</h3>${whole('whole', 'The whole file', tale)}${open('whole')}${live ? ` <a href="${esc(live)}">Draw one of your own</a>` : ''}</div></div></div></section>`;
   // ---- behind the road ----
-  const code = t => esc(t).replace(/`([^`]*)`/g, '<code>$1</code>'), glance = GLANCE.map(([name, list]) => `<h3>${name}</h3><ul class="signs">${list.map(q => `<li>${sign(q.draw)}<div><code>${ink(q.lines[0])}</code><p>${code(q.say)}</p></div></li>`).join('')}</ul>`).join('');
+  const code = t => esc(t).replace(/`([^`]*)`/g, '<code>$1</code>'), glance = GLANCE.map(([name, list], i) => `<h3${i === 1 ? ' id="between"' : ''}>${name}</h3><ul class="signs">${list.map(q => `<li>${sign(q.draw)}<div><code>${ink(q.lines[0])}</code><p>${code(q.say)}</p></div></li>`).join('')}</ul>`).join('');
   // for whoever draws it with a tool of their own: what it colours, and its name in tools/theme.js
   const COLOUR = {
     'The work and its road': { road: 'road', 'its edge': 'road-side', 'where it passes a step': 'strip', words: 'ink', 'small words': 'mute' },
@@ -400,19 +499,20 @@ ${pics ? `<div class="show"><figure class="pic">${pics.map(shown).join('')}</fig
   return `<!DOCTYPE html>
 <!-- Made by tools/notation.js, so change it there and run "npm run pack". Every picture is an ordinary map, and its text stands below it. -->
 <html lang="en"><head><meta charset="utf-8"><title>How to read a Flowform map</title>
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Every sign of a Flowform map beside the words that draw it, in twelve stops along a road.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Every sign of a Flowform map beside the words that draw it, in twelve stops along a road, and one whole map read aloud.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%234f46e5' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='M14 3.500l10 5.300-10 5.300L4 8.800z' fill='%234f46e5'/%3E%3Cpath d='M4 14.200l10 5.300 10-5.300M4 19.600l10 5.300 10-5.300'/%3E%3C/svg%3E">
 <style>${face()}
 :root{${vars(LIGHT)}}@media(prefers-color-scheme:dark){:root:not([data-theme=light]){${vars(DARK)}}}:root[data-theme=dark]{${vars(DARK)}}
 ${CSS}</style></head><body>
 <svg class="store" width="0" height="0" aria-hidden="true">${k.defs()}</svg>
-<header class="band"><h1>How to read a map</h1><div><p>Twelve stops show every sign of a Flowform map, each beside the words that draw it. People read the picture, agents read and write the words, and both have the same map.</p>
-<nav><a class="go" href="#work">Start reading</a> <a href="#signs">Every sign at a glance</a> <a href="#build">Colours and sizes</a></nav></div></header>
+<header class="band"><h1>How to read a map</h1><div><p>Twelve stops explain the signs of a Flowform map, each beside the words that draw it, and after them you read a whole map. People read the picture, agents read and write the words, and both have the same map.</p>
+<nav><a class="go" href="#work">Start reading</a> <a href="#whole">One whole map</a> <a href="#signs">Every sign at a glance</a> <a href="#build">Colours and sizes</a></nav></div></header>
 <main class="road"><div class="lane" aria-hidden="true"><div class="me">${me}</div></div>
 <div class="start">${figure_('trigger')}<p><b>This page is a map too.</b> You are the one on the road. The paper beside you gains a line at every stop.</p></div>
 ${stops.join('\n')}
-<div class="start last">${figure_('end', { status: 'done' })}<p><b>That is all of it.</b> You can read any map now.${live ? ` <a href="${esc(live)}">Draw one of your own</a>` : ''}</p></div>
+<div class="start last">${figure_('end', { status: 'done' })}<p><b>Those are the signs.</b> Now read a whole map with them.</p></div>
 </main>
+${read}
 <section class="band all" id="signs"><h2>Every sign at a glance</h2>${glance}</section>
 <section class="band all" id="build"><h2>If you build a tool that draws maps</h2>
 <div class="rules">${RULES.map(([t, d]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div>
@@ -456,17 +556,26 @@ nav button{border:1px solid var(--edge);background:var(--card);border-radius:999
 .show{display:grid;gap:26px;margin-top:22px}.side .show{grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:36px;align-items:center}.broad .show{grid-template-columns:minmax(360px,440px) minmax(0,1fr)}.side .pic{order:2}
 .pic{background:linear-gradient(165deg,var(--floor),var(--floor2) 45%,var(--floor3));border-radius:32px;padding:26px;overflow:hidden}.pic svg{display:block;height:auto;max-width:100%;margin:0 auto}.pic svg+svg{margin-top:18px}.two{display:grid;gap:26px 34px;align-items:start}.two h3{font-size:15px;font-weight:700;color:var(--mute);letter-spacing:0;text-align:center;margin-bottom:10px}.tall{display:none}
 .pic .ff-node,.pic .ff-tile,.pic .ff-link,.pic .ff-words,.pic .ff-shared,.pic .ff-stage,.pic .ff-aside,.pic .ff-light,.pic .anim{transition:opacity .25s}
-.pick :is(.ff-node,.ff-tile,.ff-link,.ff-words,.ff-shared,.ff-aside):not(.lit),.pick .ff-light,.pick>.anim{opacity:.17}.pick .ff-link:not(.lit):has(>g[transform^=scale]),.pick>g:not([class]){opacity:.05}.rest .ff-float,.rest .ff-eye{animation-play-state:paused!important}
+.pick :is(.ff-node,.ff-tile,.ff-link:not(:has(>g[transform^=scale])),.ff-words,.ff-aside):not(.lit),.pick .ff-light{opacity:.17}svg.pick>.anim{display:none}svg.pick .still{display:inline}.pick>g:not([class],[pointer-events]){opacity:.05}
+/* roads lie on top of each other, so those out of the light turn pale and stay solid */
+.pic{--pale:color-mix(in srgb,var(--road) 20%,var(--floor2));--pale-side:color-mix(in srgb,var(--road-side) 20%,var(--floor2))}.pic :is(.ff-link,.ff-shared) path{transition:stroke .25s}.pick :is(.ff-link:has(>g[transform^=scale]),.ff-shared):not(.lit){--road:var(--pale);--road-side:var(--pale-side);--road-mark:transparent;--glow:transparent}.rest .ff-float,.rest .ff-eye{animation-play-state:paused!important}
 .signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:8px 22px}.side .signs{grid-template-columns:minmax(0,1fr)}
 .signs li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:center;padding:12px 14px 12px 8px;border-radius:20px;transition:background .2s}.signs li[data-on]{cursor:pointer}.signs li.on,.signs li[data-on]:hover{background:var(--floor2)}
 .sign{display:block;width:72px;height:auto;overflow:visible}.signs p{line-height:1.38}.broad .signs li{grid-template-columns:118px minmax(0,1fr)}.broad .sign{width:118px}
 code,pre{font-family:var(--mono);font-size:13.5px;line-height:1.5}.signs code{color:var(--mute)}.signs div>code{display:block;margin-top:5px;padding-left:1.4em;text-indent:-1.4em;overflow-wrap:anywhere}
 :is(code,pre) b{color:var(--drill);font-weight:700}:is(code,pre) i{font-style:normal;color:var(--data)}:is(code,pre) q{quotes:none;color:var(--ink)}:is(code,pre) s{text-decoration:none;font-weight:800;color:var(--lost)}
 details{margin-top:14px}summary{cursor:pointer;font-weight:600;color:var(--drill);padding:10px 0;width:fit-content}.texts{display:flex;flex-wrap:wrap;gap:18px}.texts>div{flex:1 1 420px;position:relative}.texts h3{font-size:15px;margin:0 0 8px}
-pre{background:var(--floor2);border-radius:18px;padding:16px 18px;color:var(--mute)}pre span{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding-left:1.6em;text-indent:-1.6em;border-radius:6px}pre span[data-on]{cursor:pointer}pre span.on,pre span[data-on]:hover{background:color-mix(in srgb,var(--drill) 13%,transparent)}
-.texts a{display:inline-block;padding:12px 0}.copy{position:absolute;right:10px;top:34px;border:1px solid var(--edge);background:var(--card);border-radius:999px;font-size:14px;font-weight:600;padding:6px 14px}
+pre{background:var(--floor2);border-radius:18px;padding:16px 18px;color:var(--mute)}pre>span:first-of-type{padding-right:84px}pre span{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding-left:1.6em;text-indent:-1.6em;border-radius:6px}pre span[data-on]{cursor:pointer}pre span.on,pre span[data-on]:hover{background:color-mix(in srgb,var(--drill) 13%,transparent)}
+.note{color:var(--mute);font-size:15px;margin-top:22px}.texts a{display:inline-block;padding:12px 0}.copy{position:absolute;right:10px;top:34px;border:1px solid var(--edge);background:var(--card);border-radius:999px;font-size:14px;font-weight:600;padding:6px 14px}
 .hats{margin-top:22px;background:linear-gradient(165deg,var(--floor),var(--floor2) 45%,var(--floor3));border-radius:32px;padding:28px 22px 32px}.hats>p{text-align:center;color:var(--mute);font-size:15px}.hats ul+p{margin-top:30px}.hats ul{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:22px 10px;margin-top:16px}.hats p:first-child+ul{grid-template-columns:repeat(5,minmax(0,1fr));max-width:960px;margin-inline:auto}
 .hats li{text-align:center;font-weight:600;font-size:16px;line-height:1.25}.hats .sign{width:92px;margin:0 auto 6px}.hats p:first-child+ul .sign{width:124px}.hats span{display:block}.hats code{color:var(--mute)}
+
+/* one whole map, read aloud: the letters, and the sentences that follow each other below the picture like the words of a film */
+#whole .pic{overflow:clip;margin-top:26px;padding:26px 26px 20px}#whole .pic svg+svg{margin-top:0}.ff-say{cursor:pointer}
+.film{position:sticky;bottom:18px;z-index:3;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:14px;align-items:center;max-width:860px;min-height:76px;margin:20px auto 0;padding:12px 14px 12px 20px;border-radius:24px;background:var(--ink);color:var(--paper);box-shadow:0 14px 34px rgb(15 18 35/.34)}
+.film b{min-width:34px;height:34px;padding:0 9px;border-radius:17px;background:var(--drill);color:var(--paper);display:grid;place-items:center}.film p{font-size:17px;line-height:1.35}.film button{width:46px;height:46px;border-radius:50%;border:0;background:color-mix(in srgb,var(--paper) 16%,transparent);font-size:20px;line-height:1}.film button:disabled{opacity:.35;cursor:default}.film button:last-child:not(:disabled){background:var(--paper);color:var(--ink)}
+.aloud{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);gap:34px 44px;margin-top:34px;align-items:start}.aloud ol{list-style:none;margin:0;padding:0}.aloud li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;padding:10px 14px 10px 4px;border-radius:18px;cursor:pointer;transition:background .2s}.aloud li.on,.aloud li:hover{background:var(--floor2)}.aloud .sign{width:44px}.aloud p{line-height:1.42}
+pre em{font-style:normal;color:var(--done)}.aloud pre{padding-left:44px;position:relative}pre span[data-by]::before{content:attr(data-by);position:absolute;left:10px;box-sizing:border-box;min-width:22px;padding:0 5px;height:18px;margin-top:1px;border-radius:9px;background:var(--drill);color:var(--paper);font:800 11.5px/18px "Hanken Grotesk",system-ui,sans-serif;text-align:center;text-indent:0;letter-spacing:.02em}
 
 /* behind the road */
 .all{padding-block:clamp(56px,7vw,96px) 0}.all:last-of-type{padding-bottom:64px}.all h2{font-size:clamp(30px,4vw,52px);letter-spacing:-.025em}.all>h3{font-size:21px;margin:34px 0 12px}
@@ -474,26 +583,36 @@ pre{background:var(--floor2);border-radius:18px;padding:16px 18px;color:var(--mu
 .colours{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:26px 36px}.colours h3{font-size:16px;margin-bottom:8px}.colours li{display:flex;align-items:center;gap:10px;padding:4px 0}.colours i{width:52px;height:26px;border-radius:8px;border:1px solid var(--edge);flex:none}.colours b{flex:1;font-weight:600}.colours code{color:var(--mute)}
 .colours+.say{margin-top:44px}
 [data-view=phone] .wide{display:none}[data-view=phone] .tall{display:block}[data-view=phone] .tall svg{max-width:min(100%,430px)}[data-view=phone] .stop:not(#hats) .show{grid-template-columns:minmax(320px,400px) minmax(0,1fr);align-items:center}[data-view=phone] .pic{order:2}[data-view=phone] .stop .signs{grid-template-columns:minmax(0,1fr)}
-@media(max-width:1000px){.side .show,[data-view=phone] .stop:not(#hats) .show{grid-template-columns:minmax(0,1fr)}.side .pic,[data-view=phone] .pic{order:0}.side .signs{grid-template-columns:repeat(auto-fit,minmax(310px,1fr))}header{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.aloud{grid-template-columns:minmax(0,1fr)}.side .show,[data-view=phone] .stop:not(#hats) .show{grid-template-columns:minmax(0,1fr)}.side .pic,[data-view=phone] .pic{order:0}.side .signs{grid-template-columns:repeat(auto-fit,minmax(310px,1fr))}header{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){:root{--lane:14px}body{font-size:16px}.wide{display:none}.tall{display:block}
   .road{padding:22px 14px 0 calc(12px + var(--lane) + 20px)}.lane{left:12px;top:54px;border-right-width:3px;background-size:2px 24px,auto}.me{width:36px;margin-left:calc(var(--lane)/2 - 18px)}.me svg{width:36px;margin-top:44px}
   .start .sign{left:calc(-20px - var(--lane)/2 - 25px);width:50px;top:16px}.start p{padding-left:10px}.bead{left:calc(-20px - var(--lane)/2 - 15px);width:30px;height:30px;font-size:14px;border-width:3px}
-  .stop h2{font-size:27px;padding-left:8px}.stop .say{padding-left:8px}.pic{border-radius:22px;padding:14px 4px;margin-inline:-6px -8px}.signs,.side .signs{grid-template-columns:minmax(0,1fr)}.signs li{grid-template-columns:58px minmax(0,1fr);gap:12px;padding:9px 6px 9px 2px}.sign{width:58px}.broad .signs li{grid-template-columns:104px minmax(0,1fr)}.broad .sign{width:104px}.hats{padding:18px 6px 22px;border-radius:22px}.hats ul,.hats p:first-child+ul{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 4px}.hats li{font-size:13.5px}.hats .sign,.hats p:first-child+ul .sign{width:76px}.view{display:none}.two{grid-template-columns:minmax(0,1fr)!important}}
+  .stop h2{font-size:27px;padding-left:8px}.stop .say{padding-left:8px}.pic{border-radius:22px;padding:14px 4px;margin-inline:-6px -8px}.signs,.side .signs{grid-template-columns:minmax(0,1fr)}.signs li{grid-template-columns:58px minmax(0,1fr);gap:12px;padding:9px 6px 9px 2px}.sign{width:58px}.broad .signs li{grid-template-columns:104px minmax(0,1fr)}.broad .sign{width:104px}.hats{padding:18px 6px 22px;border-radius:22px}.hats ul,.hats p:first-child+ul{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 4px}.hats li{font-size:13.5px}.hats .sign,.hats p:first-child+ul .sign{width:76px}.view{display:none}#whole .pic{padding:14px 6px 12px;margin-inline:-10px}.film{gap:8px;min-height:0;margin-top:12px;padding:10px 10px 10px 12px;border-radius:20px;bottom:10px}.film p{font-size:15.5px}.film button{width:42px;height:42px}.aloud li{padding:8px 4px 8px 0}.two{grid-template-columns:minmax(0,1fr)!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
-@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}html:root{--paper:#fff;--gut:0px}body{font-size:14px}.lane,nav,.start,details,.copy{display:none}.road{padding:0}header{padding:0 0 18px}h1{font-size:44px}.wide{display:block!important}.tall{display:none!important}
+@page{margin:10mm}@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}html:root{--paper:#fff;--gut:0px}body{font-size:14px}.lane,nav,.start,details,.copy,.film{display:none}.road{padding:0}header{padding:0 0 16px;grid-template-columns:minmax(0,1fr);gap:8px}h1{font-size:36px;max-width:none}header p{font-size:14px;margin:0;max-width:none}.wide{display:block!important}.tall{display:none!important}
   .stop{padding:0;break-inside:avoid}.stop+.stop{break-before:page}.stop h2{font-size:28px}.bead{position:static;display:inline-grid;width:38px;height:38px;font-size:16px;border:0;box-shadow:none;margin:0 10px 0 0;vertical-align:middle}.say{font-size:15px;margin-top:6px}
   .show,.side .show,.broad .show{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px}.side .pic{order:0}.pic{border-radius:20px;padding:16px}.signs,.side .signs{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.signs li{padding:7px 0;break-inside:avoid}code{font-size:11.5px}
-  .all{padding:0;break-before:page}.all h2{font-size:34px}.rules{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 22px;margin-top:14px}.colours{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 22px}.colours i{width:30px}.colours code{font-size:9.5px}.rules>div,.colours>div{break-inside:avoid}#how .pic svg{max-width:76%}.colours+.say{margin-top:18px;font-size:12.5px;max-width:none}
-  .all .signs{grid-template-columns:repeat(3,minmax(0,1fr))}.all .signs li{grid-template-columns:50px minmax(0,1fr);gap:10px}.all .sign{width:50px}.all .signs p{font-size:12.5px}}`;
+  .all{padding:0;break-before:page}.all h2{font-size:34px}.rules{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 22px;margin-top:14px}.colours{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 22px}.colours i{width:30px}.colours code{font-size:9.5px}.rules>div,.colours>div{break-inside:avoid}#how .pic svg{max-width:76%}#trust .pic svg{max-width:84%}.colours+.say{margin-top:18px;font-size:12.5px;max-width:none}
+  .all .signs{grid-template-columns:repeat(3,minmax(0,1fr))}.all .signs li{grid-template-columns:50px minmax(0,1fr);gap:10px}.all .sign{width:50px}.all .signs p{font-size:12.5px}#between{break-before:page;margin-top:0}.rules p{font-size:12.5px}.colours li{padding:1px 0}.colours i{height:20px}
+  #whole .pic{padding:14px 12px;margin-top:14px;-webkit-box-decoration-break:clone;box-decoration-break:clone}.aloud{grid-template-columns:minmax(0,1fr);gap:0;margin-top:20px}.aloud ol{columns:2;column-gap:26px}.aloud li{break-inside:avoid;padding:6px 0;grid-template-columns:34px minmax(0,1fr)}.aloud p{font-size:13.5px}.aloud .texts{break-before:page;display:block}}`;
 const SCRIPT = `const all=(q,e=document)=>[...e.querySelectorAll(q)],root=document.documentElement;
 // a line of text and what it draws light each other up; a tap holds the light
-for(const s of all('.stop')){
+for(const s of all('.stop,#whole')){
   const pics=all('.pic svg',s),words=all('[data-on]',s),ids=new Map(words.map(w=>[w,JSON.parse(w.dataset.on)]));if(!words.length)continue;let held=null;
   const light=on=>{for(const p of pics){p.classList.toggle('pick',!!on);for(const e of all('[data-id],[data-key],[data-keys]',p))e.classList.toggle('lit',!!on&&(on.includes(e.dataset.id)||on.includes(e.dataset.key)||(e.dataset.keys||'').split(' ').some(k=>on.includes(k))))}
     for(const w of words)w.classList.toggle('on',!!on&&ids.get(w).some(i=>on.includes(i)))};
-  const at=e=>{const w=e.target.closest('[data-on]'),p=!w&&e.target.closest('.pic .ff-node,.pic .ff-tile,.pic .ff-words,.pic .ff-link');return w?ids.get(w):p?[p.dataset.id||p.dataset.key]:null};
-  s.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')light(at(e)||held)});s.addEventListener('pointerleave',()=>light(held));
-  s.addEventListener('click',e=>{const on=at(e);held=on&&String(on)!==String(held)?on:null;light(held)});
+  const at=e=>{const w=e.target.closest('[data-on]'),p=!w&&e.target.closest('.pic .ff-node,.pic .ff-tile,.pic .ff-words,.pic .ff-link');return w?ids.get(w):p?[p.dataset.id||p.dataset.key]:null};s.hold=on=>{held=on;light(on)};
+  s.addEventListener('pointerover',e=>{if(e.pointerType!=='touch'&&!s.told)light(at(e)||held)});s.addEventListener('pointermove',()=>{s.told=false});s.addEventListener('pointerleave',()=>light(held));
+  s.addEventListener('click',e=>{if(e.target.closest('.film'))return;const on=at(e);held=on&&String(on)!==String(held)?on:null;light(held)});
+}
+// the sentences about the whole map, one after the other: the light goes along, and what is told comes into view
+const told=all('#whole li[data-n]');if(told.length){
+  const s=document.querySelector('#whole'),film=document.createElement('div'),make=(t,name,f)=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-label',name);b.onclick=f;return b},sign=document.createElement('b'),say=document.createElement('p');let now=-1;
+  const tell=(i,go=true)=>{now=Math.max(-1,Math.min(told.length-1,i));const li=told[now];sign.textContent=li?String.fromCharCode(65+now):'A–'+String.fromCharCode(64+told.length);say.textContent=li?li.lastElementChild.textContent:'This map, sentence by sentence.';back.disabled=now<0;on.disabled=now===told.length-1;s.hold(li?JSON.parse(li.dataset.on):null);s.told=true; // a page that scrolls under a pointer that rests moves no light
+    if(!li||!go)return;
+    const seen=all('.pic :is(.ff-node,.ff-words).lit',s).map(e=>e.getBoundingClientRect()).filter(r=>r.height),top=Math.min(...seen.map(r=>r.top)),end=Math.max(...seen.map(r=>r.bottom)),room=innerHeight-film.offsetHeight-60;if(top<30||end>room+20)scrollBy({top:top-Math.max(30,(room-end+top)/2)})};
+  const back=make('←','Back',()=>tell(now-1)),on=make('→','Next',()=>tell(now+1));film.className='film';say.setAttribute('aria-live','polite');film.append(sign,say,back,on);document.querySelector('#whole .pic').append(film);tell(-1,false);
+  s.addEventListener('click',e=>{const m=e.target.closest('.ff-say,li[data-n]');if(m)tell(+(m.dataset.n||m.dataset.id.slice(4)),!!m.dataset.id)});
 }
 // the paper beside the reader has a line for every stop that was passed
 const lines=all('.me .n'),paper=document.querySelector('.me svg'),beads=all('.bead'),pass=()=>{const y=paper.getBoundingClientRect().bottom,n=beads.filter(b=>b.getBoundingClientRect().bottom<y).length;lines.forEach((l,i)=>{l.style.fill=i<n?'':'#d5dae6'})};
