@@ -1,0 +1,17 @@
+{
+  "title": "A call with a travel agency",
+  "lines": [
+    { "who": "Ottilie, owner", "says": "I thought it was one very fast person." },
+    { "who": "Rafiq, travel adviser", "says": "Where, when, how much, do you like churches.", "shows": "brief" },
+    { "who": "Rafiq, travel adviser", "says": "There's one that hands out the work, and there's three that go off and look.", "shows": "split" },
+    { "who": "Rafiq, travel adviser", "says": "And they go off at the same time, that's the beauty of it.", "shows": "fly" },
+    { "who": "Rafiq, travel adviser", "says": "In September it wrote to a hotel in Évora, asking if the pool's heated. In my name.", "shows": "sleep" },
+    { "who": "Rafiq, travel adviser", "says": "It puts the three bits one under the other and I get a document.", "shows": "join" },
+    { "who": "Rafiq, travel adviser", "says": "Last week it had them sleeping in Porto and on a walking tour in Lisbon at nine in the morning.", "shows": "read" },
+    { "who": "Ottilie, owner", "says": "We don't like to pester.", "shows": "quiet" },
+    { "who": "Ottilie, owner", "says": "The machine does not get the card.", "shows": "book" }
+  ],
+  "found": "“Claude plans the trip” is four agents, and none sees what the others found.",
+  "because": "So 12 trips in 30 go back, and a person with a map finds the clash.",
+  "corner": "Invented example"
+}

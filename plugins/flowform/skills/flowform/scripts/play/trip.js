@@ -47,7 +47,7 @@ function createTrip(app) {
   }
   const words = () => (card.innerText || '').split(/\s+/).length;
   async function go(k, { jump = false } = {}) {
-    const t = T; if (!t || k < 0 || k >= t.list.length) return; const me = ++run, s = t.list[k], on = !jump && k === t.i + 1 && t.pos, born = performance.now(); t.i = k; t.done = false; draw(); phase('way'); light(0); app.flow.now(s.id);
+    const t = T; if (!t || k < 0 || k >= t.list.length) return; const me = ++run, s = t.list[k], on = !jump && k === t.i + 1 && t.pos, born = performance.now(); t.i = k; t.done = false; t.at = s.arrive; draw(); phase('way'); light(0); app.flow.now(s.id);
     // the map stands still when all of it can be read at once; else it comes along at one size
     stage.reveal(stage.gather([s.id, ...(on && s.from ? [s.from] : []), ...(s.leads || []).map(x => x.id), ...s.uses.map(u => u.to)], .8), { ms: calm() ? 0 : 850, near: .8, far: 1.05, ...(!wide() && { least: 1 }), force: !stage.allIn || stage.cam.k < .7 });
     const from = t.pos, aloof = s.leads && !s.opens, goal = aloof ? null : spot(s, s.wait ? 'rest' : 'work'), glide = (a, b, ms) => act(ms, p => { const e = ease(p); t.pos = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; place(); }, me);

@@ -270,6 +270,10 @@ h3 small{font-weight:600;color:var(--mute);margin-inline-start:8px}
 .crew li+li{border-top:1px solid var(--hair)}
 .crew li button{display:grid;grid-template-columns:48px 1fr auto;gap:0 10px;width:100%;padding-block:8px;padding-inline:10px 14px;text-align:start;align-items:center;min-height:60px;border-radius:0}
 .crew .face .gl{width:50px;height:46px}
+/* a lead and those it gives work to */
+.crew :is(.boss,.under){position:relative}.crew li+li.under{border-top-color:transparent}.crew .under>button{padding-inline-start:calc(10px + 30px*var(--deep))}
+.crew .under::before,.crew .boss::after,.crew .goes>button::after{content:"";position:absolute;pointer-events:none;inset-inline-start:calc(4px + 30px*var(--deep));border-inline-start:2px solid var(--field)}
+.crew .under::before{top:-1px;height:calc(50% + 1px);width:10px;border-block-end:2px solid var(--field);border-end-start-radius:9px}.crew .goes>button::after{top:50%;bottom:-1px;margin-top:-9px}.crew .boss::after{top:calc(50% + 25px);bottom:-1px;inset-inline-start:calc(34px + 30px*var(--deep))}
 .crew .nm{min-width:0;overflow-wrap:anywhere}.crew .nm strong{display:flex;gap:8px;font-weight:700;line-height:1.25}
 .crew .gone .nm strong{text-decoration:line-through;color:var(--mute)}
 .coin{display:block;width:30px;height:31px;flex:none;overflow:visible}.coin.tool{display:grid;place-items:center;color:var(--mute)}.coin.tool .i{width:22px;height:22px}.coin.none{display:grid;place-items:center;width:28px;height:28px;margin:1px;border-radius:50%;border:1.5px dashed var(--field);color:var(--mute);font-weight:800;font-size:14px}
@@ -287,8 +291,8 @@ h3 small{font-weight:600;color:var(--mute);margin-inline-start:8px}
 .w{background:repeating-linear-gradient(135deg,var(--mute) 0 1.5px,transparent 1.5px 6px)!important;opacity:.75}
 .barrow small{color:var(--mute)}
 .barrow small{grid-column:1/-1}
-.keyline{display:flex;gap:16px;color:var(--mute);font-size:13px;margin-top:8px}
-.keyline i{display:inline-block;width:18px;height:10px;border-radius:3px;margin-inline-end:6px;background:var(--mute)}
+.keyline{display:flex;flex-wrap:wrap;gap:2px 16px;color:var(--mute);font-size:13px;margin-top:8px}
+.keyline i{display:inline-block;width:18px;height:10px;border-radius:3px;margin-inline-end:6px;background:var(--c,var(--mute))}
 .no{font-size:13px;font-weight:750;min-width:28px;text-align:center;border-radius:11px;line-height:22px;background:var(--soft);justify-self:center;padding:0 5px}
 .tm{text-align:end;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}.tm small{display:block;font-weight:500}
 

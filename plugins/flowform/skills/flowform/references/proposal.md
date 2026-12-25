@@ -40,6 +40,10 @@ gate sorted "Can it answer?"
 sorted -> answer  "yes"              p: 60%?
 sorted -> person  "no, with a summary"  p: 40%?
 ```
+**Tell the one who needs it.** Two work at the same time, and one of them lacks what the other finds out. Then the change is an arrow: the one who finds it out goes first, and hands it over.
+```
+read -> price    "surface, metres"    # today both start with the tender alone, and the price is for the wrong surface
+```
 **Write it down once.** The memory becomes a `knowledge` thing that grows: each finished job adds what it really cost.
 **Stop it before it starts.** A reminder the day before, so that fewer people cancel, happens before the trigger, so it is not a step on this map. Put the lower count you aim for into `volume:`, say in its comment what it was, and mention the reminder when you hand over. `numbers` then compares a month with a month.
 
@@ -49,6 +53,7 @@ sorted -> person  "no, with a summary"  p: 40%?
 - **A check that comes after the moment they wait for,** such as a call after a month, makes the whole longer. Mark that moment in both maps: `hard-cases.md`, "A check weeks later".
 - **Use what they have.** A message goes out on the channel they already use with their customers. A tool they would have to buy is a decision of its own: name it as an example when you hand over, not on the map.
 - **Show where the agent fails.** If it can only do 60%, the other 40% still need a way, a person and a time. When the gates are used up already, say it on the step: `role: what it cannot read goes to the office`.
+- **Take away the cause.** Say in one sentence why it goes wrong today. If that sentence is still true on the proposed map, the better number is only a wish.
 - **New numbers are targets.** Mark them with `?`. Checking takes time too: a signed-off draft is not free.
 - **Set low targets.** A few of the silent ones coming back is `p: 5%?`. What depends on somebody remembering gets rarer, not zero. If the result is better than you said, nobody minds.
 - **Do not count agent minutes as savings.** `numbers` counts people's hours only.

@@ -1,0 +1,17 @@
+{
+  "title": "A call with a heating firm",
+  "lines": [
+    { "who": "Morag, dispatcher", "says": "Half the time I could've guessed from the make and the noise, if they'd asked me." },
+    { "who": "Morag, dispatcher", "says": "On my pad, then on the board. My pad's got biscuit on it.", "shows": "board" },
+    { "who": "Morag, dispatcher", "says": "The board's got names and days on it. The rest is me.", "shows": "head" },
+    { "who": "Morag, dispatcher", "says": "I write \"no heating\" and off they go.", "shows": "visit" },
+    { "who": "Morag, dispatcher", "says": "The fourth one, the part's not on the van.", "shows": "order" },
+    { "who": "Morag, dispatcher", "says": "I've a lady in a top flat who rings at eight, at ten and at two. I like her.", "shows": "deliver" },
+    { "who": "Morag, dispatcher", "says": "I had one last Friday with half a bacon roll stuck to it.", "shows": "sheet" },
+    { "who": "Morag, dispatcher", "says": "No sheet, no invoice, I don't know what they fitted.", "shows": "invoice" },
+    { "who": "Ewan, owner", "says": "I apologise firmly.", "shows": "chase" }
+  ],
+  "found": "One breakdown in four needs a second visit.",
+  "because": "The part is not on the van, because nobody says what is needed before they set off.",
+  "corner": "Invented example"
+}

@@ -147,8 +147,9 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   const { by, opt, z = 1 } = ctx, S = again ? { ['n:' + n.id]: ctx.status['n:' + n.id] } : ctx.status, a = again ? {} : n.a, p = a.by && by[a.by], cost = again ? { work: '', price: '', wait: '' } : takes(n, ctx), rows = [], cut = [], free = FREE.includes(n.kind), st = S['n:' + n.id], gone = (state || st) === 'removed', space = room || (free ? 160 : INNER);
   // in a picture of a change what stays as it was is told in a low voice, and only what one needs to follow the work
   const calm = opt.status && !(state || st), loud = calm || gone ? 'var(--mute)' : 'var(--ink)', was = S['o:' + n.id] || {}, blue = { c: 'var(--changed)', w: 700 }, risk = S['r:' + n.id] || {}, red = { c: 'var(--lost)', w: 700 };
-  // a page of its own has a list on top that tells everything, so there a tile keeps to what one needs to see at this place
-  const brief = opt.status && !opt.bare, told = (S['d:' + n.id] || '').split('\n').filter(Boolean), full = !calm && !again && (!brief || st === 'added'), shown = Object.keys(was).length || S['r:' + n.id];
+  // a page of its own has a list on top that tells everything, so there a tile keeps to what one needs to see at this place. So does the
+  // narrow column beside a conductor on a phone
+  const brief = opt.status && (!opt.bare || (lead && space < INNER)), told = (S['d:' + n.id] || '').split('\n').filter(Boolean), full = !calm && !again && (!brief || st === 'added'), shown = Object.keys(was).length || S['r:' + n.id];
   const line = (t, size, o = {}, most = 9) => { const mark = o.icon ? 16 * z : 0, all = t ? wrap(t, size * z, space - mark, o.w, most) : []; if (t && all.at(-1).endsWith('…') && !t.trim().endsWith('…')) cut.push(o.icon === 'shield' ? 'limits' : 'words'); for (const [i, s] of all.entries()) rows.push({ t: s, size: size * z, h: (size * .82 + 5.5) * z, w: width(s, size * z, o.w) + mark, mark, o: { ...o, icon: i ? null : o.icon } }); };
   const small = (t, o, most) => line(t, 12, { c: 'var(--mute)', ...o }, most), pills = [];
   // the old value follows the new one, in the same line where it fits
@@ -162,7 +163,8 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   // the piece already says person or role; what it cannot say is how many, or that a system belongs to somebody else
   const over = n.kind === 'end' && a.status === 'dropped' && ENDNAME.dropped, kind = n.kind === 'end' ? (over && !n.name.toLowerCase().includes(over.toLowerCase()) ? over : '') : n.kind === 'trigger' ? (ctx.way.segments.some(s => s.to === n.id) ? '' : KIND.trigger) : free || (n.kind === 'step' && p) || PEOPLE.includes(n.kind) ? '' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : verb ? '' : KIND[n.kind];
   small([lead ? runs(charged(n, ctx).map(i => ctx.at[i]).filter(Boolean), Object.values(ctx.at)) : kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
-  if (full) small(a.role || (a.goal && `Goal: ${a.goal}`), {}, brief ? 2 : 4);
+  // where this line is the news itself it stands below, in the colour of a change, and not here as well
+  if (full && !told.includes(a.role ? `now “${a.role}”` : `new goal “${a.goal}”`)) small(a.role || (a.goal && `Goal: ${a.goal}`), {}, brief ? 2 : 4);
   if (free && p) { small(`decided by ${p.name}`); if (was.who) small(`was ${was.who}`, blue, 2); }
   const share = ctx.share && ctx.share(n);
   small(share, { c: loud, w: 700 });

@@ -1,0 +1,18 @@
+{
+  "title": "A call with a machine shop",
+  "lines": [
+    { "who": "Marisol, office assistant", "says": "I've got a pile in a tray and I move the old ones to the top so he feels bad." },
+    { "who": "Henrik, owner", "says": "Sometimes it's a lovely drawing, sometimes it's a photo of a napkin with a coffee ring on it.", "shows": "save" },
+    { "who": "Henrik, owner", "says": "In the day I'm on the floor. Somebody's always breaking an insert.", "shows": "look" },
+    { "who": "Henrik, owner", "says": "He went to a trade show last week and didn't answer anyone.", "shows": "steel" },
+    { "who": "Henrik, owner", "says": "I'm tapping my head, you can't see it. Twenty-six years.", "shows": "memory" },
+    { "who": "Marisol, office assistant", "says": "It's in the old emails. Somewhere. I search by customer and scroll.", "shows": "emails" },
+    { "who": "Henrik, owner", "says": "I scribble it on the drawing printout and leave it on her keyboard.", "shows": "offer" },
+    { "who": "Marisol, office assistant", "says": "Usually it's \"too slow, already ordered.\" That one I could recite in my sleep.", "shows": "lost" },
+    { "who": "Marisol, office assistant", "says": "Never answer. I don't ring them. I keep meaning to.", "shows": "silent" },
+    { "who": "Henrik, owner", "says": "On what evening?", "shows": "silent" }
+  ],
+  "found": "12 of 60 drawings become an order.",
+  "because": "A price waits four days for one person's evening.",
+  "corner": "Invented example"
+}

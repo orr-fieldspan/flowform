@@ -1,0 +1,16 @@
+{
+  "title": "A call with a produce wholesaler",
+  "lines": [
+    { "who": "Abdi, night manager", "says": "\"Toms, loads.\" That's an order." },
+    { "who": "Abdi, night manager", "says": "Chefs finish service, stand by the bins, and talk into their phone. All evening, all night.", "shows": "ask" },
+    { "who": "Abdi, night manager", "says": "I play a voice note, I play it again, was that \"two boxes\" or \"ten boxes\".", "shows": "type" },
+    { "who": "Abdi, night manager", "says": "The usual is the usual, except Fridays when it's double lemons and no aubergine.", "shows": "usual" },
+    { "who": "Abdi, night manager", "says": "No flat parsley, you get curly. No vine tomatoes, you get plum.", "shows": "type" },
+    { "who": "Thandeka, office manager", "says": "Some of them find out when they open the box.", "shows": "good" },
+    { "who": "Thandeka, office manager", "says": "The phone, in the morning. \"Where's my coriander.\"", "shows": "fix" },
+    { "who": "Abdi, night manager", "says": "Heard wrong. Some of these people mumble.", "shows": "fix" }
+  ],
+  "found": "One order in 15 goes out wrong.",
+  "because": "Seventy a night are typed by ear, and nobody looks over them.",
+  "corner": "Invented example"
+}

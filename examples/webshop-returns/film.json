@@ -1,0 +1,16 @@
+{
+  "title": "A call with an online shoe shop",
+  "lines": [
+    { "who": "Paloma, founder", "says": "You can feel if someone's been dancing in them." },
+    { "who": "Paloma, founder", "says": "They are the green. It's their screen.", "shows": "mail" },
+    { "who": "Tobias, customer service", "says": "Then nothing, for ages. The box has to get back to us.", "shows": "box" },
+    { "who": "Tobias, customer service", "says": "Six minutes a pair, he says, and I believe him because he complains if it's seven.", "shows": "check" },
+    { "who": "Tobias, customer service", "says": "They say the shoes came like that, I say they didn't, two or three emails.", "shows": "argue" },
+    { "who": "Paloma, founder", "says": "A crease from trying on is fine. A crease from a wedding is not.", "shows": "feel" },
+    { "who": "Tobias, customer service", "says": "I once refunded a woman nine hundred instead of ninety.", "shows": "refund" },
+    { "who": "Paloma, founder", "says": "She was honest, thank God.", "shows": "paid" }
+  ],
+  "found": "15 in 100 returns end in an argument, and one person settles every one.",
+  "because": "What counts as worn is a feeling that nobody has written down.",
+  "corner": "Invented example"
+}

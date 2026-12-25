@@ -67,8 +67,8 @@ function look(file) {
     list.forEach(x => say(`    ${pad(x.name, w)}${pad(per(x.share), 9)}${pad(time({ ...x, total: [x.total, x.total] }), 17)}${x.work ? labour(x.work) : a.unworked.length ? 'not known' : 'none'}${['', 'done'].includes(x.status) ? '' : `   ${x.status}`}`));
     if (list.length < a.ways.length) say(`    and ${a.ways.length - list.length} smaller ones`);
     const gone = lost(f.m), good = a.ends.length > 1 && g.state !== 'proposed' ? lost(f.m, 'done').filter(x => f.m.R.main.end && x.end === f.m.R.main.end.name) : []; if (gone.length) say(`    Lost: ${gone.map(x => `${x.often} end as "${x.end}"`).join(', ')}`);
-    const words = good.length && require('./kit/lint.js').counted(f.m, f.m.R.main.end.id);
-    if (good.length) say(`    Got there: ${good[0].often} end as "${good[0].end}"${words ? `, and the words behind it say "${words.words}"` : '. Did they say how many it is? Write it behind that end, such as # "nine or ten a month", and look compares the two'}`);
+    const { counted, pace } = require('./kit/lint.js'), words = good.length && counted(f.m, f.m.R.main.end.id);
+    if (good.length) say(`    Got there: ${(words && pace(g, good[0].share, words.per)) || good[0].often} end as "${good[0].end}"${words ? `, and the words behind it say "${words.words}"` : '. Did they say how many it is? Write it behind that end, such as # "nine or ten a month", and look compares the two'}`);
     if (list.some(x => x.open && x.total)) say(`    + = not all of it: ${missing(a.untimed, a.unwaited)}`);
   }
   const pic = drawTo(file, stem), changes = pic && g.baseline && f.base ? drawTo(file, stem + '-changes', '--changes') : null;
@@ -81,7 +81,7 @@ function look(file) {
     if (rows.length) say("    Is something here that you do not propose? Then today's map was corrected and this one was not: carry it over.");
   }
   // what comes after a clean map, because it is easily forgotten
-  const next = fix ? '' : g.state === 'proposed' ? (f.base ? `book ${path.join(path.dirname(file), g.baseline)} map.html --with ${file}` : '') : `missed ${file} <the call> shows what was said and is not on the map, then confirm ${file} drafts the message to the client`;
+  const next = fix ? '' : g.state === 'proposed' ? (f.base ? `book ${path.join(path.dirname(file), g.baseline)} map.html --with ${file}` : '') : `missed ${file} <the call, or the files> shows what was said and is not on the map, then confirm ${file} drafts the message to the client`;
   if (next) say(`  Next: ${next}`);
   if (json) data({ map: file, title: g.title, ok: !fix, findings: f.all, story: tale ? tale.story : [], ...require('./kit/numbers.js').data(f.m).today, picture: pic, changes, against_today: apart });
   return fix;

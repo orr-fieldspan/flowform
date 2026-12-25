@@ -3,7 +3,7 @@
 // Returns [{ level: 'fix' | 'look' | 'note', line, text, fix }]: fix = the picture says something false; look = judge it; note = good to know.
 const fs = require('fs'), path = require('path');
 const { tool } = require('./where.js'), { read, isLink } = require('./read.js'), { gaps } = require('./story.js'), { asksHow } = require('./confirm.js');
-const { guess, share, volume, many, mins, fmt, run } = tool('time.js'), { mend } = tool('check.js'), { an, count } = require('./words.js'), { reach, lost } = require('./numbers.js'), { rates } = require('./call.js');
+const { guess, share, volume, many, mins, fmt, run } = tool('time.js'), { mend } = tool('check.js'), { an, count } = require('./words.js'), { reach, lost, average } = require('./numbers.js'), { rates } = require('./call.js');
 const { diff } = tool('diff.js'), { risks } = tool('page.js'), { linkKey, AGENTS, VERBS } = tool('parse.js');
 
 const PEOPLE = ['person', 'role', 'external'];
@@ -42,6 +42,8 @@ function first(m) {
 
 // how many end there, in the words behind an end: "nine or ten a month"
 const counted = (m, id) => rates([(m.at[id] || {}).said || '', ...m.notes.filter(x => x.key === id).map(x => x.text)].join(' . '))[0];
+// what a share of all of them comes to, in a week or whatever they count by: "about 14 tenders a week"
+const pace = (g, part, per) => { const all = volume(g.volume, g.unit), one = volume(`1 ${g.unit} a ${per}`, g.unit); return all && one && one.month ? `about ${count(Math.round(all.month * part / one.month), g.unit)} a ${per}` : ''; };
 
 function lint(file) {
   const m = read(file, { tolerant: true }), { g, at, byId, R } = m, out = [], proposed = g.state === 'proposed';
@@ -125,6 +127,8 @@ function lint(file) {
     const w = x.a.as && byId[x.a.as]; if (!w || PEOPLE.includes(w.kind)) continue;
     say('look', x.id || keyOf(x), `as: names the person whose login ${x.id ? `"${x.name}"` : 'this'} uses, and "${w.name}" is nobody. Does it have an account of its own? Then leave as: out, and say in tools: what it can open there. Does it use somebody's? Then write as: with that person`);
   }
+  // what a lead does itself it does not run: it would stand there twice, at the head of its team and on the step
+  for (const l of g.links.filter(x => x.type === 'runs' && byId[x.to].kind === 'step' && byId[x.to].a.by === x.from)) say('look', keyOf(l), `"${nm(l.to)}" is a step of "${nm(l.from)}" itself, and runs is for the steps of its helpers. Leave out ${l.from} runs ${l.to}, or it stands on the picture twice there`);
   // two arrows out of a step: both happen. A run is counted once, at the end that it reaches last
   const on = id => g.links.filter(l => l.from === id && l.type === 'hand').map(l => l.to), ends = (id, seen = new Set()) => { if (!seen.has(id)) { seen.add(id); on(id).forEach(i => ends(i, seen)); } return new Set([...seen].filter(i => byId[i].kind === 'end')); };
   for (const n of steps) {
@@ -158,8 +162,15 @@ function lint(file) {
   const load = !proposed && volume(g.volume, g.unit), month = (x, per) => volume(`${x} ${g.unit} a ${per}`, g.unit).month;
   if (load) for (const e of ['done', 'dropped', 'aside'].flatMap(s => lost(m, s))) {
     const n = g.nodes.find(x => x.kind === 'end' && x.name === e.end), c = n && counted(m, n.id); if (!c) continue; // a run can also stop without an end
-    const got = e.share * load.month, [lo, hi] = [Math.min(...c.of), Math.max(...c.of)].map(x => month(x, c.per)), off = got / Math.min(hi, Math.max(lo, got)), here = got / month(1, c.per);
-    if (Math.max(off, 1 / off) > 1.3 && Math.max(off, 1 / off) < 5) say('look', n.id, `by the shares on this map about ${count(Math.round(here), g.unit)} a ${c.per} get to "${n.name}", and the words behind it say "${c.words}". ${off > 1 ? 'Where do the others go? Look in the call first, for something like "take one of the two": that place needs a question with two answers, and their count gives its share. Or a share on the way is too high' : 'Then a share on the way is too low, or some get there by a way that is not on the map yet'}. Nothing in the call about it? Ask what happens between the two numbers, and not for the count again`);
+    const got = e.share * load.month, [lo, hi] = [Math.min(...c.of), Math.max(...c.of)].map(x => month(x, c.per)), off = got / Math.min(hi, Math.max(lo, got));
+    if (Math.max(off, 1 / off) > 1.3 && Math.max(off, 1 / off) < 5) say('look', n.id, `by the shares on this map ${pace(g, e.share, c.per)} get to "${n.name}", and the words behind it say "${c.words}". ${off > 1 ? 'Where do the others go? Look in the call first, for something like "take one of the two": that place needs a question with two answers, and their count gives its share. Or a share on the way is too high' : 'Then a share on the way is too low, or some get there by a way that is not on the map yet'}. Nothing in the call about it? Ask what happens between the two numbers, and not for the count again`);
+  }
+  // more hours than a week has: a time or a count is too high, or some of the work never gets done
+  const all = volume(g.volume, g.unit); if (all && R.paths.length) for (const [who, mean] of average(m).each) {
+    const n = g.nodes.find(x => PEOPLE.includes(x.kind) && x.name === who), many_ = Math.max(1, +(n && n.a.holders) || 1), week = mean ? mean[0] * all.month / 60 / 4.33 / many_ : 0; if (!n || week < 42) continue;
+    const by = {}; for (const p of R.paths) for (const x of p.steps) if (x.who === who) by[x.name] = (by[x.name] || 0) + (p.share ?? 1 / R.paths.length) * x.work;
+    const [top, part] = Object.entries(by).sort((a, b) => b[1] - a[1])[0] || [];
+    say('look', n.id, `"${who}" has about ${Math.round(week)}h of work a week on this map${many_ > 1 ? `, each of the ${many_}` : ''}, and nobody has that much time. ${top ? `"${top}" alone is ${Math.round(part * all.month / 60 / 4.33 / many_)}h of it. ` : ''}${proposed ? 'Who takes the rest over in the proposal? Or is a number too high?' : `Do ${many_ > 1 ? 'more' : 'several'} people do this? Then write holders: ${many_ + 1} on this line. If not, a time or a count is too high, or part of the work does not get done: ask that first`}`);
   }
   // "Wednesdays and Saturdays" behind a step: it waits for the next of them, and that is time as well
   if (!proposed) for (const n of steps.filter(x => !x.a.wait && !(+x.a.batch > 1) && !g.links.some(l => l.to === x.id && /^until\b/i.test(l.a.wait || '')))) {
@@ -243,7 +254,9 @@ function lint(file) {
       for (const [what, re] of told_ ? [] : Object.entries(MEANS)) { const o = olds.find(t => re.test(t)), n = o && news.find(x => re.test(x.text)); if (n) { say('look', n.key, `today's map says what they have tried: "${o.length > 130 ? `${o.slice(0, o.lastIndexOf(' ', 130))} ...` : o}" And here comes ${an(what)} again. Say what is different this time in a # note: right below this line, or propose something else; it is the first thing they will ask`); break; } }
       // what the picture of the change marks as a risk: a sign-off or a limit that is gone, somebody else's login
       const d = diff(base.g, g), S = d.status, told = s => risks(d.union, d.union.nodes, s), words = t => t.slice(0, t.lastIndexOf(' ('));
-      for (const t of told(S)) { const key = Object.keys(S).find(k => k.startsWith('r:') && told({ [k]: S[k] }).some(x => words(x) === words(t))); say('look', key.slice(2), `this makes the work less safe than today, and the picture of the change says so: ${t}. Put it back, or say in a # note: why it is not needed any more`); }
+      // a note of the proposal that names the thing is the answer; one that today's map has too was written about something else
+      const noted = t => (t.slice(t.lastIndexOf(' (') + 2, -1).toLowerCase().match(/[\p{L}\d]{4,}/gu) || []).some(w => m.notes.some(n => n.text.toLowerCase().includes(w) && !base.notes.some(o => o.text === n.text)));
+      for (const t of told(S)) if (!noted(t)) { const key = Object.keys(S).find(k => k.startsWith('r:') && told({ [k]: S[k] }).some(x => words(x) === words(t))); say('look', key.slice(2), `this makes the work less safe than today, and the picture of the change says so: ${t}. Put it back, or name it in a # note: and say why this is all right`); }
       const lost = base.g.nodes.filter(n => n.kind === 'end' && n.a.status === 'dropped' && !byId[n.id]);
       if (lost.length && base.R.paths.length > R.paths.length) say('look', 'title:', `today some work ends at "${lost[0].name}". The proposal has no such way out and one way fewer; show where those cases go now`);
     }
@@ -310,4 +323,4 @@ function findings(file, plain) {
   const broken = r.m.errors.length > 0, all = broken && r.out.some(x => x.level === 'fix') ? r.out.filter(x => x.level === 'fix') : r.out;
   return { ...r, broken, all: all.sort((x, y) => 'fln'.indexOf(x.level[0]) - 'fln'.indexOf(y.level[0]) || (x.line || 0) - (y.line || 0)) };
 }
-module.exports = { lint, findings, repair, counted };
+module.exports = { lint, findings, repair, counted, pace };

@@ -1,0 +1,16 @@
+{
+  "title": "A call with an optician",
+  "lines": [
+    { "who": "Hannelie, shop manager", "says": "There's a pair of reading glasses in there I think of as staff now." },
+    { "who": "Kofi, assistant", "says": "The exact same thing. Both eyes, all the numbers, the coating, the frame. Twice.", "shows": "order" },
+    { "who": "Hannelie, shop manager", "says": "If I'm in and I see the prescription, I can tell when something's funny.", "shows": "eye" },
+    { "who": "Kofi, assistant", "says": "Sometimes the customer rings on day three asking if it's in.", "shows": "make" },
+    { "who": "Hannelie, shop manager", "says": "Wrong lenses, wrong something. Back they go, and it's another eight days.", "shows": "check" },
+    { "who": "Kofi, assistant", "says": "Usually takes two goes, nobody picks up a number they don't know.", "shows": "call" },
+    { "who": "Kofi, assistant", "says": "I fit them, bend the arms, make sure they're not sliding down the nose.", "shows": "fit" },
+    { "who": "Kofi, assistant", "says": "There's always about fifteen pairs sitting in there where we never got hold of the person.", "shows": "drawer" }
+  ],
+  "found": "Every order is typed twice, and 7 in 100 lenses come back wrong.",
+  "because": "Often it is the typing. Then it takes another eight days.",
+  "corner": "Invented example"
+}

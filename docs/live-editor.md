@@ -27,12 +27,12 @@ A **Mermaid flowchart** becomes a map when you paste it. `node tools/cli.js merm
 It also works the other way round: **Copy it as a Mermaid flowchart**, let any chat or any flowchart tool change it, and paste it again. The page shows what is different, and you keep it or not. Only the difference goes into your map. The tools and limits of your agents, the times, and all else that a flowchart has no room for stay as they are. In a shell, `mermaid map.flow chart.mmd` and then `mermaid chart.mmd map.flow` do the same.
 
 ## For people
-- **Follow one piece of work.** Step by step from start to end: what it is by then, who has it, how long it takes, where it waits and where it goes back.
+- **Follow one piece of work.** Step by step from start to end: what it is by then, who has it, how long it takes, how much of that is people's work, where it waits and where it goes back.
 - **Open a step.** A step with a map inside opens in its place, and closes again to one line.
 - **See how an agent does its job.** Every step shows what the agent goes through, what it can use, such as a web browser or your mail, and a link to its skill.
 - **Start from a flowchart.** ChatGPT, Claude and many tools draw a process as a Mermaid flowchart. Paste one, and the page asks what it leaves out: who does each step, how often a decision goes each way, and how long a step takes. Pick the answers from a list. A share or a time you type there counts as a guess until you take the `?` away.
 - **Compare.** Today, the changes and the proposal are one picture. **What changes** walks through them: a card for everybody whose work changes, one for what the new way needs, and one with where 100 of them end, before and after. Smaller changes are in the list. **Race them** sends one piece of work through both versions. A change to an agent shows as a change to its job: each new or dropped tool, question or skill has its own mark. What makes a change less safe, such as a limit or a sign-off that is gone, stands on top, also when an agent asks you to say yes.
-- **See the team.** Every agent is a job. The page shows which jobs share a program or a model, and who can use what: who has a browser, who reads the mail, who works only with what it is given. A box called "Claude Code" becomes its separate jobs with one press.
+- **See the team.** Every agent is a job. A lead stands above those it gives work to. The page shows which jobs share a program or a model, and who can use what: who has a browser, who reads the mail, who works only with what it is given. A box called "Claude Code" becomes its separate jobs with one press.
 - **Change it.** Tap a step to edit it or to add what comes next, or write the text. **Fix all** makes every repair the check offers, also for a map that somebody pasted in the manner of YAML, JSON or plain lines. Everything can be undone.
 - **In the client's own language.** With `language: he` at the top of a map the whole page speaks Hebrew, and page and map run from right to left. Spanish, German, French, Portuguese, Italian and Dutch work the same way. Times can be typed as people say them, such as "eine halbe Stunde" or "שעתיים". What an agent gets stays in English.
 - **For somebody who does not read that language.** The globe on top turns the map over like a card and shows it in another one. The next part says how.
@@ -75,11 +75,11 @@ It waits until the person keeps or discards the change, prints one line of JSON 
 | `check_map({ files, edits, repair })` | Every mistake with its line. `repair: true` also returns the repaired text |
 | `list_changes()` | What the change brings in one line (`headline`), how many of 100 end where before and after (`where_100_end`, once the map says how often each way is taken), then what differs between the two versions: in words, as keys with their value before and after, and with the file and line. `risks` says what makes the change less safe |
 | `propose_change({ reason, edits })` | Shows your version to the person, who keeps or discards it. `read_map()` tells you which, and what they wrote to you about it |
-| `open_map({ files, before })` | Opens another map |
+| `open_map({ files, before })` | Opens another map. `before` is the earlier version: its text, or the name of its file in `files`. The answer then says what differs, like `list_changes()` |
 | `translate_map({ language, words })` | Shows the map and the page in another language. Without `words` it lists the texts that need them |
 | `show_on_map({ step, view })` | Points the person to a step |
 
-Wherever a function takes the text of a map, a Mermaid flowchart works too. `await flowform.help()` prints all of this with every parameter.
+Wherever a function takes the text of a map, a Mermaid flowchart works too. A call that does not fit is answered in words: what to give, and what the function takes. `await flowform.help()` prints all of this with every parameter.
 
 **You only have text.** `node tools/cli.js diff before.flow after.flow --json` prints the changes as data, each with its keys before and after, its file and its line, together with what the check found and, for both versions, the times, the share of the work that gets lost (`dropped`) and the steps that have no time yet (`no_time_yet`). `where_100_end` compares where 100 of them end.
 
@@ -101,7 +101,7 @@ The page draws with the same code as `flowform render`, so a map looks the same 
 | What a map leaves open, asked one by one | `play/gaps.js` |
 | Mermaid flowcharts, in both directions | `tools/mermaid.js` |
 | A changed flowchart, back into its map | `tools/redraw.js` |
-| Who shares a program, a model or a tool; one box into several jobs | `tools/team.js`, `tools/jobs.js` |
+| Who shares a program, a model or a tool, who gives work to whom; one box into several jobs | `tools/team.js`, `tools/jobs.js` |
 | The answers for agents | `tools/api.js` |
 | All of it in one file; the link to the files | `tools/bundle.js`, `tools/play.js` |
 | A whole map in an address | `tools/link.js` |

@@ -1,0 +1,16 @@
+{
+  "title": "A call with a landscaper",
+  "lines": [
+    { "who": "Priyanka, office manager", "says": "People ringing on a Wednesday going \"where's my quote\", and it's still in Gethin's head." },
+    { "who": "Gethin, owner", "says": "I won't price off a photo, I got burned on that.", "shows": "visit" },
+    { "who": "Gethin, owner", "says": "It sits till Sunday.", "shows": "price" },
+    { "who": "Gethin, owner", "says": "It's in here. I'm tapping my head, you can't see me.", "shows": "memory" },
+    { "who": "Priyanka, office manager", "says": "I type it up properly, email it to the customer, and put the amount and the date in my spreadsheet.", "shows": ["send", "sheet"] },
+    { "who": "Gethin, owner", "says": "Ten say no, too expensive usually.", "shows": "lost" },
+    { "who": "Gethin, owner", "says": "Never hear a thing. And honestly I just forget about them.", "shows": "silent" },
+    { "who": "Priyanka, office manager", "says": "Nobody's asked me to, and I'm not going to ring someone about a price I didn't make.", "shows": "silent" }
+  ],
+  "found": "18 of 40 quotes are never followed up.",
+  "because": "No list says who has not answered, and nobody was asked to look.",
+  "corner": "Invented example"
+}

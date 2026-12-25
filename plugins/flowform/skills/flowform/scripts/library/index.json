@@ -234,6 +234,15 @@
   "words": "greengrocer, fruit and veg supplier, food wholesaler, restaurant orders, voice notes, WhatsApp orders, night typing, wrong delivery, the usual, substitutions, delivery note, order system"
  },
  {
+  "name": "trip-plans",
+  "title": "Plan a trip made to measure",
+  "industry": "Travel agency, AI agents",
+  "sector": "Teams of AI agents",
+  "summary": "\"Claude plans the trip\" is a lead and three helpers; none of them sees what the others found, and twelve trips in thirty clash.",
+  "shape": "a lead agent that runs its helpers at the same time, a checker that planned nothing, one kind reminder",
+  "words": "travel, trip, itinerary, holiday, tour operator, flights, hotels, Claude Code, sub-agents, orchestrator, lead agent, planner, multi-agent, parallel agents, reviewer agent, CLAUDE.md"
+ },
+ {
   "name": "bug-reports",
   "title": "Fix a bug that a school reports",
   "industry": "Software company, AI agents",

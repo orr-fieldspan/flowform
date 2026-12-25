@@ -1,0 +1,66 @@
+title: Plan a trip made to measure
+state: as-is
+volume: Travel agency for trips made to measure, 4 people. ~30 trips a month, ~50 in January   # "January's mad. It's thirty, about."
+unit: trip
+source: call with the owner and a travel adviser, 1 Dec 2026, and their folder of agents (invented example)
+
+# who does the work. "Claude plans the trip" is one agent that hands out the work and three that go off and look.
+# A helper whose page has no tools line can open whatever the lead can: so both of them have the mail
+role      adviser   "Travel adviser"  initials: A
+external  customer  "Customer"        initials: C
+system    claude    "Claude Code"     as: adviser  model: Claude Opus   # "The one in charge is on Opus and the helpers are on Sonnet"
+agent     lead      "Trip lead"       runtime: claude  goal: "a bed for every night, a plan for every day"  limits: "books nothing, pays for nothing"  tools: "its three helpers, web browser, office mail"  how: "Are dates, people and budget in the brief? Does every night have a bed? Does every day have a plan?"  instructions: setup/CLAUDE.md
+agent     routes    "Route finder"    runtime: claude  model: Claude Sonnet  goal: "a way there and a way back"  limits: "never buys a ticket"  tools: "web browser"  how: "What can they not do, or not want? What is the fastest way that fits the budget?"  instructions: setup/agents/route-finder.md
+agent     beds      "Bed finder"      runtime: claude  model: Claude Sonnet  goal: "a place to sleep for every night"  limits: "books nothing, writes to nobody"  tools: "web browser, office mail"  how: "Which towns suit them? Is it a small place? What does the brief say about stairs, dogs, noise?"  instructions: setup/agents/bed-finder.md   # "In September it wrote to a hotel in Évora, asking if the pool's heated. In my name."
+agent     days      "Day planner"     runtime: claude  model: Claude Sonnet  goal: "two things to do on every day"  limits: "stays inside the budget"  tools: "web browser"  how: "What do they like? Is it open on that day?"  instructions: setup/agents/day-planner.md
+
+# what happens, in order: from the first mail to a whole trip
+trigger   ask       "Somebody wants a trip"  role: mail or phone
+step      brief     "Ring them, write the brief"  by: adviser  wait: 1d  ct: 25m   # "I ring them back, next day usually, and we talk for twenty-five minutes"
+step      split     "Hand out the work"  by: lead  role: all three get the whole brief   # "And they go off at the same time, that's the beauty of it, it's done in a cup of tea."
+step      fly       "Find the way there"  by: routes
+step      sleep     "Find the beds"  by: beds  role: chooses the towns itself   # setup/agents/bed-finder.md, "You choose them from the brief"
+step      see       "Plan the days"  by: days
+step      join      "Put the parts together"  by: lead  role: one under the other   # "It puts the three bits one under the other and I get a document."
+
+# from there to a booking
+step      read      "See if it fits together"  by: adviser  wait: ~4h  ct: 40m  review: human  how: "Which places go together? Is there time between landing and check-in? What does it all cost together?"   # "Forty minutes, with a map open. Before that it lies there, I don't know, four hours"
+step      send      "Add the price, send it"  by: adviser  ct: 15m   # "A quarter of an hour."
+step      think     "Think about it"  by: customer  wait: ~4d   # "Four days or so."
+gate      says      "What do they say?"
+step      book      "Book all of it"  by: adviser  ct: ~1h  role: one flight in four costs more by then   # "All of it, by hand, an hour or so. One flight in four costs more by then"
+end       booked    "Trip is booked"  status: done
+end       away      "Customer says no"  status: aside  role: the price, or another plan
+end       quiet     "Nobody asks again"  status: dropped  role: nothing shows who has been quiet   # "Nothing tells me who's been quiet."
+
+# what they use
+knowledge memory    "Adviser's memory"  role: which places go together   # "I know that from eleven years of people coming home cross."
+
+# the way through
+ask starts brief
+brief -> split         "brief"
+split -> fly           "brief"
+split -> sleep         "brief"
+split -> see           "brief"
+lead runs fly
+lead runs sleep
+lead runs see
+fly -> join            "flights, trains"
+sleep -> join          "beds"
+see -> join            "days"
+join -> read           "three parts"
+read reads memory
+read back split        "parts clash"     p: 12/30  ct: 10m  wait: 30m  max: 3   # "Twelve out of thirty." / "It's half an hour till I look at it again and then ten minutes of me. One went round three times."
+read -> send           "trip that fits"
+send -> think          "trip, price"
+think -> says          "answer, if any"
+says -> book           "yes"      p: 11/30   # "Eleven booked."
+says -> away           "no"       p: 9/30    # "Nine said no."
+says -> quiet          "nothing"  p: 10/30   # "Ten never said anything."
+book -> booked
+
+# ask: who pays when a flight costs more by the time they say yes?
+# ask: what does one trip cost on the Claude side? It is a subscription, and nobody has worked it out
+# ask: how many people know which places go together, or is it only the adviser?
+# note: the page restaurant-scout.md is left out, because nothing starts it any more
+# note: honeymoons are left out, the owner plans them alone, with a pencil

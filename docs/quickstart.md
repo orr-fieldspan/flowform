@@ -55,7 +55,7 @@ Ask two questions at every stop, and always apart: *how long does that take you?
 
 ## When AI already does part of the work
 
-"We use Claude for that" is where the questions start. One program can do six jobs, and a map that says "Claude" hides all of them. Give your agent the prompts and settings that they use, and say: **"Show me which agent does which job, and where nobody checks the result."** Each job gets its own place on the road, with its goal and its limits. [This software company](../examples/bug-reports/today.flow) is an example: one long chat writes the fix, writes the test and judges its own work.
+"We use Claude for that" is where the questions start. One program can do six jobs, and a map that says "Claude" hides all of them. Give your agent the prompts and settings that they use, and say: **"Show me which agent does which job, and where nobody checks the result."** Each job gets its own place on the road, with its goal and its limits. [This software company](../examples/bug-reports/today.flow) is an example: one long chat writes the fix, writes the test and judges its own work. [This travel agency](../examples/trip-plans/today.flow) is another: "one very fast person" turned out to be a lead with three helpers, and none of them sees what the others found.
 
 The next question is always the same: *how does it do that?* So ask your client three things about every AI job:
 

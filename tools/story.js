@@ -1,7 +1,7 @@
 // A map in plain words: how one piece of work moves from start to end, how long that takes, and what a new version changes. The
 // page, the pull request and an agent all get their sentences here. Everything said is read off the map, and a guess stays one.
 // Within speak() of tongue.js the sentences are in the language of the map: tr`…` finds the words for each, and without it they stay English.
-const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, plural, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND, days, risky } = require('./nodes.js'), { tr, spoken, foreign, leftward, runs, listed } = require('./tongue.js');
+const { share, guess, mins, volume, alike } = require('./time.js'), { path } = require('./path.js'), { linkKey, facts, readTime, items, points, address, same, plural, byId: index, FLOW, DATA } = require('./parse.js'), { performer, QUIET } = require('./walk.js'), { KIND, days, risky, unbound } = require('./nodes.js'), { tr, spoken, foreign, leftward, runs, listed } = require('./tongue.js');
 
 // ---- numbers, the way people say them ----
 const clock = m => {
@@ -26,7 +26,7 @@ const often = p => { const o = odds(p); return o === 'half' ? tr`half` : o === '
 const of = (p, unit) => { const o = odds(p), u = iso(many(unit)); return o === 'half' ? tr`half the ${u}` : o === 'all' ? tr`all ${u}` : o ? tr`${o[0]} in ${o[1]} ${u}` : partly(p, unit); };
 const list = l => listed(l.map(t => String(t ?? '')));
 
-const HUMAN = ['person', 'role'], THINGS = ['store', 'knowledge', 'item', 'queue'], byId = g => index(g.nodes);
+const HUMAN = ['person', 'role'], THINGS = ['store', 'knowledge', 'item', 'queue'], LEADS = ['runs', 'assigns'], byId = g => index(g.nodes);
 const under = (pre, key) => (key.includes('|') ? key.split('|').map((x, i) => (i % 2 ? x : pre + x)).join('|') : pre + key), keyIn = (pre, l) => { const [a, t, b, nth] = linkKey(l).split('|'); return `${pre}${a}|${t}|${pre}${b}${nth ? '|' + nth : ''}`; };
 
 // ---- one piece of work, from start to end ----
@@ -59,6 +59,8 @@ function placed(way, by) { const met = new Set(); return way.items.map(x => { co
 //   leads                    [{ id, name }] whom a conductor has do something. It is met once, before the first of them. From then on
 //                            the work goes from one of them to the next, and only what the conductor needs in between is told:
 //   led                      { id, name, ct, wait, est }
+//   helpers                  [{ id, name }] whoever gets work from here and does it for the one who has this stop: a lead that keeps its
+//                            own steps, and those it `runs` or `assigns`
 //   aside                    it goes on beside the longest way, so it does not hold the run up
 //   depth, opens             how many maps it lies inside; the map in it is open, and its stops follow
 //   pass                     the start or the end of such an inner map, where nothing happens
@@ -120,6 +122,8 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
     // told to start by a conductor, but the work itself comes from somebody else
     const m = told.has(s.key) && s.meets.find(m => !told.has(m.key)); if (m) { Object.assign(s, { key: m.key, from: m.from, gets: m.words || s.gets }); s.meets = s.meets.filter(m => !told.has(m.key)); }
   }
+  const bare = s => s.id.slice(pre.length), given = (s, d) => g.links.some(l => LEADS.includes(l.type) && [s.doer, bare(s)].includes(l.from) && [d.doer, bare(d)].includes(l.to));
+  for (const s of stops) s.helpers = s.leads ? [] : [...new Map(stops.filter(d => d.doer !== s.doer && d.meets.some(m => m.from === s.id) && given(s, d)).map(d => [d.doer, { id: d.id, name: d.who }])).values()];
   // the map inside an opened stop tells its part itself, on the clock of the map around it
   return stops.flatMap(s => {
     delete s.left; delete s.on; delete s.off; const m = level.inside[s.id.slice(pre.length)]; if (!m || !opened.has(s.id) || !m.g.nodes.length) return [s];
@@ -158,7 +162,7 @@ const SENDS = {
 const about = (m, est) => circa(est, time(m)), used = u => `${SENDS[u.how] ? SENDS[u.how](iso(u.name)) : `${u.how} ${iso(u.name)}`}${u.words ? `: ${iso(u.words)}` : ''}`;
 // one stop in short sentences
 function tell(s, unit = runs()[0]) {
-  const out = [], n = Math.round(s.turns * 10) / 10;
+  const out = [], n = Math.round(s.turns * 10) / 10, help = (s.helpers || []).map(x => iso(x.name)), once = s.split > 1 && s.split === help.length;
   if (s.meets.length > 1) out.push(tr`Starts when everything is in: ${list(s.meets.map(m => iso(m.words || m.name)))}`);
   if (s.leads) out.push(tr`Directs ${list(s.leads.map(x => iso(x.name)))}`);
   if (s.led) out.push(tr`${iso(s.led.name)} needs ${about(s.led.ct + s.led.wait, s.led.est)} before that`);
@@ -169,7 +173,8 @@ function tell(s, unit = runs()[0]) {
   out.push(...s.side.map(x => `${x.p < 1 ? tr`Only for ${often(x.p)}: ${iso(x.name)}` : tr`Only for some: ${iso(x.name)}`}${x.ct + x.wait ? `, ${time((x.ct + x.wait) / x.n)}` : ''}${x.then ? `, ${tr`then back to ${iso(x.then)}`}` : ''}`));
   out.push(...s.back.map(b => `${b.p == null ? tr`Some ${iso(many(unit))} go back to ${iso(b.name)}` : odds(b.p)[0] === 1 || (!odds(b.p) && hundredth(b.p) === '1%') ? tr`${cap(circa(b.guess, often(b.p)))} goes back to ${iso(b.name)}` : tr`${cap(circa(b.guess, often(b.p)))} go back to ${iso(b.name)}`}${b.words ? `: ${iso(b.words)}` : ''}${b.ct || b.wait ? `, ${tr`${time(b.ct + b.wait)} more each time`}` : ''}`));
   if (n > 1 && !s.back.length && s.ct) out.push(tr`${n} rounds on average`);
-  if (s.split > 1 && ['step', 'trigger'].includes(s.kind)) out.push(tr`Goes on in ${s.split} places at the same time`);
+  if (help.length) out.push(cap(once ? tr`gives work to ${list(help)} at the same time` : tr`gives work to ${list(help)}`));
+  if (s.split > 1 && !once && ['step', 'trigger'].includes(s.kind)) out.push(tr`Goes on in ${s.split} places at the same time`);
   return out;
 }
 // The whole way in words, one line for each stop, with the numbers of the picture: for an agent, a screen reader, a message
@@ -184,11 +189,15 @@ function itinerary(level, way, opt) {
 }
 
 // ---- who spends how long ----
-// minutes of people's work in one average run, the maps inside included; where nobody knows the shares, in one run on the main way
+// minutes of people's work in these stretches of a way, the maps inside included: all of it, or with 'ct' how long the run takes for it
+const byPeople = (level, items, k = 'work') => items.reduce((t, x) => { const m = x.rolled && level.inside[x.to]; return t + (m ? (m.R.expected.work ? x[k] * people(m) / m.R.expected.work : 0) : HUMAN.includes(x.kind) ? x[k] : 0); }, 0);
+// the same in one average run; where nobody knows the shares, in one run on the main way
 function people(level) {
-  const ways = level.R.weighed === false ? [level.R.main] : level.R.paths, part = ways.reduce((s, p) => s + p.mass * p.steps.reduce((t, x) => { const m = x.rolled && level.inside[x.to]; return t + (m ? (m.R.expected.work ? x.work * people(m) / m.R.expected.work : 0) : HUMAN.includes(x.kind) ? x.work : 0); }, 0), 0);
+  const ways = level.R.weighed === false ? [level.R.main] : level.R.paths, part = ways.reduce((s, p) => s + p.mass * byPeople(level, p.steps), 0);
   return part / (ways.reduce((s, p) => s + p.mass, 0) || 1);
 }
+// The time that a way is worked on: { all, people }, in minutes. What goes on meanwhile takes none of its own.
+function hands(level, way = level.R.main) { const on = way.items.filter(x => !x.meanwhile && x.ct), all = on.reduce((s, x) => s + x.ct, 0); return { all, people: Math.min(all, byPeople(level, on, 'ct')) }; }
 // { id: minutes } that a participant works in one run it has a part in, and that a step takes each time it is done
 function minutes(level) {
   const by = byId(level.g), out = index(), add = (o, id, m) => { if (id) o[id] = (o[id] || 0) + m; };
@@ -256,7 +265,8 @@ function headline(level, before) {
     const x = open(before), y = open(level), only = (p, q) => Object.keys(p).filter(i => !Object.hasOwn(q, i)), low = only(x, y).length > 0, high = only(y, x).length > 0, bound = t => (low !== high ? (low === (d > 0) ? tr`at least ${t}` : tr`up to ${t}`) : circa(v, t));
     if (Math.abs(d) > .5 && !(low && high)) {
       const t = bound((v ? effort : labour)(Math.abs(on))), more = foreign() ? t : t.replace(/(\w+)$/, 'more $1'); // "about 38 more hours": in English only, the other languages say it in the sentence
-      hours = d < 0 ? '' : v ? tr`Frees ${t} a month` : tr`Frees ${t}`; out.gain = d > 0 ? (v ? tr`Frees ${t} of people's work a month` : tr`Frees ${t} of people's work per ${iso(unit)}`) : v ? tr`Takes ${more} of people's work a month` : tr`Takes ${t} more of people's work per ${iso(unit)}`; out.month = v ? { n: v.month, before: plus(effort(a * v.month), Object.keys(x).length), after: plus(effort(b * v.month), Object.keys(y).length) } : null; out.odd = quoted(only(x, y).map(i => x[i])); }
+      hours = d < 0 ? '' : v ? tr`Frees ${t} a month` : tr`Frees ${t}`; const mean = !v && [before.R, R].some(r => r.weighed !== false && r.paths.length > 1); // over all ways, while the numbers on top are those of the usual one
+      out.gain = d > 0 ? (v ? tr`Frees ${t} of people's work a month` : mean ? tr`Frees ${t} of people's work per ${iso(unit)} on average` : tr`Frees ${t} of people's work per ${iso(unit)}`) : v ? tr`Takes ${more} of people's work a month` : mean ? tr`Takes ${t} more of people's work per ${iso(unit)} on average` : tr`Takes ${t} more of people's work per ${iso(unit)}`; out.month = v ? { n: v.month, before: plus(effort(a * v.month), Object.keys(x).length), after: plus(effort(b * v.month), Object.keys(y).length) } : null; out.odd = quoted(only(x, y).map(i => x[i])); }
   }
   // work that no longer gets lost comes before hours that are freed: it is often why there is more to do
   if (before) {
@@ -324,7 +334,7 @@ function manner(a, b) {
     else { if (plus.length) out.push(asks(plus) ? tr`Now also asks: ${one(plus)}` : tr`Now also: ${one(plus)}`); if (minus.length) out.push(asks(minus) ? tr`No longer asks: ${one(minus)}` : tr`No longer: ${one(minus)}`); if (!plus.length && !minus.length) out.push(tr`Goes through it in another order`); }
   }
   if (a.instructions !== b.instructions) {
-    const x = items(a.instructions), y = items(b.instructions), plus = y.filter(t => !x.includes(t)), minus = x.filter(t => !y.includes(t)), what = l => { const all = list(l.map(t => iso(address(t).name))); return !l.every(t => address(t).skill) ? tr`the instructions ${all}` : l.length > 1 ? tr`the skills ${all}` : tr`the skill ${all}`; };
+    const x = items(a.instructions), y = items(b.instructions), plus = y.filter(t => !x.includes(t)), minus = x.filter(t => !y.includes(t)), called = t => { const p = address(t), rest = plus.includes(t) ? minus : plus; return rest.some(q => address(q).name === p.name) ? p.file || p.href || p.name : p.name; }, what = l => { const all = list(l.map(t => iso(called(t)))); return !l.every(t => address(t).skill) ? tr`the instructions ${all}` : l.length > 1 ? tr`the skills ${all}` : tr`the skill ${all}`; };
     if (plus.length) out.push(minus.length ? tr`Follows ${what(plus)}, not ${what(minus)}` : tr`Follows ${what(plus)}`); else if (minus.length) out.push(tr`No longer follows ${what(minus)}`);
   }
   return out;
@@ -340,8 +350,12 @@ function beside(now, was, k) {
   const y = of(now), x = was && (k === 'links' || (k === 'uses' ? now.uses : y.length)) ? of(was) : [], none = !!was && (k === 'uses' ? !!was.uses && was.uses.said === 'none' : k === 'links' && said(was)), old = x.map(key), cur = y.map(key);
   const out = y.map(e => [e, (old.length || none) && !old.includes(key(e)) ? 'added' : '']);
   old.forEach((q, i) => { if (cur.includes(q)) return; let at = out.length; while (at && !(old.indexOf(key(out[at - 1][0])) > -1 && old.indexOf(key(out[at - 1][0])) < i)) at--; out.splice(at, 0, [x[i], 'removed']); });
-  return out;
+  // a file that moved keeps its name, so both say where they stand
+  return k !== 'links' ? out : out.map(([l, m]) => [m && out.some(([o, s]) => s && s !== m && o.name === l.name) ? { ...l, name: l.file || l.href } : l, m]);
 }
+
+// What somebody may not do alone, as a sentence. "none" and "unknown" are answers too.
+const bounds = (t, as = iso) => (unbound(t) ? cap(spoken(unbound(t))) : tr`Limits: ${as(t)}`);
 
 // ---- what a new version changes ----
 const NUM = [['ct', 'Work'], ['wait', 'Waiting'], ['times', 'Times'], ['parallel', 'At once'], ['people', 'People together'], ['batch', 'Done together'], ['cost', 'Cost'], ['income', 'Income']];
@@ -354,7 +368,7 @@ function news(o, n, by, intro = () => []) {
   if (a.role !== b.role && b.role) out.push(cap(iso(b.role)));
   if (a.goal !== b.goal && b.goal) out.push(tr`Goal: ${iso(b.goal)}`);
   if (a.review !== b.review) out.push({ human: tr`A person signs off`, model: tr`An AI check was added`, rule: tr`An automatic check was added` }[b.review] || tr`Is no longer checked`);
-  if (a.limits !== b.limits) out.push(b.limits ? tr`Limits: ${iso(b.limits)}` : tr`Has no limits any more`);
+  if (a.limits !== b.limits) { const had = a.limits && !unbound(a.limits); if (had && (!b.limits || unbound(b.limits) === 'no limits')) out.push(tr`Has no limits any more`); else if (b.limits) out.push(bounds(b.limits)); }
   out.push(...manner(a, b));
   if (a.by === b.by) {
     const [r, s, m, t] = ['runtime', 'model'].flatMap(k => [name(o.f[k]), name(n.f[k])]);
@@ -387,7 +401,7 @@ function change(D, pre = '', inside = []) {
   const at = (id, spot = id) => (beats[id] ??= { key: up(id), id: up(spot), name: by[id].name, kind: by[id].kind, mark: st(id) || 'changed', effect: '', lines: [], nodes: [up(spot)], links: [], inside, now: [], gone: [], got: [], lost: [], more: [], own: [], odds: [] });
   const fresh = (id, intro) => (a[id] && b[id] ? news({ n: a[id], f: fa[id] || {} }, { n: b[id], f: fb[id] || {}, zones }, by, intro) : []);
   // an agent that is new with its steps is introduced at the first of them
-  const intro = id => { const n = b[id], f = fb[id] || {}; if (!n || told.has(id) || a[id]) return []; told.add(id); const run = [f.runtime && tr`runs on ${iso(f.runtime.name)}`, f.model && tr`thinks with ${iso(f.model.name)}`].filter(Boolean).join(', '); return [[spoken(KIND[n.kind]), run].filter(Boolean).join(', '), n.a.goal && tr`Goal: ${iso(n.a.goal)}`, n.a.limits && tr`Limits: ${iso(n.a.limits)}`, ...manner({}, n.a)].filter(Boolean); };
+  const intro = id => { const n = b[id], f = fb[id] || {}; if (!n || told.has(id) || a[id]) return []; told.add(id); const run = [f.runtime && tr`runs on ${iso(f.runtime.name)}`, f.model && tr`thinks with ${iso(f.model.name)}`].filter(Boolean).join(', '); return [[spoken(KIND[n.kind]), run].filter(Boolean).join(', '), n.a.goal && tr`Goal: ${iso(n.a.goal)}`, n.a.limits && bounds(n.a.limits), ...manner({}, n.a)].filter(Boolean); };
   for (const n of D.g.nodes) {
     if (!st(n.id)) continue;
     if (hidden.has(n.id)) {
@@ -430,18 +444,18 @@ function change(D, pre = '', inside = []) {
   for (const n of D.g.nodes) twice(beats[n.id] || beats[tasks(n.id)[0]], n.id); for (const { l, k } of L) twice(Object.values(beats).find(t => t.links.includes(keyIn(pre, l))), k);
   // the answers of a decision that is new, each with how often it comes, once the map says so for all of them
   const answers = id => { const l = by[id].kind === 'gate' ? D.g.links.filter(l => l.from === id && (hop(l) || l.type === 'rework') && status['l:' + linkKey(l)] !== 'removed') : [], said = l.map(l => counts(back(l), unit)); return l.length && said.every(Boolean) ? l.map((l, i) => `${cap(iso(l.label || by[l.to].name))}: ${said[i]}`) : null; };
-  const out = [], line = (say, l) => { l = l.filter(Boolean); return l.length ? [say(l.join('; '))] : []; }, work = `${spoken('Work')}: `, called = id => a[id] && b[id] && tr`Was called ${iso(a[id].name)}`;
-  const place = id => { const i = seq.indexOf(id); return i < 0 ? 1e9 : i; }, seq = order(A, B), rank = id => (hidden.has(id) ? Math.min(...tasks(id).map(place)) - .5 : place(id));
+  const out = [], line = (say, l) => { l = [...new Set(l.filter(Boolean))]; return l.length ? [say(l.join('; '))] : []; }, work = `${spoken('Work')}: `, called = id => a[id] && b[id] && tr`Was called ${iso(a[id].name)}`;
+  const place = id => { const i = seq.indexOf(id); return i < 0 ? 1e9 : i; }, seq = order(A, B), rank = id => { const own = tasks(id).map(place); return own.length ? Math.min(...own) - .5 : place(id); }; // whoever does steps comes before the first of them
   for (const id of [...new Set([...seq, ...Object.keys(beats)])].sort((x, y) => rank(x) - rank(y))) {
     const t = beats[id], n = by[id];
     if (t) {
       const { now, gone, got: more1, lost, more, own, odds } = t, who = n.kind === 'step' && by[n.a.by]; for (const k of ['now', 'gone', 'got', 'lost', 'more', 'own', 'odds']) delete t[k]; t.nodes = [...new Set(t.nodes)];
-      if (t.mark === 'added') t.lines.push([who ? tr`Done by ${iso(who.name)}` : spoken(KIND[n.kind]), n.a.role && iso(n.a.role)].filter(Boolean).join(': '), ...(who ? intro(who.id) : []), ...line(x => tr`Gets: ${x}`, more1), ...(answers(id) || line(n.kind === 'gate' ? x => tr`Answers: ${x}` : x => tr`Does: ${x}`, now)), ...line(x => tr`Takes: ${x}`, [n.a.ct && (blank(n.a.ct) ? works(n.a.ct) : tr`${spell(n.a.ct)} of work`), n.a.wait && (blank(n.a.wait) ? waits(n.a.wait) : tr`after waiting ${spell(n.a.wait)}`)]), ...(n.a.limits ? [tr`Limits: ${iso(n.a.limits)}`] : []));
+      if (t.mark === 'added') t.lines.push([who ? tr`Done by ${iso(who.name)}` : spoken(KIND[n.kind]), n.a.role && iso(n.a.role)].filter(Boolean).join(': '), ...(who ? intro(who.id) : []), ...line(x => tr`Gets: ${x}`, more1), ...(answers(id) || line(n.kind === 'gate' ? x => tr`Answers: ${x}` : x => tr`Does: ${x}`, now)), ...line(x => tr`Takes: ${x}`, [n.a.ct && (blank(n.a.ct) ? works(n.a.ct) : tr`${spell(n.a.ct)} of work`), n.a.wait && (blank(n.a.wait) ? waits(n.a.wait) : tr`after waiting ${spell(n.a.wait)}`)]), ...(n.a.limits ? [bounds(n.a.limits)] : []));
       else if (t.mark === 'removed') { const left = n.kind === 'end' && A.R.paths.filter(p => p.end && p.end.id === id && p.share).reduce((s, p) => s + p.share, 0); if (left) t.lines.push(cap(tr`${of(left, unit)} ended here`)); else if (n.kind === 'end') t.lines.push(...(A.R.paths.some(p => p.end && p.end.id === id && p.share == null) ? [tr`Nobody knows how many ended here`] : [])); else t.lines.push(...(who ? [tr`Was done by ${iso(who.name)}`] : []), ...line(x => tr`Did: ${x}`, gone)); }
       else {
         t.lines.push(...(hidden.has(id) ? [] : fresh(id, intro)), ...own, ...line(x => tr`Now: ${x}`, now), ...line(x => tr`No longer: ${x}`, gone), ...line(x => tr`Now gets: ${x}`, more1), ...line(x => tr`No longer gets: ${x}`, lost), ...more);
         if (ma[id] && Math.abs((mb[id] || 0) - ma[id]) > ma[id] * .1) t.effect = tr`${time(ma[id])} → ${mb[id] ? time(mb[id]) : tr`no time given`}`; else if (!ma[id] && mb[id]) t.effect = tr`${time(mb[id])} of work`;
-        if (t.effect) t.lines = t.lines.filter(l => !l.startsWith(work));
+        t.lines = [...new Set(t.lines)].filter(l => !t.effect || !l.startsWith(work));
         // a new name, or an answer that comes a little more or less often, is a change in passing
         t.minor = !t.effect && !t.risk && t.lines.every(l => odds.includes(l) || l === called(id));
       }
@@ -478,4 +492,4 @@ const FOUND = [
 ];
 const found = t => { for (const [re, say] of FOUND) { const m = t.match(re); if (m) return say(...m.slice(1).map(w => (w[0] === '"' ? w : iso(w)))); } return cap(t); };
 
-module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works, least, gaps, slack, lies, lacks, dropped, outcomes, chapters, even, found };
+module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, many, people, byPeople, hands, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, bounds, beside, toolNote, inOne, waits, works, least, gaps, slack, lies, lacks, dropped, outcomes, chapters, even, found };

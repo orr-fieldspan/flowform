@@ -82,10 +82,17 @@ function stage(m) {
     for (const l of Object.values(spots)) l.sort((a, b) => a[1] - b[1]);
     // where the card of a step begins: whoever does it stands out above it
     const card = {}; for (const x of drawn.matchAll(/<g class="ff-tile" data-id="([^"]+)"[^>]*transform="translate\([\d.-]+,([\d.-]+)\)">([\s\S]*?)<\/g>/g)) { const y = [...x[3].matchAll(/<rect x="-?[\d.]+" y="(-?[\d.]+)" width="([\d.]+)"/g)].filter(r => +r[2] > 300).map(r => +r[1]); if (y.length) card[x[1]] = +x[2] + Math.min(...y); }
+    // the words that stand between the things: on the roads, and the question at a fork
+    const row = (t, dx = 0, dy = 0) => { const [, x, y, size] = t.match(/ x="-?([\d.]+)" y="(-?[\d.]+)" font-size="([\d.]+)"/).map(Number), w = measure(t.replace(/<[^>]*>/g, '').replace(/&\w+;/g, '&'), size, 700), a = /"middle"/.test(t) ? .5 : +(/"end"/.test(t) !== /scale\(-1/.test(t)); return [dx + x - w * a, dy + y - size * .8, dx + x + w * (1 - a), dy + y + size * .26]; };
+    const rows = (t, ...by) => (t.match(/<text[\s\S]*?<\/text>/g) || []).map(x => row(x, ...by)), words = [...drawn.matchAll(/class="ff-words" data-key="[^"]*">(?:<g class="ff-work[^>]*>(?:<use[^>]*>)*<\/g>)?((?:<text[\s\S]*?<\/text>)+)/g)].flatMap(x => rows(x[1]));
+    for (const x of drawn.matchAll(/data-kind="gate"><g transform="translate\(([\d.-]+),([\d.-]+)\)">([\s\S]*?)class="ff-hit"/g)) words.push(...rows(x[3], +x[1], +x[2]));
+    // a drawing with many lanes is wider than the film: all of it gets smaller, so that nothing stands outside
+    const fit = Math.min(1, W / at.w), less = b => b.forEach((v, i) => { b[i] = v * fit; });
+    if (fit < 1) { at.h *= fit; for (const l of [words, ...Object.values(spots), ...Object.values(at.said)]) l.forEach(less); for (const id of Object.keys(card)) card[id] *= fit; }
     // a person or an agent stands on their first step; "price -> send" is what is written on that part of the road
     const { nodes } = m.g, real = id => (!spots[id] && nodes.some(x => x.id === id && ACTORS.includes(x.kind)) && (nodes.find(x => x.kind === 'step' && x.a.by === id) || {}).id) || id;
     const hit = (id, ask) => { const [a, b] = id.split(/\s*-?>\s*/), box = spots[real(id)] ? spots[real(id)][0] : b ? (at.said[`${a}|hand|${b}`] || [])[0] : null; if (!box && !ask) throw new Error(`"${id}" is not in the picture.`); return box; };
-    return { at, drawn, spots, hit, card, real };
+    return { at, drawn, spots, hit, card, real, words, fit };
   });
 }
 
@@ -97,7 +104,7 @@ function clock({ lines }) {
 }
 
 const film = (m, script) => speak(m.g, () => {
-  const { at, drawn, spots, hit, card, real } = stage(m), { first, said, open, start, last, T, until } = clock(script), shows = said.map(l => list(l.shows).map(real)), wide = {}, whole = ff.render(m.g, { children: m.children, bare: true, mirror: true, theme: 'light', uid: 'all', report: wide });
+  const { at, drawn, spots, hit, card, real, words: between, fit } = stage(m), { first, said, open, start, last, T, until } = clock(script), shows = said.map(l => list(l.shows).map(real)), wide = {}, whole = ff.render(m.g, { children: m.children, bare: true, mirror: true, theme: 'light', uid: 'all', report: wide });
   const inside = s => s.replace(/^[\s\S]*?<\/style>/, '').replace(/<\/svg>\s*$/, ''), flip = (s, w = W) => (rtl() ? `<g transform="translate(${w},0) scale(-1,1)">${s}</g>` : s), put = (x, y, t, size, o) => text(x, y, t, size, { ...o, is: true }), fold = (t, size, w, weight) => wrap(t, size, w, weight);
   let scene = inside(drawn);
 
@@ -155,7 +162,10 @@ const film = (m, script) => speak(m.g, () => {
     says += `<g class="say s${i}">${put(EDGE + 2, 33, who, small(who, 14.5, W - 2 * EDGE - 20 - measure(corner, 13), 600), { w: 600, c: 'var(--mute)' })}${bubble(44, w, h, 14, hue(l.who))}${rows.map((r, k) => put(EDGE + 20, 44 + 12 + lh * k + size * .95, r, size, { w: 600, c: '#fff' })).join('')}</g>`;
     seen(`.s${i}`, `f-s${i}`, start[i], until(i) + .02, '6px', .25);
     if (!shows[i].length) return;
-    const id = shows[i][0], [x, , r, b] = hit(id), y = card[id] ?? hit(id)[1], ring = `<rect class="ring g${i}" x="${n(x - 5)}" y="${n(y - 5)}" width="${n(r - x + 10)}" height="${n(b - y + 10)}" rx="16"/>`; if (m.g.nodes.some(x => x.id === id && ['step', 'gate', 'end', 'trigger'].includes(x.kind))) under += ring; else rings += ring;
+    const id = shows[i][0], [x, , r, b] = hit(id), y = card[id] ?? hit(id)[1], round = o => `x="${n(x - o)}" y="${n(y - o)}" width="${n(r - x + 2 * o)}" height="${n(b - y + 2 * o)}"`;
+    // the ring stops where it would run through somebody else's words
+    const cut = between.filter(([a, c, d, e]) => a < r + 7 && d > x - 7 && c < b + 7 && e > y - 7 && !(a > x - 3 && d < r + 3 && c > y - 3 && e < b + 3)), gap = cut.length ? `<mask id="f-m${i}" maskUnits="userSpaceOnUse" ${round(9)}><rect ${round(9)} fill="#fff"/>${cut.map(([a, c, d, e]) => `<rect x="${n(a - 5)}" y="${n(c - 2)}" width="${n(d - a + 10)}" height="${n(e - c + 4)}"/>`).join('')}</mask>` : '';
+    const ring = `${gap}<rect class="ring g${i}" ${round(5)} rx="16"${gap && ` mask="url(#f-m${i})"`}/>`; if (m.g.nodes.some(x => x.id === id && ['step', 'gate', 'end', 'trigger'].includes(x.kind))) under += ring; else rings += ring;
     seen(`.g${i}`, `f-g${i}`, start[i] + .75, until(i) + .05);
   });
   seen('.head', 'f-h', open - .2, last + 1.2);
@@ -176,8 +186,10 @@ const film = (m, script) => speak(m.g, () => {
   seen('.end', 'f-e', last + .85, T + 1); seen('.all', 'f-a', last + 1.05, T + 1, '26px', .6); seen('.foot', 'f-f', last + 2, T + 1);
 
   const style = drawn.match(/<style>([\s\S]*?)<\/style>/)[1], look = drawn.match(/class="ff ([\w-]+)"/)[1], still = '.say,.ring,.call,.map,.head{opacity:0}.ring{fill:none;stroke:#4f46e5;stroke-width:3}.map .anim,.map .ff-light{display:none}', fade = (id, from, to) => `<linearGradient id="${id}" x1="0" y1="${from}" x2="0" y2="${to}"><stop stop-color="var(--floor2)"/><stop offset="1" stop-color="var(--floor2)" stop-opacity="0"/></linearGradient>`;
+  // the ring round a step lies under the road, and on the stage of a lead, if there is one
+  const [, ground, road] = scene.match(/^((?:<g class="ff-stage"[^>]*>(?:<path[^>]*\/>)*<\/g>)*)([\s\S]*)$/), sized = s => (fit < 1 && s ? `<g transform="scale(${fit.toFixed(4)})">${s}</g>` : s);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="ff ${look} film" role="img" lang="${speaking()}" aria-label="${esc([title, found].filter(Boolean).join(': '))}"><style>${face()}${style}${still}@media screen and (prefers-reduced-motion:no-preference){${moves.join('')}}</style><rect width="${W}" height="${H}" fill="var(--floor2)"/>${fade('f-up', 1, 0)}${fade('f-dn', 0, 1)}`
-    + `<g class="map"><g class="cam">${flip(under + scene)}<g class="cover"><rect x="-20" y="0" width="${W + 40}" height="14" fill="url(#f-up)"/><rect x="-20" y="13.5" width="${W + 40}" height="${at.h + 400}" fill="var(--floor2)"/></g>${flip(rings)}</g></g><g class="head"><rect width="${W}" height="${TOP - 14}" fill="var(--floor2)"/><rect y="${TOP - 14.5}" width="${W}" height="22" fill="url(#f-dn)"/></g>${flip(intro + says)}${close}${corner ? flip(put(W - EDGE, 33, corner, 13, { c: 'var(--mute)', a: 'end' })) : ''}</svg>\n`;
+    + `<g class="map"><g class="cam">${flip(sized(ground) + under + sized(road))}<g class="cover"><rect x="-20" y="0" width="${W + 40}" height="14" fill="url(#f-up)"/><rect x="-20" y="13.5" width="${W + 40}" height="${at.h + 400}" fill="var(--floor2)"/></g>${flip(rings)}</g></g><g class="head"><rect width="${W}" height="${TOP - 14}" fill="var(--floor2)"/><rect y="${TOP - 14.5}" width="${W}" height="22" fill="url(#f-dn)"/><rect y="${H - 26}" width="${W}" height="26" fill="url(#f-up)"/></g>${flip(intro + says)}${close}${corner ? flip(put(W - EDGE, 33, corner, 13, { c: 'var(--mute)', a: 'end' })) : ''}</svg>\n`;
   // the stretches in which nothing moves, from one picture to the next. In the last picture work goes round all the time
   const rests = []; let free = 0; for (const [a, b] of busy.sort((x, y) => x[0] - y[0])) { if (a > last) break; if (a - free > .1) rests.push([free + .04, a - .04]); free = Math.max(free, b); }
   // one moment for each picture worth looking at: the first, every line once all of it is there, and the last. And where on the picture

@@ -1,0 +1,17 @@
+{
+  "title": "A call with a property manager",
+  "lines": [
+    { "who": "Ngozi, property manager", "says": "Somebody is very upset on WhatsApp at quarter to midnight." },
+    { "who": "Bartek, maintenance coordinator", "says": "What they send me is \"heating broken\". Broken how?", "shows": "ask" },
+    { "who": "Bartek, maintenance coordinator", "says": "They want it fixed yesterday but they'll send the photo tomorrow.", "shows": "photo" },
+    { "who": "Bartek, maintenance coordinator", "says": "The one in Spain reads nothing.", "shows": "approve" },
+    { "who": "Ngozi, property manager", "says": "Our plumber's gone on holiday three times since August. I want his life.", "shows": "book" },
+    { "who": "Bartek, maintenance coordinator", "says": "He rings from the doorstep, annoyed, and sometimes he charges us for it.", "shows": "visit" },
+    { "who": "Bartek, maintenance coordinator", "says": "The invoice says he went. Nobody checks it's actually fixed.", "shows": "fixed" },
+    { "who": "Bartek, maintenance coordinator", "says": "Halfway through I think, hang on, didn't we do this shower already?", "shows": "repeat" },
+    { "who": "Ngozi, property manager", "says": "We've never counted it. I'd rather like to, and I'm also a bit scared to.", "shows": "repeat" }
+  ],
+  "found": "90 repairs a month, and nobody checks that one is fixed.",
+  "because": "A repair that failed comes back as a new one.",
+  "corner": "Invented example"
+}

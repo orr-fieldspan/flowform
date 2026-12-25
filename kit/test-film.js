@@ -19,13 +19,13 @@ function sound(what, m, script) {
   return f;
 }
 
-const films = all.filter(b => b.own), cuts = {};
-is(`nine examples have a film, not ${films.length}`, films.length >= 9);
+const films = all.filter(b => b.own), cuts = {}, INVENTED = { es: 'Ejemplo inventado', he: 'דוגמה מומצאת' };
+is(`every example with a call has a film, but not ${all.filter(b => !b.own).map(b => b.name).join(', ')}`, films.length === all.length);
 for (const b of films) {
   const script = JSON.parse(b.own), f = sound(`examples/${b.name}/film.json`, b.m, script);
   for (const x of check(b.m, script, b.call)) bad.push(`examples/${b.name}/film.json: ${x.text}`);
   is(`examples/${b.name}/film.json: ${Math.round(f.T)} seconds are too short or too long`, f.T > 25 && f.T < 50);
-  is(`examples/${b.name}/film.json says that it is invented`, script.corner === 'Invented example');
+  is(`examples/${b.name}/film.json says that it is invented`, script.corner === (INVENTED[b.m.g.language] || 'Invented example'));
   is(`examples/${b.name}/film.json is written the way the command writes it`, write(script) === b.own);
 }
 // a first cut of every call: only their words, and never something told in confidence
@@ -58,6 +58,12 @@ is('lines that go back up the road are pointed out', look(open, line('twelve of 
 // an agent stands on its step, and "a -> b" is what the work is on that part of the road
 is('an agent, a list and a part of the road can be shown', !told(open, line('It takes five minutes, if the phone lets me.', 'k'), line('The prices are on my notepad.', ['pad', 'one -> two'])).length && sound('an agent and a part of the road', m, { title: 'A call', lines: [open, line('I do.', 'k'), line('I do.', 'one -> two')] }));
 is('the last lines can be your own, or nobody\'s', [[undefined, /Drawn with Flowform/], [[], /^((?!Drawn with|github\.com).)*$/s], [['acme.example'], /acme\.example/]].every(([credit, re]) => re.test(film(m, { title: 'A call', lines: [open, good], credit, end: ['Want to see yours?'] }).svg.replace(/@font-face\{[^}]*\}/g, ''))) );
+
+// a ring round an end stops where the question at the fork reaches into it, and a drawing with many lanes gets as wide as the film
+const ring = (name, shows) => { const b = all.find(x => x.name === name), [mask] = film(b.m, { title: 'A call', lines: [open, line('x', shows)] }).svg.match(/<mask id="f-m0"[\s\S]*?<\/mask><rect class="ring g0"[^>]*>/) || ['']; return count(mask, /<rect /g); };
+is('a ring stops at somebody else\'s words, and only there', ring('property-repairs', 'repeat') === 3 && ring('property-repairs', 'book') === 0);
+const lanes = b => (film(b.m, JSON.parse(b.own)).svg.match(/<g transform="scale\((0\.\d{4})\)">/) || [])[1];
+is('a drawing that is too wide is made smaller, the others are not', +lanes(all.find(x => x.name === 'auction-catalogue')) < .95 && !lanes(all.find(x => x.name === 'property-repairs')));
 
 is('an address can be clicked, and a sentence with a full stop is none', /<a href="https:\/\/acme\.example\/map"[^>]*>/.test(film(m, { title: 'A call', lines: [open, good], end: ['Want yours?', 'Acme, acme.example/map'] }).svg) && !/<a /.test(film(m, { title: 'A call', lines: [open, good], end: ['Want yours? Ring me.'], credit: [] }).svg));
 

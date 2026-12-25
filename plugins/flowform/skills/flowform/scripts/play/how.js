@@ -46,7 +46,9 @@ function createHow(app) {
   // Only what is new and what is gone, for the story of a change; and the lines of that story, which the marks say as well.
   const LINE = { uses: 'tools', way: 'how', links: 'instructions' };
   function news(path) {
-    const h = read(path, app.M.B), o = earlier(h, path, true); if (!o) return ''; const only = k => list(h, o, k).filter(([, m]) => m), can = only('uses').filter(([t]) => !t.how || t.note), way = only('way'), to = only('links');
+    const h = read(path, app.M.B), o = earlier(h, path, true); if (!o) return '';
+    // an agent with several steps has a card of its own in that story, and a step then tells only what is written on the step
+    const apart = h.who && h.who !== h.n && app.M.beats.some(b => b.key === path.replace(/[^/]*$/, '') + h.who.id), only = k => (apart && !h.n.a[LINE[k]] && !o.n.a[LINE[k]] ? [] : list(h, o, k).filter(([, m]) => m)), can = only('uses').filter(([t]) => !t.how || t.note), way = only('way'), to = only('links');
     return can.length || way.length || to.length ? `<div class="how">${can.length ? `<ul class="kit">${can.map(t => tool(t, h, true)).join('')}</ul>` : ''}${way.length ? points(way) : ''}${to.length ? `<ul class="kit">${to.map(l => `<li>${link(l)}</li>`).join('')}</ul>` : ''}</div>` : '';
   }
   function told(path, all) {

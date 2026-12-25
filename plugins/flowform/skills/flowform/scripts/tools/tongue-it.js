@@ -399,6 +399,11 @@ module.exports = {
     'This is still missing. Type it here, or ask any AI chat.': 'Manca ancora questo. Scrivetelo qui o chiedete a una chat IA.', 'An agent suggests': 'Un agente suggerisce', 'back to {}': 'torna a {}',
     'This is a still copy. Open the file in an up-to-date browser to follow the work and to change it.': 'Questa è una copia ferma. Aprite il file in un browser aggiornato per seguire il lavoro e modificarlo.',
     'This page cannot run here. Open it in an up-to-date browser to see its maps.': 'Questa pagina non può funzionare qui. Apritela in un browser aggiornato per vederne le mappe.',
-    'The picture is ready': 'L’immagine è pronta',
+    'The picture is ready': 'L’immagine è pronta', '{} by people': '{} di persone', 'none by people': 'niente di persone', 'by people': 'di persone', 'by AI': 'di IA', 'by software': 'di software',
+    'by others': 'di altri', "Frees {} of people's work per {} on average": 'Libera in media {} di lavoro umano per {}',
+    "Takes {} more of people's work per {} on average": 'Richiede in media {} in più di lavoro umano per {}', 'gives work to {} at the same time': 'dà lavoro allo stesso tempo a {}',
+    'gets work from {}': 'riceve lavoro da {}', '{} gives work to {}.': '{} dà lavoro a {}.', '{} gives work to the other {}.': '{} dà lavoro agli altri {}.',
+    '{} gives work to {} of them.': '{} dà lavoro a {} di loro.', '{} of work by people': '{} di lavoro umano', 'Who works with it': 'Chi ci lavora',
+    'Both take about the same time': 'Tutti e due richiedono quasi lo stesso tempo', 'About the same time per {}': 'Quasi lo stesso tempo per {}',
   },
 };

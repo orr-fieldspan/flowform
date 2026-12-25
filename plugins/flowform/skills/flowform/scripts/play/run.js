@@ -36,10 +36,12 @@ function createRun(app) {
       for (const m of r.moves) { const on = m.f >= 0 && (m.f < 1 || r.all[m.b].in < r.all[m.b].need), p = on ? (m.f < 1 ? along(m, r, ease(m.f)) : home(r.all[m.b])) : null; put(m.el, i, p, on && m.f >= 1 ? tr`waits for the rest` : '', on && m.f >= 1); if (p && m.f < 1) r.at = p; }
     });
     const show = () => runs.forEach((r, i) => { const v = Math.min(r.total, clock), t = say(v >= 5 || v === r.total ? v : Math.floor(v)) + (r.gaps && v === r.total ? '+' : ''); if (dial[i][0].textContent !== t) dial[i][0].textContent = t; dial[i][1].style.transform = `scaleX(${v / longest})`; });
+    // How long the clock takes for a while of the process, in ms. A race with a lot in it goes faster, so that nobody waits longer than 16 s for its end
+    const span = dt => Math.min(1900, 420 + 330 * Math.log10(1 + dt / 2)), MOVE = 520, moments = l => [...new Set(l)].sort((a, b) => a - b), sets = moments(runs.flatMap(r => r.moves.map(m => m.at))), pace = Math.min(1, 16000 / moments(runs.flatMap(r => r.all.flatMap(s => [s.start, s.leave])).concat(0, sets)).reduce((s, t, i, all) => s + (i ? span(t - all[i - 1]) : 0), sets.length * MOVE));
     // moves take no time of the process, so all that are due go together; otherwise the clock runs to the next thing that happens
     const next = () => {
-      const due = runs.flatMap(r => r.moves.filter(m => m.f < 0 && m.at <= clock + EPS && r.all[m.a].in >= r.all[m.a].need && r.all[m.a].leave <= Math.max(clock, m.at) + EPS).map(m => [r, m])); if (due.length) { for (const [r, m] of due) { m.f = 0; r.all[m.a].gone = true; } return { dur: 520, due, dt: 0 }; }
-      const to = Math.min(...runs.flatMap(r => [...r.all.flatMap(s => (s.in >= s.need && !s.gone ? [s.start, s.leave] : [])), ...r.moves.filter(m => m.f < 0).map(m => m.at)]).filter(t => t > clock + EPS)); return to < 1 / 0 ? { dur: Math.min(1900, 420 + 330 * Math.log10(1 + (to - clock) / 2)), due: [], dt: to - clock } : null;
+      const due = runs.flatMap(r => r.moves.filter(m => m.f < 0 && m.at <= clock + EPS && r.all[m.a].in >= r.all[m.a].need && r.all[m.a].leave <= Math.max(clock, m.at) + EPS).map(m => [r, m])); if (due.length) { for (const [r, m] of due) { m.f = 0; r.all[m.a].gone = true; } return { dur: MOVE * pace, due, dt: 0 }; }
+      const to = Math.min(...runs.flatMap(r => [...r.all.flatMap(s => (s.in >= s.need && !s.gone ? [s.start, s.leave] : [])), ...r.moves.filter(m => m.f < 0).map(m => m.at)]).filter(t => t > clock + EPS)); return to < 1 / 0 ? { dur: span(to - clock) * pace, due: [], dt: to - clock } : null;
     };
     const frame = t => {
       if (!live) return; raf = requestAnimationFrame(frame); const d = Math.min(60, t - (last || t)); last = t; if (paused) return;
@@ -50,7 +52,7 @@ function createRun(app) {
     };
     const finish = () => {
       cancelAnimationFrame(raf); live = false; done = true; clock = longest; for (const r of runs) { r.moves.forEach(m => { m.f = 1; }); r.all.forEach(s => { s.gone = s !== r.all[r.all.length - 1]; s.in = s.need; }); } show(); place();
-      const d = runs[0].total - runs[1].total, gain = M.h.B.first; box.insertAdjacentHTML('beforeend', `<p class="won" role="status">${Story.even(runs[0].total, runs[1].total) ? tr`Both take the same time` : d > 0 ? tr`${esc(runs[1].name)} is ${say(Math.abs(d))} faster` : tr`${esc(runs[1].name)} is ${say(Math.abs(d))} slower`}${runs[0].gaps === runs[1].gaps ? '' : `, ${tr`as far as the map has the times`}`}${gain ? `<span>${tied(gain)}</span>` : ''}</p>`);
+      const d = runs[0].total - runs[1].total, gain = M.h.B.first; box.insertAdjacentHTML('beforeend', `<p class="won" role="status">${Story.even(runs[0].total, runs[1].total) ? (say(runs[0].total) === say(runs[1].total) ? tr`Both take the same time` : tr`Both take about the same time`) : d > 0 ? tr`${esc(runs[1].name)} is ${say(Math.abs(d))} faster` : tr`${esc(runs[1].name)} is ${say(Math.abs(d))} slower`}${runs[0].gaps === runs[1].gaps ? '' : `, ${tr`as far as the map has the times`}`}${gain ? `<span>${tied(gain)}</span>` : ''}</p>`);
       const p = $('[data-p=pause]', box); p.innerHTML = icon('play'); p.setAttribute('aria-label', tr`Play again`); p.title = tr`Play again`; app.inset(); stage.reveal([...new Set(runs.map(r => r.end.id))]);
     };
     const still = stage.still; now = { place, stop() { live = false; cancelAnimationFrame(raf); over.innerHTML = ''; box.hidden = true; $('#app').classList.remove('busy'); now = null; stage.quiet(false); app.inset(); if (still) stage.fit(500, true); } };
