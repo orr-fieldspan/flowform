@@ -6,6 +6,7 @@
 <head>
 <meta charset="utf-8">
 <title>Flowform live editor</title>
+<meta name="description" content="Follow one piece of work through a business process, change the map, and compare today with a proposal.">
 <meta name="claude:search" content="A live editor for business process maps. Type, paste or ask Claude for .flow text and watch the map redraw. Tap a step to open the map inside it, close it again to see the summary, follow one piece of work from start to end, see how each AI agent does its job, what it can use and which skill it follows, and compare today with a proposal as one picture with the time saved.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%234f46e5' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='M14 3.500l10 5.300-10 5.300L4 8.800z' fill='%234f46e5'/%3E%3Cpath d='M4 14.200l10 5.300 10-5.300M4 19.600l10 5.300 10-5.300'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
@@ -61,12 +62,13 @@
   <header class="bar">
     <button type="button" class="name" id="menu-open" aria-haspopup="dialog" aria-label="Maps"><svg class="logo" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 3.500l10 5.300-10 5.300L4 8.800z"/><path d="M4 14.200l10 5.300 10-5.300" class="b"/><path d="M4 19.600l10 5.300 10-5.300" class="c"/></svg><span id="title" dir="auto"></span><svg class="i"><use href="#i-down"/></svg></button>
     <span class="linked" id="linked" role="status" hidden><i aria-hidden="true"></i><span class="sr"></span><span aria-hidden="true"></span></span>
+    <button type="button" class="ib tongue" id="tongue"></button>
     <button type="button" class="ib" id="undo" aria-label="Undo" title="Undo" disabled><svg class="i"><use href="#i-undo"/></svg></button>
     <button type="button" class="ib" id="redo" aria-label="Redo" title="Redo" disabled><svg class="i"><use href="#i-redo"/></svg></button>
   </header>
   <main class="stage" id="stage">
     <div class="grid" aria-hidden="true"></div>
-    <div class="world"></div>
+    <div class="leaf"><div class="world"></div></div>
     <div class="surface" id="surface" tabindex="0" role="application" aria-label="Process map" aria-describedby="keys"></div>
     <p class="sr" id="keys">Arrow keys move the map, plus and minus zoom, zero fits it. The list of steps after this lets you pick one.</p>
     <ul class="sr" id="steps" aria-label="Steps on the map"></ul>

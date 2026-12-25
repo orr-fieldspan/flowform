@@ -1,0 +1,65 @@
+# The words of this example in Dutch. One line for each: the English, a bar, the Dutch.
+Weekly newsletter | Wekelijkse nieuwsbrief
+issue / issues | editie / edities
+One issue a week, in two languages | Eén editie per week, in twee talen
+made-up example | verzonnen voorbeeld
+Editor's laptop | Laptop van de redactie
+Claude Code | Claude Code
+Gemini 3 Pro | Gemini 3 Pro
+Story scout | Nieuwsspeurder
+Is it from this week? | Is het van deze week?
+Did we cover it already? | Hadden we dit al?
+Would our readers care? | Boeit het onze lezers?
+only sources on the list | alleen bronnen van de lijst
+web browser | webbrowser
+Past issues | Eerdere edities
+read only | alleen lezen
+Writer | Schrijver
+What is new here? | Wat is er nieuw?
+Why does it matter to the reader? | Waarom is het belangrijk voor de lezer?
+no claim without a source | geen bewering zonder bron
+files | bestanden
+Fact checker | Feitenchecker
+Does the claim have a source? | Heeft de bewering een bron?
+Does the source still open? | Gaat de bron nog open?
+Does it say the same thing? | Zegt de bron hetzelfde?
+Are names, dates and numbers right? | Kloppen namen, data en cijfers?
+Mark each claim: right, wrong or not found | Elke bewering markeren: juist, onjuist of niet gevonden
+never rewrites, only marks | herschrijft nooit, markeert alleen
+web search | zoekmachine
+Illustrator | Illustrator
+Does the picture show the story? | Toont het beeld het verhaal?
+Does it fit the house style? | Past het bij de huisstijl?
+no real people | geen echte personen
+image maker | beeldgenerator
+Translator | Vertaler
+Does it say the same? | Zegt de tekst hetzelfde?
+Would a native reader write it so? | Zou een moedertaalspreker het zo schrijven?
+changes no facts | verandert geen feiten
+Mail sender | Mailverzender
+Did the editor approve this version? | Heeft de redactie deze versie goedgekeurd?
+Is it going to the right list? | Gaat het naar de juiste lijst?
+sends only what the editor approved | verstuurt alleen wat de redactie heeft goedgekeurd
+mail | mail
+send only | alleen versturen
+Editor | Redactie
+Monday 8:00 | Maandag, 8:00
+Find this week's stories | Nieuws van de week zoeken
+Write the draft | Concept schrijven
+Check every fact | Elk feit controleren
+All facts right? | Kloppen alle feiten?
+Draw the pictures | Beelden tekenen
+Translate it | Vertalen
+Read and approve | Lezen en goedkeuren
+Send it out | Versturen
+Issue sent | Editie verstuurd
+10 stories | 10 onderwerpen
+house style | huisstijl
+draft | concept
+marked draft | gemarkeerd concept
+yes | ja
+no | nee
+illustrated issue | geïllustreerde editie
+issue in two languages | editie in twee talen
+approved issue | goedgekeurde editie
+opens every link by hand | opent elke link met de hand

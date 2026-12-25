@@ -12,15 +12,14 @@ const PASSED = ['hand', 'wait', 'escalate', 'money'], IN_CHARGE = ['runs', 'assi
 const conductors = g => { const runs = new Set(g.links.filter(l => l.type === 'runs').map(l => l.from)); return g.nodes.filter(n => n.a.orchestrator === 'true' || runs.has(n.id)).map(n => n.id); };
 
 // Whom a conductor has do something, in order: everybody it starts and stays in charge of, everybody who reports back to it, and
-// whoever the work passes in between.
+// whoever the work passes in between, from one of them to the next or back to it.
 function staff(g, id) {
-  const by = byId(g.nodes), out = x => g.links.filter(l => isFlow(l) && l.from === x && l.to !== id), calls = g.links.filter(l => isFlow(l) && l.from === id && l.to !== id);
-  // who hands it the work in the first place is its client, not its staff
-  const client = new Set(), up = x => { if (x === id || client.has(x)) return; client.add(x); out(x).forEach(l => up(l.to)); }; starts(g).filter(x => x !== id).forEach(up); calls.forEach(l => { if (IN_CHARGE.includes(l.type)) client.delete(l.to); });
-  const on = [], back = x => !client.has(x) && g.links.some(l => isFlow(l) && l.from === x && l.to === id), put = x => { if (!on.includes(x) && !THINGS.includes(by[x].kind)) on.push(x); };
-  // everybody between one start and the next; behind the last start only those who report back
-  const chain = (x, last) => { const seen = [], go = (y, way) => { if (seen.includes(y) || by[y].kind === 'end' || (y !== x && (client.has(y) || calls.some(l => l.to === y)))) return; const all = [...way, y]; if (!last || back(y)) all.forEach(z => { if (!seen.includes(z)) seen.push(z); }); if (way.length < 30) out(y).forEach(l => go(l.to, all)); }; go(x, []); return seen; };
-  calls.forEach((l, i) => { if (!IN_CHARGE.includes(l.type) && !back(l.to)) return; put(l.to); chain(l.to, i === calls.length - 1).forEach(put); });
+  const by = byId(g.nodes), links = g.links.filter(l => isFlow(l) && l.from !== l.to), calls = links.filter(l => l.from === id), charge = calls.filter(l => IN_CHARGE.includes(l.type)).map(l => l.to);
+  const out = x => links.filter(l => l.from === x && l.to !== id).map(l => l.to), spread = (begin, next) => { const all = new Set(begin); for (const x of all) for (const y of next(x)) all.add(y); return all; };
+  // who hands it the work in the first place, or hands work to somebody it is in charge of, is its client and not its staff
+  const mine = x => x === id || charge.includes(x), client = spread(starts(g).filter(x => !mine(x)), x => out(x).filter(y => !mine(y)));
+  const leads = spread([id, ...charge], x => links.filter(l => l.to === x && l.from !== id && !client.has(l.from)).map(l => l.from)), team = calls.map(l => l.to).filter(x => charge.includes(x) || (!client.has(x) && links.some(l => l.from === x && l.to === id)));
+  const on = [], put = x => { if (on.includes(x) || THINGS.includes(by[x].kind)) return; on.push(x); out(x).filter(y => leads.has(y) && !client.has(y) && !team.includes(y)).forEach(put); }; team.forEach(put);
   return on;
 }
 
@@ -59,7 +58,7 @@ function path(g, R) {
   // ---- stops ----
   const acts = id => g.links.filter(l => l.from === id && l.type !== 'rework' && l.type !== 'checks' && ((moves(l) && PASSED.includes(l.type)) || (timed(l) && l.type !== 'runs')));
   const stands = n => !QUIET.includes(n.kind) && !hubs.has(n.id) && way.some(l => l.from === n.id || l.to === n.id);
-  const tile = new Set(g.nodes.filter(n => stands(n) && (n.kind === 'step' || acts(n.id).length === 1 || (!acts(n.id).length && (timed(n) || n.a.drill)))).map(n => n.id));
+  const tile = new Set(g.nodes.filter(n => stands(n) && (n.kind === 'step' || acts(n.id).length === 1 || (!acts(n.id).length && (timed(n) || n.a.drill || g.links.some(l => l.type === 'runs' && l.to === n.id))))).map(n => n.id));
   const arrow = new Set(g.nodes.filter(n => n.kind !== 'step' && !QUIET.includes(n.kind) && !tile.has(n.id)).flatMap(n => acts(n.id)).filter(l => !hubs.has(l.from) || timed(l)));
   const { at, on } = count(g, w, tile, arrow), stops = [...Object.entries(at).map(([id, no]) => ({ no, id })), ...Object.entries(on).map(([key, no]) => ({ no, key }))].sort((a, b) => a.no.localeCompare(b.no, 'en', { numeric: true }));
 

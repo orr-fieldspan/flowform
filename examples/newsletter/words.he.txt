@@ -1,0 +1,65 @@
+# The words of this example in Hebrew. One line for each: the English, a bar, the Hebrew.
+Weekly newsletter | ניוזלטר שבועי
+issue / issues | גיליון / גיליונות
+One issue a week, in two languages | גיליון אחד בשבוע, בשתי שפות
+made-up example | דוגמה מומצאת
+Editor's laptop | המחשב של העורך
+Claude Code | Claude Code
+Gemini 3 Pro | Gemini 3 Pro
+Story scout | מאתר סיפורים
+Is it from this week? | זה מהשבוע?
+Did we cover it already? | כבר כתבנו על זה?
+Would our readers care? | זה יעניין את הקוראים שלנו?
+only sources on the list | רק מקורות מהרשימה
+web browser | דפדפן
+Past issues | גיליונות קודמים
+read only | קריאה בלבד
+Writer | כותב
+What is new here? | מה חדש כאן?
+Why does it matter to the reader? | למה זה חשוב לקוראים?
+no claim without a source | אין טענה בלי מקור
+files | קבצים
+Fact checker | בודק עובדות
+Does the claim have a source? | יש לטענה מקור?
+Does the source still open? | המקור עדיין נפתח?
+Does it say the same thing? | כתוב שם אותו דבר?
+Are names, dates and numbers right? | השמות, התאריכים והמספרים נכונים?
+Mark each claim: right, wrong or not found | לסמן כל טענה: נכונה, שגויה או לא נמצאה
+never rewrites, only marks | אף פעם לא משכתב, רק מסמן
+web search | חיפוש באינטרנט
+Illustrator | מאייר
+Does the picture show the story? | התמונה מספרת את הסיפור?
+Does it fit the house style? | היא מתאימה לסגנון הבית?
+no real people | בלי אנשים אמיתיים
+image maker | מחולל תמונות
+Translator | מתרגם
+Does it say the same? | הטקסט אומר אותו דבר?
+Would a native reader write it so? | ככה כותבים בשפה הזאת?
+changes no facts | לא משנה עובדות
+Mail sender | שולח מיילים
+Did the editor approve this version? | העורך אישר את הגרסה הזאת?
+Is it going to the right list? | זה הולך לרשימה הנכונה?
+sends only what the editor approved | שולח רק מה שהעורך אישר
+mail | מייל
+send only | שליחה בלבד
+Editor | עורך
+Monday 8:00 | יום שני, 8:00
+Find this week's stories | למצוא את סיפורי השבוע
+Write the draft | לכתוב טיוטה
+Check every fact | לבדוק כל עובדה
+All facts right? | כל העובדות נכונות?
+Draw the pictures | לצייר את התמונות
+Translate it | לתרגם
+Read and approve | לקרוא ולאשר
+Send it out | לשלוח
+Issue sent | הגיליון נשלח
+10 stories | 10 סיפורים
+house style | סגנון הבית
+draft | טיוטה
+marked draft | טיוטה מסומנת
+yes | כן
+no | לא
+illustrated issue | גיליון מאויר
+issue in two languages | גיליון בשתי שפות
+approved issue | גיליון מאושר
+opens every link by hand | פותח כל קישור ידנית

@@ -1,7 +1,7 @@
 // The same actors on a phone. A card is as wide as the screen: the road comes in at its top and leaves it at the bottom, whoever does
 // the step stands on the road, and the words stand beside them. Under the words the card tells one by one what is used here and what
 // is sent back, each with a small picture of it. So the only lines between cards are those that the work itself takes.
-const { FREE, SIGN, PILE, FEET, LIP, being, reach, together, glow, words, slab, plank, bead, beadW, badge, placeTag, pick } = require('./nodes.js'), { AGENTS: AI, linkKey, byId } = require('./parse.js');
+const { FREE, SIGN, PILE, FEET, LIP, actor, being, reach, together, glow, words, slab, plank, bead, beadW, badge, placeTag, pick } = require('./nodes.js'), { AGENTS: AI, linkKey, byId } = require('./parse.js');
 const { dress, look, linkText, put, LINE } = require('./lines.js'), { finish } = require('./route.js'), { drawn } = require('./layout.js'), { each } = require('./path.js'), { pile, setsOff, FLAT } = require('./pieces.js'), { n1 } = require('./solid.js'), { glyph } = require('./icons.js');
 
 const TOP = 64, SAY = 62, PAD = 16; // how far a card reaches above the middle of the figure's road, where its words begin, and the room at its right edge
@@ -22,7 +22,7 @@ function hosts(g, ctx) {
 // One of the things that a card tells: { h, mid, draw(k, y), … }, with its top at y. room: for its words
 function telling(q, n, ctx, room) {
   const { l, key, o } = q, back = q.back || q.on, { status: S, z, opt, at, seen } = ctx, st = S['l:' + key] || S['n:' + o.id], gone = st === 'removed', calm = opt.status && !st && !S['w:' + key] && !S['r:' + key], { p, stand, tint } = being(o, ctx), no = at[o.id], ask = n.kind === 'gate';
-  const own = no || FREE.includes(o.kind) || (ctx.wide[o.id] && !ctx.tells[o.id].includes(q)), again = own || seen.has(o.id); seen.add(o.id);
+  const own = no || FREE.includes(o.kind) || !!ctx.heads[o.id] || (ctx.wide[o.id] && !ctx.tells[o.id].includes(q)), again = own || seen.has(o.id); seen.add(o.id);
   const v = dress(l.type, st || (opt.status && 'same')), ink = `var(--${v.col})`;
   const says = ask && back ? '' : [l.label, l.a.channel && `by ${l.a.channel}`].filter(Boolean).join(', ');
   const w = words(o, { ...ctx, crew: byId() }, { room, big: 12.6, side: 'start', again, state: S['l:' + key] || (ask && S['w:' + key] ? 'changed' : ''), what: says && [says, gone ? { c: 'var(--removed)', strike: true } : {}], verb: [q.back ? 'back to' : q.on ? 'on to' : (DOES[l.type] || ['hands to', 'gets it from'])[q.by ? 1 : 0], ink] });
@@ -37,9 +37,16 @@ function telling(q, n, ctx, room) {
     say: (k, y) => w.draw(k, COL, y + top + first) + put(k, t.head, [COL, y + top + (first ? 0 : w.h), 'start'], z) + put(k, t.meta, [COL, y + top + w.h + t.head.h, 'start'], z) };
 }
 
-// Geometry and drawing as in actor(). ctx.wide: { id: { l, r, low, branch, on } }, how far a card may reach from the road to either side,
+// The conductor of a stage, and below its words what it does with others. The road may begin at its feet
+function captain(n, ctx) {
+  const a = actor(n, ctx), room = ctx.span[n.id] - COL - PAD, rows = []; let y = a.b + 6;
+  for (const q of ctx.tells[n.id]) { const t = telling(q, n, ctx, room); t.y = y; y += t.h + 12; rows.push(t); }
+  return { ...a, b: rows.length ? y - 6 : a.b, cut: [...a.cut, ...rows.flatMap(t => t.cut)], rows, hit: [...a.hit, ...rows.map(t => [t.glyph[0] - 4, t.y, t.text[2] + 3, t.y + t.h])], ports: [...a.ports, { as: 'down', x: 0, y: a.b, dx: 0, dy: 1, tuck: 8, deep: a.b }] };
+}
+// Geometry and drawing as in actor(), which has everybody who stands beside a question. ctx.wide: { id: { l, r, low, branch, on } }, how far a card may reach from the road to either side,
 // low: the middle of an end that stands beside a question, branch: whether a way leaves at the right, on: the ways out at the left
 function panel(n, ctx) {
+  if (!ctx.wide[n.id]) return ctx.heads[n.id] ? captain(n, ctx) : actor(n, ctx);
   const { l: left, r: right, low: under = right, branch } = ctx.wide[n.id], { p, st, gone, stand, tint } = being(n, ctx), { z } = ctx, no = ctx.at[n.id], drill = !!ctx.known[n.id].drill, free = FREE.includes(n.kind), lead = !!ctx.heads[n.id];
   const copies = AI.includes(p.kind) ? together(n.a) : 1, sign = free && (pick(SIGN, n.kind === 'end' ? n.a.status || 'done' : n.kind) || SIGN.done), [pw, ph, pd, s1] = free ? [sign[1], sign[2] + sign[0], sign[3] - sign[0], 1] : reach(p, copies), s0 = Math.min(s1, 48 / pw), wide = pw * s0, foot = free ? sign[0] : FEET - pd * s0, rise = foot - ph * s0, low = foot + pd * s0;
   const say = free ? wide + 14 : SAY, w = words(n, ctx, { room: (under < right ? under - 40 : right) - say - PAD - (drill ? 20 : 0), side: 'start', big: 16, lead });

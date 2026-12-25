@@ -40,7 +40,7 @@ function createAgents(app, talk) {
         if (loose.length) return no(`No step opens ${loose.join(' or ')}. The main map is ${base.main}; to put a map inside a step, write drill: ./${loose[0]} on that step.`);
         const bad = broken(next); if (bad.length) return no(`${bad.length > 1 ? `${bad.length} lines cannot be read` : 'One line cannot be read'}, so nothing was shown. Correct ${bad.length > 1 ? 'them' : 'it'} and propose again.`, { findings: bad });
         if (Object.keys(next.files).every(f => next.files[f] === base.files[f])) return no('This is the same as the map on the page.');
-        stop(); if (S.sel) app.select(null, { quiet: true }); if (S.pending) app.decide(false); S.answer = null; S.comment = ''; talk.propose(next, String(q.reason || '').trim(), 'An agent suggests', true);
+        stop(); if (S.sel) app.select(null, { quiet: true }); if (S.pending) app.decide(false); S.answer = null; S.comment = ''; talk.propose(next, String(q.reason || '').trim(), '', true);
         return { shown: true, ...A.changes(base, next), findings: soft(next) };
       } },
     { name: 'open_map', input: obj({ files: { ...FILES, description: 'File name, such as map.flow, to the full text of that file: the map, every map inside it and, if there is one, the earlier version. A Mermaid flowchart becomes a map.' }, main: str('Which file is the main map; the first one when left out'), before: str('Which file holds the earlier version, when there is one') }, ['files']), about: 'Opens another map in place of the one on the page, which stays under "Your maps". With an earlier version, both are shown as one picture with the changes marked.',
@@ -50,6 +50,11 @@ function createAgents(app, talk) {
         const old = at(before) || u.before || [at(app.P.parse(has(u.files, first) || '', []).baseline)].find(f => f && has(u.files, f)); for (const f of [first, old]) if (f && has(u.files, f) == null) return no(`There is no file ${f} in files.`);
         const part = f => ({ main: f, files: N.reach(u.files, f) }), after = part(first), bad = broken(after); if (bad.length) return no('This map cannot be read yet, so it was not opened.', { findings: bad });
         stop(); app.open({ id: null, own: true, title: '', after, before: old ? part(old) : null }); return { title: app.M.B.g.title, findings: soft(after) };
+      } },
+    { name: 'translate_map', input: obj({ language: { type: 'string', enum: FF('translate').ALL.map(l => l.code), description: 'The language to show the map in' }, words: { type: 'object', additionalProperties: { type: 'string' }, description: 'Each text as it stands on the map, to its translation. Leave it out first: the answer lists the texts and the rules' } }, ['language']), about: 'Shows the map and the page in another language, for a person who does not read this one. Only the words change: steps, times, shares and short names stay, so it is the same process, and the person can go back with one press. The answer has the texts that still need words; call it again with them. Where all are known already, the map is shown at once.',
+      async run({ language, words }) {
+        const all = FF('translate').ALL.map(l => l.code); if (!all.includes(language)) return no(`language is one of ${all.join(', ')}.`); if (data.live) return no(`This page is linked to files, which keep their language. In a shell, flowform translate ${data.live.main} --to ${language} makes the same map in the other language beside them.`);
+        const r = await app.tongues.serve(language, words); return r.error ? no(r.error) : r;
       } },
     { name: 'show_on_map', input: obj({ step: str('A step, an agent, a decision or an end: its id or its name. For one inside another map also the way to it, such as manager/supplier'), view: { type: 'string', enum: ['before', 'changes', 'now'], description: 'Which version to show' } }), about: 'Points the person to something: brings a step to the middle and lights it up, opens the maps it is in, or switches between the earlier version, the changes and the new version. Without input it shows the whole map.',
       async run({ step, view }) {

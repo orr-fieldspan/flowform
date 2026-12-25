@@ -5,8 +5,8 @@ const data = JSON.parse($('#data').textContent), N = FF('nest'), T = FF('text'),
 
 // ---- what is on the table ----
 // a version is { files: { name: text }, main }. `before` is the map to compare with; without one, the map as it was opened.
-// `pending` is a suggestion the person has not decided on yet.
-const S = { id: null, own: false, title: '', before: null, start: null, after: null, home: null, pending: null, said: null, view: 'after', opened: new Set(), at: '', tab: 'flow', sheet: 'low', sel: null, edit: false, beat: null, file: null, doc: 0, legend: null };
+// `pending` is a suggestion the person has not decided on yet. `rows` to `bare` are about its words in other languages (tongues.js).
+const S = { id: null, own: false, title: '', before: null, start: null, after: null, home: null, pending: null, said: null, rows: [], same: [], first: '', last: '', bare: [], view: 'after', opened: new Set(), at: '', tab: 'flow', sheet: 'low', sel: null, edit: false, beat: null, file: null, doc: 0, legend: null };
 let M = null, past = [], future = [], lastKey = '', lastAt = 0;
 const now = () => S.pending || S.after, was = () => (S.pending ? S.after : S.before || S.start), safe = (f, or) => { try { return f(); } catch (e) { console.warn('flowform:', e.message); return or; } };
 const { load } = A;
@@ -71,17 +71,19 @@ const painter = (() => {
   return (q, patience = 9000) => new Promise((ok, no) => { if (!w) boot(); const timer = setTimeout(() => { if (!w) return; w.terminate(); w = null; open.delete(q.id); no(new Error('slow')); }, patience); open.set(q.id, { ok, no, q, timer }); if (w) w.postMessage(q); else here(q); });
 })();
 let waiting = [];
+// what the painter has to know, and which of the three pictures comes first
+const order = (a = now(), b = was()) => ({ doc: S.doc, now: linked() || !old() ? a : b, was: linked() ? b : null, opened: [...S.opened], portrait: portrait() }), lead = t => (!linked() ? 'after' : t < .25 ? 'before' : t > .75 ? 'after' : 'both');
 // resolves when the picture is on the screen
 function draw(o = {}) { queued = { ...queued, ...o }; const p = new Promise(ok => waiting.push(ok)); if (!busy && M) { busy = true; requestAnimationFrame(paint); } return p; }
 async function paint() {
   const o = queued || {}, done = waiting; queued = null; waiting = []; const empty = !side().g.nodes.length; blank(); if (empty) stage.clear();
   if (!empty) {
-    turned = portrait(); const two = linked(), q = { doc: S.doc, now: two || !old() ? now() : was(), was: two ? was() : null, opened: [...S.opened], portrait: turned }, t = two ? o.mix ?? STOP[S.view] : 1, front = !two ? 'after' : t < .25 ? 'before' : t > .75 ? 'after' : 'both';
+    turned = portrait(); const two = linked(), q = order(), t = two ? o.mix ?? STOP[S.view] : 1, front = lead(t);
     // a very big map takes a while: the one before does not stay under the new name meanwhile
     let said = false; const note = setTimeout(() => { said = true; if (o.fresh) stage.clear(); toast(o.fresh ? tr`Drawing ${side().g.nodes.filter(n => n.kind === 'step').length} steps` : tr`Drawing`); clearTimeout(bye); }, 1500), drawn = () => { clearTimeout(note); if (said) hideToast(); said = false; };
     try {
-      const got = await painter({ ...q, id: ++ticket, want: [front], first: front }, o.fresh ? 45000 : 12000); drawn(); if (!got.w) throw new Error('nothing to draw');
-      if ($('#top').hidden) { $('#top').hidden = false; inset(); } stage.show(got, { ...o, mix: t }); if (!two) mixed(STOP[S.view]);
+      const got = await (o.early || painter({ ...q, id: ++ticket, want: [front], first: front }, o.fresh ? 45000 : 12000)); drawn(); if (!got.w) throw new Error('nothing to draw');
+      if ($('#top').hidden) { $('#top').hidden = false; inset(); } stage.show(got, { ...o, mix: t }); if (o.shown) o.shown(); if (!two) mixed(STOP[S.view]);
       if (two && !queued) { const more = await painter({ ...q, id: ++ticket, want: ['before', 'both', 'after'].filter(n => n !== front), first: front }); for (const n in more.layers) { if (queued) break; stage.extend({ ...more, layers: { [n]: more.layers[n] } }); await breath(); } }
     } catch (e) { drawn(); if (e.message === 'slow') toast(o.fresh ? tr`This map is too big for a picture here. Its steps, its team and its text still work` : tr`This map is too big to redraw while you type`); else console.warn('flowform:', e.message); }
   }
@@ -124,6 +126,13 @@ function follow({ after, before, pending }) {
   const news = safe(() => Story.change(D), []), at = refresh().then(() => { const known = moved(); for (const c of D.changes) if (c.mark !== '−') to[c.at[0] === 'n' ? c.at.slice(2) : known[c.at.slice(2)] || c.at.slice(2)] = 1; const keys = Object.keys(to), nodes = keys.filter(k => !k.includes('|')), links = keys.filter(k => k.includes('|')); flash({ nodes, links }); stage.reveal(stage.gather([...nodes, ...links.flatMap(ends)]), { near: .5, far: 1, ms: 700 }); });
   const names = news.slice(0, 2).map(b => iso(b.name)).join(', '); if (news.length) toast(news.length > 2 ? tr`${news.length} changes in the files: ${names} and more` : news.length > 1 ? tr`${news.length} changes in the files: ${names}` : `${iso(news[0].name)}: ${news[0].effect || uncap(news[0].lines[0] || tr`Changed`)}`); return at;
 }
+// The same map in other words, every version of it at once. The map turns over like a card, and a walk goes on where it was
+async function reword(v) {
+  const ride = trip.on, rests = trip.resting; if (ride) trip.hold(); else cut(); tour.stop({ quiet: true }); run.stop();
+  const next = { ...S, ...v }, first = lead(STOP[S.view]), early = painter({ ...order(next.pending || next.after, next.pending ? next.after : next.before || next.start), id: ++ticket, want: [first], first }, 12000); early.catch(() => {}); await stage.turn(true);
+  past.push(snap()); future = []; lastKey = ''; Object.assign(S, v); S.beat = null; let round = null; const home = () => (round ??= stage.turn(false));
+  await refresh({ turn: true, early, shown: home }); if (ride && trip.on) { trip.hold(rests); trip.again(); } return home();
+}
 let glow = 0; function flash(what) { stage.mark(what); clearTimeout(glow); glow = setTimeout(marks, 2600); }
 function rebase() { past.push(snap()); future = []; mine(); S.start = S.after; S.before = null; S.view = 'after'; S.beat = null; refresh(); toast(tr`Changes count from here on`, tr`Undo`, undo); }
 const rename = t => { const m = now(), v = t.trim(); if (v === (M.B.g.title || '') || S.pending) return; if (old()) S.view = 'after'; edit(files => { files[m.main] = T.setHeader(files[m.main] || '', 'title', v); }, { key: 'title' }); };
@@ -135,7 +144,7 @@ function head() {
   if (on) words().forEach((w, i) => { const b = $$('#seg button')[i], html = esc(w) + (i === 1 && n ? `<b>${n}</b>` : ''); if (b.innerHTML !== html) b.innerHTML = html; b.setAttribute('aria-pressed', ['before', 'changes', 'after'][i] === S.view); });
   const paths = N.openable(M.D); while (S.at && !S.opened.has(S.at)) S.at = S.at.split('/').slice(0, -1).join('/'); const spot = S.at && locate(S.at, M.D);
   $('#levels').hidden = !paths.length; $('#levels').classList.toggle('all', !spot); $('#level').textContent = spot ? spot.n.name : tr`Whole map`; $('#up').hidden = !S.opened.size; $('#down').hidden = paths.every(p => S.opened.has(p));
-  $('#tools').hidden = !side().g.nodes.length; $('#explain').hidden = !side().g.links.length; $('#explain span').textContent = trip.offer(); app0.style.setProperty('--rw', $('#tools').offsetWidth + 'px'); headline(); inset();
+  $('#tools').hidden = !side().g.nodes.length; $('#explain').hidden = !side().g.links.length; $('#explain span').textContent = trip.offer(); tongues.label(); app0.style.setProperty('--rw', $('#tools').offsetWidth + 'px'); headline(); inset();
 }
 // "13 min → 3 min" stands still; the version on screen decides which of the two is dark, and what the line below says
 let headKey = '', headSub = '', told = 0;
@@ -217,16 +226,17 @@ const sideEl = $('#side'), app0 = $('#app'); let dragged = false;
 $('#tabs').addEventListener('click', e => { const t = pressed(e, 'tab'); if (!t || dragged) return; if (!wide() && S.sheet !== 'low' && !S.sel && S.tab === t) return sheet('low'); show(t); });
 $('#tabs').addEventListener('keydown', e => { const d = ({ ArrowRight: 1, ArrowLeft: -1 }[e.key] || 0) * ahead(); if (!d) return; const B = $$('#tabs button'), i = (B.indexOf(document.activeElement) + d + B.length) % B.length; B[i].focus(); show(B[i].dataset.tab); });
 const tallOf = e => (e.hidden || !e.offsetParent ? 0 : e.offsetHeight), low = () => { const a = $('#ask'); return $('#grab').offsetHeight + tallOf($('#tabs')) + tallOf($('#offer')) + (a.hidden ? 10 : tallOf(a)); };
-const heights = () => { const h = app0.clientHeight - 50; return { low: Math.min(h * .8, low()), half: Math.round(h * .5), tall: Math.round(h * .72), full: h - 6 }; };
+// in a low window, as with the keyboard of a phone up, there is no room for a piece of the map next to a tall sheet
+const tight = () => app0.clientHeight < 450, heights = () => { const h = app0.clientHeight - 50; return { low: Math.min(h * .8, low()), half: Math.round(h * .5), tall: tight() ? h - 6 : Math.round(h * .72), full: h - 6 }; };
 function sheet(to) {
-  const root = document.documentElement.style; S.sheet = to; app0.classList.toggle('raised', to !== 'low'); app0.classList.toggle('tall', to === 'tall' || to === 'full'); sideEl.classList.toggle('low', to === 'low'); if (wide()) { root.removeProperty('--sh'); sideEl.style.height = ''; return inset(); }
+  const root = document.documentElement.style; S.sheet = to; app0.classList.toggle('raised', to !== 'low'); app0.classList.toggle('tight', tight()); app0.classList.toggle('tall', to === 'tall' || to === 'full'); sideEl.classList.toggle('low', to === 'low'); if (wide()) { root.removeProperty('--sh'); sideEl.style.height = ''; return inset(); }
   const H = heights(); root.setProperty('--sh', Math.min(H[to], Math.max(H.half, H.low)) + 'px'); root.setProperty('--tb', (to === 'full' ? 90 : H[to] + (to === 'low' ? 74 : 14)) + 'px'); sideEl.style.height = H[to] + 'px'; inset();
 }
 // how much of the map the things on top of it hide
 function inset() {
   if (!M) return; const t = $('#top').hidden || (!wide() && ['tall', 'full'].includes(S.sheet)) ? 8 : Math.max(8, $('#top').offsetHeight - 18), card = $('#player'), race = card.hidden ? 0 : card.offsetHeight + 12;
   const beside = trip.on && LOW.matches, ride = trip.on && !beside ? $('#trip').offsetHeight : 0;
-  stage.insets({ t, b: wide() ? (race || (ride && ride + 14) || (tour.on || beside ? 0 : 56)) + 14 : tour.on || ride ? ride || $('#tour').offsetHeight : race ? heights().low + race + 12 : Math.min(heights()[S.sheet], heights().tall) + (S.sheet === 'low' && !app0.classList.contains('deciding') && side().g.nodes.length ? 62 : 8) }); looked();
+  stage.insets({ t, b: wide() ? (race || (ride && ride + 14) || (tour.on || beside ? 0 : 56)) + 14 : tour.on || ride ? ride || $('#tour').offsetHeight : race ? heights().low + race + 12 : Math.min(heights()[S.sheet], Math.round((app0.clientHeight - 50) * .72)) + (S.sheet === 'low' && !app0.classList.contains('deciding') && side().g.nodes.length ? 62 : 8) }); looked();
 }
 {
   let d = null; const start = e => { if (wide()) return; d = { y: e.clientY, h: sideEl.offsetHeight, id: e.pointerId, t: performance.now(), v: 0, last: e.clientY }; dragged = false; };
@@ -237,6 +247,18 @@ function inset() {
 // while a field has the keyboard up, only the field and what belongs to it stay
 sideEl.addEventListener('focusin', e => { const p = e.target.closest('.pane'); if (p && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'checkbox') { app0.classList.add('typing'); app0.classList.toggle('form', p.id === 'p-item'); if (!wide() && p.id === 'p-item' && S.sheet === 'half') sheet('tall'); } });
 sideEl.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!(a && a.closest && a.closest('.pane') && /^(INPUT|TEXTAREA)$/.test(a.tagName))) app0.classList.remove('typing', 'form'); }, 60));
+// An iPhone leaves the window as high as it was when its keyboard comes up, and pushes the page up behind it to show the field. So the
+// page moves into the part that can be seen. (Chrome makes the window lower by itself.)
+const eye = window.visualViewport; let covered = '0 0';
+function clear() {
+  const up = eye.scale < 1.05 && innerHeight - eye.height > 90, above = up ? Math.max(0, Math.round(eye.offsetTop)) : 0, below = up ? Math.max(0, Math.round(innerHeight - eye.height - above)) : 0, now = `${above} ${below}`; if (now === covered) return; covered = now;
+  const root = document.documentElement.style; root.setProperty('--above', above + 'px'); root.setProperty('--below', below + 'px'); if (!up) scrollTo(0, 0); sheet(S.sheet);
+}
+// and what is being typed in stays in sight when its pane gets lower. In a menu it goes to the top, because what it finds or does stands below
+function keep() {
+  const f = document.activeElement, box = f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && f.closest('.scroll,.pane,.blank,dialog'); if (!box) return; const b = box.getBoundingClientRect(), top = b.top + (box.open ? $('header', box).offsetHeight : 0) + 6, end = b.bottom - 10;
+  const text = f.id === 'text', R = [text ? panels.ed.line : f.closest('.f'), f].filter(Boolean).map(e => e.getBoundingClientRect()), r = R.find(r => r.height <= end - top); if (r) box.scrollTop += (box.open && !wide()) || r.top < top ? r.top - top : Math.max(0, r.bottom - end); else if (text) box.scrollTop += R[0].bottom - end;
+}
 const looked = () => { const f = $('#fit'), on = !!stage.scene && !stage.allIn; if (f.hidden === on) f.hidden = !on; };
 
 // ---- keyboard and screen readers ----
@@ -267,33 +289,40 @@ $('#blank').addEventListener('click', e => {
 });
 
 // ---- small things ----
-async function copy(t, say, on) { try { await navigator.clipboard.writeText(t); toast(say, '', null, on); } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); const ok = document.execCommand && document.execCommand('copy'); a.remove(); toast(ok ? say : tr`Copying is blocked here`, '', null, on); } }
-let bye = 0; const hideToast = () => { const e = $('#toast'); if (e.contains(document.activeElement)) { bye = setTimeout(hideToast, 1500); return; } e.classList.remove('up'); bye = setTimeout(() => { e.innerHTML = ''; }, 300); };
+async function copy(t, say, on) {
+  try { await navigator.clipboard.writeText(t); toast(say, '', null, on); } catch { // the old way: a field that nobody sees. It cannot be written in, so no keyboard comes up, and an iPhone wants to be told what is chosen in it
+    const a = document.createElement('textarea'), was = document.activeElement; a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'; (on || document.body).append(a); a.select(); a.setSelectionRange(0, t.length); const ok = document.execCommand && document.execCommand('copy'); a.remove(); if (was) was.focus({ preventScroll: true }); toast(ok ? say : tr`Copying is blocked here`, '', null, on);
+  }
+}
+// a dialog that shows a message may be filled anew, and then the message is not in the page any more
+const bubble = $('#toast'); let bye = 0; const hideToast = () => { const e = bubble; if (e.contains(document.activeElement)) { bye = setTimeout(hideToast, 1500); return; } e.classList.remove('up'); bye = setTimeout(() => { e.innerHTML = ''; }, 300); };
 // `on` puts the message over an open dialog, which would cover it otherwise
-function toast(t, act, fn, on) { const e = $('#toast'); (on || document.body).append(e); e.innerHTML = `<span>${esc(t)}</span>${act ? ` <button type="button">${esc(act)}</button>` : ''}`; if (act) $('button', e).onclick = () => { clearTimeout(bye); e.classList.remove('up'); e.innerHTML = ''; fn(); }; void e.offsetWidth; e.classList.add('up'); clearTimeout(bye); bye = setTimeout(hideToast, act ? 6000 : 2800); }
+function toast(t, act, fn, on) { const e = bubble; (on || document.body).append(e); e.innerHTML = `<span>${esc(t)}</span>${act ? ` <button type="button">${esc(act)}</button>` : ''}`; if (act) $('button', e).onclick = () => { clearTimeout(bye); e.classList.remove('up'); e.innerHTML = ''; fn(); }; void e.offsetWidth; e.classList.add('up'); clearTimeout(bye); bye = setTimeout(hideToast, act ? 6000 : 2800); }
 
 // ---- the parts ----
-const app = { ENDS: { done: 'var(--p-added)', dropped: 'var(--bad)', aside: 'var(--mute)' }, S, data, stage, N, T, P, Time, Story, get M() { return M; }, now, was, cur, side, pair, risks: () => (pair() ? safe(() => within(() => N.risks(M.D, Tongue.spoken)), []) : []), linked, locked, refuse, words, shown, look, levels, fileLevel, locate, locateLink, pictureKey, moved, ends, prefix, changed, refresh, draw, head, edit, lines, undo, suggest, decide, follow, rebase, rename, setView, cut, rolling, toggle, select, aside, marks, spotlight, panel, show, sheet, inset, blank, copy, toast, open, asText: m => maps.asText(m) };
-const panels = app.panels = createPanels(app), how = app.how = createHow(app), form = app.form = createForm(app), gaps = app.gaps = createGaps(app), flow = app.flow = createFlow(app), team = app.team = createTeam(app), trip = app.trip = createTrip(app), run = app.run = createRun(app), tour = app.tour = createTour(app), maps = app.maps = createMaps(app), talk = app.talk = createTalk(app); app.ask = talk.ask; let live = null;
+const app = { ENDS: { done: 'var(--p-added)', dropped: 'var(--bad)', aside: 'var(--mute)' }, S, data, stage, N, T, P, Time, Story, get M() { return M; }, now, was, cur, side, pair, risks: () => (pair() ? safe(() => within(() => N.risks(M.D, Tongue.spoken)), []) : []), linked, locked, refuse, words, shown, look, levels, fileLevel, locate, locateLink, pictureKey, moved, ends, prefix, changed, refresh, reword, draw, head, edit, lines, undo, suggest, decide, follow, rebase, rename, setView, cut, rolling, toggle, select, aside, marks, spotlight, panel, show, sheet, inset, blank, copy, toast, open, asText: m => maps.asText(m) };
+const panels = app.panels = createPanels(app), how = app.how = createHow(app), form = app.form = createForm(app), gaps = app.gaps = createGaps(app), flow = app.flow = createFlow(app), team = app.team = createTeam(app), trip = app.trip = createTrip(app), run = app.run = createRun(app), tour = app.tour = createTour(app), maps = app.maps = createMaps(app), talk = app.talk = createTalk(app); app.ask = talk.ask; const tongues = app.tongues = createTongues(app); let live = null;
 
 // ---- opening a map, and keeping it ----
 const slim = m => m && { files: Object.fromEntries(Object.entries(m.files).map(([f, t]) => [f, T.squeeze(t)])), main: m.main };
-function open(d, { opened = [], view } = {}) {
-  if (!wide() && !d.at && !d.start) d = { ...d, before: slim(d.before), after: slim(d.after) }; if (run) run.stop(); if (tour) tour.stop({ quiet: true }); cut();
-  const old = S.own && S.after ? M.B.g.title || tr`Your map` : ''; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, home: d.home || null, pending: null, said: null, agent: false, answer: null, comment: '', opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
-  past = []; future = []; lastKey = ''; talk.show(''); S.view = view || 'after'; S.tab = 'flow'; trip.clear(); if (d.own && !d.id) { S.own = false; mine(); } if (live) live.sign(); if (!wide()) sheet('low');
+function open(d, { opened = [], view, lang } = {}) {
+  if (!wide() && !d.at && !d.start) d = { ...d, before: slim(d.before), after: slim(d.after) }; if (lang) d = tongues.dress(d, lang); if (run) run.stop(); if (tour) tour.stop({ quiet: true }); cut();
+  const old = S.own && S.after ? M.B.g.title || tr`Your map` : ''; Object.assign(S, { id: d.id, own: !!d.own, title: d.title || '', before: d.before || null, after: d.after, start: d.start || d.after, home: d.home || null, pending: null, said: null, rows: d.rows || [], same: d.same || [], first: d.first || tongues.now(d), last: d.last || '', bare: d.bare || [], agent: false, answer: null, comment: '', opened: new Set(opened), at: '', sel: null, beat: null, edit: false, file: null, pos: undefined, doc: S.doc + 1 });
+  past = []; future = []; lastKey = ''; talk.halt(); talk.show(''); S.view = view || 'after'; S.tab = 'flow'; trip.clear(); if (d.own && !d.id) { S.own = false; mine(); } if (live) live.sign(); if (!wide()) sheet('low');
   stage.still = true; mixed(STOP[S.view]); const up = refresh({ fit: 'fit', mix: STOP[S.view], fresh: true }); if (old && !d.start) toast(tr`${iso(old)} is under Your maps`); if (!view && !calm()) { const me = reel; idle = true; up.then(() => setTimeout(() => { if (idle && rolling(me) && !S.sel && !S.pending && !$('#menu').open) trip.start({ first: true }); }, 1100)); } return up;
 }
-const state = () => ({ v: 2, id: S.id, own: S.own, title: S.title, before: S.before, start: S.start, after: S.after, home: S.home, pending: S.pending, said: S.said, view: S.view, opened: [...S.opened], tab: S.tab }); let saving = 0;
-function save() { if (S.id === 'live') return live && live.save(); clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, home: S.home, view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }
+const state = () => ({ v: 2, id: S.id, own: S.own, title: S.title, before: S.before, start: S.start, after: S.after, home: S.home, pending: S.pending, said: S.said, ...tongues.memo(), view: S.view, opened: [...S.opened], tab: S.tab }); let saving = 0;
+function save() { if (S.id === 'live') return live && live.save(); clearTimeout(saving); saving = setTimeout(() => { const s = state(); maps.kept(maps.OLD, s); if (S.own && S.after && M.B.g.nodes.length + M.A.g.nodes.length) maps.keep({ id: S.id, own: true, before: S.before, start: S.start, after: S.after, home: S.home, ...tongues.memo(), view: S.pending ? 'after' : S.view, opened: s.opened }); }, 400); }
 // The address can hold a map, as it is (#flow=...) or made small (#z=...), or name an example (#garage-approvals). Whoever went on with
 // that map gets their own version back.
 let small = { code: '', text: '' }, broken = false;
 const behind = () => { const [, how, s] = location.hash.match(/^#(flow|z)(?:=|%3D)(.*)/s) || []; return how === 'z' ? { code: s, text: small.code === s ? small.text : '' } : { text: how ? safe(() => decodeURIComponent(s), '') : null }; };
 const unfold = then => { const { code } = behind(); if (!code || code === small.code) return then(); FF('link').read(code).then(t => { small = { code, text: t || '' }; then(); }); };
 function visit(last) {
-  const h = location.hash.slice(1), { text } = behind(), ex = data.examples.find(e => e.id === h), u = text && T.unpack(text), to = ex ? ex.after : u && u.main && { files: N.reach(u.files, u.main), main: u.main }; if (text != null && !to) broken = true;
-  if (!to || (last && last.own && last.start && JSON.stringify(slim(last.start)) === JSON.stringify(slim(to)))) return; if (ex) maps.example(h); else maps.openText(text);
+  const h = location.hash.slice(1), { text } = behind(), [ex] = maps.named(h), u = text && T.unpack(text), to = ex ? ex.after : u && u.main && { files: N.reach(u.files, u.main), main: u.main }; if (text != null && !to) broken = true;
+  // also where they have looked at it in another language since
+  const was = last && last.own && last.start, began = was ? [was, ...(last.same || []).map(e => Object.values(e)).filter(l => l.some(m => tongues.alike(m, was))).flat()] : [];
+  if (!to || began.some(m => JSON.stringify(slim(m)) === JSON.stringify(slim(to)))) return; if (ex) maps.example(h); else maps.openText(text);
 }
 function start(hot) {
   if (data.live) { live = app.live = createLive(app); return begin(); } let d = hot && hot.after ? hot : null; if (!d) visit(maps.kept(maps.OLD)); addEventListener('hashchange', () => unfold(() => { visit(); lost(); }));
@@ -307,7 +336,7 @@ function lost() { if (broken) maps.menu('cut'); broken = false; }
 function begin() {
   sheet(S.sheet); talk.ask.start(); if (window.claude && window.claude.use) Promise.resolve().then(() => window.claude.use('downloads')).then(x => { maps.saver = x; }, () => {});
   SIDE.addEventListener('change', () => sheet(wide() ? 'low' : S.sheet)); addEventListener('resize', () => sheet(S.sheet));
-  const vv = window.visualViewport; if (vv) vv.addEventListener('resize', () => { const up = innerHeight - vv.height > 90 && vv.scale < 1.05; app0.style.setProperty('--vh', up ? vv.height + 'px' : '100%'); sheet(S.sheet); });
+  if (eye) for (const t of ['resize', 'scroll']) eye.addEventListener(t, clear); const lower = new ResizeObserver(keep); for (const e of [$('.panes'), $('#blank'), $('#menu'), $('#palette')]) lower.observe(e);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { panels.ed.paint(); inset(); });
 }
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(state);

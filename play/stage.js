@@ -33,7 +33,9 @@ function createStage(root, on = {}) {
     const dot = 24 * cam.k * (cam.k < .3 ? 4 : cam.k < .62 ? 2 : 1); floor.backgroundPosition = `${cam.x}px ${cam.y}px`; floor.backgroundSize = `${dot}px ${dot}px`; // on the ground alone: what the stage hands down, every piece of the map would have to look up again
     near(); if (on.camera) on.camera(cam);
   };
-  const size = () => { for (const s of world.querySelectorAll('.scene')) { s.style.width = s.w * laid + 'px'; s.style.height = s.h * laid + 'px'; if (s.shift) s.style.transform = `translate(${s.shift[0] * laid}px,${s.shift[1] * laid}px)`; } };
+  // Safari paints all of a picture again for every movement in it, unless the picture has an edge that cuts it off. It gets one a little way outside, where nothing is drawn: whole pixels, so that the picture stays where it was
+  const brim = () => Math.ceil(40 * laid), edge = svg => { const [x, y, w, h] = svg.whole ??= svg.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number), m = brim() / laid; svg.setAttribute('viewBox', [x - m, y - m, w + 2 * m, h + 2 * m].join(' ')); };
+  const size = () => { for (const s of world.querySelectorAll('.scene')) { s.style.width = s.w * laid + 'px'; s.style.height = s.h * laid + 'px'; s.style.setProperty('--brim', brim() + 'px'); s.querySelectorAll(':scope>.pic').forEach(edge); if (s.shift) s.style.transform = `translate(${s.shift[0] * laid}px,${s.shift[1] * laid}px)`; } };
   // at rest the picture is laid out at its real size, so lines and letters are sharp
   const relay = () => { settle = 0; if (!els || pts.size || flight) return; near(true); motion(true); if (Math.abs(cam.k / laid - 1) > .01) { laid = cam.k; size(); paint(); } };
   const later = () => { clearTimeout(settle); settle = setTimeout(relay, 140); if (on.moved) on.moved(); };
@@ -153,7 +155,7 @@ function createStage(root, on = {}) {
     const ways = svg.ways = {}, same = {}; svg.kin = {};
     for (const e of svg.querySelectorAll('.ff-link')) { const p = e.querySelector('path'), k = e.dataset.key; if (!p) continue; const d = p.getAttribute('d'), w = ways[k] ??= { parts: [], half: 0 }; if (!w.parts.some(q => q.getAttribute('d') === d)) w.parts.push(p); for (const x of e.querySelectorAll('[stroke-width]')) w.half = Math.max(w.half, Math.min(24, x.getAttribute('stroke-width')) / 2); (same[d] ??= new Set()).add(k); }
     for (const l of Object.values(same)) for (const k of l) svg.kin[k] = [...new Set([...(svg.kin[k] || []), ...l])];
-    for (const a of ['width', 'height', 'role']) svg.removeAttribute(a);
+    for (const a of ['width', 'height', 'role']) svg.removeAttribute(a); edge(svg);
     svg.setAttribute('aria-hidden', 'true'); svg.classList.add('pic', 'pic-' + name); wrap.append(svg); out[name] = svg; svg.moves = createMoves(svg, clock);
   }
   // A line from end to end, as something to move along. One that takes a detour past a tool is drawn as two.
@@ -179,7 +181,7 @@ function createStage(root, on = {}) {
     const was = scene, old = world.querySelector('.scene.now'), prev = els, front = prev && lead(prev), [wrap, layers] = build(next);
     scene = next; els = layers; if (opt.mix != null) t = opt.mix; wrap.classList.add('now');
     if (!was || opt.fit) {
-      halt(); away(old); touched = false; Object.assign(cam, fitted(false)); laid = cam.k; mix(t); world.append(wrap); size(); paint(); mark(); if (!still()) enter(lead(layers)); if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: 0, near: opt.near, far: opt.far }); later(); return;
+      halt(); away(old); touched = false; Object.assign(cam, fitted(false)); laid = cam.k; mix(t); world.append(wrap); size(); paint(); mark(); if (!still() && !opt.turn) enter(lead(layers)); if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: 0, near: opt.near, far: opt.far }); later(); return;
     }
     const v = view(), shared = Object.keys(next.box).concat(next.frames.map(f => f.id)).filter(id => at(was, id) && at(next, id));
     const mid = [(v.x + v.w / 2 - cam.x) / cam.k, (v.y + v.h / 2 - cam.y) / cam.k], far = id => { const p = at(was, id); return Math.hypot(p[0] - mid[0], p[1] - mid[1]); };
@@ -190,10 +192,16 @@ function createStage(root, on = {}) {
     cam.x -= shift[0] * cam.k; cam.y -= shift[1] * cam.k; mix(t); world.append(wrap);
     if (old) { old.classList.remove('now'); old.classList.add('old'); old.shift = shift; }
     size(); paint(); mark();
-    if (!still() && old) change(was, next, old, front, lead(layers), shift, opt); else away(old);
+    if (!still() && old && !opt.turn) change(was, next, old, front, lead(layers), shift, opt); else away(old);
     // a map that filled the view before still does; otherwise stay with what the person was looking at
-    if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: opt.ms || 560, near: opt.near, far: opt.far, force: opt.force }); else if (!touched) { const f = fitted(false); if (!isFit(f)) glide(f, 560); else later(); } else later();
+    if (opt.show && rectOf(opt.show)) reveal(opt.show, { ms: opt.ms || 560, near: opt.near, far: opt.far, force: opt.force }); else if (!touched) { const f = fitted(false); if (!isFit(f)) glide(f, opt.turn ? 0 : 560); else later(); } else later();
   });
+  // The map is turned over like a card, to show it in other words: away until only its edge is seen, and round to the other side
+  const leaf = world.parentNode; let leaning = null;
+  function turn(out) {
+    if (leaning) leaning.cancel(); leaning = null; if (still()) return Promise.resolve(); const side = d => `perspective(1500px) rotateY(${d}deg)`, d = document.documentElement.dir === 'rtl' ? -90 : 90;
+    leaning = leaf.animate(out ? [{ transform: side(0) }, { transform: side(d) }] : [{ transform: side(-d) }, { transform: side(0) }], { duration: out ? 230 : 460, easing: out ? 'cubic-bezier(.5,0,.9,.5)' : 'cubic-bezier(.12,.6,.24,1)', fill: out ? 'forwards' : 'none' }); return leaning.finished.catch(() => {});
+  }
   const leadName = (l = els) => (t < .25 && l.before ? 'before' : t > .75 && l.after ? 'after' : l.both ? 'both' : l.after ? 'after' : 'before'), lead = l => l[leadName(l)];
   // translate and scale, not transform: a card has its place in a transform of its own, and that one has to stay
   const go = (e, frames, o) => { if (e.tile) go(e.tile, frames, o); if (e.away) return; const a = e.animate(frames, { fill: 'backwards', easing: 'cubic-bezier(.22,.8,.24,1)', ...o }); gone.push(a); return a; };
@@ -265,7 +273,7 @@ function createStage(root, on = {}) {
 
   // ---- what is under a finger ----
   function under(cx, cy, touch) {
-    if (!els) return null; const svg = lead(els), r = svg.getBoundingClientRect(), k = r.width / scene.w, x = (cx - r.left) / k, y = (cy - r.top) / k, slack = touch ? 22 : 12, boxes = scene.boxes[leadName()] || scene.box;
+    if (!els) return null; const svg = lead(els), r = svg.parentNode.getBoundingClientRect(), k = r.width / scene.w, x = (cx - r.left) / k, y = (cy - r.top) / k, slack = touch ? 22 : 12, boxes = scene.boxes[leadName()] || scene.box;
     let best = null; const try_ = (d, hit) => { if (d < slack && (!best || d < best.d)) best = { d, ...hit }; };
     for (const e of svg.querySelectorAll('.ff-plus')) { const b = e.getBoundingClientRect(); if (b.width) try_(Math.hypot(cx - (b.left + b.right) / 2, cy - (b.top + b.bottom) / 2) - b.width / 2, { type: 'open', id: e.closest('.ff-node').dataset.id }); }
     for (const e of svg.querySelectorAll('.ff-minus')) { const b = e.getBoundingClientRect(); if (b.width) try_(Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top - cy, 0, cy - b.bottom)), { type: 'close', id: e.dataset.id }); }
@@ -336,7 +344,7 @@ function createStage(root, on = {}) {
     paint(); if (!settle && Math.abs(k / cam.k - 1) < .02 && Math.abs(cam.k / laid - 1) > .01) later();
   };
   return {
-    show, extend, mix, rollTo, fit, gather, reveal, mark, by, pan, insets, follow, chase, glide, view, cam, under, world,
+    show, turn, extend, mix, rollTo, fit, gather, reveal, mark, by, pan, insets, follow, chase, glide, view, cam, under, world,
     path, spot: id => scene && at(scene, id),
     // where the work lies while it waits for a step (rest) and while somebody has it (work); beside a sign that has no tile
     hand: (id, how = 'work', left) => { const b = scene && scene.box[id]; return b ? b[how] || [!!left !== !!scene.mirror ? b.glyph[0] - 8 : b.glyph[2] + 8, (b.glyph[1] + b.glyph[3]) / 2 + 4] : scene && at(scene, id); },

@@ -139,6 +139,8 @@ function span(nos, of = nos) {
   return all.length < 2 ? `step ${all[0]}` : all.length > 2 && row && v !== w ? `steps ${v} to ${w}` : all.length > 6 ? `${all.length} steps` : `steps ${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 }
 const runs = (nos, of) => (nos.length ? `runs ${span(nos, of)}` : 'runs the steps on this stage');
+// Which of those on its stage a conductor has do something itself, and not only somebody whom they hand on to
+const charged = (n, { g, heads }) => { const all = heads[n.id].on, his = all.filter(id => g.links.some(l => l.from === n.id && l.to === id && l.type !== 'rework')); return his.length ? his : all; };
 // what is written under a piece; z enlarges the type, for phones. lead: it runs others. On a card that says what is used there: verb,
 // what is done with it, [words, colour], what: the words of its arrow, state: what became of that arrow, and again: another card has introduced it already
 function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, state, again } = {}) {
@@ -159,7 +161,7 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   if (p && !free) { small(p.name + (a.channel ? `, by ${a.channel}` : ''), { w: 600 }); if (was.who) small(`was ${was.who}`, blue, 2); }
   // the piece already says person or role; what it cannot say is how many, or that a system belongs to somebody else
   const over = n.kind === 'end' && a.status === 'dropped' && ENDNAME.dropped, kind = n.kind === 'end' ? (over && !n.name.toLowerCase().includes(over.toLowerCase()) ? over : '') : n.kind === 'trigger' ? (ctx.way.segments.some(s => s.to === n.id) ? '' : KIND.trigger) : free || (n.kind === 'step' && p) || PEOPLE.includes(n.kind) ? '' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : verb ? '' : KIND[n.kind];
-  small([lead ? runs(ctx.heads[n.id].on.map(i => ctx.at[i]).filter(Boolean), Object.values(ctx.at)) : kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
+  small([lead ? runs(charged(n, ctx).map(i => ctx.at[i]).filter(Boolean), Object.values(ctx.at)) : kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
   if (full) small(a.role || (a.goal && `Goal: ${a.goal}`), {}, brief ? 2 : 4);
   if (free && p) { small(`decided by ${p.name}`); if (was.who) small(`was ${was.who}`, blue, 2); }
   const share = ctx.share && ctx.share(n);

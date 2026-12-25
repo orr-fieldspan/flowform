@@ -96,7 +96,7 @@ const setId = (text, old, id) => text.split('\n').map(raw => {
 // a header line such as title:, added at the top when the map has none
 function setHeader(text, key, value) {
   const lines = text.split('\n'), i = lines.findIndex(l => scan(l).key === key), v = tidy(value || '');
-  if (i >= 0) { if (v) lines[i] = `${key}: ${v}`; else lines.splice(i, 1); } else if (v) lines.splice(Math.max(0, HEADERS.indexOf(key) && lines.findIndex(l => scan(l).key) + 1), 0, `${key}: ${v}`);
+  if (i >= 0) { const s = scan(lines[i]); if (v) lines[i] = `${key}: ${v}${s.comment && lines[i].slice(s.end)}`; else lines.splice(i, 1); } else if (v) lines.splice(Math.max(0, HEADERS.indexOf(key) && lines.findIndex(l => scan(l).key) + 1), 0, `${key}: ${v}`);
   return lines.join('\n');
 }
 // columns lined up with spaces wrap badly on a phone: one space between words, two before each key

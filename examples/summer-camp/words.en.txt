@@ -1,0 +1,72 @@
+# The words of this example in English. One line for each: the Hebrew, a bar, the English.
+רישום ילד לקייטנה | Sign a child up for camp
+קייטנת ילדים. 60 פניות בחודש בעונה, 40 בחורף | Children's summer camp. 60 enquiries a month in season, 40 in winter
+פנייה / פניות | enquiry / enquiries
+ההצעה שלנו אחרי השיחה מ-10 בדצמבר 2026 (invented example). מספר "בהערכה" הוא יעד | Our proposal after the call of 10 December 2026 (invented example). Numbers with est. are targets
+מענה לפניות | Enquiry desk
+כל הורה מקבל תשובה מיד, גם בערב | every parent gets an answer at once, also in the evening
+בן כמה הילד, ולאילו תאריכים? | How old is the child, and for which dates?
+מה המחיר, ומה עוד פנוי? | What does it cost, and what is still free?
+האם הטופס נשלח? | Has the form been sent?
+לא מבטיח מקום | promises no place
+שאלה אחרת עוברת למשרד | passes any other question to the office
+WhatsApp | WhatsApp
+לענות ולשלוח טופס | answer and send the form
+מחירים ותאריכים | Prices and dates
+קריאה בלבד | read only
+משרד | Office
+בעלים | Owner
+הורים | Parents
+תזכורת | Reminder
+הורה כותב | A parent writes
+כמעט תמיד בוואטסאפ | almost always on WhatsApp
+לענות ולשלוח טופס | Answer and send the form
+גם בתשע בערב | also at nine in the evening
+WhatsApp | WhatsApp
+למלא את הטופס | Fill in the form
+הטופס לא נשלח בלי הצהרת בריאות | the form cannot be sent without the health declaration
+להזכיר פעמיים | Remind them twice
+רק למי שלא מילא: אחרי יומיים? ואחרי שבוע? | only those who have not filled it in: after two days? And after a week?
+הטופס הגיע? | Is the form in?
+לאשר ולשלוח קישור | Approve and send the link
+רק המשרד מאשר מקום | only the office approves a place
+לשלם | Pay
+תזכורת אחרי יומיים? | reminder after two days?
+שילמו? | Did they pay?
+לשבץ לקבוצה | Put the child in a group
+חבר קודם לגיל | friends count more than age
+להודיע להורים | Tell the parents
+הקבוצה ושם המדריך | the group and the name of the counselor
+הילד רשום | Child is signed up
+נסגר, בלי תשובה | Closed, no answer
+אחרי שתי תזכורות | after two reminders
+לא שילמו | Did not pay
+המקום מתפנה אחרי שבועיים | the place is free again after two weeks
+האקסל של הקייטנה | The camp's Excel sheet
+מתמלא לבד אחרי האישור | fills itself in after the approval
+מי לא מסתדר עם מי | Who does not get along with whom
+רשימה קצרה, רק הבעלים רואה | a short list that only the owner sees
+קישור לטופס | link to the form
+טופס, או שקט | form, or silence
+טופס מלא | completed form
+כן | yes
+לא | no
+פרטי הילד | the child's details
+קישור | link
+תשלום | payment
+גיל, חברים | age, friends
+קבוצה ומדריך | group and counselor
+שיחה עם הבעלים והמשרד, 10 בדצמבר 2026 (invented example) | Call with the owner and the office, 10 December 2026 (invented example)
+מחיר, תאריכים פנויים וקישור | price, free dates and a link
+לבדוק את הטופס | Check the form
+בלי הצהרת בריאות אסור לקבל ילד | no child without a health declaration
+להעתיק לאקסל | Copy it to Excel
+ביד, ילד אחרי ילד | by hand, child after child
+לשלוח קישור לתשלום | Send the payment link
+נעלמו | Gone quiet
+אף אחד לא חוזר אליהם | nobody gets back to them
+הזיכרון של הבעלים | The owner's memory
+מי לא מסתדר עם מי | who does not get along with whom
+חסרה הצהרה | declaration missing
+טופס תקין | form in order
+שורה באקסל | row in Excel

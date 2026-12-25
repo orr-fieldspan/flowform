@@ -1,0 +1,68 @@
+# The words of this example in English. One line for each: the Spanish, a bar, the English.
+Reservar sillas para una fiesta | Book chairs for a party
+Alquiler de sillas y mesas. 80 pedidos al mes, más en mayo | Chair and table rental. 80 orders a month, more in May
+pedido / pedidos | order / orders
+nuestra propuesta tras la llamada del 9 dic 2026 (invented example). Los números con est. son metas | our proposal after the call of 9 Dec 2026 (invented example). Numbers with est. are targets
+Recepción de pedidos | Order desk
+que todo el que escribe tenga respuesta enseguida, también de noche | everybody who writes gets an answer at once, also at night
+¿Para qué día es, y dónde? | Which day is it for, and where?
+¿Cuántas sillas y cuántas mesas? | How many chairs and how many tables?
+¿Falta algo para hacer el presupuesto? | Is anything missing for the quote?
+no promete fechas ni precios | promises no dates and no prices
+lo que no sabe lo pasa a la oficina | passes what it does not know to the office
+WhatsApp | WhatsApp
+solo contestar | answer only
+Oficina | Office
+Bodega | Warehouse
+Cliente | Customer
+Recordatorio | Reminder
+Llega un pedido | An order comes in
+casi siempre por WhatsApp | almost always on WhatsApp
+Contestar y preguntar | Answer and ask back
+a cualquier hora | at any hour
+WhatsApp | WhatsApp
+Mirar el calendario | Look at the calendar
+¿Hay sillas ese día? | Are there chairs that day?
+Hacer el presupuesto | Write the quote
+más de 200 sillas, lo ve antes la dueña | with more than 200 chairs the owner sees it first
+Pensarlo | Think it over
+Preguntar otra vez | Ask again
+solo a quien no contestó: ¿a los 3 y a los 7 días? | only those who did not answer: after 3 and after 7 days?
+¿Qué contesta? | What do they answer?
+Pedir el anticipo | Ask for the deposit
+el 30 por ciento | 30 percent
+Pagar el anticipo | Pay the deposit
+vuelve el recordatorio a las 48 horas | the reminder is back, after 48 hours
+¿Lo paga? | Do they pay it?
+Anotar la fecha | Write down the date
+Fecha reservada | Date booked
+Ese día no hay | No chairs that day
+Dice que no | They say no
+le parece caro | too expensive for them
+Cerrado, sin respuesta | Closed, no answer
+después de dos recordatorios | after two reminders
+Nunca paga | Never paid
+la fecha queda libre a la semana | the date is free again after a week
+Calendario compartido | Shared calendar
+lo lleva la bodega, la oficina lo ve | the warehouse keeps it, the office sees it
+día y cantidad | day and number
+sí o no | yes or no
+sí | yes
+no | no
+presupuesto | quote
+respuesta, o silencio | answer, or silence
+su respuesta | their answer
+nada | nothing
+cuenta del banco | bank details
+anticipo | deposit
+fecha | date
+llamada con la dueña y la oficina, 9 dic 2026 (invented example) | call with the owner and the office, 9 Dec 2026 (invented example)
+Llamar a la bodega | Call the warehouse
+la oficina mira el teléfono a ratos | the office looks at the phone now and then
+Mirar la libreta | Look in the notebook
+cuando vuelve del camión | when back from the truck
+Nadie le vuelve a escribir | Nobody writes to them again
+el mensaje se pierde en el WhatsApp | the message gets lost in WhatsApp
+nadie se lo recuerda | nobody reminds them
+Libreta de papel | Paper notebook
+en la bodega; nadie más la toca | in the warehouse; nobody else touches it

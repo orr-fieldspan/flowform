@@ -55,5 +55,7 @@ If the map changes, then give every changed or new file in full, each in its own
     const get = (n, put) => Promise.resolve().then(() => c.use(n)).then(put, () => {});
     get('sample', x => { sample = x; look(); }); get('dictation', x => { speech = x; look(); });
   }
-  return { start, ask, read, redrawn, prompt, language, faults, get on() { return !!sample; }, off() { sample = null; look(); }, get speech() { return speech; } };
+  // something else than a change to the map
+  const say = (text, o) => sample(text, { modelTier: 'complex', ...o });
+  return { start, ask, say, read, redrawn, prompt, language, faults, get on() { return !!sample; }, off() { sample = null; look(); }, get speech() { return speech; } };
 }

@@ -1,0 +1,65 @@
+# The words of this example in German. One line for each: the English, a bar, the German.
+Weekly newsletter | Wöchentlicher Newsletter
+issue / issues | Ausgabe / Ausgaben
+One issue a week, in two languages | Eine Ausgabe pro Woche, in zwei Sprachen
+made-up example | erfundenes Beispiel
+Editor's laptop | Laptop der Redaktion
+Claude Code | Claude Code
+Gemini 3 Pro | Gemini 3 Pro
+Story scout | Themenscout
+Is it from this week? | Ist es von dieser Woche?
+Did we cover it already? | Hatten wir das schon?
+Would our readers care? | Interessiert es unsere Leserschaft?
+only sources on the list | nur Quellen von der Liste
+web browser | Webbrowser
+Past issues | Frühere Ausgaben
+read only | nur lesen
+Writer | Texter
+What is new here? | Was ist hier neu?
+Why does it matter to the reader? | Warum ist es für die Leserschaft wichtig?
+no claim without a source | keine Behauptung ohne Quelle
+files | Dateien
+Fact checker | Faktenprüfer
+Does the claim have a source? | Hat die Aussage eine Quelle?
+Does the source still open? | Lässt sich die Quelle noch öffnen?
+Does it say the same thing? | Steht dort dasselbe?
+Are names, dates and numbers right? | Stimmen Namen, Daten und Zahlen?
+Mark each claim: right, wrong or not found | Jede Aussage markieren: richtig, falsch oder nicht gefunden
+never rewrites, only marks | schreibt nichts um, markiert nur
+web search | Websuche
+Illustrator | Illustrator
+Does the picture show the story? | Zeigt das Bild die Geschichte?
+Does it fit the house style? | Passt es zum Hausstil?
+no real people | keine echten Personen
+image maker | Bildgenerator
+Translator | Übersetzer
+Does it say the same? | Sagt der Text dasselbe?
+Would a native reader write it so? | Würde man es in dieser Sprache so schreiben?
+changes no facts | ändert keine Fakten
+Mail sender | Mailversender
+Did the editor approve this version? | Hat die Redaktion diese Fassung freigegeben?
+Is it going to the right list? | Geht es an die richtige Liste?
+sends only what the editor approved | verschickt nur, was die Redaktion freigegeben hat
+mail | E-Mail
+send only | nur senden
+Editor | Redaktion
+Monday 8:00 | Montag, 8:00
+Find this week's stories | Themen der Woche finden
+Write the draft | Entwurf schreiben
+Check every fact | Alle Fakten prüfen
+All facts right? | Stimmen alle Fakten?
+Draw the pictures | Bilder zeichnen
+Translate it | Übersetzen
+Read and approve | Lesen und freigeben
+Send it out | Verschicken
+Issue sent | Ausgabe verschickt
+10 stories | 10 Themen
+house style | Hausstil
+draft | Entwurf
+marked draft | markierter Entwurf
+yes | ja
+no | nein
+illustrated issue | bebilderte Ausgabe
+issue in two languages | Ausgabe in zwei Sprachen
+approved issue | freigegebene Ausgabe
+opens every link by hand | öffnet jeden Link von Hand

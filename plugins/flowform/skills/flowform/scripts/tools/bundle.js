@@ -6,7 +6,7 @@ const root = path.join(__dirname, '..'), find = f => [__dirname, root].map(d => 
 const text = f => { const p = find(f); if (!p) throw new Error(`flowform: the live page needs ${f}, which is not here; copy the folder play/ into the folder of cli.js`); return fs.readFileSync(p, 'utf8'); };
 const inScript = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--'), inJson = o => JSON.stringify(o).replace(/</g, '\\u003c');
 
-function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'jobs', 'read', 'language', 'link']) {
+function engine(entries = ['flowform', 'nest', 'check', 'text', 'story', 'api', 'team', 'jobs', 'read', 'language', 'link', 'translate']) {
   const src = {}, visit = n => {
     if (n in src) return;
     src[n] = text(`${n}.js`).replace(/^#!.*\n/, '');
@@ -28,7 +28,13 @@ function gather(file) {
 const HOME = 'https://github.com/orr-fieldspan/flowform/blob/main';
 function example(id, dir, after, before, more) {
   const N = require('./nest.js'), Story = require('./story.js'), e = { id, ...more, home: { root: HOME, dir: `examples/${dir === '.' ? '' : dir}` }, after: gather(path.join(root, 'examples', dir, after)), before: before ? gather(path.join(root, 'examples', dir, before)) : null };
-  const [a, b] = [e.after, e.before].map(m => m && N.load(f => m.files[f], m.main)), h = Story.headline(a, b); return { ...e, now: h.now, short: h.short };
+  const [a, b] = [e.after, e.before].map(m => m && N.load(f => m.files[f], m.main)), h = Story.headline(a, b), rows = spoken(path.join(root, 'examples', dir), [e.after, e.before].filter(Boolean)); return { ...e, now: h.now, short: h.short, ...(rows.length && { rows }) };
+}
+// The words of an example in other languages, where a file such as words.de.txt beside it has them
+function spoken(dir, versions) {
+  const X = require('./translate.js'), from = X.languageOf(versions[0]), rows = [], files = fs.readdirSync(dir).map(f => f.match(/^words\.(\w\w)\.txt$/)).filter(Boolean); if (!files.length) return rows;
+  const all = X.list(versions); for (const [f, to] of files) { const { words } = X.read(fs.readFileSync(path.join(dir, f), 'utf8'), all); for (const m of versions) X.learn(rows, m, X.put(m, words, to), words, from, to); }
+  return rows;
 }
 // the examples of this repository, or none where only the tools were copied to
 function examples() {
@@ -48,19 +54,20 @@ function examples() {
 }
 
 // the parts of the page, in the order they need each other
-const PARTS = ['kit', 'moves', 'stage', 'editor', 'ask', 'talk', 'agents', 'panels', 'flow', 'team', 'how', 'form', 'gaps', 'trip', 'run', 'tour', 'maps', 'live', 'app'];
+const PARTS = ['kit', 'moves', 'stage', 'editor', 'ask', 'talk', 'agents', 'panels', 'flow', 'team', 'how', 'form', 'gaps', 'trip', 'run', 'tour', 'maps', 'tongues', 'live', 'app'];
 // the map keeps its own colours whatever the page around it does; a few of them are lent to the panels as --p-*
 const LENT = ['person', 'agent', 'model', 'store', 'outside', 'system', 'added', 'removed', 'changed', 'floor', 'floor2', 'floor3', 'glow'], lend = t => LENT.map(k => `--p-${k}:${t[k]}`).join(';');
 const style = () => `${face()}\n:root{${lend(LIGHT)}}\n.dark{${lend(DARK)}}\n${text('play/style.css')}\n${css('light', '.pic,.gl')}\n${css('dark', '.dark .pic,.dark .gl')}`;
 
 // What a reader sees where no script runs, as in the previews of mail programs and chats on a phone: the map as still pictures. Where
-// scripts run, the first one turns all of this into a comment, so it is not even read.
+// scripts run, the first one turns all of this into a comment, so it is not even read. A browser too old for the page keeps it: the drawing
+// code looks back in texts, which Safari can since 16.4.
 function still({ after, before }) {
   const N = require('./nest.js'), [a, b] = [after, before].map(m => m && N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors: [] })), nodes = m => (m ? m.g.nodes.length : 0);
   const draw = (m, uid) => N.draw(m, { portrait: true, motion: false, theme: 'page', uid }).svg, pictures = !nodes(a) || nodes(a) + nodes(b) > 200 ? [] : [draw(a, 's1'), ...(nodes(b) ? [draw(N.compare(b, a), 's2')] : [])];
-  const { speak, tr, rtl } = require('./tongue.js'), [say, dir] = speak(a ? a.g : {}, () => [pictures.length ? tr`This is a still copy. Open the file in a browser to follow the work and to change it.` : tr`This preview cannot run the page. Open it in a browser to see its maps.`, rtl() ? ' dir="rtl"' : '']);
+  const { speak, tr, rtl } = require('./tongue.js'), [say, dir] = speak(a ? a.g : {}, () => [pictures.length ? tr`This is a still copy. Open the file in an up-to-date browser to follow the work and to change it.` : tr`This page cannot run here. Open it in an up-to-date browser to see its maps.`, rtl() ? ' dir="rtl"' : '']);
   const look = `${css('auto', '#still')}#app,.toast{display:none}html,body{height:auto;overflow:auto}#still{background:var(--floor);color:var(--ink);min-height:100vh}#still p{margin:0;padding:14px 20px;background:var(--floor3);text-align:center}#still svg{display:block;width:100%;max-width:640px;height:auto;margin:0 auto 24px}`;
-  return `<script>document.write('<!--')</script>\n<main id="still"><style>${look}</style><p${dir}>${say}</p>\n${pictures.join('\n')}</main>\n`.replace(/--(!?)>/g, '--$1&gt;') + '<!-- -->';
+  return `<script>try{new RegExp('(?<!a)b');document.write('<!--')}catch(e){}</script>\n<main id="still"><style>${look}</style><p${dir}>${say}</p>\n${pictures.join('\n')}</main>\n`.replace(/--(!?)>/g, '--$1&gt;') + '<!-- -->';
 }
 
 // start: a map to open with, { title, after, before }. live: { main, ask } when the page is served and linked to files (see play.js).

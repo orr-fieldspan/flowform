@@ -59,16 +59,19 @@ const deep = list => Math.max(0, ...list.map(([a]) => list.filter(([p, q]) => p 
 // own ways and whom they have; more: cards beside the way, which come last; card(id): does it have a card; size(id, wides) -> how far
 // its drawing reaches, given what each view knows about everybody, { l, r, t, b, edge }, edge: how far up its wide part does; room(s, across):
 // how much of a road that runs down what stands on it needs, { h, first, last }, first: up to where the ways part, last: what stands
-// before the next step, across: how wide its words may be; plates: [{ id, on: [ids], head, top, bottom, over }], stages and opened maps,
-// the outer ones first, with the room they need above and below, and over: above the rim itself; head(room) -> the size of whoever
-// conducts a stage, room: how far the stage goes on to the right of them, which is their span in what comes back; longer: [{ from, to, last, y }], roads that need more room than that, because a first try has shown that what
-// stands on them does not find its place, last: right before the next step
+// before the next step, across: how wide its words may be; plates: [{ id, on: [ids], stage, head, road, top, bottom, over }], the
+// sheets of stages and of opened maps, the outer ones first, with the room they need above and below, and over: above the rim itself; head(room) -> the size of
+// whoever conducts a stage, room: how far the stage goes on to the right of them, which is their span in what comes back; road: the
+// stretch that begins at them, so they stand on the road and not beside it; longer: [{ from, to, last, y }], roads that need more room
+// than that, because a first try has shown that what stands on them does not find its place, last: right before the next step
 function outline({ ids, ways, backs = [], versions = [], more = [], first, ends, card, aim, size, room, plates = [], edge = 20, width = 540, longer = [] }) {
   const { rows, up: rising } = telling(ids, ways, { first, ends, aim, backs, sign: id => !card(id) }); for (const id of more) rows.push({ id, lane: 0, aside: [], more: true });
   // further to the right there is no room for an end beside a question that has more to tell
   for (const r of rows.slice()) if (r.lane && r.aside.length && (backs.some(w => w.from === r.id) || ways.some(w => w.from === r.id && (rows.find(q => q.id === w.to) || r).lane < r.lane))) rows.splice(rows.indexOf(r) + 1, 0, ...r.aside.splice(0).map(id => ({ id, lane: r.lane + 1, aside: [] })));
-  // what stands on one plate stays together
-  for (const { on } of plates) { const at = rows.findIndex(r => on.includes(r.id)), mine = rows.filter(r => on.includes(r.id)); if (at >= 0) { const rest = rows.filter(r => !on.includes(r.id)); rows.splice(0, rows.length, ...rest.slice(0, at), ...mine, ...rest.slice(at)); } }
+  // What stands on one sheet stays together. Whoever has a place in the story keeps it on a stage, which reaches from the first of them
+  // to the last, and those whom no road leads to follow behind them
+  const tied = id => [ways, ...versions.map(v => v.ways)].some(all => all.some(w => w.from === id || w.to === id));
+  for (const { on, stage } of plates) { const here = r => on.includes(r.id), keep = stage ? rows.filter(r => here(r) && tied(r.id)) : [], mine = rows.filter(r => here(r) && !keep.includes(r)); if (!mine.length) continue; const at = keep.length ? rows.indexOf(keep.at(-1)) + 1 : rows.findIndex(here), rest = rows.slice(at).filter(r => !mine.includes(r)), first = rows.slice(0, at).filter(r => !mine.includes(r)); rows.splice(0, rows.length, ...first, ...mine, ...rest); }
   const row = byId(), lane = byId(), beside = byId(), later = byId(); rows.forEach((r, i) => { row[r.id] = i; lane[r.id] = r.lane; for (const e of r.aside) { row[e] = i; beside[e] = true; } });
   // ---- how the roads of a version run: on the left what goes back up, and on the right what neither finds its lane free nor may use the
   // one next to it, because others come in there ----
@@ -102,15 +105,16 @@ function outline({ ids, ways, backs = [], versions = [], more = [], first, ends,
     const a = row[w.from], b = row[w.to], { h, first: begin, last } = w.s ? room(w.s, across(v)(w.from, w.to)) : { h: 60, first: 0 }, turn = lane[w.from] === lane[w.to] ? 0 : lane[w.to] < lane[w.from] ? 40 : v.exit(w) === 'down' ? 84 : 0;
     if (lane[w.to] < lane[w.from] || b === a + 1) least(a, h + turn); else { least(a, begin); least(b - 1, lane[w.to] > lane[w.from] ? h + turn : last || 0); }
   }
-  const plus = []; for (const { from, to, last, y } of longer) { const [a, b] = [row[from], row[to]].sort((p, q) => p - q), i = !beside[to] && b > a && (last || lane[to] > lane[from]) ? b - 1 : a; plus[i] = Math.max(plus[i] || 0, y); }
+  const plus = [], aside = p => (p.road ? 0 : AHEAD), down = p => (p.road ? Math.max(24, room(p.road, 0).h + longer.reduce((v, q) => v + (q.from === p.id ? q.y : 0), 0)) : 24); // how far a conductor stands beside the road, and how much there is of it below
+  for (const { from, to, last, y } of longer) { if (row[from] == null) continue; const [a, b] = [row[from], row[to]].sort((p, q) => p - q), i = !beside[to] && b > a && (last || lane[to] > lane[from]) ? b - 1 : a; plus[i] = Math.max(plus[i] || 0, y); }
   plus.forEach((h, i) => { gap[i] += h; });
   // ---- from top to bottom ----
   const P = byId(), lies = byId(), span = byId(); let end = 0, foot = 0, line = null; // end: where the last row ends on the road, foot: and what stands beside it
   rows.forEach((r, i) => {
-    const s = S[r.id], here = f => plates.filter(p => rows.indexOf(rows[f](q => p.on.includes(q.id))) === i).reverse(), opens = here('find').map(p => ({ ...p, size: p.head && p.head(span[p.id] = W - right - X(r.id) - AHEAD) })), top = p => p.top + (p.over || 0) + (p.size ? p.size.t + p.size.b + 24 : 0), side = r.aside.length && !later[r.aside[0]] ? S[r.aside[0]].t : 0, above = opens.reduce((v, p) => v + top(p), 0), fresh = r.more && !(rows[i - 1] || r).more;
+    const s = S[r.id], here = f => plates.filter(p => rows.indexOf(rows[f](q => p.on.includes(q.id))) === i).reverse(), opens = here('find').map(p => ({ ...p, size: p.head && p.head(span[p.id] = W - right - X(r.id) - aside(p)) })), top = p => p.top + (p.over || 0) + (p.size ? p.size.t + p.size.b + down(p) : 0), side = r.aside.length && !later[r.aside[0]] ? S[r.aside[0]].t : 0, above = opens.reduce((v, p) => v + top(p), 0), fresh = r.more && !(rows[i - 1] || r).more;
     let y = up(Math.max(end + (i ? gap[i - 1] : 28) + above + Math.max(s.t, side), foot + 20 + above + Math.max(s.edge ?? s.t, side)) + (fresh ? 64 : 0)), rim = y - Math.max(s.t, side); if (fresh) line = y - s.t - 34;
     P[r.id] = [X(r.id), y]; end = y + s.b; r.aside.forEach((e, k) => { if (later[e]) y = up(y + (k ? S[r.aside[k - 1]].b + 30 : s.b + 14) + S[e].t); P[e] = [W - right - SIDE, y]; if (later[e]) end = y + 8; }); foot = r.aside.length ? y + S[r.aside.at(-1)].b : 0;
-    for (const p of opens) { rim -= top(p) - (p.over || 0); lies[p.id] = [rim]; if (p.size) { P[p.id] = [X(r.id) + AHEAD, up(rim + p.size.t + 12)]; S[p.id] = p.size; } rim -= p.over || 0; }
+    for (const p of opens) { rim -= top(p) - (p.over || 0); lies[p.id] = [rim]; if (p.size) { P[p.id] = [X(r.id) + aside(p), up(rim + p.size.t + 12)]; S[p.id] = p.size; } rim -= p.over || 0; }
     for (const p of here('findLast')) { end = Math.max(end, foot) + p.bottom; lies[p.id][1] = end; }
   });
   const keys = list => byId(list.map(w => ({ id: w.key })), () => true);
