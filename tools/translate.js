@@ -4,7 +4,7 @@
 // person: list() says which are needed, request() asks for them, read() takes the answer, and put() writes them into the map.
 // A version is { files: { name: text }, main }. What was translated before is remembered in two ways: rows hold the same words in several
 // languages, and twins hold the same line, so that a map that comes back to its first language is what it was, letter by letter.
-const T = require('./text.js'), N = require('./nest.js'), { parse, same } = require('./parse.js'), { volume, many } = require('./time.js'), { gershayim } = require('./words.js'), { tongue, LANGUAGES } = require('./tongue.js'), { crew, emblem } = require('./nodes.js'), { setsOff } = require('./pieces.js');
+const T = require('./text.js'), N = require('./nest.js'), { parse, same } = require('./parse.js'), { volume, many } = require('./time.js'), { gershayim } = require('./words.js'), { tongue, LANGUAGES, speak } = require('./tongue.js'), { crew, emblem } = require('./nodes.js'), { setsOff } = require('./pieces.js');
 
 // ---- what a text is, in words for whoever translates it ----
 const USES = {
@@ -107,13 +107,21 @@ function counted(was, now, to) {
   const rest = String(b.volume || '').split(/(?<=[.;,])\s+/).filter(s => !digits(s).includes(String(v.n).replace(/\D/g, ''))).join(' ').replace(/[,;]$/, '.').replace(/(?<![.])$/, '.'), L = tongue(to);
   return T.setHeader(now, 'volume', `${/\S\S/.test(rest) ? `${rest} ` : ''}${v.about ? '~' : ''}${String(v.n).replace('.', L.point || '.')} ${b.units || (L.rates ? b.unit : many(b.unit))} ${rate(L, v.per)}`);
 }
-// The sign of an agent or a tool comes from a word in its name. Where the new name does not call for the same one, the line says which.
+// Letters on a badge are mostly the first ones of the name, or of its words. Then they are taken from the new name in the same way, and
+// one more of them where two would look the same. Somebody's own initials stay.
+const front = (name, n, each) => (each ? name.trim().split(/\s+/).map(w => [...w][0]) : [...name].filter(c => /[\p{L}\p{N}]/u.test(c))).slice(0, n).join('');
+function badges(was, now) {
+  const all = now.flatMap(n => { const o = was.find(o => o.id === n.id), l = n.a.initials, k = [...(l || '')].length, each = o && l && [true, false].find(e => front(o.name, k, e).toLowerCase() === l.toLowerCase()); return each == null ? [] : [{ n, k, l, to: front(n.name, k, each && n.name.trim().split(/\s+/).length >= k).toUpperCase() }]; });
+  for (const x of all) if (all.some(y => y !== x && y.to === x.to && y.l !== x.l)) x.more = x.to + front(x.n.name, x.k + 1).slice(x.to.length).toLowerCase(); return all.filter(x => (x.more || x.to) !== x.l).map(({ n, to, more }) => [n, more || to]);
+}
+// The sign of an agent or a tool comes from a word in its name, in the language of the map. Where the new name does not call for the same one, the line says which.
 function signs(was, now) {
   const see = lv => { const hats = crew(lv.g), out = {}; for (const n of lv.g.nodes) out[n.id] = n.kind === 'trigger' ? setsOff(n) : ['agent', 'supervisor'].includes(n.kind) ? ((hats[n.id] || {}).hat || {}).job : (emblem(n) || {}).icon; return out; };
-  const files = { ...now.files }, level = m => N.levels(N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors: [] })), old = level(was);
-  for (const lv of level(now)) {
-    const from = old.find(l => l.file === lv.file); if (!from) continue; const a = see(from), b = see(lv), L = files[lv.file].split('\n');
+  const files = { ...now.files }, open = m => N.load(f => (Object.hasOwn(m.files, f) ? m.files[f] : null), m.main, { errors: [] }), A = open(was), B = open(now), old = N.levels(A);
+  for (const lv of N.levels(B)) {
+    const from = old.find(l => l.file === lv.file); if (!from) continue; const a = speak(A.g, () => see(from), true), b = speak(B.g, () => see(lv), true), L = files[lv.file].split('\n');
     for (const n of lv.g.nodes) if (a[n.id] && a[n.id] !== b[n.id] && !n.a.icon && !n.a.image) L[n.line - 1] = T.setAttr(L[n.line - 1], 'icon', a[n.id]);
+    for (const [n, letters] of badges(from.g.nodes, lv.g.nodes)) L[n.line - 1] = T.setAttr(L[n.line - 1], 'initials', letters);
     files[lv.file] = L.join('\n');
   }
   return { ...now, files };

@@ -12,10 +12,10 @@ function createForm(app) {
   function share(k, svg) { const defs = k.defs(), all = svg + defs, own = s => s.replaceAll('art_k', `art${mixed.get(all)}k`); if (!mixed.has(all)) { mixed.set(all, ++no); $('#inks').insertAdjacentHTML('beforeend', own(defs)); } return own(svg); }
   function art(n, who) {
     let mine = drawn.get(n); if (!mine) drawn.set(n, mine = new Map()); if (mine.has(who)) return mine.get(who); let html = '';
-    try { const k = studio('art_'), { box: [l, t, r, b], draw } = figure({ name: '', ...n }, who); html = `<svg class="gl" viewBox="${l - 8} ${t - 8} ${r - l + 16} ${b - t + 18}" aria-hidden="true">${share(k, draw(k))}</svg>`; } catch { /* a part that cannot be drawn */ }
+    try { const k = studio('art_'); html = within(() => { const { box: [l, t, r, b], draw } = figure({ name: '', ...n }, who); return `<svg class="gl" viewBox="${l - 8} ${t - 8} ${r - l + 16} ${b - t + 18}" aria-hidden="true">${share(k, draw(k))}</svg>`; }); } catch { /* a part that cannot be drawn */ }
     mine.set(who, html); return html;
   }
-  const worn = new WeakMap(), crewOf = lv => { if (!worn.has(lv)) worn.set(lv, crew(lv.g, FF('path').conductors(lv.g))); return worn.get(lv); };
+  const worn = new WeakMap(), crewOf = lv => { if (!worn.has(lv)) worn.set(lv, within(() => crew(lv.g, FF('path').conductors(lv.g)))); return worn.get(lv); };
   // whoever has the work at a place of the map: for a step, the one who does it
   function doer(path, gone) {
     const w = (gone ? null : app.locate(path)) || app.locate(path, app.M.A) || app.locate(path, app.M.B); if (!w) return null; const { n, lv } = w; return [(n.kind === 'step' && lv.g.nodes.find(x => x.id === n.a.by)) || n, crewOf(lv)[n.id]];

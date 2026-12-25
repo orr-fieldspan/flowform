@@ -499,7 +499,7 @@ const tests = {
   'a map in another language is the same process, and it comes back letter by letter'() {
     // made-up words, in which no letter stays by chance
     const HE = 'אבגדהוזחטיכלמנסעפצקרשת', turn = { he: t => t.replace(/[a-z]/gi, c => HE[(c.toLowerCase().charCodeAt(0) - 97) % 22]), de: t => t.replace(/[aeiou]/g, c => ({ a: 'ä', e: 'é', i: 'ï', o: 'ö', u: 'ü' })[c]) }, items = v => String(v || '').split(/[,;]/).length;
-    const wordy = ['role', 'goal', 'how', 'limits', 'tools', 'channel', 'mark', 'source', 'icon', 'runtime', 'model'], keys = x => Object.entries(x.a || {}).filter(([k]) => !wordy.includes(k)), numbers = lv => JSON.stringify(A.times(lv)).match(/-?\d+(\.\d+)?/g);
+    const wordy = ['role', 'goal', 'how', 'limits', 'tools', 'channel', 'mark', 'source', 'icon', 'initials', 'runtime', 'model'], keys = x => Object.entries(x.a || {}).filter(([k]) => !wordy.includes(k)), numbers = lv => JSON.stringify(A.times(lv)).match(/-?\d+(\.\d+)?/g);
     const bones = t => { const g = parse(t, []); return [g.state, g.baseline, g.nodes.map(n => [n.id, n.kind, keys(n), items(n.a.tools), items(n.a.limits)]), g.links.map(l => [l.from, l.type, l.to, keys(l), !l.label]), g.zones.map(z => [z.id, z.kind, z.region])]; };
     const changed = ([a, b]) => N.compare(A.load(b).lv, A.load(a).lv).changes.map(c => [c.of, c.at, c.mark, c.keys.filter(k => k !== 'icon')]);
     examples().forEach((e, i) => {
@@ -537,6 +537,7 @@ const tests = {
       // a step gets another name: only that is asked for, and a wrong number changes nothing
       fs.writeFileSync(at('maps/order.flow'), fs.readFileSync(at('maps/order.flow'), 'utf8').replace('"Read the order"', '"Read it twice"')); const [one, ...more] = lines(cli(['maps/order.flow']).stdout); assert.equal(one[2], 'Read it twice'); assert.deepEqual(more, []);
       const wrong = cli(['maps/order.flow', '-'], `${+one[0] + 1} | Zweimal lesen`); assert.equal(wrong.status, 1); assert.match(wrong.stderr, /keep them/); assert.equal(cli(['maps/order.flow', '-'], `${one[0]} | Zweimal lesen\nClerk | Lager`).status, 0); const next = fs.readFileSync(at('maps/de/order.flow'), 'utf8'); assert.match(next, /"Zweimal lesen"/); assert.match(next, /agent clerk "Lager"/); assert.match(next, /"Pack it de"/);
+      assert.equal(cli(['maps/order.flow', 'other']).status, 0); assert(fs.existsSync(at('other/inside/pack.flow'))); const lost = cli(['maps/order.flow', 'answer.txt']); assert.equal(lost.status, 1); assert.match(lost.stderr, /^flowform: there is no file answer\.txt/);
       // a map of somebody else is not written over
       fs.writeFileSync(at('maps/de/order.flow'), ORDER); const full = cli(['maps/order.flow']); assert.equal(full.status, 1); assert.match(full.stderr, /is there already and not in German/); assert.equal(fs.readFileSync(at('maps/de/order.flow'), 'utf8'), ORDER);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }

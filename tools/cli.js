@@ -123,6 +123,8 @@ const DO = {
     const { after, before, dir } = versions(f, { before: value('with') }), maps = [after, before].filter(Boolean), from = X.languageOf(after), all = X.list(maps); if (from === to) stop(`${f} is in ${L.name} already`);
     // what was translated before stands beside the map, a line for each text: Check the invoice | לבדוק את החשבונית
     const book = path.join(dir, `words.${to}.txt`), kept = (fs.existsSync(book) ? fs.readFileSync(book, 'utf8') : '').split('\n').filter(l => l.trim() && !/^\s*\d+\s*\|/.test(l)), { words } = X.read(kept.join('\n'), all);
+    // when no words are missing, a folder can come right after the map
+    if (said && said !== '-' && (!fs.existsSync(said) || fs.statSync(said).isDirectory())) { if (out || /\.\w+$/.test(said)) stop(`there is no file ${said} with the answer`); [said, out] = [null, said]; }
     // a number stands for a text that was asked for. Words that are known already are changed by name only, so that a wrong number does no harm
     const answer = said ? X.pairs(fs.readFileSync(said === '-' ? 0 : said, 'utf8')) : [], took = how => X.read(answer.filter(([n]) => /^\d+$/.test(n) === how), all), named = took(false), told = took(true), stay = all.filter(x => words.has(x.key) && told.words.has(x.key) && !named.words.has(x.key) && told.words.get(x.key) !== words.get(x.key));
     const got = new Map([...told.words, ...named.words]), odd = [...named.odd, ...told.odd], news = all.filter(x => got.has(x.key) && got.get(x.key) !== words.get(x.key) && !stay.includes(x)), again = new Set(news.map(x => x.text));
