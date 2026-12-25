@@ -42,7 +42,7 @@ node tools/cli.js render examples/dubbing/head.flow out.svg
 node tools/cli.js diff examples/dubbing/base.flow examples/dubbing/head.flow out/
 node tools/cli.js book examples/supplier-bills/today.flow page.html --with examples/supplier-bills/proposed.flow
 ```
-`book` makes one page to send to a client: today, the proposal, what changes, and a click into every step that has its own map.
+`book` makes one page to send to a client: today, the proposal, what changes, and a click into every step that has its own map. The pictures also show where no script runs, as in the preview of a mail on a phone, and on paper each has a sheet of its own.
 The renderer needs only Node 18+. `tools/shot.sh` turns the diff into PNGs with headless Chrome.
 
 ## Click through it, and change it together

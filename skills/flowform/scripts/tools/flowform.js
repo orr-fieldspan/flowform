@@ -307,7 +307,7 @@ function render(g, opt = {}) {
   if (!opt.status) add(cast(k, all, ctx, page));
   if (g.source) { const t = wrap('Source: ' + g.source, 12, page - 64, 500, 3); add({ svg: t.map((s, i) => text(32, 8 + i * 16, s, 12, { c: 'var(--mute)' })).join(''), h: 6 + t.length * 16 }); }
   const h = Math.ceil(y + 8), floor = `<rect width="${w}" height="${h}" fill="${k.linear([[0, 'var(--floor)'], [.55, 'var(--floor2)'], [1, 'var(--floor3)']], 0, 0, .8, 1)}"/><rect width="${w}" height="${h}" fill="${k.radial([[0, 'var(--glow)', .95], [1, 'var(--glow)', 0]], .4, .22, .6)}"/>`;
-  if (opt.report) Object.assign(opt.report, report, { h });
+  if (opt.report) Object.assign(opt.report, report, { h, map: Math.round(top + H) }); // how far down the map goes, before what is told below it
   return `${open(h)}${floor}${zoom ? `<g transform="${zoom.slice(1)}">${header_.svg}</g>` : header_.svg}${scene}${foot}${k.defs()}</svg>`;
 }
 module.exports = { parse, layout, render, path, conductors, diff, run, fmt, pct, many, mins, ST, esc, css: theme.css, flat: theme.flat, icons: [...new Set([...Object.keys(JOBS), ...Object.keys(IC), 'none', ...brands.names])] };

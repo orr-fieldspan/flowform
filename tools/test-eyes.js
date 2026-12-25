@@ -21,15 +21,17 @@ const stored = (svg, id) => { const at = svg.indexOf(` id="${id}"`), from = svg.
 const shapes = (svg, part) => [...part.matchAll(/(?:href="|url\()#([\w-]+)/g)].map(m => stored(svg, m[1]));
 const has = (t, list) => { for (const w of list) assert(w instanceof RegExp ? w.test(t) : t.includes(w), `the picture does not say ${w}`); };
 const before = (t, a, b) => assert(t.indexOf(a) >= 0 && t.indexOf(a) < t.indexOf(b), `“${a}” stands before “${b}”`);
-// how far words reach to the left and to the right, wherever they stand in the picture: [x, words, x, words]
-function spread(svg) {
-  const at = [[0, 1]], out = [1e9, '', -1e9, '']; let big = 0;
+// where words stand in the picture, one after the other: { t, x, y, l, r }, with l and r for how far they reach to the left and to the right
+function placed(svg) {
+  const at = [[0, 0, 1]], out = [];
   for (const [, close, tag, a, self, t] of svg.replace(/<defs>.*?<\/defs>/gs, '').matchAll(/<(\/)?([\w:]+)((?:\s+[\w:-]+="[^"]*")*)\s*(\/)?>([^<]*)/g)) {
-    if (close) { at.pop(); continue; } const of = k => (a.match(new RegExp(` ${k}="([^"]*)"`)) || [])[1], [x, z] = at.at(-1), move = of('transform') || '', here = [x + z * +(move.match(/translate\(([-\d.]+)/) || [0, 0])[1], z * +(move.match(/scale\(([-\d.]+)/) || [0, 1])[1]]; if (!self) at.push(here);
-    if (tag !== 'text' || !t.trim()) continue; big = width(real(t), +of('font-size'), +of('font-weight') || 500) * here[1]; const m = here[0] + here[1] * +of('x'), l = m - big * ({ middle: .5, end: 1 }[of('text-anchor')] || 0); if (l < out[0]) [out[0], out[1]] = [l, real(t)]; if (l + big > out[2]) [out[2], out[3]] = [l + big, real(t)];
+    if (close) { at.pop(); continue; } const of = k => (a.match(new RegExp(` ${k}="([^"]*)"`)) || [])[1], [X, Y, z] = at.at(-1), move = of('transform') || '', by = move.match(/translate\(([-\d.]+)(?:[ ,]+([-\d.]+))?/) || [0, 0, 0], here = [X + z * +by[1], Y + z * +(by[2] || 0), z * +(move.match(/scale\(([-\d.]+)/) || [0, 1])[1]]; if (!self) at.push(here);
+    if (tag !== 'text' || !t.trim()) continue; const big = width(real(t), +of('font-size'), +of('font-weight') || 500) * here[2], x = here[0] + here[2] * +of('x'), l = x - big * ({ middle: .5, end: 1 }[of('text-anchor')] || 0); out.push({ t: real(t), x, y: here[1] + here[2] * +of('y'), l, r: l + big });
   }
   return out;
 }
+// how far all of them reach to the left and to the right: [x, words, x, words]
+const spread = svg => { const all = placed(svg), l = all.reduce((a, b) => (b.l < a.l ? b : a)), r = all.reduce((a, b) => (b.r > a.r ? b : a)); return [l.l, l.t, r.r, r.t]; };
 // a file that every program can read: every tag is closed, every sign is written out, and every shape that it takes from the store is there
 function sound(svg) {
   const open = [], ids = new Set(); let at = 0; assert(!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(svg), 'a character that no file may have');
@@ -59,4 +61,4 @@ send -> sent${more}`;
 const chain = (n, more = '') => `role me "Me"\ntrigger t "Order"\n${Array.from({ length: n }, (_, i) => `step s${i} "Step number ${i}" by: me ct: 5m`).join('\n')}\nend e "Done"\nt starts s0\n${Array.from({ length: n - 1 }, (_, i) => `s${i} -> s${i + 1} "paper ${i}"`).join('\n')}\ns${n - 1} -> e${more}`;
 // runs tests given as { what has to be true: f }, and says which of them fail
 const go = tests => { let bad = 0; for (const [n, f] of Object.entries(tests)) { try { f(); console.log('ok   ' + n); } catch (e) { bad++; console.log('FAIL ' + n + '\n     ' + e.message.split('\n').slice(0, 12).join('\n     ')); } } process.exitCode = bad ? 1 : 0; return tests; };
-module.exports = { root, example, map, of, draw, change, real, words, all, groups, node, stretch, attr, stored, shapes, has, before, spread, sound, MAIL, chain, go };
+module.exports = { root, example, map, of, draw, change, real, words, all, groups, node, stretch, attr, stored, shapes, has, before, placed, spread, sound, MAIL, chain, go };

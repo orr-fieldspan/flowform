@@ -74,11 +74,9 @@ is('a note is read, and what was said stays apart from it', m.notes.length === 2
 is('the page shows notes with their step, and writes no tags of its own', /<b>1 Offer the hour\.<\/b> A test coming up goes first\./.test(page) && page.includes('eight &lt;of twelve&gt; are filled') && page.includes('How many do you try?'));
 const real = path.join(tmp, 'page.html'); spawnSync(process.execPath, [path.join(__dirname, '..', 'tools', 'cli.js'), 'book', small, real, '--with', small]);
 const whole = fs.existsSync(real) ? fs.readFileSync(real, 'utf8') : '';
-is('the sections below the picture find their place on the page that the tools write, and the tabs that show them', ['</style>', '</main>', 'id="tabs"', 'data-v="main"', 'data-v="proposed"', 'data-v="changes"'].every(x => whole.includes(x)) && dress(whole, m, m).split('class="more ').length === 3);
-// mail and chat apps on a phone run no script. Then the pictures stand in the page itself, each followed by its text
-const sent = dress(whole, m, m), order = ['<div class="copy"><p>', '<svg', 'What we still need to know', '<div class="copy"><svg', 'What it should bring', "querySelectorAll('.copy')", 'id="data"'].map((x, i, l) => sent.indexOf(x, i && sent.indexOf(l[i - 1])));
-is('without scripts the page still shows today with its questions, then the proposal with its numbers, and a script takes these copies out first', order.every((x, i) => x > (i ? order[i - 1] : 0)));
-is('no part of a drawing goes by the name that is taken out', whole.includes('class=\\"') && !/class=\\"[^"]*\bcopy\b/.test(whole));
+// mail and chat apps on a phone run no script. There the page shows what stands in it: every picture, followed by its text
+const sent = dress(whole, m, m), order = ['data-page="main"', '<svg', 'What we still need to know', 'data-page="proposed"', '<svg', 'What it should bring', 'data-page="changes"', '<svg', 'id="data"'].map((x, i, l) => l.slice(0, i + 1).reduce((at, y) => (at < 0 ? at : sent.indexOf(y, at + 1)), 0));
+is('the page shows today with its questions, then the proposal with its numbers, also where no script runs', whole.includes('<!-- below main -->') && whole.includes('<!-- below proposed -->') && sent.split('class="more').length === 3 && order.every((x, i) => x > (i ? order[i - 1] : 0)));
 // on paper: a sheet for every picture, and the numbers behind the last one
 const { browsers, pdf } = require(path.join(kit, 'picture.js')); fs.writeFileSync(real, sent);
 if (browsers().length) { const to = pdf(real, path.join(tmp, 'page.pdf')), n = to ? +(fs.readFileSync(to, 'latin1').match(/\/Count (\d+)/) || [])[1] : 0; is(`the page has a sheet for each of its three pictures when it is saved as a PDF, not ${n}`, n >= 3 && n < 6); }

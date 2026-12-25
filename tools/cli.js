@@ -46,7 +46,7 @@ const level = m => {
 function compare(A, B, opt = {}) {
   const d = ff.diff(A.g, B.g), base = { children: { ...A.children, ...B.children }, status: d.status, security: true, ...LOOK, ...opt, motion: false, ribbons: [{ R: A.R }, { R: B.R, hl: marks(A.R, B.R) }] }, D = N.compare(level(A), level(B)), opened = N.changedInside(D);
   if (opened.length) {
-    const { children, status, ...look } = base, both = N.draw(D, { ...look, opened }), side = lv => N.draw(lv, { ...look, ribbons: [{ R: lv.R }], opened: opened.filter(p => N.openable(lv).includes(p)), like: both.opened }).svg;
+    const { children, status, ...look } = base, both = N.draw(D, { ...look, opened }); if (opt.report) Object.assign(opt.report, both.report); const side = lv => N.draw(lv, { ...look, ribbons: [{ R: lv.R }], opened: opened.filter(p => N.openable(lv).includes(p)), like: both.opened }).svg;
     return { ...d, risks: N.risks(D), wide: both.opened.layout.W, svg: both.svg, before: side(D.from), after: side(D.to), changes: D.changes.map(c => [c.mark, [...c.path, c.text].join(' \u203a ')]) };
   }
   const L = ff.layout(d.union, base), side = m => ff.render(m.g, { ...base, status: undefined, layout: L, ribbons: [{ R: m.R }] });

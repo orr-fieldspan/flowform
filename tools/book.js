@@ -1,44 +1,75 @@
 // One self-contained page: a map at full width, the maps inside it, and optionally a proposal with its changes. A tap on
 // anything opens what the map knows about it; a phone gets the upright drawing.
+// The pictures stand in the page itself. A phone that opens an attached page in a preview runs no script: it shows them one below the
+// other. Where scripts run, they come onto the stage one at a time. On paper each has a sheet of its own.
+// Whoever adds text to the page puts it in place of the comments "below main", "below proposed" and "below changes": it stands below that
+// picture in all three.
 // notes: { "<map>": { "<node id>": { k, loop, knows, lives, learns } } }, every field optional
 const ff = require('./flowform.js'), { linkKey, byId, endsAs, facts: resolve, shared, online } = require('./parse.js'), { KIND, ENDNAME, REVIEW, show, pick, effort, price } = require('./nodes.js'), { facts: told } = require('./lines.js'), { path } = require('./path.js'), { list, using } = require('./words.js'), { esc } = ff;
+
+// Every word that the page itself says. {} stands for a name or a number.
+const WORDS = {
+  today: 'Today', proposed: 'Proposed', changes: 'What changes', inside: 'Inside “{}”', map: 'Process map', where: 'Where this map is', close: 'Close', play: 'Play', pause: 'Pause', open: 'Open the map inside',
+  hint: 'These are still pictures. In a browser every step can be tapped, to see what it does and what it gets.',
+  about: 'An interactive process map: {}. Tap anything to read what it does, what it gets and how long it takes.', maps: 'Steps with a magnifier open the map inside them.', two: 'Switch between how it works today, the proposal, and what changes.',
+  // what a tap shows
+  done: 'Done by {}', software: 'Outside software', on: 'on {}', in: 'in {}', from: '{}, from {}', runs: '{}, which also runs {}', serves: '{}, which also serves {}', and: 'and', waits: 'waits {}', people: '{} people', hand: 'by hand, there is no API', login: 'logs in as {}', share: '{} of {}',
+  goal: 'Goal', way: 'How it is done', uses: 'Can use', skill: 'Skill', instructions: 'Instructions', limits: 'Limits', often: 'How often', after: 'After', comes: 'Comes in', ways: 'Ways out', goes: 'Goes out', runtime: 'Runs on', model: 'Model', more: 'Good to know',
+  // what --notes adds: where the know-how of a step lives, and whether the step learns
+  written: 'Written down', head: 'In someone\'s head', lost: 'Lost', external: 'Outside the company', closed: 'Learns from every case', partial: 'Learns sometimes', broken: 'Does not learn',
+  knows: 'What it takes to know', lives: 'Where that knowledge lives', learns: 'How it learns', know: 'Where the know-how lives', dull: 'step that does not learn', dulls: 'steps that do not learn',
+};
+const say = (k, ...v) => WORDS[k].replace(/\{\}/g, () => v.shift());
 
 // What a map says about one of its nodes, as [heading, lines]. The numbers of the steps are those on the picture.
 // A line is a string, or { text, href } where it leads somewhere. home: where the map stands on the web, as online() takes it.
 function facts(n, { g, R }, { at, on } = path(g, R), home) {
   const by = byId(g.nodes), a = n.a, all = resolve(g), f = all[n.id], team = shared(g, all), own = n.kind === 'step' && by[a.by] ? by[a.by] : n, free = ['trigger', 'gate', 'end'].includes(n.kind), zone = g.zones.find(z => z.id === f.on);
-  const kind = n.kind === 'end' ? ENDNAME[endsAs(n)] : n.kind === 'external' && a.form === 'system' ? 'Outside software' : own !== n ? `Done by ${own.name}` : KIND[n.kind];
+  const kind = n.kind === 'end' ? ENDNAME[endsAs(n)] : n.kind === 'external' && a.form === 'system' ? say('software') : own !== n ? say('done', own.name) : KIND[n.kind];
   // what is read comes in, although the link starts at the reader
-  const into = l => (l.type === 'reads' ? l.from : l.to) === n.id, tell = l => { const no = on[linkKey(l)], end = l.from === n.id ? l.to : l.from, other = `${at[end] ? at[end] + ' ' : ''}${by[end].name}`; return `${no ? no + '  ' : ''}${!l.label ? other : into(l) ? `${l.label}, from ${other}` : `${l.label} → ${other}`}${Object.values(told(l)).filter(Boolean).map(v => ', ' + v).join('')}`; }, mine = g.links.filter(l => l.from === n.id || l.to === n.id);
+  const into = l => (l.type === 'reads' ? l.from : l.to) === n.id, tell = l => { const no = on[linkKey(l)], end = l.from === n.id ? l.to : l.from, other = `${at[end] ? at[end] + ' ' : ''}${by[end].name}`; return `${no ? no + '  ' : ''}${!l.label ? other : into(l) ? say('from', l.label, other) : `${l.label} → ${other}`}${Object.values(told(l)).filter(Boolean).map(v => ', ' + v).join('')}`; }, mine = g.links.filter(l => l.from === n.id || l.to === n.id);
   const ends = R.paths.filter(p => p.end && p.end.id === n.id), times = [...new Set(ends.filter(p => p.total).map(p => ff.fmt(p.total)))], share = ends.length && R.paths.length > 1 && ends.every(p => p.share != null) ? ends.reduce((t, p) => t + p.share, 0) : null;
   // one product can run several agents, and one model can serve them: name the others
-  const with_ = (k, does) => { const q = f[k], others = q ? (team[k].find(t => (q.id ? t.id === q.id : t.name === q.name)) || { agents: [] }).agents.filter(id => id !== own.id) : []; return q ? [q.name + (others.length ? `, which also ${does} ${list(others.map(id => by[id].name), 'and')}` : '')] : []; };
-  const rest = [effort(a), price(a), a.wait && `waits ${show(a.wait)}`, +own.a.holders > 1 && `${own.a.holders} people`, pick(REVIEW, a.review) && REVIEW[a.review][0], own.a.api === 'none' && 'by hand, there is no API', f.as && `logs in as ${(by[f.as] || { name: f.as }).name}`].filter(Boolean);
-  return { kind: [kind, zone && !free && `${zone.kind === 'local' ? 'on' : 'in'} ${zone.name}`].filter(Boolean).join(', '), role: a.role || (own !== n && own.a.role) || '', rows: [
+  const with_ = k => { const q = f[k], others = q ? (team[k].find(t => (q.id ? t.id === q.id : t.name === q.name)) || { agents: [] }).agents.filter(id => id !== own.id) : []; return q ? [others.length ? say(k === 'runtime' ? 'runs' : 'serves', q.name, list(others.map(id => by[id].name), say('and'))) : q.name] : []; };
+  const rest = [effort(a), price(a), a.wait && say('waits', show(a.wait)), +own.a.holders > 1 && say('people', own.a.holders), pick(REVIEW, a.review) && REVIEW[a.review][0], own.a.api === 'none' && say('hand'), f.as && say('login', (by[f.as] || { name: f.as }).name)].filter(Boolean);
+  return { kind: [kind, zone && !free && say(zone.kind === 'local' ? 'on' : 'in', zone.name)].filter(Boolean).join(', '), role: a.role || (own !== n && own.a.role) || '', rows: [
     // first how the job is done, then what comes and goes, then what it stands on
-    ['Goal', own.a.goal ? [own.a.goal] : []], ['How it is done', (f.way || []).map((p, i) => (f.way.length > 1 ? `${i + 1}  ` : '') + p.text)], ['Can use', using(f.uses)],
-    ...[['Skill', true], ['Instructions', false]].map(([h, skill]) => [h, (f.links || []).filter(l => !!l.skill === skill).map(l => { const o = online(l, home); return o.href ? { text: l.name, href: o.href } : l.file || l.name; })]),
-    ['Limits', f.limits ? [f.limits] : []], ['How often', share == null ? [] : [`${ff.pct(share, R.digits)} of ${ff.many(g.unit || 'run')}`]], ['After', n.kind === 'end' ? times : []],
-    ['Comes in', mine.filter(into).map(tell)], [n.kind === 'gate' ? 'Ways out' : 'Goes out', mine.filter(l => !into(l)).map(tell)],
-    ['Runs on', with_('runtime', 'runs')], ['Model', with_('model', 'serves')], ['Good to know', rest]].filter(r => r[1].length) };
+    [say('goal'), own.a.goal ? [own.a.goal] : []], [say('way'), (f.way || []).map((p, i) => (f.way.length > 1 ? `${i + 1}  ` : '') + p.text)], [say('uses'), using(f.uses)],
+    ...[[say('skill'), true], [say('instructions'), false]].map(([h, skill]) => [h, (f.links || []).filter(l => !!l.skill === skill).map(l => { const o = online(l, home); return o.href ? { text: l.name, href: o.href } : l.file || l.name; })]),
+    [say('limits'), f.limits ? [f.limits] : []], [say('often'), share == null ? [] : [say('share', ff.pct(share, R.digits), ff.many(g.unit || 'run'))]], [say('after'), n.kind === 'end' ? times : []],
+    [say('comes'), mine.filter(into).map(tell)], [say(n.kind === 'gate' ? 'ways' : 'goes'), mine.filter(l => !into(l)).map(tell)],
+    [say('runtime'), with_('runtime')], [say('model'), with_('model')], [say('more'), rest]].filter(r => r[1].length) };
 }
 
-// draw(map, options) and changes(options) return pictures; both are drawn twice, across and upright
+const size = svg => (svg.match(/ viewBox="0 0 ([\d.]+) ([\d.]+)"/) || [0, 1, 1]).slice(1).map(Number);
+// How a picture lies on a sheet of paper: 190 x 255 mm, or 259 x 185 on its side, fit on A4 and on Letter. It lies on its side where that
+// makes it clearly larger. One that is too tall to be read on a single sheet goes on two: the map, and what is told below it, from `cut` on.
+function sheet(svg, map) {
+  const [w, h] = size(svg), up = h => Math.min(190 / w, 255 / h), across = Math.min(259 / w, 185 / h) > 1.15 * up(h);
+  return { across, cut: !across && up(map) > 1.25 * up(h) ? map : undefined };
+}
+
+// draw(map, options) and changes(options) return pictures; both are drawn twice, across and upright. The options hold a report for what
+// the picture says about itself.
 function book({ main, proposed, changes, notes = {}, home, draw, face = '', theme = 'light' }) {
-  const pages = {}; let uid = 0;
-  const twice = f => [f({ uid: `p${uid}`, theme: 'page', portrait: false }), f({ uid: `p${uid++}t`, theme: 'page', portrait: true })];
+  const pages = {}, keys = new Map(), heads = { main: proposed ? say('today') : '', proposed: say('proposed'), changes: say('changes') }; let uid = 0;
+  const twice = f => { const report = {}, svg = [f({ uid: `p${uid}`, theme: 'page', portrait: false, report }), f({ uid: `p${uid++}t`, theme: 'page', portrait: true })]; return { svg, ...sheet(svg[0], report.map) }; };
   const tell = m => { const way = path(m.g, m.R); return Object.fromEntries(m.g.nodes.map(n => [n.id, facts(n, m, way, home && home(m))])); };
   const add = (key, m) => {
-    pages[key] = { title: m.g.title, svg: twice(o => draw(m, o)), about: tell(m), drill: {} };
-    for (const [f, c] of Object.entries(m.maps)) { const k = f.replace(/^.*\//, '').replace(/\.flow$/, ''); pages[key].drill[f] = k; if (!pages[k]) add(k, c); }
+    pages[key] = { title: m.g.title, ...twice(o => draw(m, o)), about: tell(m), drill: {} };
+    for (const [f, c] of Object.entries(m.maps)) {
+      let k = keys.get(c.file); if (k) { pages[key].drill[f] = k; continue; }
+      k = f.replace(/^.*\//, '').replace(/\.flow$/, ''); while (k in heads || pages[k]) k += '-2'; keys.set(c.file, k); pages[key].drill[f] = k; const step = m.g.nodes.find(n => n.a.drill === f); heads[k] = say('inside', step ? step.name : c.g.title); add(k, c);
+    }
   };
   add('main', main);
   if (proposed) add('proposed', proposed);
-  if (proposed && changes) pages.changes = { title: proposed.g.title, svg: twice(changes), about: { ...pages.main.about, ...pages.proposed.about }, drill: { ...pages.main.drill, ...pages.proposed.drill } };
-  const inside = Object.keys(pages.main.drill).length > 0, about = `An interactive process map: ${main.g.title}. Tap anything to read what it does, what it gets and how long it takes${inside ? '; steps with a magnifier open the map inside them' : ''}.${proposed ? ' Switch between how it works today, the proposal, and what changes.' : ''}`;
-  const data = JSON.stringify({ pages, notes }).replace(/</g, '\\u003c');
-  const tabs = proposed ? `<div class="tabs" id="tabs"><button data-v="main">Today</button><button data-v="proposed">Proposed</button>${changes ? '<button data-v="changes">What changes</button>' : ''}</div>` : '';
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(main.g.title || 'Process map')}</title><meta name="claude:search" content="${esc(about)}">
+  if (proposed && changes) pages.changes = { title: proposed.g.title, ...twice(changes), about: { ...pages.main.about, ...pages.proposed.about }, drill: { ...pages.main.drill, ...pages.proposed.drill } };
+  const about = [say('about', main.g.title), Object.keys(pages.main.drill).length && say('maps'), proposed && say('two')].filter(Boolean).join(' ');
+  const data = JSON.stringify({ pages: Object.fromEntries(Object.entries(pages).map(([k, { svg, across, ...p }]) => [k, p])), notes, words: WORDS }).replace(/</g, '\\u003c');
+  const copies = Object.entries(pages).map(([k, { svg, across }]) => `<section data-page="${esc(k)}">${heads[k] ? `<h2 class="head">${esc(heads[k])}</h2>` : ''}${svg.map((s, i) => `<div class="${i ? 'upright' : `broad${across ? ' across' : ''}`}" style="max-width:${Math.round(size(s)[0] * (i ? 1 : 1.35))}px">${s}</div>`).join('')}<!-- below ${esc(k)} --></section>`).join('\n');
+  const tabs = proposed ? `<div class="tabs" id="tabs">${['main', 'proposed', changes && 'changes'].filter(Boolean).map(k => `<button data-v="${k}">${heads[k]}</button>`).join('')}</div>` : '';
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(main.g.title || say('map'))}</title><meta name="claude:search" content="${esc(about)}">
 <style>${face}
 ${ff.css(theme, ':root')}
 :root{color-scheme:${theme === 'auto' ? 'light dark' : theme}}
@@ -61,28 +92,40 @@ h3{font-size:13px;font-weight:700;color:var(--mute);margin:14px 0 2px}aside ul{l
 .know{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:baseline;padding:14px 32px 22px}.know h3{margin:0}.know b{font-size:18px;margin-right:6px}
 @media(max-width:700px){aside{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:64dvh;transform:translateY(24px)}.know{padding:12px 16px 20px}}
 @media(prefers-reduced-motion:reduce){.stage svg,aside{animation:none;transition:none}.pause{display:none!important}}
-@media print{header,aside{display:none!important}body{background:none}}
-</style></head><body>
-<header>${tabs}<nav class="crumbs" id="crumbs" aria-label="Where this map is"></nav><button class="pause" id="pause" hidden></button></header>
-<main><div class="stage" id="stage"></div><section class="know" id="know" hidden></section></main><aside id="side" aria-live="polite"></aside>
+.know[hidden]{display:none}
+.book>section>:is(.broad,.upright){margin:0 auto}.book>section>div>svg{display:block;width:100%;height:auto}.book h2.head{font-size:22px;line-height:1.2;margin:0;padding:30px 32px 0}.hint{margin:0;padding:14px 32px;color:var(--mute);font-size:14px}
+.upright,html:not(.js) :is(header,.stage),.js .book>section>:is(.head,.broad,.upright),.js .hint{display:none}
+@media(max-width:700px){.broad{display:none}.upright{display:block}.book h2.head{padding:26px 16px 0}.hint{padding:12px 16px}}
+@page{margin:10mm}@page across{size:landscape}
+@media print{body{background:none}header,aside,.stage,.know,.hint,.head,.upright{display:none!important}.book>section,.book>section>.broad{display:block!important}.book>section+section,.broad>svg+svg{break-before:page}
+  .book>section>.broad{max-width:none!important;break-inside:avoid}.book>section>.broad>svg{width:auto;max-width:100%;max-height:255mm;border-radius:18px;margin:0 auto}.across{page:across}.book>section>.across>svg{max-height:185mm}}
+</style><script>document.documentElement.classList.add('js')</script></head><body>
+<header>${tabs}<nav class="crumbs" id="crumbs" aria-label="${esc(say('where'))}"></nav><button class="pause" id="pause" hidden></button></header>
+<main><div class="stage" id="stage"></div><section class="know" id="know" hidden></section>
+<div class="book" id="book"><p class="hint">${esc(say('hint'))}</p>
+${copies}
+</div></main><aside id="side" aria-live="polite"></aside>
 <script type="application/json" id="data">${data}</script>
 <script>
-const {pages,notes}=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i),stage=$('stage'),side=$('side');let stack=['main'],sel=null,quiet=false,tall=null;
-const WHERE={written:['Written down','added'],head:['In someone\\'s head','store'],lost:['Lost','lost'],external:['Outside the company','outside']},LOOP={closed:['Learns from every case','added'],partial:['Learns sometimes','store'],broken:['Does not learn','lost']};
+const {pages,notes,words:W}=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i),stage=$('stage'),side=$('side');let stack=['main'],sel=null,quiet=false,tall=null,kept=null;
+// the pictures leave the page, and wait here for their turn on the stage
+const book=[...document.querySelectorAll('#book>section')],room=s=>[...s.children].filter(e=>/^(broad|upright)\\b/.test(e.className));
+for(const s of book)pages[s.dataset.page].svg=room(s).map(e=>{const t=e.innerHTML;e.replaceChildren();return t});
+const WHERE={written:'added',head:'store',lost:'lost',external:'outside'},LOOP={closed:'added',partial:'store',broken:'lost'};
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},has=(o,k)=>k&&Object.hasOwn(o,k)?o[k]:null;
 const here=()=>stack[stack.length-1],noteOf=(m,id)=>has(has(notes,m)||{},id)||(m==='changes'?has(notes.proposed||{},id)||has(notes.main||{},id):null);
 const narrow=()=>innerWidth<700;
 function close(){side.classList.remove('on');if(sel)sel.classList.remove('sel');sel=null}
 function open(m,n){
-  const id=n.dataset.id,f=pages[m].about[id]||{kind:'',role:'',rows:[]},k=noteOf(m,id)||{},x=el('button','x','×');if(sel)sel.classList.remove('sel');sel=n;n.classList.add('sel');x.setAttribute('aria-label','Close');x.onclick=()=>{const s=sel;close();if(s)s.focus({preventScroll:true})};
+  const id=n.dataset.id,f=pages[m].about[id]||{kind:'',role:'',rows:[]},k=noteOf(m,id)||{},x=el('button','x','×');if(sel)sel.classList.remove('sel');sel=n;n.classList.add('sel');x.setAttribute('aria-label',W.close);x.onclick=()=>{const s=sel;close();if(s)s.focus({preventScroll:true})};
   side.replaceChildren(x,el('h2','',[n.dataset.no,n.dataset.name].filter(Boolean).join('  ')),el('p','',[f.kind,f.role].filter(Boolean).join(' · ')));
-  for(const t of [has(WHERE,k.k),has(LOOP,k.loop)])if(t){const p=el('span','pill',t[0]);p.style.background='var(--'+t[1]+')';side.append(p)}
-  for(const [h,t] of [['What it takes to know',k.knows],['Where that knowledge lives',k.lives],['How it learns',k.learns],...f.rows]){if(!t)continue;side.append(el('h3','',h));const u=el('ul');for(const s of [t].flat()){const i=el('li','',s.href?null:s);if(s.href){const a=el('a','',s.text+' ↗');a.href=s.href;a.target='_blank';a.rel='noopener noreferrer';i.append(a)}u.append(i)}side.append(u)}
-  const d=has(pages[m].drill,n.dataset.drill);if(d){const b=el('button','go','Open the map inside');b.onclick=()=>dive(d,n);side.append(b)}
+  for(const [k_,c] of [[k.k,has(WHERE,k.k)],[k.loop,has(LOOP,k.loop)]])if(c){const p=el('span','pill',W[k_]);p.style.background='var(--'+c+')';side.append(p)}
+  for(const [h,t] of [[W.knows,k.knows],[W.lives,k.lives],[W.learns,k.learns],...f.rows]){if(!t)continue;side.append(el('h3','',h));const u=el('ul');for(const s of [t].flat()){const i=el('li','',s.href?null:s);if(s.href){const a=el('a','',s.text+' ↗');a.href=s.href;a.target='_blank';a.rel='noopener noreferrer';i.append(a)}u.append(i)}side.append(u)}
+  const d=has(pages[m].drill,n.dataset.drill);if(d){const b=el('button','go',W.open);b.onclick=()=>dive(d,n);side.append(b)}
   side.classList.add('on');side.scrollTop=0}
-function know(m){const s=$('know'),v=Object.values(notes[m==='changes'?'proposed':m]||{});s.hidden=!v.length;if(!v.length)return;s.replaceChildren(el('h3','','Where the know-how lives'));
-  const put=(n,t)=>{if(!n)return;const d=el('span');d.append(el('b','',n),document.createTextNode(t));s.append(d)};for(const k in WHERE)put(v.filter(x=>x.k===k).length,WHERE[k][0].toLowerCase());{const n=v.filter(x=>x.loop==='broken').length;put(n,n===1?'step that does not learn':'steps that do not learn')}}
-function still(){const s=stage.querySelector('svg'),b=$('pause'),moves=!!s.querySelector('.anim,.ff-float');b.hidden=!moves;stage.classList.toggle('quiet',quiet);if(quiet)s.pauseAnimations();else s.unpauseAnimations();b.innerHTML=(quiet?'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>':'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2v10M10 2v10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>')+(quiet?'Play':'Pause')}
+function know(m){const s=$('know'),v=Object.values(notes[m==='changes'?'proposed':m]||{});s.hidden=!v.length;if(!v.length)return;s.replaceChildren(el('h3','',W.know));
+  const put=(n,t)=>{if(!n)return;const d=el('span');d.append(el('b','',n),document.createTextNode(t));s.append(d)};for(const k in WHERE)put(v.filter(x=>x.k===k).length,W[k].toLowerCase());{const n=v.filter(x=>x.loop==='broken').length;put(n,n===1?W.dull:W.dulls)}}
+function still(){const s=stage.querySelector('svg'),b=$('pause'),moves=!!s.querySelector('.anim,.ff-float');b.hidden=!moves;stage.classList.toggle('quiet',quiet);if(quiet)s.pauseAnimations();else s.unpauseAnimations();b.innerHTML=(quiet?'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg>':'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2v10M10 2v10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>')+(quiet?W.play:W.pause)}
 function draw(at){
   const m=here(),page=pages[m];tall=narrow();close();stage.style.cssText=at?'--z:.25;--x:'+at[0]+'px;--y:'+at[1]+'px':'';stage.innerHTML=page.svg[+tall];
   const s=stage.querySelector('svg');s.setAttribute('role','group');s.style.maxWidth=s.viewBox.baseVal.width*1.35+'px';
@@ -93,12 +136,18 @@ function draw(at){
     n.onclick=pick;n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}}});
   // everything that one product runs, or one model serves
   stage.querySelectorAll('.ff-team').forEach(t=>{const [k,v]=Object.entries(t.dataset)[0],on=y=>{stage.classList.toggle('team',y);stage.querySelectorAll('.ff-node,.ff-tile').forEach(n=>n.classList.toggle('lit',y&&n.dataset[k]===v))};let held=false;t.onmouseenter=()=>on(true);t.onmouseleave=()=>held||on(false);t.onclick=e=>{e.stopPropagation();held=!held;on(held)}});
+  // what stands below the proposal stands below its changes too
+  for(const s of book)s.hidden=s.dataset.page!==m&&!(m==='changes'&&s.dataset.page==='proposed');
   know(m);still()}
 function dive(k,n){const a=stage.getBoundingClientRect(),b=n.getBoundingClientRect();stack.push(k);draw([b.left+b.width/2-a.left,b.top+b.height/2-a.top]);scrollTo({top:0})}
 stage.onclick=close;$('pause').onclick=()=>{quiet=!quiet;still()};addEventListener('keydown',e=>{if(e.key==='Escape')close()});
-addEventListener('resize',()=>{if(narrow()!==tall)draw()});
+addEventListener('resize',()=>{if(narrow()!==tall&&!kept)draw()});
+// on paper all of them are back, some in two parts, and the stage is empty: both go by the same names inside
+const part=(s,y,h)=>s.replace(/ viewBox="0 0 (\\S+) \\S+"(.*?) height="[^"]*"/,(m,w,more)=>' viewBox="0 '+y+' '+w+' '+h+'"'+more+' height="'+h+'"'),paper=({svg:[s],cut:c})=>c?part(s,0,c)+part(s,c,s.match(/ viewBox="0 0 \\S+ (\\S+)"/)[1]-c):s;
+addEventListener('beforeprint',()=>{if(kept)return;close();kept=[...stage.childNodes];stage.replaceChildren();for(const s of book)room(s)[0].innerHTML=paper(pages[s.dataset.page])});
+addEventListener('afterprint',()=>{if(!kept)return;for(const s of book)room(s)[0].replaceChildren();stage.replaceChildren(...kept);kept=null});
 if($('tabs'))$('tabs').onclick=e=>{const v=e.target.dataset.v;if(v){stack=[v];draw()}};
 draw();
 </script></body></html>`;
 }
-module.exports = { book, facts };
+module.exports = { book, facts, sheet, WORDS };
