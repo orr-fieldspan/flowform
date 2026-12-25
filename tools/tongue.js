@@ -22,7 +22,7 @@ const NUM = '\\d[\\d,]*(?:\\.\\d+)?', EST = '(?: est\\.)?', UNIT = { s: 's|secs?
 const ANY = `(?:${Object.values(UNIT).join('|')})(?![a-z])`, SPAN = `${NUM} ?${ANY}(?: ${NUM} ?${ANY})*`, DAY = '(?:[Ss]un|[Mm]on|[Tt]ue|[Ww]ed|[Tt]hu|[Ff]ri|[Ss]at)[a-z]*', SIGN = '[$€£₪]', PRICE = `(?:${SIGN} ?${NUM}|${NUM} ?(?:${SIGN}|[A-Za-z]{3})(?![A-Za-z]))(?: ?/ ?h(?:ours?|r)?(?![a-z])| an hour)?`, NO = '\\d+(?:[a-z]\\d*)*', TO = '(?: ?\\.\\. ?|–)'; // a range as a map says it, and as the tools show it
 const VALUE = {
   t: `[~+]?(?:${NUM}(?: ?${ANY})?(?: ${NUM} ?${ANY})*(?:${TO}| to ))?${SPAN}\\+?${EST}`, // 45m, ~3d, 10m..15m est., 5d to 2w+
-  p: `(?:(?:under|over|up to|about) )?~?(?:${NUM}%?${TO})?(?:${NUM}%|\\d+/\\d+)${EST}`, m: `~?(?:${NUM}${TO})?${PRICE}(?: \\+ ${PRICE})*${EST}`, n: `~?(?:${NUM}${TO})?${NUM}${EST}`,
+  p: `(?:(?:under|over|up to|about) )?~?(?:${NUM}%?${TO})?(?:${NUM}%\\+?|\\d+/\\d+)${EST}`, m: `~?(?:${NUM}${TO})?${PRICE}(?: \\+ ${PRICE})*${EST}`, n: `~?(?:${NUM}${TO})?${NUM}${EST}`,
   days: `${DAY}(?:(?:,? and |,? or |, ?| )${DAY})*${EST}`,
 };
 // what can stand in a slot of a phrase: a value, the number of a step or several of them, a step or a name in quotes; and x is
@@ -119,7 +119,7 @@ function find(t, q) {
 const arrow = (t, L) => (L.rtl ? t.replace('→', '←') : L.glue ? L.glue(t) : t), lost = t => { if (missed.all && latin(plain(t))) missed.all.add(t); };
 // a slot does not reach over the end of a sentence or of a part, unless the map says it itself; behind a colon can stand several parts
 const part = (v, q, several) => q.seen.has(v) || q.own.has(plain(v).trim()) || (!/ ·|(?<! est)\. /.test(v) && (several || !/; /.test(v)) && !/[“”]/.test(v.replace(/“[^“”]*”/g, '')));
-const RIGHT = { x: part, list: part, w: (v, q, _, held) => (held ? !/[“”]/.test(v) : !/[“”"]| ·|; /.test(v)) || q.own.has(plain(v).trim()), who: (v, q) => q.names.has(plain(v).trim()), one: (v, q) => v === (q.unit || 'run'), units: (v, q) => v === (q.units || 'runs') };
+const RIGHT = { x: part, list: part, w: (v, q, _, held) => (held ? !/[“”]/.test(v) : !/[“”"]| ·|; /.test(v)) || q.own.has(plain(v).trim()) || q.own.has(plain(v).trim().replace(/^“([^“”]*)”$/, '$1')), who: (v, q) => q.names.has(plain(v).trim()), one: (v, q) => v === (q.unit || 'run'), units: (v, q) => v === (q.units || 'runs') };
 function match(t, q) {
   const { first, open } = phrases(q.L);
   for (const p of [...(first.get(t.split(' ')[0]) || []), ...open]) { const m = t.match(p.re); if (m && p.keys.every((k, i) => !RIGHT[slot(k)] || RIGHT[slot(k)](m[i + 1], q, p.en.includes(`: {${k}}`), p.en.includes(`“{${k}}”`)))) return fill(p, m.slice(1), q); }
