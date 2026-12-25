@@ -124,20 +124,23 @@ function wayOf({ g, R, status = {} }, not = 'removed') {
   return left.nodes.length ? path(left, R) : { at: {}, on: {}, segments: [], stages: [], told: [] };
 }
 // What render() has to know about an opened level. Two versions in one picture: shares, the road and the moving cards are those of the
-// later one. Where the map inside a step ends, the work goes on in the map around it.
+// later one, and the earlier one only says which way the work went. Where the map inside a step ends, the work goes on in the map around it.
 function drawing(level, o) {
-  const gone = k => o.status[k] === 'removed', left = o.g.links.filter(l => !gone('l:' + linkKey(l))), on = new Set(left.filter(l => FLOW.includes(l.type)).map(l => l.from));
-  // an end in the map of somebody who works on a stage is not where the work ends either: whoever gave the order goes on
-  const goes = n => n.kind === 'end' && (on.has(n.id) || (n.a.status !== 'dropped' && o.led.stages.some(q => q.on.includes(n.id))));
-  const R = run({ ...o.g, nodes: o.g.nodes.filter(n => !gone('n:' + n.id)).map(n => (goes(n) ? { ...n, kind: 'trigger' } : n)), links: left }, o.children);
-  return { run: R, numbers: { at: o.at, on: o.on }, led: o.led, status: level.status && o.status, children: o.children };
+  const runs = (not, { stages }) => {
+    const gone = k => o.status[k] === not, left = o.g.links.filter(l => !gone('l:' + linkKey(l))), on = new Set(left.filter(l => FLOW.includes(l.type)).map(l => l.from));
+    // an end in the map of somebody who works on a stage is not where the work ends either: whoever gave the order goes on
+    const goes = n => n.kind === 'end' && (on.has(n.id) || (n.a.status !== 'dropped' && stages.some(q => q.on.includes(n.id))));
+    return run({ ...o.g, nodes: o.g.nodes.filter(n => !gone('n:' + n.id)).map(n => (goes(n) ? { ...n, kind: 'trigger' } : n)), links: left }, o.children);
+  };
+  return { run: runs('removed', o.led), ...(level.status && o.frames.length ? { earlier: runs('added', o.led.was) } : {}), numbers: { at: o.at, on: o.on }, led: o.led, status: level.status && o.status, children: o.children };
 }
-// opened: a Set of paths. Returns { g, numbers, led, status, children, frames, layout, moved } for render(). led: who leads whom, and
-// the arrows that only tell somebody to start, as path() takes them; was: the same in the earlier version
+// opened: a Set of paths. Returns { g, numbers, led, status, children, frames, layout, moved, made } for render(). led: who leads whom, and
+// the arrows that only tell somebody to start, as path() takes them; was: the same in the earlier version. moved: { arrow of the map: the
+// road that shows it }, made: { road that has no arrow of its own: the arrow it ends with }
 // num: what stands in front of the numbers in this map, or null when they get none. shared: the programs and models that the maps
 // around this one declare, by the names they are called here
 function open(level, opened = new Set(), opt = {}, pre = '', num = '', shared = byId()) {
-  if (!drawn(level.g).length) return { g: { ...level.g, nodes: [], links: [], zones: [] }, at: {}, on: {}, led: { stages: [], told: [], was: { stages: [], told: [] } }, status: {}, children: {}, frames: [], moved: {}, brief: {}, turn: {}, layout: { P: {}, W: 0, H: 0 }, entry: null, exits: [], self: () => null, rect: [0, 0, 0, 0], room: { l: 0, r: 0, t: 0, b: 0 } };
+  if (!drawn(level.g).length) return { g: { ...level.g, nodes: [], links: [], zones: [] }, at: {}, on: {}, led: { stages: [], told: [], was: { stages: [], told: [] } }, status: {}, children: {}, frames: [], moved: {}, made: {}, brief: {}, turn: {}, layout: { P: {}, W: 0, H: 0 }, entry: null, exits: [], self: () => null, rect: [0, 0, 0, 0], room: { l: 0, r: 0, t: 0, b: 0 } };
   const { g } = level, F = facts(g), way = wayOf(level), was = level.status && wayOf({ ...level, R: level.before || level.R }, 'added'), { at, on } = way, status = level.status || {}, by = byId(g.nodes), seats = new Set(drawn(g).map(n => n.id)), names = byId([...Object.keys(shared).map(id => ({ id, full: shared[id] })), ...g.nodes.filter(n => ['system', 'model'].includes(n.kind)).map(n => ({ id: n.id, full: pre + n.id }))], q => q.full);
   // a picture that borrows its places from another one does not look for its own, and on a phone all maps stand in one column
   const called = o => byId(num == null ? [] : Object.keys(o).map(id => ({ id })), ({ id }) => num + o[id]), kids = byId(), flat = f => byId([...seats].map(id => ({ id })), f), L = opt.borrowed || opt.portrait ? { P: flat(() => [0, 0]), S: flat(() => ({ l: 0, r: 0, t: 0, b: 0 })), W: 0, H: 0 } : ff.layout(g, seating(opt.memory, pre, g, { ...opt, ...(pre ? { minW: 0, numbers: { at: called(at), on: called(on) } } : {}), ribbons: undefined, run: level.R, children: level.children, status: level.status, versions: [level.from, level.to].filter(Boolean).map(v => ({ g: v.g, children: v.children, run: v.R })) })); // each map by its own main way; and one inside another has no page around it, and longer numbers
@@ -145,7 +148,7 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '', shared = 
     // somebody who does several things has a number on each of them, and none on the tile; a conductor has none at all
     const no = at[id] || Object.keys(on).filter(k => k.startsWith(id + '|')).map(k => on[k])[0]; kids[id] = open(level.inside[id], opened, opt, pre + id + '/', no && num != null ? `${num}${no}.` : null, names);
   }
-  const out = { g: { ...g, nodes: [], links: [], zones: g.zones.map(z => ({ ...z, id: pre + z.id })), hidden: (g.hidden || []).map(id => pre + id) }, at: byId(), on: {}, status: {}, children: {}, frames: [], moved: {}, brief: {}, turn: {} };
+  const out = { g: { ...g, nodes: [], links: [], zones: g.zones.map(z => ({ ...z, id: pre + z.id })), hidden: (g.hidden || []).map(id => pre + id) }, at: byId(), on: {}, status: {}, children: {}, frames: [], moved: {}, made: {}, brief: {}, turn: {} };
   for (const n of g.nodes) {
     const a = { ...n.a }, k = kids[n.id];
     if (a.by) a.by = pre + a.by;
@@ -159,7 +162,7 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '', shared = 
     if (at[n.id] && num != null) out.at[pre + n.id] = num + at[n.id];
     if (!k) continue;
     out.g.hidden.push(pre + n.id); for (const f of ['nodes', 'links', 'zones', 'hidden']) out.g[f].push(...(k.g[f] || [])); // its map takes its place
-    for (const f of ['at', 'on', 'status', 'children', 'moved', 'brief', 'turn']) Object.assign(out[f], k[f]);
+    for (const f of ['at', 'on', 'status', 'children', 'moved', 'made', 'brief', 'turn']) Object.assign(out[f], k[f]);
   }
   // where a link of the outer map meets an opened one
   const into = id => (kids[id] ? kids[id].entry : pre + id), self = id => (kids[id] ? kids[id].self(by[id]) : pre + id);
@@ -174,8 +177,9 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '', shared = 
   };
   // The work goes past a conductor from one of its staff to the next. When its map is open, only what comes from outside the stage
   // goes through that map, and the others hand over directly.
-  const lead = byId(way.stages, q => q.on), skip = new Set();
+  const lead = byId(way.stages, q => q.on), skip = new Set(), real = new Set(g.links.map(linkKey));
   for (const w of [way, was]) if (w) {
+    for (const s of w.segments) if (!real.has(s.key)) out.made[under(pre, s.key)] = under(pre, linkKey(s.via.at(-1)));
     const stage = byId(w.stages.filter(q => kids[q.id]), q => q.on); w.told.filter(l => stage[l.from]).forEach(l => skip.add(linkKey(l)));
     for (const s of w === was ? w.segments.filter(s => s.keys.some(k => status['l:' + k] === 'removed')) : w.segments) {
       // everybody it goes by, and the arrows between them. When nobody hands it back, there is none to the first conductor
@@ -187,7 +191,8 @@ function open(level, opened = new Set(), opt = {}, pre = '', num = '', shared = 
           const a = Object.assign({}, ...mine.map(l => (l.type === 'runs' ? { ...l.a, ct: undefined } : l.a)), k === arrows.length && s.l.a.wait ? { wait: s.l.a.wait } : {}), l = { ...last, nth: undefined, type: 'hand', from: f, to: into(by_[k]), label: gate ? mine[0].label : s.name, a: Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined)) };
           for (let n = 2; out.g.links.some(o => linkKey(o) === linkKey(l)); n++) l.nth = n;
           const key = linkKey(l), n = last.type === 'runs' && last.a.ct && out.g.nodes.find(n => n.id === l.to); if (n) n.a.ct ??= last.a.ct;
-          out.g.links.push(l); if (st) out.status['l:' + key] = st; for (const q of keys) { skip.add(q); if (!j) out.moved[under(pre, q)] = key; if (on[q] && num != null) out.on[key] ??= num + on[q]; }
+          out.g.links.push(l); if (st) out.status['l:' + key] = st; for (const q of keys) { skip.add(q); if (!j) out.moved[under(pre, q)] ??= key; if (on[q] && num != null) out.on[key] ??= num + on[q]; }
+          if (!j && k === arrows.length) out.moved[under(pre, s.key)] = key;
         });
       }
     }

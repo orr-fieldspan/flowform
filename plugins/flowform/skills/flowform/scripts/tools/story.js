@@ -106,21 +106,22 @@ function journey(level, way = level.R.main, { opened = new Set(), pre = '', dept
   }
   // a decision leaves the work as it was: the words after it are the answer
   out.forEach((s, i) => { const f = s.from && out.slice(0, i).reverse().find(q => q.id === s.from), choice = f && f.kind === 'gate'; s.work = choice ? f.work : s.gets || (f ? f.work : s.name); s.answer = choice ? s.gets : ''; s.aside = s.off ? !s.on : !s.on && s.aside; s.leave = Math.max(s.leave, s.arrive); s.start = Math.min(Math.max(s.start, s.arrive), s.leave); });
-  // Past a conductor: whoever it starts has the work from whoever had it last. seg: the stretch of the road that an arrow is part of
-  const seg = key => P.segments.find(q => q.keys.some(k => under(pre, k) === key)), met = new Set(), stops = out.filter(s => {
+  // Past a conductor: whoever it starts has the work from whoever had it last, or from several of them. brought: { arrow: the stretches
+  // of the road that end with it on this way }
+  const brought = index(); for (const [x, q] of P.along(way)) { const l = (brought[under(pre, x.key)] ??= []); if (!l.includes(q)) l.push(q); }
+  const met = new Set(), stops = out.filter(s => {
     const id = s.id.slice(pre.length); if (!staff[id]) return true; const onward = out.some(d => d.meets.some(m => m.from === s.id) && out.indexOf(d) > out.indexOf(s)), first = !met.has(id); met.add(id); s.split = Math.min(1, s.split);
-    if (first) s.leads = staff[id].map(i => ({ id: pre + i, name: by[i].name })); else if (onward) { const next = out.slice(out.indexOf(s)).find(d => d.meets.some(m => m.from === s.id)); if (s.ct || s.wait) next.led = { id: s.id, name: s.name, ct: s.ct, wait: s.wait, est: s.est || s.estWait }; return false; }
+    if (first) s.leads = P.stages.find(q => q.id === id).runs.filter(i => by[i].kind !== 'gate').map(i => ({ id: pre + i, name: by[i].name })); else if (onward) { const next = out.slice(out.indexOf(s)).find(d => d.meets.some(m => m.from === s.id)); if (s.ct || s.wait) next.led = { id: s.id, name: s.name, ct: s.ct, wait: s.wait, est: s.est || s.estWait }; return false; }
     return true;
   });
-  const told = new Set(P.told.map(l => under(pre, linkKey(l))));
-  for (const s of stops) if (!s.leads) {
-    for (const m of s.meets) {
-      const q = staff[m.from.slice(pre.length)] && seg(m.key), lead = q && stops.find(x => x.id === m.from); if (!q || staff[q.from]) continue;
+  for (const s of stops) if (!s.leads && s.meets.length) {
+    const all = s.meets.map(m => {
+      const own = brought[m.key] || [], lead = stops.find(x => x.id === m.from); if (!staff[m.from.slice(pre.length)]) return [m];
       // with the map of the conductor open, the work comes through that map the first time
-      if (opened.has(m.from) && lead && q.keys.some(k => under(pre, k) === lead.key)) continue; if (s.from === m.from) s.from = pre + q.from; m.from = pre + q.from; m.name = by[q.from].name;
-    }
-    // told to start by a conductor, but the work itself comes from somebody else
-    const m = told.has(s.key) && s.meets.find(m => !told.has(m.key)); if (m) { Object.assign(s, { key: m.key, from: m.from, gets: m.words || s.gets }); s.meets = s.meets.filter(m => !told.has(m.key)); }
+      return own.map(q => (staff[q.from] || (opened.has(m.from) && lead && q.keys.some(k => under(pre, k) === lead.key)) ? m : { key: under(pre, q.key), from: pre + q.from, name: by[q.from].name, words: own.length > 1 ? q.name : m.words }));
+    }), meets = all.flat(); if (!meets.length) continue;
+    // where a conductor only tells them to start, the work itself comes from somebody else
+    const at = s.meets.findIndex(m => m.key === s.key), last = at >= 0 && all[at].at(-1), m = last || meets.at(-1); if (at >= 0) { s.key = m.key; s.from = m.from; if (!last) s.gets = m.words || s.gets; } s.meets = meets;
   }
   const bare = s => s.id.slice(pre.length), given = (s, d) => g.links.some(l => LEADS.includes(l.type) && [s.doer, bare(s)].includes(l.from) && [d.doer, bare(d)].includes(l.to));
   for (const s of stops) s.helpers = s.leads ? [] : [...new Map(stops.filter(d => d.doer !== s.doer && d.meets.some(m => m.from === s.id) && given(s, d)).map(d => [d.doer, { id: d.id, name: d.who }])).values()];

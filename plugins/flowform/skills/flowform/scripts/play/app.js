@@ -38,10 +38,10 @@ const levels = N.levels;
 // ---- finding things: a picture's node "manager/supplier" is node supplier in the map inside manager ----
 const last = path => path.split('/').pop(), inner = (lv, path) => path.split('/').slice(0, -1).reduce((l, id) => l && l.inside[id], lv);
 function locate(path, lv0 = side()) { const lv = inner(lv0, path), n = lv && lv.g.nodes.find(n => n.id === last(path)); return n ? { lv, n, file: lv.file, line: n.line, path, pre: path.slice(0, path.length - last(path).length) } : null; }
-const moved = lv => N.open(linked() ? M.D : lv || side(), S.opened, { borrowed: true }).moved;
-// a line in the picture may end inside an opened map; `moved` knows where it came from
+const flat = lv => N.open(linked() ? M.D : lv || side(), S.opened, { borrowed: true }), moved = lv => flat(lv).moved;
+// a line in the picture may end inside an opened map, or lead past somebody who only says who is next; `moved` and `made` know where it came from
 function locateLink(key, lv0 = side()) {
-  const to = moved(), src = Object.keys(to).find(k => to[k] === key) || key, pre = src.split('|')[0].replace(/[^/]*$/, ''), lv = inner(lv0, pre + 'x'), bare = src.split('|').map((x, i) => (i % 2 ? x : last(x))).join('|'), l = lv && lv.g.links.find(l => linkKey(l) === bare);
+  const { moved: to, made } = flat(), at = Object.keys(to).find(k => to[k] === key) || key, src = made[at] || at, pre = src.split('|')[0].replace(/[^/]*$/, ''), lv = inner(lv0, pre + 'x'), bare = src.split('|').map((x, i) => (i % 2 ? x : last(x))).join('|'), l = lv && lv.g.links.find(l => linkKey(l) === bare);
   return l ? { lv, l, file: lv.file, line: l.line, key, pre } : null;
 }
 const pictureKey = (pre, l) => { const k = linkKey(l).split('|').map((x, i) => (i % 2 ? x : pre + x)).join('|'); return moved()[k] || k; };

@@ -62,7 +62,7 @@ function run(g, drills = {}) {
     const { chain, busy } = longest(x, last, t), all = last ? over.get(last) : 0, again = new Map();
     for (const [f, rows] of x.extra) for (const [key, e] of rows) { const on = e.on && chain.has(f), have = again.get(key); if (have) { e.n.forEach((k, i) => { have.n[i] += k; }); have.on ||= on; } else again.set(key, { ...e, n: e.n.slice(), on }); }
     const stretches = [...x.items.map(i => [i, n(i)]), ...[...again.values()].flatMap(e => parts(e.v).map((i, k) => [i, e.n[k]]))], adds = m => { const out = {}; for (const [i, k] of stretches) for (const c in i[m]) out[c] = (out[c] || 0) + i[m][c] * k; return out; };
-    const open = k => [...new Set(stretches.filter(([i]) => i[k]).map(([i]) => (i.at || by[i.l.to]).name))];
+    const open = k => [...new Set(stretches.filter(([i, n]) => i[k] && n).map(([i]) => (i.at || by[i.l.to]).name))];
     const clock = new Map(x.items.map(i => [i.id, [t.begun.get(i), over.get(i)]]));
     const items = listed(x, chain, i => clock.get(i.id), again), staff = items.filter(i => ['person', 'role'].includes(i.kind));
     return {
@@ -162,7 +162,7 @@ function schedule(x, body) {
     if (body && !body.has(i)) continue;
     // several arrows out of one step leave at the same time, but their sender does the work on them one by one
     const ready = Math.max(0, ...i.after.map(a => over.get(a) || 0)), queue = i.prev ? begun.get(i.prev) + i.prev.ct * i.prev.n : 0;
-    begun.set(i, Math.max(ready, queue)); over.set(i, begun.get(i) + (x.delay.get(i) || 0) + (i.wait + i.ct) * i.n);
+    begun.set(i, Math.max(ready, queue)); over.set(i, begun.get(i) + (x.delay.get(i) || 0) + (x.moot.includes(i) ? 0 : (i.wait + i.ct) * i.n));
   }
   return { begun, over };
 }
@@ -184,7 +184,7 @@ function longest(x, last, { begun, over }) {
 // counted when the outer one repeats it.
 function loops(ways, odd, reach) {
   odd.endless = []; odd.idle = []; // sent back every time; sent back to do nothing that has a time
-  let live = ways.map(x => ({ ...x, has: new Set(x.items), n: new Map(x.items.map(i => [i, i.n])), delay: new Map(), busy: new Map(), extra: new Map() }));
+  let live = ways.map(x => ({ ...x, has: new Set(x.items), n: new Map(x.items.map(i => [i, x.moot.includes(i) ? 0 : i.n])), delay: new Map(), busy: new Map(), extra: new Map() }));
   const known = byId(), ahead = id => (known[id] ??= reach(id));
   // one loop for each `back` line and each time a run gets to its first step, whatever was chosen on the way from there
   const todo = []; for (const { back: q } of live) if (q) { const t = todo.find(t => t.l === q.l && t.from === q.from); if (t) { t.at.add(q.at); t.no = Math.min(t.no, q.at.id); } else todo.push({ ...q, at: new Set([q.at]), no: q.at.id }); }
