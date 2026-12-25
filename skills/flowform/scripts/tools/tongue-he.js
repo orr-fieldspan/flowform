@@ -358,5 +358,6 @@ module.exports = {
     '{} of {} are there. Copy the rest, paste them into any AI chat, then bring the whole answer back.': 'יש כבר {} מתוך {}. מעתיקים את השאר, מדביקים בכל צ׳אט AI ומחזירים לכאן את כל התשובה.',
     'Any AI chat can translate the map. Copy its words, paste them into your chat, then bring the whole answer back.': 'כל צ׳אט AI יכול לתרגם את המפה. מעתיקים את המילים, מדביקים בצ׳אט ומחזירים לכאן את כל התשובה.',
     'Copy the words': 'העתקת המילים', 'The answer from your chat': 'התשובה מהצ׳אט', 'Show it as it is': 'להציג בכל זאת', 'There are no translated words in this text': 'אין מילים מתורגמות בטקסט הזה',
+    'This is still missing. Type it here, or ask any AI chat.': 'זה עוד חסר. אפשר לכתוב כאן או לשאול כל צ׳אט AI.', 'An agent suggests': 'סוכן מציע',
   },
 };

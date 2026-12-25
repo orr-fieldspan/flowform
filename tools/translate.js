@@ -60,15 +60,16 @@ const rules = to => `People see these words on a picture of the process, many of
 - Every number stays. Names of products, companies and people stay as they are.
 - A line that ends with a question mark ends with one again.
 - "one / several" means the word for one of them and for several of them, with " / " between the two.`;
-const request = (all, to, { from, title, odd = [] } = {}) => `Translate the words of a business process map${from ? ` from ${named(from)}` : ''} into ${named(to)}.${title ? ` The process is called "${title}".` : ''}
+// `among` is the whole list where only a part of it is asked for: a text has the same number then, however many are known already
+const request = (all, to, { from, title, odd = [], among = all } = {}) => `Translate the words of a business process map${from ? ` from ${named(from)}` : ''} into ${named(to)}.${title ? ` The process is called "${title}".` : ''}
 
 ${rules(to)}
 
-Answer with one line for each of the ${all.length} lines below: its number, a bar and the translation. No quote marks and nothing else.
+Answer with ${all.length > 1 ? `one line for each of the ${all.length} lines below: its number, a bar and the translation` : 'one line: the number of the line below, a bar and the translation'}. No quote marks and nothing else.
 Example of an answer: 7 | ${{ es: 'Revisar la factura', de: 'Rechnung prüfen', fr: 'Vérifier la facture', pt: 'Conferir a fatura', it: 'Controllare la fattura', nl: 'Factuur controleren', he: 'לבדוק את החשבונית' }[(tongue(to) || {}).code] || 'Check the invoice'}
 
 ${odd.length ? `Last time these were not right: ${odd.map(x => `"${x.text}" ${x.why}`).join('; ')}.\n\n` : ''}number | what it is | the words
-${all.map((x, i) => `${i + 1} | ${USES[x.use]}${x.use === 'volume' && /\d/.test(x.text) ? `, such as "40 … ${rate(tongue(to), 'month')}"` : ''} | ${x.text}`).join('\n')}`;
+${all.map(x => `${among.indexOf(x) + 1} | ${USES[x.use]}${x.use === 'volume' && /\d/.test(x.text) ? `, such as "40 … ${rate(tongue(to), 'month')}"` : ''} | ${x.text}`).join('\n')}`;
 
 const CLOCK = /\b\d{1,2}[:.]\d\d\b(?:\s?[ap]\.?m\b\.?)?|\b\d{1,2}\s?[ap]\.?m\b\.?/gi, digits = t => (t.replace(CLOCK, ' ').match(/\d+(?:[.,\u00a0\u202f’' ]\d{3})*(?:[.,]\d+)?/g) || []).map(n => n.replace(/\D/g, ''));
 // what is wrong with the words for a text, or nothing
@@ -83,12 +84,17 @@ const clean = (x, t) => {
   if (x.use === 'tool' || x.use === 'note') v = v.replace(/\s*[,;]\s*/g, ' ').replace(/[()]/g, ''); if (x.use === 'limit' || x.use === 'point') v = v.replace(/\s*;\s*/g, ', ');
   if (x.use === 'point') { v = v.replace(/([?\u061f])\s+(?=\S)/g, ', '); if (/[?\u061f\uff1f]$/.test(x.text) && !/[?\u061f\uff1f]$/.test(v)) v += '?'; } return v;
 };
+// The pairs in an answer, as a chat writes them: lines with a bar, a table, or a numbered list
+function pairs(answer) {
+  const L = answer.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').split('\n').map(l => l.replace(/^[\s>|*-]+/, '')), bars = L.map(l => l.match(/^(.*?)\s*\|\s*(.*?)\s*\|?\s*$/)).filter(Boolean);
+  return (bars.length ? bars : L.map(l => l.match(/^(\d+[.):])\s+(.*?)\s*$/)).filter(Boolean)).map(([, n, said]) => [n.replace(/^[*`]*(\d+)[.):]?[*`]*$/, '$1'), said.split('|').pop().trim()]);
+}
 // The words in an answer, as lines "7 | Rechnung prüfen" or "Check the invoice | Rechnung prüfen": { words: Map from the key of a text to
 // its translation, left: the texts without one, odd: [{ ...text, said, why }] }
 function read(answer, all) {
   const words = new Map(), odd = [], got = new Map(), named = t => { const l = all.filter(x => x.text === t); return l.length ? l : all.filter(x => x.text.toLowerCase() === t.toLowerCase()); };
-  const lines = typeof answer === 'string' ? answer.split('\n').map(l => l.match(/^[\s>*-]*(.*?)\s*\|\s*(.*?)\s*\|?\s*$/)).filter(Boolean).map(m => [m[1], m[2]]) : Object.entries(answer || {});
-  for (const [n, said] of lines) { if (typeof said !== 'string') continue; const t = said.split('|').pop().trim(); if (t) for (const x of /^\d+$/.test(n) && all[+n - 1] ? [all[+n - 1]] : named(n)) got.set(x.key, [x, t]); }
+  const lines = typeof answer === 'string' ? pairs(answer) : Array.isArray(answer) ? answer : Object.entries(answer || {});
+  for (const [n, said] of lines) { const t = typeof said === 'string' && said.trim(); if (t) for (const x of /^\d+$/.test(n) && all[+n - 1] ? [all[+n - 1]] : named(n)) got.set(x.key, [x, t]); }
   for (const [k, [x, t]] of got) { const v = clean(x, t), why = wrong(x, v); if (why) odd.push({ ...x, said: v, why }); else words.set(k, v); }
   return { words, odd, left: all.filter(x => !words.has(x.key)) };
 }
@@ -146,4 +152,4 @@ function twins(same, from, to) {
 
 // the languages that the tools can speak, [{ code, name, own }], English first
 const ALL = [tongue('en'), ...LANGUAGES].map(({ code, name, own }) => ({ code, name, own }));
-module.exports = { USES, ALL, list, rules, request, read, put, known, learn, twins, languageOf };
+module.exports = { USES, ALL, list, rules, request, pairs, read, put, known, learn, twins, languageOf };

@@ -67,19 +67,20 @@ function createTongues(app) {
   // a phone may close the page while somebody is in the chat, so it is written down which words were asked for
   DO.words = () => { const p = plan(S, to); maps.kept(ASKED, { from: p.from, to, left: p.left }); app.copy(X.request(p.left, to, { from: p.from, title: app.M.B.g.title }), tr`Copied. Paste it into your AI chat`, $('#menu')); };
   DO.said = () => {
-    const box = $('#said'), F = $$('#menu [data-w]'); if (box) { if (!box.value.trim()) box.focus(); else if (!hear(box.value)) app.toast(tr`There are no translated words in this text`, '', null, $('#menu')); return; }
+    const box = $('#said'), F = $$('#menu [data-w]'); if (box) { if (!box.value.trim()) box.focus(); else if (!hear(box.value, true)) app.toast(tr`There are no translated words in this text`, '', null, $('#menu')); return; }
     F.forEach((f, i) => take(open, { [open.left[i].text]: f.value })); const p = plan(S, to), none = F.filter((f, i) => p.left.some(x => x.key === open.left[i].key));
     F.forEach(f => f.setAttribute('aria-invalid', none.includes(f))); if (none.length) return none[0].focus(); $('#menu').close(); show(p);
   };
   DO.bare = () => { $('#menu').close(); S.bare = [...new Set([...S.bare, to])]; show(plan(S, to)); };
-  // an answer from a chat, wherever it was pasted
-  function hear(text) {
+  // An answer from a chat, wherever it was pasted. Outside of the box for it a numbered list can be anything
+  function hear(text, box) {
+    if (!box && !text.includes('|')) return false;
     const was = maps.kept(ASKED), q = was && was.left && (!to || was.to === to) ? was : to ? plan(S, to) : null; if (!q || !take(q, text).words.size) return false;
     to = q.to; const p = plan(S, to); if (p.left.length) maps.menu('words'); else { $('#menu').close(); show(p); } return true;
   }
   $('#menu').addEventListener('click', e => { const l = pressed(e, 'l'); if (l) { $('#menu').close(); go(l); } });
   // an answer from a chat is read as soon as it is pasted, and nothing is left to press
-  $('#menu').addEventListener('paste', e => { const t = (e.clipboardData && e.clipboardData.getData('text')) || ''; if ((e.target.id === 'said' || (e.target.dataset.w && t.includes('|'))) && hear(t)) e.preventDefault(); });
+  $('#menu').addEventListener('paste', e => { const t = (e.clipboardData && e.clipboardData.getData('text')) || '', box = e.target.id === 'said'; if ((box || e.target.dataset.w) && hear(t, box)) e.preventDefault(); });
   $('#menu').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.w) { e.preventDefault(); DO.said(); } });
 
   // ---- the button on top: the language one tap away, or all of them ----

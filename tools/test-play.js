@@ -2,7 +2,7 @@
 // usage: node tools/test-play.js    checks what stands behind the live page: the way of one piece of work, who does what, maps inside
 // maps, edits to the text, the page itself, its link to the files, and that odd and broken maps never stop it
 const assert = require('node:assert'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), vm = require('vm'), { spawnSync } = require('child_process');
-const A = require('./api.js'), N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), Jobs = require('./jobs.js'), { team, shares } = require('./team.js'), { parse, facts, linkKey } = require('./parse.js'), Tongue = require('./tongue.js'), { sentences } = require('./phrases.js');
+const A = require('./api.js'), N = require('./nest.js'), T = require('./text.js'), Story = require('./story.js'), Jobs = require('./jobs.js'), { team, shares } = require('./team.js'), { parse, facts, linkKey } = require('./parse.js'), Tongue = require('./tongue.js'), { sentences } = require('./phrases.js'), X = require('./translate.js'), { examples } = require('./bundle.js');
 const speak = (language, f) => Tongue.speak({ language, nodes: [], links: [], zones: [] }, f, true);
 const map = (text, more = {}) => ({ files: { 'map.flow': text, ...more }, main: 'map.flow' }), level = (text, more) => A.load(map(text, more)).lv, folder = path.join(__dirname, '../examples');
 const example = (dir, main) => ({ main, files: Object.fromEntries(fs.readdirSync(path.join(folder, dir)).filter(f => f.endsWith('.flow')).map(f => [f, fs.readFileSync(path.join(folder, dir, f), 'utf8')])) });
@@ -219,6 +219,7 @@ const tests = {
   'one thing on a line changes and the rest of it stays'() {
     const l = 'step read "Read it"   by: clerk  ct: 5m   # every time'; assert.equal(T.setAttr(l, 'ct', '10m?'), 'step read "Read it"   by: clerk  ct: 10m?   # every time');
     assert.equal(T.setAttr(l, 'ct', ''), 'step read "Read it"   by: clerk   # every time'); assert.equal(T.setName(l, 'Say "hi"'), 'step read "Say \'hi\'"   by: clerk  ct: 5m   # every time'); assert.equal(T.setId('role a "A"\nstep b "B" by: a\nb -> c', 'a', 'x'), 'role x "A"\nstep b "B" by: x\nb -> c');
+    assert.equal(T.setHeader('title: A   # its name\nunit: bill', 'title', 'B'), 'title: B   # its name\nunit: bill');
   },
   'two people on one text: both changes stay, and a clash is said'() {
     const base = 'one\ntwo\nthree\nfour'; assert.deepEqual(T.merge(base, 'one\n2\nthree\nfour', 'one\ntwo\nthree\nfour\nfive'), { text: 'one\n2\nthree\nfour\nfive', clash: false }); assert.equal(T.merge(base, 'one\n2\nthree\nfour', 'one\nzwei\nthree\nfour').clash, true);
@@ -492,6 +493,53 @@ const tests = {
   'a short form such as דו״ח may have a plain quote mark in it, also in a file that is linked'() {
     const { versions } = require('./play.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), f = path.join(dir, 'map.flow'), text = ORDER.replace('"Read the order"', '"לקרוא דו"ח"');
     try { fs.writeFileSync(f, text); const { after } = versions(f); assert(after.files['map.flow'].includes('"לקרוא דו״ח"')); assert.equal(A.load(after).lv.g.nodes.find(n => n.id === 'read').name, 'לקרוא דו״ח'); assert.equal(A.load(after).errors.length, 0); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  },
+
+  // ---- a map in another language ----
+  'a map in another language is the same process, and it comes back letter by letter'() {
+    // made-up words, in which no letter stays by chance
+    const HE = 'אבגדהוזחטיכלמנסעפצקרשת', turn = { he: t => t.replace(/[a-z]/gi, c => HE[(c.toLowerCase().charCodeAt(0) - 97) % 22]), de: t => t.replace(/[aeiou]/g, c => ({ a: 'ä', e: 'é', i: 'ï', o: 'ö', u: 'ü' })[c]) }, items = v => String(v || '').split(/[,;]/).length;
+    const wordy = ['role', 'goal', 'how', 'limits', 'tools', 'channel', 'mark', 'source', 'icon', 'runtime', 'model'], keys = x => Object.entries(x.a || {}).filter(([k]) => !wordy.includes(k)), numbers = lv => JSON.stringify(A.times(lv)).match(/-?\d+(\.\d+)?/g);
+    const bones = t => { const g = parse(t, []); return [g.state, g.baseline, g.nodes.map(n => [n.id, n.kind, keys(n), items(n.a.tools), items(n.a.limits)]), g.links.map(l => [l.from, l.type, l.to, keys(l), !l.label]), g.zones.map(z => [z.id, z.kind, z.region])]; };
+    const changed = ([a, b]) => N.compare(A.load(b).lv, A.load(a).lv).changes.map(c => [c.of, c.at, c.mark, c.keys.filter(k => k !== 'icon')]);
+    examples().forEach((e, i) => {
+      const from = X.languageOf(e.after), to = from !== 'he' && i % 2 ? 'he' : 'de', was = [e.after, e.before].filter(Boolean), all = X.list(was), { words, odd, left } = X.read(all.map((x, k) => `${k + 1} | ${turn[to](x.text)}`).join('\n'), all), now = was.map(m => X.put(m, words, to)); assert.deepEqual([odd, left], [[], []], e.id);
+      was.forEach((m, k) => { for (const f of Object.keys(m.files)) assert.deepEqual(bones(now[k].files[f]), bones(m.files[f]), `${e.id}: ${f}`); const a = A.load(m), b = A.load(now[k]); assert.equal(b.errors.length, a.errors.length, e.id); assert.deepEqual(numbers(b.lv), numbers(a.lv), e.id); }); if (was.length > 1) assert.deepEqual(changed(now), changed(was), e.id);
+      // the way back needs nobody: neither for the words, nor for the lines that have a twin
+      const rows = was.reduce((r, m, k) => X.learn(r, m, now[k], words, from, to), []), back = X.list(now), twin = X.twins(was.map((m, k) => ({ [from]: m, [to]: now[k] })), to, from); assert.equal(X.known(rows, back, to, from).size, back.length, e.id);
+      assert.deepEqual(X.list(now, twin), [], e.id); now.forEach((m, k) => assert.deepEqual(X.put(m, new Map(), from, twin).files, was[k].files, e.id));
+    });
+  },
+  'words that come back from a chat are read however they are written, and what went wrong is said'() {
+    const m = map('title: Pay a bill   # the one of today\nunit: bill\nvolume: ~400 a month\nrole office "Office" limits: "up to 500 EUR; no cash"\nstore box "Inbox"\ntrigger mail "A bill comes in"\nagent reader "Bill reader" tools: "Inbox (read only)" how: "Is it ours? Is the sum right?"\nstep check "Check the bill" by: reader ct: 5m\nend paid "Paid"\nmail starts check\ncheck reads box "new mail"\ncheck -> paid "approved bill"'), all = X.list(m), no = t => 1 + all.findIndex(x => x.text === t);
+    const ask = X.request(all, 'de', { title: 'Pay a bill' }); assert.match(ask, /into German\. The process is called "Pay a bill"\./); assert(ask.includes(`${no('bill / bills')} | one piece of work, one / several | bill / bills`)); assert(ask.includes(`${no('Inbox')} | a place for data | Inbox`)); for (const x of all) assert(X.USES[x.use], x.use);
+    const first = X.read(['Gern! Hier ist sie:', '', `- ${no('Pay a bill')} | "Rechnung bezahlen" |`, 'Office | Büro', `${no('bill / bills')} | one piece of work | Rechnung`, `**${no('up to 500 EUR')}** | bis 5000 EUR`, `${no('no cash')} | kein Bargeld; nie`, '99 | gibt es nicht'].join('\n'), all);
+    assert.deepEqual(all.filter(x => first.words.has(x.key)).map(x => first.words.get(x.key)), ['Rechnung bezahlen', 'Büro', 'kein Bargeld, nie']); assert.deepEqual(first.odd.map(x => [x.text, x.why]), [['bill / bills', 'needs the word for one and for several, with / between them'], ['up to 500 EUR', 'lost the number 500']]); assert.equal(first.left.length, all.length - 3);
+    for (const how of [`| Nr. | Text |\n|---|---|\n| ${no('Paid')} | Bezahlt |`, `**${no('Paid')}** | **Bezahlt**`, `${no('Paid')}. Bezahlt`, `\u200f${no('Paid')} | Bezahlt`, `> ${no('Paid')} | how it ends | Paid | Bezahlt`]) assert.deepEqual([...X.read(how, all).words.values()], ['Bezahlt'], how);
+    const said = { 'Pay a bill': 'Rechnung bezahlen', 'bill / bills': 'Rechnung / Rechnungen', '~400 a month': '~400 im Monat', Office: 'Büro', 'up to 500 EUR': 'bis 500 EUR', 'no cash': 'kein Bargeld', Inbox: 'Postfach', 'A bill comes in': 'Eine Rechnung kommt', 'Bill reader': 'Rechnungsleser', 'read only': 'nur lesen', 'Is it ours?': 'Ist sie für uns', 'Is the sum right?': 'Stimmt die Summe?', 'Check the bill': 'Rechnung prüfen', Paid: 'Bezahlt', 'new mail': 'neue Post', 'approved bill': 'geprüfte Rechnung' }, { words, left } = X.read(said, all); assert.deepEqual(left, []);
+    assert.equal(X.put(m, words, 'de').files['map.flow'], 'title: Rechnung bezahlen   # the one of today\nlanguage: de\nunit: Rechnung / Rechnungen\nvolume: ~400 im Monat\nrole office "Büro" limits: "bis 500 EUR; kein Bargeld"\nstore box "Postfach"\ntrigger mail "Eine Rechnung kommt"\nagent reader "Rechnungsleser" tools: "Postfach (nur lesen)" how: "Ist sie für uns? Stimmt die Summe?"\nstep check "Rechnung prüfen" by: reader ct: 5m\nend paid "Bezahlt"\nmail starts check\ncheck reads box "neue Post"\ncheck -> paid "geprüfte Rechnung"');
+  },
+  'an example with word files has all its words in these languages, so one tap shows it'() {
+    const some = examples().filter(e => e.rows); assert(some.some(e => e.id === 'newsletter'));
+    for (const e of some) for (const { code, name } of X.ALL) {
+      const from = X.languageOf(e.after), file = `examples/${e.id}/words.${code}.txt`; if (code === from || !fs.existsSync(path.join(folder, '..', file))) continue; const all = X.list([e.after, e.before].filter(Boolean)), known = X.known(e.rows, all, from, code), none = all.filter(x => !known.has(x.key)).map(x => x.text);
+      assert.deepEqual(none, [], `${file} needs a line for each of these, "the text | the same in ${name}"`); const texts = new Set(all.map(x => x.text)), old = fs.readFileSync(path.join(folder, '..', file), 'utf8').split('\n').filter(l => l.includes(' | ') && !texts.has(l.split(' | ')[0])); assert.deepEqual(old, [], `${file}: the map does not say this any more`);
+    }
+  },
+  'flowform translate asks for the words, writes the map beside the first, and asks for the new ones only after a change'() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flowform-')), at = f => path.join(dir, f), cli = (a, input) => spawnSync(process.execPath, [path.join(__dirname, 'cli.js'), 'translate', ...a, '--to', 'de'], { encoding: 'utf8', cwd: dir, input }), lines = t => t.split('\n').filter(l => /^\d+ \| /.test(l)).map(l => l.split(' | '));
+    try {
+      fs.mkdirSync(at('maps')); fs.writeFileSync(at('maps/order.flow'), ORDER.replace('role clerk "Clerk"', 'agent clerk "Clerk" instructions: ../skills/orders/SKILL.md').replace('ct: 10m', 'ct: 10m drill: ./inside/pack.flow')); fs.mkdirSync(at('maps/inside')); fs.writeFileSync(at('maps/inside/pack.flow'), 'title: Pack it\nunit: order\nrole clerk "Clerk"\ntrigger go "Order is ready"\nstep box "Find a box" by: clerk ct: 2m\nend done "Packed"\ngo starts box\nbox -> done "box"');
+      const ask = cli(['maps/order.flow']), list = lines(ask.stdout); assert.equal(ask.status, 0, ask.stderr); assert(list.some(l => l[2] === 'Find a box'), 'the maps inside come along'); const de = t => `${t} de`, answer = list.map(([n, use, ...t]) => `${n} | ${t.join(' | ').split(' / ').map(de).join(' / ')}`);
+      const part = cli(['maps/order.flow', '-'], answer.slice(0, -1).join('\n')); assert.equal(part.status, 1); assert.match(part.stderr, /1 of its \d+ texts has no words yet, so no map was written:\n  \d+ \| /); assert(!fs.existsSync(at('maps/de')));
+      const rest = lines(cli(['maps/order.flow']).stdout); assert.deepEqual(rest, [list[list.length - 1]], 'what came is kept, and the rest keeps its number');
+      const all = cli(['maps/order.flow', '-'], answer[answer.length - 1]); assert.equal(all.status, 0, all.stderr); const made = fs.readFileSync(at('maps/de/order.flow'), 'utf8'); assert.match(made, /^title: Send an order de\nlanguage: de\n/); assert(made.includes('instructions: ../../skills/orders/SKILL.md'), 'the skill stays where it is'); assert(made.includes('drill: ./inside/pack.flow')); assert.match(fs.readFileSync(at('maps/de/inside/pack.flow'), 'utf8'), /"Find a box de"/);
+      // a step gets another name: only that is asked for, and a wrong number changes nothing
+      fs.writeFileSync(at('maps/order.flow'), fs.readFileSync(at('maps/order.flow'), 'utf8').replace('"Read the order"', '"Read it twice"')); const [one, ...more] = lines(cli(['maps/order.flow']).stdout); assert.equal(one[2], 'Read it twice'); assert.deepEqual(more, []);
+      const wrong = cli(['maps/order.flow', '-'], `${+one[0] + 1} | Zweimal lesen`); assert.equal(wrong.status, 1); assert.match(wrong.stderr, /keep them/); assert.equal(cli(['maps/order.flow', '-'], `${one[0]} | Zweimal lesen\nClerk | Lager`).status, 0); const next = fs.readFileSync(at('maps/de/order.flow'), 'utf8'); assert.match(next, /"Zweimal lesen"/); assert.match(next, /agent clerk "Lager"/); assert.match(next, /"Pack it de"/);
+      // a map of somebody else is not written over
+      fs.writeFileSync(at('maps/de/order.flow'), ORDER); const full = cli(['maps/order.flow']); assert.equal(full.status, 1); assert.match(full.stderr, /is there already and not in German/); assert.equal(fs.readFileSync(at('maps/de/order.flow'), 'utf8'), ORDER);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   },
 
   // ---- whatever somebody types ----

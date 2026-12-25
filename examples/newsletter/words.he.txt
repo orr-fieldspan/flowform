@@ -7,7 +7,7 @@ Editor's laptop | המחשב של העורך
 Claude Code | Claude Code
 Gemini 3 Pro | Gemini 3 Pro
 Story scout | מאתר סיפורים
-Is it from this week? | זה מהשבוע הזה?
+Is it from this week? | זה מהשבוע?
 Did we cover it already? | כבר כתבנו על זה?
 Would our readers care? | זה יעניין את הקוראים שלנו?
 only sources on the list | רק מקורות מהרשימה

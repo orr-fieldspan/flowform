@@ -12,7 +12,8 @@
                                                              (render, read, diff and book also take a flowchart as it is)
   flowform translate in.flow --to he [--with before.flow]    the map in another language, for somebody who does not read this one: prints its words for whoever
                                                              translates them, you or any AI. The baseline: or the map after --with comes along
-  flowform translate in.flow words.txt [outdir] --to he      puts the answer in and writes the maps to outdir, or to he/ beside them. Only the words change
+  flowform translate in.flow answer.txt [outdir] --to he     puts the answer in and writes the maps to outdir, or to he/ beside them. Only the words change.
+                                                             words.he.txt beside the map remembers them, so after a change only the new ones are asked for
   flowform model in.flow                                     the map as a document in the model of the spec (JSON, which is also YAML), to add bindings, policies and evals to
   flowform diff base.flow head.flow outdir                   before / after pictures and a summary for a pull request
                 [--json]                                     the changes as data instead, each with its file and line, and the times of both; no outdir needed
@@ -120,13 +121,20 @@ const DO = {
   translate: [[1, 2, 3], (f, said, out) => {
     const X = require('./translate.js'), T = require('./text.js'), { versions } = require('./play.js'), to = value('to'), L = X.ALL.find(l => l.code === to) || stop(`--to needs a language: ${X.ALL.map(l => `${l.code} for ${l.name}`).join(', ')}`);
     const { after, before, dir } = versions(f, { before: value('with') }), maps = [after, before].filter(Boolean), from = X.languageOf(after), all = X.list(maps); if (from === to) stop(`${f} is in ${L.name} already`);
-    const n = l => `${l.length} of its ${all.length} texts`; if (!said) return console.log(X.request(all, to, { from, title: parse(after.files[after.main], []).title }));
-    const { words, odd, left } = X.read(fs.readFileSync(said === '-' ? 0 : said, 'utf8'), all); if (left.length) stop(`${n(left)} have no words yet, so nothing was written:\n${left.map(x => `  ${all.indexOf(x) + 1} | ${x.text}${(o => (o ? `   "${o.said}" ${o.why}` : ''))(odd.find(o => o.key === x.key))}`).join('\n')}`);
+    // what was translated before stands beside the map, a line for each text: Check the invoice | לבדוק את החשבונית
+    const book = path.join(dir, `words.${to}.txt`), kept = (fs.existsSync(book) ? fs.readFileSync(book, 'utf8') : '').split('\n').filter(l => l.trim() && !/^\s*\d+\s*\|/.test(l)), { words } = X.read(kept.join('\n'), all);
+    // a number stands for a text that was asked for. Words that are known already are changed by name only, so that a wrong number does no harm
+    const answer = said ? X.pairs(fs.readFileSync(said === '-' ? 0 : said, 'utf8')) : [], took = how => X.read(answer.filter(([n]) => /^\d+$/.test(n) === how), all), named = took(false), told = took(true), stay = all.filter(x => words.has(x.key) && told.words.has(x.key) && !named.words.has(x.key) && told.words.get(x.key) !== words.get(x.key));
+    const got = new Map([...told.words, ...named.words]), odd = [...named.odd, ...told.odd], news = all.filter(x => got.has(x.key) && got.get(x.key) !== words.get(x.key) && !stay.includes(x)), again = new Set(news.map(x => x.text));
+    if (stay.length) console.error(`These have words in ${path.relative('.', book)} already and keep them. To change one, write its text in place of the number:\n${stay.map(x => `  ${all.indexOf(x) + 1} | ${x.text}`).join('\n')}`);
+    for (const x of news) words.set(x.key, got.get(x.key)); if (news.length) fs.writeFileSync(book, [...kept.filter(l => !again.has(l.split(' | ')[0])), ...news.map(x => `${x.text} | ${words.get(x.key)}`), ''].join('\n'));
+    const left = all.filter(x => !words.has(x.key)); if (left.length && !said) return console.log(X.request(left, to, { from, among: all, title: parse(after.files[after.main], []).title }));
+    if (left.length) stop(`${left.length} of its ${all.length} texts ${left.length > 1 ? 'have' : 'has'} no words yet, so no map was written:\n${left.map(x => `  ${all.indexOf(x) + 1} | ${x.text}${(o => (o ? `   "${o.said}" ${o.why}` : ''))(odd.find(o => o.key === x.key))}`).join('\n')}`);
     // the maps keep their places to one another, and what they name beside them, such as a skill, stays where it is
     const made = Object.assign({}, ...maps.map(m => Object.fromEntries(Object.entries(X.put(m, words, to).files).map(([k, t]) => [path.resolve(dir, k), t])))), names = Object.keys(made), root = names.map(p => path.dirname(p)).reduce((a, b) => { while (path.relative(a, b).startsWith('..')) a = path.dirname(a); return a; }), goal = path.resolve(out || path.join(root, to));
     const moved = (raw, was, now) => { const s = T.scan(raw), a = ['node', 'link'].includes(s.type) && s.attrs.find(a => a.key === 'instructions'); return a ? T.setAttr(raw, 'instructions', items(a.value).map(x => { const w = address(x); return w.file ? path.relative(path.dirname(now), path.resolve(path.dirname(was), w.file)).split(path.sep).join('/').replace(/^(?!\.)/, './') : x; }).join(', ')) : raw; };
     const put = names.map(p => [p, path.join(goal, path.relative(root, p))]); for (const [, q] of put) if (fs.existsSync(q) && X.languageOf({ files: { q: fs.readFileSync(q, 'utf8') }, main: 'q' }) !== to) stop(`${path.relative('.', q)} is there already and not in ${L.name}; name another folder`);
-    for (const [p, q] of put) { fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, made[p].split('\n').map(l => moved(l, p, q)).join('\n')); } console.log(`Wrote ${put.map(([, q]) => path.relative('.', q)).join(', ')}`);
+    for (const [p, q] of put) { fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, made[p].split('\n').map(l => moved(l, p, q)).join('\n')); } console.log(`Wrote ${put.map(([, q]) => path.relative('.', q)).join(', ')}${news.length ? `, and the words to ${path.relative('.', book)} for the next time` : ''}`);
   }],
   model: [1, f => console.log(JSON.stringify(require('./model.js').model(open(f).g), null, 2))],
   language: [0, () => console.log(require('./language.js').sheet())],
