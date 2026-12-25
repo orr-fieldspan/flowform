@@ -144,8 +144,15 @@ function run(g, drills = {}) {
   };
 }
 
-// The way with the same end in two versions of a map, so that before and after compare like with like.
-const alike = (A, B) => { const at = B.paths.filter(p => A.main.end && p.end && p.end.id === A.main.end.id); return at.length ? at.reduce((a, b) => (b.mass > a.mass ? b : a)) : B.main; };
+// The way of another version, B, that goes like the main way of A: to the same end, and as far as there is one from the same start and
+// by the same answers. Before and after are compared like with like, also when a change makes another way the most common one.
+function alike(A, B) {
+  const { end, branches } = A.main, start = (o, l) => o.starts.some(id => l.starts.includes(id)), answer = (o, l) => o.to === l.to || (!!o.label && o.label === l.label);
+  const like = p => sum(p.branches.flatMap(l => branches.map(o => (o.starts && l.starts ? (start(o, l) ? 1 : -1) : o.starts || l.starts || o.from !== l.from ? 0 : answer(o, l) ? 1 : -1))));
+  const near = B.paths.filter(p => end && p.end && p.end.id === end.id).map(p => [p, like(p)]).sort(([p, a], [q, b]) => b - a || q.mass - p.mass)[0]; return near ? near[0] : B.main;
+}
+// The run from before a change, with the way on top that goes like the main one of now
+const against = (was, now) => was && { ...was, main: alike(now, was) };
 
 // ---- when each stretch begins and is over ----
 // `delay` is the time of the extra rounds that come before a stretch, `body` leaves out whatever was over before
@@ -277,4 +284,4 @@ function number(g, { by, free, leads, groups }) {
   return Object.fromEntries(Object.entries(num).map(([i, v]) => [linkKey(g.links[i]), v]));
 }
 
-module.exports = { guess, run, alike, mins, fmt, labour, money, sums, share, pct, many, volume, people, starts };
+module.exports = { guess, run, alike, against, mins, fmt, labour, money, sums, share, pct, many, volume, people, starts };

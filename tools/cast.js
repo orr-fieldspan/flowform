@@ -3,13 +3,13 @@
 // Under a picture of a change it is the change of the agents themselves: only who is new or works in another way has a card, and on
 // it a plus stands before what is new, a line through what is gone and a pencil before what is different or said for the first time.
 const { byId, online } = require('./parse.js'), { n1 } = require('./solid.js'), { piece, coin } = require('./pieces.js'), { text, width, wrap, esc } = require('./type.js'), { spoken, kept } = require('./tongue.js');
-const { emblem, face, hue, slab, bead, beadW, badge, pill, pillW, token, KIND, STATUS } = require('./nodes.js'), { signOf } = require('./gear.js'), { beside } = require('./story.js');
+const { emblem, face, hue, slab, bead, beadW, badge, pill, pillW, token, KIND, STATUS, unbound } = require('./nodes.js'), { signOf } = require('./gear.js'), { beside } = require('./story.js');
 const EDGE = 32, mute = 'var(--mute)', LINE = 17, GAP = 8, LEFT = 74; // LEFT: where the answers begin, right of the figure and the questions
 
 // What there is to tell about a job, f as facts() in parse.js says it, and beside it what an earlier version said, o:
 // [[entry, 'added' | 'removed' | 'changed' | '']]. A tool that can do more or less than before has one entry, with { was } on it.
-const PARTS = ['uses', 'way', 'links', 'limits'], entries = (f, k) => (k === 'uses' ? (f.uses ? f.uses.all : []) : k === 'limits' ? (f.limits || '').split(/\s*;\s*/).filter(Boolean).map(text => ({ text })) : f[k] || []);
-const extra = t => [t.note, ...(t.how || []).filter(h => h !== 'uses')].filter(Boolean).join(', ');
+const PARTS = ['uses', 'way', 'links', 'limits'], entries = (f, k) => (k === 'uses' ? (f.uses ? f.uses.all : []) : k === 'limits' ? (unbound(f.limits) ? '' : f.limits || '').split(/\s*;\s*/).filter(Boolean).map(text => ({ text })) : f[k] || []);
+const extra = t => [t.note, ...(t.how || []).filter(h => h !== 'uses' && !(h === 'reads' && t.note))].filter(Boolean).join(', '); // "read only" says that it reads
 function told(f, o, k) {
   const now = entries(f, k), was = o ? entries(o, k) : []; if (!o) return now.map(e => [e, '']);
   if (k === 'limits') { const not = (l, e) => !l.some(q => q.text === e.text); return [...was.filter(e => not(now, e)).map(e => [e, 'removed']), ...now.map(e => [e, not(was, e) ? 'added' : ''])]; }
@@ -47,7 +47,7 @@ function cast(k, nodes, ctx, W) {
     if (!runs.length) s += text(LEFT, low, wrap(p.a.role || KIND[p.kind], 12, room, 500, 1)[0], 12, { c: mute });
     y = low + 30.4;
     const row = (name, draw) => { s += text(16, y, name, 11.6, { c: mute, w: 600 }); y = draw(y) + GAP; }, lines = (t, y, x = LEFT, o = {}) => { for (const q of wrap(t, 12.4, LEFT + room - x, 500, 9)) { s += text(x, y, q, 12.4, o); y += LINE; } return y; };
-    const uses = told(f, o, 'uses'), way = told(f, o, 'way'), links = told(f, o, 'links'), limits = told(f, o, 'limits');
+    const uses = told(f, o, 'uses'), way = told(f, o, 'way'), links = told(f, o, 'links'), limits = told(f, o, 'limits'), none = unbound(f.limits);
     if (f.uses || uses.length) row('Can use', y => {
       const u = f.uses || {}, open = u.said === 'unknown'; let x = LEFT;
       for (const [e, st] of uses) {
@@ -66,7 +66,7 @@ function cast(k, nodes, ctx, W) {
       }
       return y;
     });
-    if (limits.length) row('Limits', y => { if (!limits.some(([, st]) => st)) { s += token(k, { as: 'skill', sign: { icon: 'shield' } }, LEFT + 8, y - 4.2, 8.4); return lines(f.limits, y, LEFT + 21, look('', calm)) + 2; } for (const [q, st] of limits) { s += st ? sign(st, LEFT + 6.5, y) : ''; y = lines(q.text, y, LEFT + 18, look(st, calm)); } return y + 2; });
+    if (limits.length || none) row('Limits', y => { if (!limits.length) return lines(none, y, LEFT, look('', calm)) + 2; if (!limits.some(([, st]) => st)) { s += token(k, { as: 'skill', sign: { icon: 'shield' } }, LEFT + 8, y - 4.2, 8.4); return lines(f.limits, y, LEFT + 21, look('', calm)) + 2; } for (const [q, st] of limits) { s += st ? sign(st, LEFT + 6.5, y) : ''; y = lines(q.text, y, LEFT + 18, look(st, calm)); } return y + 2; });
     const at = [p.kind, face(p, who)];
     return { h: y - 5, draw: (x, top, h) => `<g transform="translate(${n1(x)},${n1(top)})">${slab(k, 0, 0, w, h, { lip: 5, r: 14, shade: .1, ...(st === 'added' ? { line: c, side: c, wide: 1.4 } : {}) })}<g transform="translate(36,53) scale(.45)">${piece(k, at[0], at[1], { ...p.a, copies: 1, holders: 1 })}</g>${s}</g>` };
   };

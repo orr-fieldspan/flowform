@@ -249,7 +249,7 @@ function every(g, w, { empty, onArrow, onNode, onBack }, rare) {
     const p = kinds.map(ids => { const x = ids.map(id => free(id).map(e => share(e.l.a.p)).find(v => v != null)); return x.some(v => v == null) ? null : sum(x); }), left = Math.max(0, 1 - sum(p)) / (p.filter(x => x == null).length || 1);
     // shares of the ways in that are missing or miss 100%
     if (p.some(x => x == null) || Math.abs(sum(p) - 1) > .005) odd.starts = { ids: kinds.map(ids => ids[0]), known: p.every(x => x != null), sum: sum(p) };
-    kinds.forEach(([id], i) => { const c = split(s, i, p[i], p[i] ?? left, { ...free(id)[0].l, label: '' }); c.later.push([id]); enter(c, k + 1); });
+    kinds.forEach(([id], i) => { const c = split(s, i, p[i], p[i] ?? left, { ...free(id)[0].l, label: '', starts: kinds[i] }); c.later.push([id]); enter(c, k + 1); });
   };
   // steps with nothing before them start together
   if (w.groups.length > 1 && w.groups.every(q => by[q.ids[0]].kind === 'step')) todo.push({ ...copy(fresh), later: [w.groups.map(q => q.ids[0])] }); else enter(fresh, 0);

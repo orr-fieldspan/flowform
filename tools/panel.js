@@ -1,8 +1,8 @@
 // The same actors on a phone. A card is as wide as the screen: the road comes in at its top and leaves it at the bottom, whoever does
 // the step stands on the road, and the words stand beside them. Under the words the card tells one by one what is used here and what
 // is sent back, each with a small picture of it. So the only lines between cards are those that the work itself takes.
-const { FREE, SIGN, PILE, FEET, LIP, being, reach, together, glow, words, slab, plank, bead, beadW, badge, placeTag, pick } = require('./nodes.js'), { AGENTS: AI, linkKey, byId } = require('./parse.js');
-const { dress, look, linkText, put, LINE } = require('./lines.js'), { finish } = require('./route.js'), { drawn } = require('./layout.js'), { pile, setsOff, FLAT } = require('./pieces.js'), { n1 } = require('./solid.js'), { glyph } = require('./icons.js');
+const { FREE, SIGN, PILE, FEET, LIP, actor, being, reach, together, glow, words, slab, plank, bead, beadW, badge, placeTag, pick } = require('./nodes.js'), { AGENTS: AI, linkKey, byId } = require('./parse.js');
+const { dress, look, linkText, put, LINE } = require('./lines.js'), { finish } = require('./route.js'), { drawn } = require('./layout.js'), { each } = require('./path.js'), { pile, setsOff, FLAT } = require('./pieces.js'), { n1 } = require('./solid.js'), { glyph } = require('./icons.js');
 
 const TOP = 64, SAY = 62, PAD = 16; // how far a card reaches above the middle of the figure's road, where its words begin, and the room at its right edge
 const SMALL = 46, COL = 116; // how high the small pictures are, and where the words beside them begin
@@ -12,7 +12,7 @@ const DOES = { reads: ['reads', 'read by'], writes: ['writes to', 'written by'],
 // is told on whose card, tells: { id: [{ l, key, o, back, by }] }. o: the one at the other end; by: that one does it
 function hosts(g, ctx) {
   const { way, at, by, heads } = ctx, all = drawn(g), here = new Set(all.map(n => n.id)), on = new Set([...way.segments, ...way.gone].flatMap(s => [s.from, s.to])), seat = id => on.has(id) || !!at[id] || ['step', ...FREE].includes(by[id].kind) || !!heads[id];
-  const mine = new Set([...[...way.segments, ...way.gone].flatMap(s => s.keys), ...way.told.map(linkKey), ...way.swapped]), links = g.links.filter(l => here.has(l.from) && here.has(l.to) && l.from !== l.to && !mine.has(linkKey(l))), alone = id => !links.some(l => l.from === id || l.to === id);
+  const mine = new Set([...[...way.roads, ...way.gone].flatMap(s => s.keys), ...way.told.map(linkKey), ...way.swapped]), links = g.links.filter(l => here.has(l.from) && here.has(l.to) && l.from !== l.to && !mine.has(linkKey(l))), alone = id => !links.some(l => l.from === id || l.to === id);
   const more = all.map(n => n.id).filter(id => !seat(id) && (alone(id) || links.some(l => l.from === id && !seat(l.to)))), tells = byId([...here].map(id => ({ id })), () => []), rank = q => (q.back ? 3 : { reads: 0, writes: 2 }[q.l.type] ?? 1);
   for (const l of links) { const does = seat(l.from) || more.includes(l.from), id = does ? l.from : l.to; tells[id].push({ l, key: linkKey(l), o: by[does ? l.to : l.from], back: l.type === 'rework', by: !does }); }
   for (const id in tells) tells[id].sort((a, b) => rank(a) - rank(b));
@@ -22,7 +22,7 @@ function hosts(g, ctx) {
 // One of the things that a card tells: { h, mid, draw(k, y), … }, with its top at y. room: for its words
 function telling(q, n, ctx, room) {
   const { l, key, o } = q, back = q.back || q.on, { status: S, z, opt, at, seen } = ctx, st = S['l:' + key] || S['n:' + o.id], gone = st === 'removed', calm = opt.status && !st && !S['w:' + key] && !S['r:' + key], { p, stand, tint } = being(o, ctx), no = at[o.id], ask = n.kind === 'gate';
-  const own = no || FREE.includes(o.kind) || (ctx.wide[o.id] && !ctx.tells[o.id].includes(q)), again = own || seen.has(o.id); seen.add(o.id);
+  const own = no || FREE.includes(o.kind) || !!ctx.heads[o.id] || (ctx.wide[o.id] && !ctx.tells[o.id].includes(q)), again = own || seen.has(o.id); seen.add(o.id);
   const v = dress(l.type, st || (opt.status && 'same')), ink = `var(--${v.col})`;
   const says = ask && back ? '' : [l.label, l.a.channel && `by ${l.a.channel}`].filter(Boolean).join(', ');
   const w = words(o, { ...ctx, crew: byId() }, { room, big: 12.6, side: 'start', again, state: S['l:' + key] || (ask && S['w:' + key] ? 'changed' : ''), what: says && [says, gone ? { c: 'var(--removed)', strike: true } : {}], verb: [q.back ? 'back to' : q.on ? 'on to' : (DOES[l.type] || ['hands to', 'gets it from'])[q.by ? 1 : 0], ink] });
@@ -37,16 +37,23 @@ function telling(q, n, ctx, room) {
     say: (k, y) => w.draw(k, COL, y + top + first) + put(k, t.head, [COL, y + top + (first ? 0 : w.h), 'start'], z) + put(k, t.meta, [COL, y + top + w.h + t.head.h, 'start'], z) };
 }
 
-// Geometry and drawing as in actor(). ctx.wide: { id: { l, r, low, branch, on } }, how far a card may reach from the road to either side,
+// The conductor of a stage, and below its words what it does with others. The road may begin at its feet
+function captain(n, ctx) {
+  const a = actor(n, ctx), room = ctx.span[n.id] - COL - PAD, rows = []; let y = a.b + 6;
+  for (const q of ctx.tells[n.id]) { const t = telling(q, n, ctx, room); t.y = y; y += t.h + 12; rows.push(t); }
+  return { ...a, b: rows.length ? y - 6 : a.b, cut: [...a.cut, ...rows.flatMap(t => t.cut)], rows, hit: [...a.hit, ...rows.map(t => [t.glyph[0] - 4, t.y, t.text[2] + 3, t.y + t.h])], ports: [...a.ports, { as: 'down', x: 0, y: a.b, dx: 0, dy: 1, tuck: 8, deep: a.b }] };
+}
+// Geometry and drawing as in actor(), which has everybody who stands beside a question. ctx.wide: { id: { l, r, low, branch, on } }, how far a card may reach from the road to either side,
 // low: the middle of an end that stands beside a question, branch: whether a way leaves at the right, on: the ways out at the left
 function panel(n, ctx) {
+  if (!ctx.wide[n.id]) return ctx.heads[n.id] ? captain(n, ctx) : actor(n, ctx);
   const { l: left, r: right, low: under = right, branch } = ctx.wide[n.id], { p, st, gone, stand, tint } = being(n, ctx), { z } = ctx, no = ctx.at[n.id], drill = !!ctx.known[n.id].drill, free = FREE.includes(n.kind), lead = !!ctx.heads[n.id];
   const copies = AI.includes(p.kind) ? together(n.a) : 1, sign = free && (pick(SIGN, n.kind === 'end' ? n.a.status || 'done' : n.kind) || SIGN.done), [pw, ph, pd, s1] = free ? [sign[1], sign[2] + sign[0], sign[3] - sign[0], 1] : reach(p, copies), s0 = Math.min(s1, 48 / pw), wide = pw * s0, foot = free ? sign[0] : FEET - pd * s0, rise = foot - ph * s0, low = foot + pd * s0;
   const say = free ? wide + 14 : SAY, w = words(n, ctx, { room: (under < right ? under - 40 : right) - say - PAD - (drill ? 20 : 0), side: 'start', big: 16, lead });
   // the words begin at the top of a card, or stand in its middle when they are few. Those of a question stand over the way out at its right
   const least = TOP + FEET + 14, ty = free ? (branch ? Math.min(-17 - w.h, (rise + low - w.h) / 2) : (rise + low - w.h) / 2) : w.h + 26 < least ? (least - w.h) / 2 - TOP : 13 - TOP;
   let y = Math.max(free ? (branch ? 18 : low + 2) : FEET + 8, ty + w.h + 12); // what leaves the card at its left does so on a line of the lattice, so that its road is straight
-  const goes = (ctx.wide[n.id].on || []).map(key => ctx.way.segments.find(s => s.key === key)).filter(Boolean).map(s => ({ l: n.kind === 'gate' && s.first ? s.first : s.l, key: s.key, o: ctx.by[s.to], on: true })), rows = [...ctx.tells[n.id], ...goes].map(q => { const t = telling(q, n, ctx, (branch && under < right ? under - 84 : right) - COL - PAD); t.y = q.back || q.on ? Math.ceil((y + t.mid) / 12) * 12 - t.mid : y; y = t.y + t.h + 12; return t; });
+  const goes = (ctx.wide[n.id].on || []).map(key => ctx.way.roads.find(s => s.key === key)).filter(Boolean).flatMap(each).map(s => ({ l: n.kind === 'gate' && s.first ? s.first : s.l, key: s.key, o: ctx.by[s.to], on: true })), rows = [...ctx.tells[n.id], ...goes].map(q => { const t = telling(q, n, ctx, (branch && under < right ? under - 84 : right) - COL - PAD); t.y = q.back || q.on ? Math.ceil((y + t.mid) / 12) * 12 - t.mid : y; y = t.y + t.h + 12; return t; });
   const b = rows.length ? y - (free ? 8 : 0) : free ? Math.max(low, ty + w.h) : Math.max(FEET + 14, ty + w.h + 13), base = free ? b : b + LIP + (drill ? 6 : 0), tall = free ? rise : Math.min(rise, -TOP), last = rows.at(-1);
   const backs = rows.filter(t => t.q.back || t.q.on), back = backs.length ? Math.floor((b - 6) / 12) * 12 : 0, sheets = n.kind === 'end' && ctx.sheets ? ctx.sheets(n) : 0, a = n.kind === 'trigger' ? { ...n.a, sign: setsOff(n) } : free ? { ...n.a, quiet: !!ctx.quiet && ctx.quiet(n.id) } : { ...p.a, copies };
   const ports = free ? [{ as: 'top', x: 0, y: rise - 1, dx: 0, dy: -1, deep: 1 - rise, ...(n.kind === 'gate' ? { short: 4 } : {}) }, { as: 'down', x: 0, y: low, dx: 0, dy: 1, tuck: 8, deep: low }, { as: 'right', x: wide - 1, y: 0, dx: 1, dy: 0, tuck: 14, deep: wide - 1, short: 6 }, { as: 'left', x: 1 - wide, y: 0, dx: -1, dy: 0, tuck: 14, deep: wide - 1, short: 6 }, ...backs.slice(1).map(t => ({ as: t.key, x: -13, y: Math.round(t.y + t.mid), dx: -1, dy: 0, deep: 13 }))]

@@ -8,12 +8,19 @@ const EDGE = 32, mute = 'var(--mute)', narrow = W => W < 700; // a narrow page p
 const beside = p => p.work > p.total - p.wait + .5; // more work than fits on the clock, because some of it is done side by side
 
 // ---- which ways, and which of them are alike ----
+// Where ways part: at a question, with its answer ("yes" says nothing without the question), or at the start, with what starts them
+const answer = (r, l) => kept(l.starts ? l.starts.map(id => r.names[id]).join(' / ') : l.label && l.label.length > 4 ? l.label : `${r.names[l.from]} ${l.label || spoken('other')}`);
+// What tells each way from the others that reach the same end: { way: [answers] }. What all of those say that come by there goes without saying
+function called(r) {
+  const to = p => (p.end ? p.end.id : ''), at = l => (l.starts ? '' : l.from), is = l => (l.starts ? l.starts.join() : linkKey(l)), all = p => p.branches.map(l => answer(r, l));
+  const some = new Map(r.paths.map(p => { const others = r.paths.filter(q => q !== p && to(q) === to(p)); return [p, others.length ? p.branches.filter(l => others.some(q => q.branches.some(o => at(o) === at(l) && is(o) !== is(l)))).map(l => answer(r, l)) : []]; }));
+  const twins = p => r.paths.some(q => q !== p && to(q) === to(p) && some.get(q).join() === some.get(p).join()); return new Map(r.paths.map(p => [p, twins(p) ? all(p) : some.get(p)]));
+}
 // The ways a run can go, each by itself or (fold) one per ending: { key: { p: the most common one, more: the others, share, … } }
-const answer = (r, l) => ((l.label || 'other').length > 4 ? l.label || 'other' : `${r.names[l.from]} ${l.label || 'other'}`); // "yes" says nothing without its question
 function ways(r, fold) {
-  const out = byId(); if (!r) return out; const to = p => (p.end ? p.end.id : ''), twins = p => !fold && p.branches.length && r.paths.filter(q => to(q) === to(p)).length > 1;
+  const out = byId(); if (!r) return out; const names = fold ? null : called(r); const to = p => (p.end ? p.end.id : ''), twins = p => !fold && p.branches.length && r.paths.filter(q => to(q) === to(p)).length > 1;
   for (const p of r.paths) (out[to(p) + (twins(p) ? '|' + p.branches.map(l => `${l.from}>${l.label || l.to}`).join() : '')] ??= []).push(p);
-  for (const k in out) { const all = out[k].sort((a, b) => (b === r.main) - (a === r.main) || b.mass - a.mass), p = all[0], sum = f => all.reduce((t, q) => t + q[f], 0); out[k] = { p, more: all.slice(1), said: twins(p) ? p.branches.map(l => answer(r, l)) : [], end: p.end, mass: sum('mass'), atMost: sum('atMost'), share: all.some(q => q.share == null) ? null : sum('share'), digits: r.digits }; }
+  for (const k in out) { const all = out[k].sort((a, b) => (b === r.main) - (a === r.main) || b.mass - a.mass), p = all[0], sum = f => all.reduce((t, q) => t + q[f], 0); out[k] = { p, more: all.slice(1), said: twins(p) ? names.get(p) : [], end: p.end, mass: sum('mass'), atMost: sum('atMost'), share: all.some(q => q.share == null) ? null : sum('share'), digits: r.digits }; }
   return out;
 }
 // A change can add a second way to an end that had one. The one that was there before is then the more common of the two.
@@ -114,7 +121,7 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
   // A step has the number and the colour that it has on the map. In a picture of a change the colour says what became of its time.
   const noOf = q => { const i = spot(q); return (i === q.from ? on[q.key] || at[i] : at[i] || on[q.key]) || ''; }, whoOf = q => crew[spot(q)] || crew[q.doer], become = (r, now) => (!was ? '' : !now && S['n:' + spot(r.q)] === 'removed' ? 'removed' : hl[r.id] || '');
   const colour = (q, st) => (was ? MARKED[st] || MARKED.same : by[q.doer] ? (by[q.doer].kind === 'step' ? '#4a5062' : hue(by[q.doer], whoOf(q))) : hue({ kind: q.kind }));
-  const runs = shown.flatMap(r => [[r.now, true], [r.was, false]]).filter(([q]) => q).map(([q, now]) => [q.p, now]), all = runs.map(([p]) => p), lost = p => p.end && p.end.status === 'dropped', total = p => (lost(p) ? 'after ' : '') + near(p.total, was ? [was.main.total, R.main.total] : []) + (p.untimed.length || p.unwaited.length ? '+' : ''), said = p => (!p.work ? (p.wait ? 'all of it waiting' : '') : !(p.wait || beside(p)) || !(wide || was) ? '' : lost(p) ? `${labour(p.work)} of work` : beside(p) ? `${labour(p.work)} of work in all` : `${labour(p.work)} of it work`);
+  const runs = shown.flatMap(r => [[r.now, true], [r.was, false]]).filter(([q]) => q).map(([q, now]) => [q.p, now]), all = runs.map(([p]) => p), lost = p => p.end && p.end.status === 'dropped', total = p => (lost(p) ? 'after ' : '') + near(p.total, was ? [was.main.total, R.main.total] : []) + late([p]), said = p => (!p.work ? (p.wait ? 'all of it waiting' : '') : !(p.wait || beside(p)) || !(wide || was) ? '' : lost(p) ? `${labour(p.work)} of work` : beside(p) ? `${labour(p.work)} of work in all` : `${labour(p.work)} of it work`);
   const [from] = shown[0].now && !was && !wide ? shown[0].now.p.items : [], begin = from && by[from.from || from.to], ends = begin && shown[0].end, tale = ends && `from “${begin.name}” to “${ends.name}”`; if (tale && hx + width(tale, 13) < W - EDGE - (slim ? width(total(shown[0].now.p), 16, 800) + 20 : 0)) s += text(hx - 4, 32, tale, 13, { c: mute });
   // a step that only some runs need is as long as its share of the time that it takes them
   const some = r => (!r.loop && r.q.times < .955 ? r.q.times : 1), takes = a => (a.again ? `+${fmt(a.v < 1 ? a.v : Math.round(a.v))}` : fmt(a.full / some(a.r)));
@@ -165,7 +172,7 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
     // on a narrow page the total stands at the right end, with how much of it is work below it or behind it
     const sum = (p, y, below) => { const t = p.total ? said(p) : '', w = !t || below ? 0 : width(t, 12, 500) + 7; return p.total ? text(W - EDGE - w, y, total(p), 15, { w: 800, a: 'end' }) + (t ? text(W - EDGE, y + (below || 0), t, 12, { c: mute, a: 'end' }) : '') : ''; };
     if (wide) {
-      const several = r.ends.length > 1, first = slim && r.now && (!was || same(r)) && r.now.p.total, under = first ? Math.max(width(total(r.now.p), 15, 800), width(said(r.now.p), 12, 500)) : 0, room = slim ? W - 2 * EDGE - Math.max(100, 38 + under + 8) : 188, names = r.ends.map(e => wrap(e.name, 13.5, room, 700, 2)), high = names.reduce((t, nm) => t + nm.length * 16 + (several ? 26 : 24), 0); let h = !slim && r.now && r.now.p.total && (!was || same(r)) ? Math.max(0, UP * z + HIGH / 2 - high / 2 + 2) : 0;
+      const several = r.ends.length > 1, first = slim && r.now && (!was || same(r)) && r.now.p.total, under = first ? Math.max(width(total(r.now.p), 15, 800), width(said(r.now.p), 12, 500)) : 0, room = slim ? W - 2 * EDGE - Math.max(100, 38 + under + 8) : 188, names = r.ends.map(e => wrap(e.name, 13.5, room, 700, 3)), high = names.reduce((t, nm) => t + nm.length * 16 + (several ? 26 : 24), 0); let h = !slim && r.now && r.now.p.total && (!was || same(r)) ? Math.max(0, UP * z + HIGH / 2 - high / 2 + 2) : 0;
       for (const [i, e] of r.ends.entries()) {
         const st = e.end ? e.end.status : 'done', low = !!e.end && quiet(e.end.id), a = e.now && of(e.now), b = e.was && of(e.was), said = !was ? a : !e.now ? `${b} before, none now` : !e.was ? `${a}, new` : a === b ? a : `${a}, was ${e.was.share == null ? 'unknown' : pct(e.was.share, e.was.digits)}`, nm = names[i], lines = wrap(said, 12, slim ? W - 2 * EDGE - 38 : two ? 236 : 194, 500);
         s += k.stamp(`end${st}${low ? 'low' : ''}`, () => piece(k, e.end ? 'end' : 'trigger', null, { status: st, quiet: low }), EDGE + 14, y + h + (several ? 20 : 26), several ? .36 : .46) + nm.map((t, j) => text(EDGE + 38, y + h + 12 + j * 16, t, 13.5, { w: 700 })).join('') + lines.map((t, j) => text(EDGE + 38, y + h + 12 + nm.length * 16 + j * 15, t, 12, { c: mute })).join('');
@@ -206,29 +213,41 @@ function timeBlock(k, { R, title, hl = {} }, W, unit, { by, crew = {}, at = {}, 
   if (notes.length) for (const t of wrap(ended(notes.join('. ') + '.'), 12, W - 2 * EDGE - 16, 500)) { s += text(EDGE, y + 4, t, 12, { c: mute }); y += 16.5; }
   return { svg: s, h: y + 12 };
 }
+// Behind a sum in which a time is missing: it is only the least that it can be
+const late = ways => (ways.some(p => p.untimed.length || p.unwaited.length) ? '+' : '');
 // A total beside others: 27h and not 1d 3h where one of them is shorter than a day, so that they compare at a glance
 const near = (v, all) => { const t = all.filter(Boolean); return t.some(x => x < 1440) && Math.max(...t, v) < 5760 && v >= 1440 ? `${Math.round(v / 60)}h` : fmt(v); };
 // What every step adds to the average run, once and by being done again: { id: { name, wait, ct, more, often: how often a run comes
-// by, long: { wait, ct } when it does } }
+// by, aside: how often it does while something else takes longer, and so adds nothing, long: { wait, ct } when it does, kinds: { wait,
+// ct }, all the different times that takes on the ways that lead there } }
 function adds(r) {
   const out = byId();
-  for (const p of r.paths) for (const [, q] of named(p)) if (!q.meanwhile) {
-    const part = p.share ?? 1, o = out[spot(q)] ??= { name: q.name, wait: 0, ct: 0, more: 0, often: 0, long: {} }, once = (v, n) => (n > 1 ? v / n : v), wait = once(q.wait, q.turns), ct = once(q.ct, q.times);
-    o.wait += part * wait; o.ct += part * ct; o.more += part * (q.wait + q.ct - wait - ct); o.often += part * Math.min(1, q.times || q.turns || 1);
-    o.long = { wait: Math.max(o.long.wait || 0, wait / Math.min(1, q.turns || 1)), ct: Math.max(o.long.ct || 0, ct / Math.min(1, q.times || 1)) };
+  for (const p of r.paths) for (const [, q] of named(p)) {
+    const part = p.share ?? 1, o = out[spot(q)] ??= { name: q.name, wait: 0, ct: 0, more: 0, often: 0, aside: 0, long: { wait: 0, ct: 0 }, kinds: { wait: new Set(), ct: new Set() } }, once = (v, n) => (n > 1 ? v / n : v), wait = once(q.wait, q.turns), ct = once(q.ct, q.times);
+    if (q.meanwhile) o.aside += part; else { o.wait += part * wait; o.ct += part * ct; o.more += part * (q.wait + q.ct - wait - ct); }
+    o.often += part * Math.min(1, q.times || q.turns || 1); for (const [k, v] of [['wait', wait / Math.min(1, q.turns || 1)], ['ct', ct / Math.min(1, q.times || 1)]]) { o.long[k] = Math.max(o.long[k], v); if (v) o.kinds[k].add(fmt(v)); }
   }
   return out;
 }
-// What a change does to the average run, with the one or two steps that did most of it
+// What a change does to the average run, with the one or two steps that did most of it. That somebody knows a time now, or no longer
+// does, is no change of the process
 function shift(R, was, one) {
   const mean = r => r.average || (r.paths.length === 1 ? { total: r.main.total } : null), a = mean(was), b = mean(R), single = !was.average && !R.average; if (!a || !b || fmt(a.total) === fmt(b.total)) return '';
-  const A = adds(was), B = adds(R), up = Math.sign(b.total - a.total), why = [], add = (by, say) => { if (up * by > 1e-6) why.push([up * by, say]); }, again = x => Object.values(x).reduce((t, o) => t + o.more, 0);
-  for (const id of new Set([...Object.keys(A), ...Object.keys(B)])) {
-    const a = A[id], b = B[id], name = `“${(b || a).name}”`; if (!a || !b) { const o = a || b, t = o.long.wait + o.long.ct; if (t) add((b ? 1 : -1) * (o.wait + o.ct), b ? `${name} is new and takes ${fmt(t)}` : `${name} is gone, which took ${fmt(t)}`); continue; }
-    for (const [k, verb] of [['wait', 'waits'], ['ct', 'takes']]) { const x = a.long[k], y = b.long[k]; add(b[k] - a[k], fmt(x) === fmt(y) ? `${pct(b.often, R.digits)} of ${many(one)} come to ${name}, was ${pct(a.often, was.digits)}` : !y ? `${name} no longer ${verb} ${fmt(x)}` : !x ? `${name} now ${verb} ${fmt(y)}` : `${name} ${verb} ${fmt(y)}, was ${fmt(x)}`); }
+  const A = adds(was), B = adds(R), up = Math.sign(b.total - a.total), why = [], add = (by, say) => { if (say && up * by > 1e-6) why.push([up * by, say]); }, again = x => Object.values(x).reduce((t, o) => t + o.more, 0);
+  const none = { wait: 0, ct: 0, often: 0, aside: 0, long: { wait: 0, ct: 0 }, kinds: { wait: new Set(), ct: new Set() } }, [old, now] = [was, R].map(r => { const open = new Set(r.paths.flatMap(p => [...p.untimed, ...p.unwaited])), here = new Set(r.paths.flatMap(p => p.items.map(spot))); return { open: id => open.has(r.names[id]), here: id => here.has(id) && none }; });
+  for (const id of new Set([...Object.keys(A), ...Object.keys(B)])) if (old.open(id) === now.open(id)) {
+    const a = A[id] || old.here(id), b = B[id] || now.here(id), name = `“${(B[id] || A[id]).name}”`; if (!a || !b) { const o = a || b, t = fmt(o.long.wait + o.long.ct); add((b ? 1 : -1) * (o.wait + o.ct), b ? `${name} is new and takes ${t}` : `${name} is gone, which took ${t}`); continue; }
+    const all = ['wait', 'ct'], same = all.filter(k => fmt(a.long[k]) === fmt(b.long[k])), rest = sum(same.map(k => b[k] - a[k])), shares = [pct(b.often, R.digits), pct(a.often, was.digits)];
+    for (const k of all) if (!same.includes(k)) {
+      const x = a.long[k], y = b.long[k], verb = k === 'ct' ? 'takes' : 'waits', by = b[k] - a[k], [p, q] = [a, b].map(o => o[k] / (o.often || 1)), mixed = [a, b].some(o => o.kinds[k].size > 1) || (y - x) * by < 0; // the ways that lead there differ
+      add(by, !y ? `${name} no longer ${verb} ${fmt(x)}` : !x ? `${name} now ${verb} ${fmt(y)}` : mixed && (q - p) * by > 0 && fmt(p) !== fmt(q) ? `${name} ${verb} ${fmt(q)} on average, was ${fmt(p)}` : mixed ? '' : `${name} ${verb} ${fmt(y)}, was ${fmt(x)}`);
+    }
+    // as long as before, but more or fewer runs come by, or something else takes longer meanwhile
+    if (shares[0] !== shares[1]) add(rest, `${shares[0]} of ${many(one)} come to ${name}, was ${shares[1]}`);
+    else if (a.aside !== b.aside) { const t = fmt(sum(same.map(k => a.long[k]))); add(rest, rest < 0 ? `${name} now happens at the same time as other work and no longer adds ${t}` : `${name} no longer happens at the same time as other work, which adds ${t}`); }
   }
   const [x, y] = [again(A), again(B)]; add(y - x, y < .5 ? `nothing is done again, which took ${fmt(x)}` : x < .5 ? `what is done again takes ${fmt(y)}` : `what is done again takes ${fmt(y)}, was ${fmt(x)}`);
   const most = why.sort((a, b) => b[0] - a[0]).filter((w, i, all) => i < 2 && w[0] > all[0][0] * .5).map(w => w[1]), reason = most.length ? `The main reason${most.length > 1 ? 's' : ''}: ${most.join('; ')}.` : '';
-  return single ? reason : `On average ${near(a.total, [a.total, b.total])} before, ${near(b.total, [a.total, b.total])} after.${reason && ' ' + reason}`;
+  const said = (r, x) => near(x.total, [a.total, b.total]) + late(r.paths); return single ? reason : `On average ${said(was, a)} before, ${said(R, b)} after.${reason && ' ' + reason}`;
 }
-module.exports = { timeBlock, shift, beside, narrow, near, EDGE };
+module.exports = { timeBlock, shift, called, beside, narrow, near, late, EDGE };

@@ -24,10 +24,24 @@ function staff(g, id) {
   return on;
 }
 
+// Two arrows between the same two places make one road: two answers that lead to the same step, two things that are handed over
+// together, or a question and later an order. Such a road is called like the first of its `twins`, the stretches that it stands for, and has the arrows of all of them.
+// flow(keys): how many of all runs come by on one of these arrows
+const each = s => s.twins || [s], takes = (s, key) => each(s).some(t => t.key === key);
+function roads(segments, flow = () => 0) {
+  const out = new Map();
+  for (const s of segments) {
+    const at = JSON.stringify([s.from, s.to, s.l.a.via]), twins = out.has(at) ? [...each(out.get(at)), ...each(s)] : null;
+    out.set(at, twins ? { ...twins[0], keys: twins.flatMap(t => t.keys), twins, flow: flow(twins.map(t => t.key)) } : s);
+  }
+  return [...out.values()];
+}
+
 // Returns {
 //   segments: [{ key, keys, l, from, to, name, done, flow }]   the stretches of the way. `keys` are its arrows, more than one where the
 //                              work passes a conductor, `name` is what the work is there, `done` the stops it has behind it, `flow` the
 //                              share of all runs that come by
+//   roads: [segments]                                          the same with one for each pair of places, see roads()
 //   at: { node: number }, on: { arrow: number }                the numbers of the stops, on tiles and on arrows
 //   stops: [{ no, id or key }]                                 in the order of a run
 //   stages: [{ id, on: [nodes] }]                              every conductor with two or more to conduct, and whom it conducts
@@ -70,7 +84,7 @@ function path(g, R) {
   }
 
   // ---- what the work is on each stretch, and what has been done to it ----
-  const mine = key => segments.find(s => s.keys.includes(key)), ways = R.paths.slice().sort((a, b) => b.mass - a.mass), flow = {};
+  const mine = key => segments.find(s => s.keys.includes(key)), ways = R.paths.slice().sort((a, b) => b.mass - a.mass), came = [];
   for (const p of ways) {
     const has = byId(), name = byId(), often = new Map();
     for (const x of p.items) {
@@ -81,15 +95,15 @@ function path(g, R) {
       has[s.to] = new Set([...(has[s.to] || []), ...before]); name[s.to] ??= is;
       often.set(s.key, Math.max(often.get(s.key) || 0, Math.min(1, x.times))); // a stretch that only happens in extra rounds counts as often as it happens
     }
-    often.forEach((n, key) => { flow[key] = (flow[key] || 0) + p.mass * n; });
+    came.push([p.mass, often]);
   }
-  const whole = ways.reduce((t, p) => t + p.mass, 0) || 1;
-  for (const s of segments) { s.done ??= []; s.name ??= by[s.from].kind === 'gate' ? '' : s.l.label || ''; s.flow = (flow[s.key] || 0) / whole; }
+  const whole = ways.reduce((t, p) => t + p.mass, 0) || 1, flow = keys => came.reduce((t, [mass, often]) => t + mass * Math.max(...keys.map(k => often.get(k) || 0)), 0) / whole;
+  for (const s of segments) { s.done ??= []; s.name ??= by[s.from].kind === 'gate' ? '' : s.l.label || ''; s.flow = flow([s.key]); }
   const backs = g.links.filter(l => l.type === 'rework' && l.from !== l.to).map(l => {
     const into = segments.filter(s => s.to === l.from).sort((a, b) => b.flow - a.flow), key = linkKey(l);
     return { key, keys: [key], l, from: l.from, to: l.to, name: '', done: stops.filter(o => o.id === l.from || (into[0] && into[0].done.includes(o))), flow: Math.min(1, into.reduce((t, s) => t + s.flow, 0) || 1) * (share(l.a.p ?? l.a.rework) ?? .2), back: true };
   });
-  return { segments, at, on, stops, stages, told, backs, again: g.links.filter(l => l.type === 'rework' && l.from === l.to) };
+  return { segments, roads: roads(segments, flow), at, on, stops, stages, told, backs, again: g.links.filter(l => l.type === 'rework' && l.from === l.to) };
 }
 
 // The numbers. They climb in the order of a run. Where it splits, at a gate or because a step hands work to several at once, the
@@ -130,4 +144,4 @@ function count(g, { by, free, leads, groups }, tile, arrow) {
   for (const q of groups) n = q.ids.length > 1 ? split(q.ids.flatMap(id => flows(id)), n, '', new Set(), new Set()) : go(q.ids[0], n, '', new Set(), new Set());
   return { at, on };
 }
-module.exports = { path, conductors };
+module.exports = { path, roads, each, takes, conductors };

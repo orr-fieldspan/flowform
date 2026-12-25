@@ -1,7 +1,7 @@
 // The numbers a consultant quotes, worked out from the map so that nobody does the sums by hand. The consultant reads them in English;
 // on the page for the client the same rows stand in the language of the map, where speak() is around them.
 const { tool } = require('./where.js'), { many, count, amount, kinds, all, about, labour, stop } = require('./words.js'), { tell, spoken, estimate, often: per_ } = tool('tongue.js');
-const { fmt, share, guess, money, volume, run } = tool('time.js');
+const { fmt, share, guess, money, volume, run, against } = tool('time.js'), { called } = tool('rows.js');
 
 // Every way one run can go, once for each way the unknown shares could fall: what is left at a gate goes to one of its unknown ways.
 // Whatever is summed over the ways is lowest and highest at one of these.
@@ -36,7 +36,7 @@ function average(m) {
   const who = [...new Set(P.flatMap(p => own(p).filter(s => s.work).map(s => s.who)))], names = f => [...new Set(P.flatMap(p => f(p).map(x => x.name)))];
   // the usual way to a place: the one with the time at the top of the picture, or else the most common of those that get there
   const usual = (here, at) => { const p = here.includes(m.R.main) ? m.R.main : here.reduce((a, b) => ((b.share ?? 0) > (a.share ?? 0) ? b : a)); return { total: at(p), guessed: guessed(p), open: short(p) }; };
-  const ends = [...new Map(P.map(p => [endOf(p), p.end || { id: '', name: 'no end', status: 'done' }])).values()], roughly = P.some(p => p.branches.some(l => guess(l.a.p)));
+  const ends = [...new Map(P.map(p => [endOf(p), p.end || { id: '', name: 'no end', status: 'done' }])).values()], roughly = P.some(p => p.branches.some(l => guess(l.a.p))), says = called(m.R);
   return {
     known: P.every(p => p.share != null), untimed: names(bare), unwaited: [...new Set(P.flatMap(p => p.unwaited))], unworked: names(p => open(p).filter(x => PEOPLE.includes(x.kind))),
     guessed: roughly || P.some(p => own(p).some(s => s.est)), people: mean(p => add(own(p), s => s.work)), outside: mean(p => add(p.steps.filter(s => s.kind === 'external'), s => s.work)),
@@ -46,10 +46,9 @@ function average(m) {
     marks: [...new Set(P.flatMap(p => p.marks.map(k => k.name)))].map(name => { const at = p => (p.marks.find(k => k.name === name) || {}).at, here = P.filter(p => at(p) != null); return { name, total: mean(at, p => at(p) != null), guessed: here.some(guessed), usual: usual(here, at) }; }),
     each: who.map(w => [w, mean(p => add(own(p).filter(s => s.who === w), s => s.work))]),
     ...Object.fromEntries(['cost', 'income'].map(m => [m, [...new Set(P.flatMap(p => Object.keys(p[m])))].map(k => [k, mean(p => p[m][k] || 0)])])),
-    ways: P.map(p => ({ name: way(p, P), share: p.share, total: p.total, work: add(own(p), s => s.work), status: p.end ? p.end.status : 'no end', guessed: guessed(p), open: short(p) })),
+    ways: P.map(p => ({ name: [p.end ? p.end.name : 'no end', says.get(p).length && `(${says.get(p).join(', ')})`].filter(Boolean).join(' '), share: p.share, total: p.total, work: add(own(p), s => s.work), status: p.end ? p.end.status : 'no end', guessed: guessed(p), open: short(p) })),
   };
 }
-const way = (p, P) => { const e = p.end ? p.end.name : 'no end'; return P.filter(q => q.end && p.end && q.end.id === p.end.id).length > 1 && p.branches.length ? `${e} (${p.branches.map(b => b.label || 'no words').join(', ')})` : e; };
 
 const per = x => (x == null ? tell('unknown') : x > 0 && x < .01 ? tell('under {}', spoken('1%')) : spoken(`${+(x * 100).toFixed(x < .1 && x > 0 ? 1 : 0)}%`));
 const dur = x => (x == null ? tell('unknown') : spoken(x < .01 ? '0m' : fmt(x)));
@@ -83,9 +82,10 @@ function data(today, next) {
   return { unit: today.g.unit || 'run', per_month: v && +v.month.toFixed(1), today: one(today), ...(next ? { proposed_per_month: w && +w.month.toFixed(1), proposed: one(next) } : {}) };
 }
 
-// Today against the proposal as rows: [heading] or [name, today, proposed]. The names are set in by two for each level
+// Today against the proposal as rows: [heading] or [name, today, proposed]. The names are set in by two for each level. As on the
+// picture of the change, the usual way today is the one that goes like the usual one of the proposal
 function sheet(today, next) {
-  const A = average(today), v = volume(today.g.volume, today.g.unit), B = next && average(next), w = next && (volume(next.g.volume, next.g.unit) || v), [unit, units] = kinds(today.g), two = [A, B].filter(Boolean), open = ['unknown', 'not known', 'nobody knows'].map(t => tell(t));
+  const A = average(next ? { ...today, R: against(today.R, next.R) } : today), v = volume(today.g.volume, today.g.unit), B = next && average(next), w = next && (volume(next.g.volume, next.g.unit) || v), [unit, units] = kinds(today.g), two = [A, B].filter(Boolean), open = ['unknown', 'not known', 'nobody knows'].map(t => tell(t));
   const rows = [['', tell(!B && today.g.state === 'proposed' ? 'Proposed' : 'Today'), ...(B ? [tell('Proposed')] : [])]], head = t => rows.push([t]), row = (n, f) => rows.push([n, f(A, v), ...(B ? [f(B, w)] : [])]), est = (s, yes) => s + (yes && !open.includes(s) ? estimate() : ''), mean = '  ' + tell('one {}, on average', unit), monthly = '  ' + tell('a month'); let twice = false;
   const month = (x, vol) => x && x.map(y => y * vol.month), hand = x => (x == null ? tell('unknown') : spoken(x < .01 ? '0m' : labour(x))), at = (a, id) => a.ends.find(e => e.id === id), none = a => !a.each.length && a.unworked.length;
   // the same end on both sides, today's first; an end that is called something else in the proposal shows both names

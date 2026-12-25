@@ -63,7 +63,7 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
   for (let x = 0; x < W; x++) for (const y of [0, H - 1]) tax[y * W + x] += 8;
   for (let y = 0; y < H; y++) for (const x of [0, W - 1]) tax[y * W + x] += 8;
 
-  const G = new Int32Array(N * 4), from = new Int32Array(N * 4), age = new Int32Array(N * 4), open = heap(); let now = 0, looked = 0;
+  const G = new Int32Array(N * 4), from = new Int32Array(N * 4), age = new Int32Array(N * 4), open = heap(); let now = 0, looked = 0, work = 0;
   // for one search: the cells where the line may arrive or run into another one, as places in two lists, and how far a column and a row are from them
   const goalAt = new Int32Array(N), meetAt = new Int32Array(N), hx = new Int32Array(W), hy = new Int32Array(H);
   const used = new Map(), key = (id, k) => id + '|' + k; // how many lines a port already serves
@@ -160,7 +160,7 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
   }
   // left: how many cells may still be looked at to make a picture better that is already complete. Up to a hundred steps never use it up
   const settled = list => {
-    list.forEach(lay); let left = 2e6; const go = () => (left -= looked, looked = 0, left > 0); looked = 0;
+    list.forEach(lay); let left = 2e6 + looked; const go = () => (left -= looked, work += looked, looked = 0, left > 0);
     // once everybody has a place, whoever had to cross or go round tries again
     for (let round = 0; round < 2; round++) for (const u of list) { if (!go()) break; const old = keep(u), was = cost(u); lift(u); lay(u); if (cost(u) > was) back(u, old); }
     // two that cross swap ways: neither finds that alone, because the other one is in its way
@@ -170,7 +170,7 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
       for (const [a, b] of [[u, v], [v, u]]) { lift(u); lift(v); lay(a); lay(b); const now = cost(u) + cost(v); if (now < low - 1) { low = now; best = [keep(u), keep(v)]; } back(u, old[0]); back(v, old[1]); }
       if (best !== old) { back(u, best[0]); back(v, best[1]); }
     }));
-    list.flat().forEach(finished);
+    go(); list.flat().forEach(finished);
   };
   const pt = c => [X0 + (c % W) * U, Y0 + ((c / W) | 0) * U], under = (p, q = 0) => [p.x - p.dx * q, p.y - p.dy * q];
   function finished({ l, i }) {
@@ -194,7 +194,7 @@ function routeAll(links, nodes, frame, soft = [], closed = [], settle) {
   });
   spans(); if (settle) for (const b of settle(res)) paint(b, 5, i => { tax[i] += b[4] || 90; });
   settled(units.filter(u => !u[0].l.road));
-  return res;
+  return Object.assign(res, { work });
 }
 
 // What several roads have in common, as stretches of its own: [{ ways: [routes], pts, seg, … }]

@@ -23,7 +23,7 @@
   flowform book in.flow out.html [--notes notes.json]        one page with the maps inside it, and the proposal that names it as baseline (--with proposed.flow)
                 [--repo https://github.com/you/repo/blob/main]  diff, book and play with out.html: where the folder you are in stands on the web, so that skill files become links */
 const fs = require('fs'), path = require('path'), ff = require('./flowform.js');
-const { load, baseline, notes, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { parse, linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), { asMaps, unpack } = require('./text.js'), { isFlowchart } = require('./mermaid.js'), N = require('./nest.js');
+const { load, baseline, notes, face: typeface } = require('./files.js'), { check, mend, due } = require('./check.js'), { marks } = require('./diff.js'), { against } = require('./time.js'), { numbers } = require('./page.js'), { shift } = require('./rows.js'), { parse, linkKey, facts, online, AGENTS } = require('./parse.js'), { using } = require('./words.js'), { asMaps, unpack } = require('./text.js'), { isFlowchart } = require('./mermaid.js'), N = require('./nest.js');
 const argv = process.argv.slice(2), flag = n => argv.includes('--' + n), value = n => { const i = argv.indexOf('--' + n); return i < 0 ? null : argv[i + 1]; };
 const valued = ['notes', 'with', 'theme', 'for', 'repo', 'since', 'ask', 'port'].flatMap(n => (argv.includes('--' + n) ? [argv.indexOf('--' + n) + 1] : []));
 const [cmd, ...a] = argv.filter((x, i) => !x.startsWith('--') && !valued.includes(i));
@@ -49,8 +49,8 @@ function compare(A, B, opt = {}) {
     const { children, status, ...look } = base, both = N.draw(D, { ...look, opened }); if (opt.report) Object.assign(opt.report, both.report); const side = lv => N.draw(lv, { ...look, ribbons: [{ R: lv.R }], opened: opened.filter(p => N.openable(lv).includes(p)), like: both.opened }).svg;
     return { ...d, risks: N.risks(D), wide: both.opened.layout.W, svg: both.svg, before: side(D.from), after: side(D.to), changes: D.changes.map(c => [c.mark, [...c.path, c.text].join(' \u203a ')]) };
   }
-  const L = ff.layout(d.union, base), side = m => ff.render(m.g, { ...base, status: undefined, layout: L, ribbons: [{ R: m.R }] });
-  return { ...d, risks: N.risks(D), wide: L.W, svg: ff.render(d.union, { ...base, layout: L }), get before() { return side(A); }, get after() { return side(B); } };
+  const own = m => ({ children: m.children, ribbons: [{ R: m.R }] }), L = ff.layout(d.union, { ...base, versions: [A, B].map(m => ({ g: m.g, ...own(m) })) }), side = (m, i) => ff.render(m.g, { ...base, ...own(m), status: undefined, layout: { ...L, ...(L.versions || [])[i] } });
+  return { ...d, risks: N.risks(D), wide: L.W, svg: ff.render(d.union, { ...base, layout: L }), get before() { return side(A, 0); }, get after() { return side(B, 1); } };
 }
 
 // Reads flowcharts in Mermaid as maps, one version after the other: a box that only says something else in the next one stays the same box.
@@ -148,7 +148,7 @@ const DO = {
     }
     // the same words as on the picture, and what it says on top
     const WORD = { '+': ['New', 'added'], '~': ['Changed', 'changed'], '−': ['Gone', 'removed'] }, same = 'No change to the process map.', count = Object.entries(WORD).map(([k, [w]]) => [d.changes.filter(c => c[0] === k).length, w.toLowerCase()]).filter(c => c[0]).map(c => c.join(' ')).join(' · ');
-    const said = numbers(B.g, B.R, first ? null : A.R), why = first ? 'The first map of this process' : shift(B.R, A.R, B.g.unit || 'run'), risks = first ? [] : d.risks, list = [...risks.map(t => `<li><b class="risk">Risk</b> ${ff.esc(t)}</li>`), ...d.changes.map(([k, t]) => `<li><b class="${WORD[k][1]}">${WORD[k][0]}</b> ${ff.esc(t)}</li>`)].join('') || `<li>${same}</li>`;
+    const said = numbers(B.g, B.R, first ? null : against(A.R, B.R)), why = first ? 'The first map of this process' : shift(B.R, A.R, B.g.unit || 'run'), risks = first ? [] : d.risks, list = [...risks.map(t => `<li><b class="risk">Risk</b> ${ff.esc(t)}</li>`), ...d.changes.map(([k, t]) => `<li><b class="${WORD[k][1]}">${WORD[k][0]}</b> ${ff.esc(t)}</li>`)].join('') || `<li>${same}</li>`;
     fs.writeFileSync(path.join(out, 'diff.html'), page(`body{margin:0;background:var(--floor2);font:15px/1.5 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink)}main{max-width:${d.wide + 200}px;margin:auto;padding:24px}h1{font-size:23px;margin:0 0 2px}p{margin:0 0 14px;color:var(--mute)}svg{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line)}ul{list-style:none;padding:0;margin:0 0 18px;columns:2 420px;column-gap:32px}li{margin:0 0 7px;break-inside:avoid}li b{display:inline-block;font-size:12.5px;color:var(--card);background:var(--changed);border-radius:99px;padding:1px 9px;margin-right:4px}li .removed{color:var(--removed);background:none;box-shadow:inset 0 0 0 1.2px var(--removed)}li .added{background:var(--added)}li .risk{background:var(--lost)}`,
       `<main><h1>${ff.esc(title)}</h1><p>${ff.esc([!first && count, why].filter(Boolean).join('. ') || same)}</p><ul>${list}</ul>${d.svg}</main>`));
     const found = B.text ? check({ ...B, base: null }, { icons }) : [], wrong = found.filter(x => x.level === 'error').length, lines = d.changes.map(([k, t]) => `**${WORD[k][0]}** ${t}`), more = (head, rows, open) => `<details${open ? ' open' : ''}><summary>${head}</summary>\n\n${rows.map(t => `- ${t}`).join('\n')}\n</details>`;

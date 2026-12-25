@@ -247,7 +247,7 @@ function outcomes(level, before) {
 }
 const plus = (s, yes) => (yes ? s.replace(/(\d)(?=\D*$)/, '$1+') : s);
 function headline(level, before) {
-  const unit = unitOf(level.g), R = level.R, m = R.main, was = before && before.R.main, busy = m.total - m.wait, out = { unit, now: least(m), was: was ? least(was) : '', gaps: gaps(m), better: was ? was.total - m.total : 0, guessed: R.guessed || !!(before && before.R.guessed), about: '', gain: '', kept: '', first: '', short: '', lost: lost(level, unit) };
+  const unit = unitOf(level.g), R = level.R, m = R.main, was = before && alike(R, before.R), busy = m.total - m.wait, out = { unit, now: least(m), was: was ? least(was) : '', gaps: gaps(m), better: was ? was.total - m.total : 0, guessed: R.guessed || !!(before && before.R.guessed), about: '', gain: '', kept: '', first: '', short: '', lost: lost(level, unit) };
   const done = R.paths.filter(p => !p.end || p.end.status === 'done'), rest = done.filter(p => p !== m && p.share), others = rest.reduce((s, p) => s + p.share, 0), mean = others ? rest.reduce((s, p) => s + p.total * p.share, 0) / others : 0;
   if (R.weighed === false) out.about = tr`for one of ${R.paths.length} ways; nobody knows how often each is taken`;
   else if (R.paths.length > 1 && m.share != null) out.about = tr`for ${of(m.share, unit)}` + (mean > m.total * 1.5 && others > .02 ? `, ${tr`the others take about ${time(mean)}`}` : ''); else out.about = busy > .001 && (m.wait || lies(m)) ? tr`per ${iso(unit)}, ${time(busy)} of it work` : m.total ? (m.wait ? tr`per ${iso(unit)}, all of it waiting` : tr`per ${iso(unit)}, no waiting`) : '';

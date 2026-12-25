@@ -16,6 +16,8 @@ const MARKED = { added: '#15803d', changed: '#1f5fd0', same: '#8a90a3' };
 const STATUS = { added: ['New', 'M-4.6,0H4.6M0,-4.6V4.6'], removed: ['Gone', 'M-4.6,0H4.6'], changed: ['Changed', 'M-4.7,4.7l.8,-3l5.9,-5.9l2.2,2.2l-5.9,5.9z'], risk: ['Risk', 'M0,-5.2V.8M0,4.9v.01'] };
 // what diff() found to be riskier about somebody, in words
 const risky = r => (r ? [r.review && 'human sign-off is gone', r.limits && `limit gone: “${r.limits}”`, r.as && `uses the login of ${r.as}`].filter(Boolean) : []);
+// "none" and "unknown" are answers too when the question is what somebody may not do alone
+const unbound = t => pick({ none: 'no limits', unknown: 'limits unknown' }, (t || '').trim().toLowerCase());
 // a value from a map may be any word, also one that every object knows, such as "constructor"
 const pick = (table, name) => (Object.hasOwn(table, name || '') ? table[name] : undefined);
 const show = v => (guess(v) ? v.replace(/\?\s*$/, '') + ' est.' : v).replace(/\s*\.{2,3}\s*/, '–');
@@ -130,12 +132,13 @@ function takes(n, { opt, known, time }) {
   return { work: effort(act) || (c && c.expected.work ? `${about(labour(c.expected.work), 'work')} work` : ''), price: price(act), wait: due.wait ? days(show(due.wait)) : c && c.expected.wait ? about(fmt(c.expected.wait), 'wait') : '' };
 }
 
-// several steps by their numbers: "step 3", "steps 2 and 3", "steps 1 to 5"
-function span(nos) {
-  const all = [...new Set(nos)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })), v = all.map(q => parseInt(q, 10)), row = v.every((q, i) => !i || q - v[i - 1] <= 1);
-  return all.length < 2 ? `step ${all[0]}` : all.length > 2 && row && v[0] !== v.at(-1) ? `steps ${v[0]} to ${v.at(-1)}` : all.length > 6 ? `${all.length} steps` : `steps ${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
+// several steps by their numbers: "step 3", "steps 2 and 3", "steps 1 to 5". of: the numbers of all steps, for from one to another is
+// only true when nobody in between is left out
+function span(nos, of = nos) {
+  const all = [...new Set(nos)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })), whole = q => parseInt(q, 10), [v, w] = [all[0], all.at(-1)].map(whole), row = new Set(all.map(whole)).size > w - v && of.every(q => whole(q) < v || whole(q) > w || all.includes(q));
+  return all.length < 2 ? `step ${all[0]}` : all.length > 2 && row && v !== w ? `steps ${v} to ${w}` : all.length > 6 ? `${all.length} steps` : `steps ${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 }
-const runs = nos => (nos.length ? `runs ${span(nos)}` : 'runs the steps on this stage');
+const runs = (nos, of) => (nos.length ? `runs ${span(nos, of)}` : 'runs the steps on this stage');
 // what is written under a piece; z enlarges the type, for phones. lead: it runs others. On a card that says what is used there: verb,
 // what is done with it, [words, colour], what: the words of its arrow, state: what became of that arrow, and again: another card has introduced it already
 function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, state, again } = {}) {
@@ -149,14 +152,14 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   // the old value follows the new one, in the same line where it fits
   const and = (t, o, k, what) => { const old = k in was && ago(was[k], what), tail = old && `, ${old}`, w = width(t, 12 * z, o.w) + width(tail || '', 12 * z, 700); if (tail && w <= space) rows.push({ t, size: 12 * z, h: 15.34 * z, w, o: { ...o, tail: [tail, blue.c] } }); else { small(t, o); if (old) small(old, blue, 3); } };
   if (st && !again) pills.push({ first: 1, t: STATUS[st][0], o: gone ? { icon: STATUS[st][1], fill: 'var(--card)', ink: 'var(--removed)' } : { icon: STATUS[st][1], fill: `var(--${st})`, ink: 'var(--card)', line: `var(--${st})` } });
-  const own = { w: 700, c: gone ? 'var(--removed)' : loud, strike: gone }, from = rows.length, does = verb ? spoken(verb[0]) : ''; line(verb ? kept(`${does} ${n.name}`) : n.name, big, own, 4);
+  const own = { w: 700, c: gone ? 'var(--removed)' : loud, strike: gone }, from = rows.length, does = verb ? spoken(verb[0]) : ''; line(verb ? kept(`${does} ${n.name}`) : n.name, big, own, lead && space < INNER ? 7 : 4);
   if (verb) { const r = rows[from]; r.o = { ...own, w: 600, c: gone || calm ? own.c : verb[1], tail: [kept(r.t.slice(does.length)), own.c] }; r.t = kept(does); }
   if (what) small(what[0], { w: 600, ...what[1] }, 4);
   if (was.name) small(`was “${was.name}”`, blue, 3);
   if (p && !free) { small(p.name + (a.channel ? `, by ${a.channel}` : ''), { w: 600 }); if (was.who) small(`was ${was.who}`, blue, 2); }
   // the piece already says person or role; what it cannot say is how many, or that a system belongs to somebody else
   const over = n.kind === 'end' && a.status === 'dropped' && ENDNAME.dropped, kind = n.kind === 'end' ? (over && !n.name.toLowerCase().includes(over.toLowerCase()) ? over : '') : n.kind === 'trigger' ? (ctx.way.segments.some(s => s.to === n.id) ? '' : KIND.trigger) : free || (n.kind === 'step' && p) || PEOPLE.includes(n.kind) ? '' : n.kind === 'external' && a.form === 'system' ? 'Outside software' : verb ? '' : KIND[n.kind];
-  small([lead ? runs(ctx.heads[n.id].on.map(i => ctx.at[i]).filter(Boolean)) : kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
+  small([lead ? runs(ctx.heads[n.id].on.map(i => ctx.at[i]).filter(Boolean), Object.values(ctx.at)) : kind, +a.holders > 1 ? `${a.holders} people` : '', n.kind === 'resource' && a.capacity ? `${a.load ?? 0} of ${a.capacity} in use` : ''].filter(Boolean).join(' · '), a.status === 'dropped' && !gone ? { c: 'var(--lost)', w: 700 } : {});
   if (full) small(a.role || (a.goal && `Goal: ${a.goal}`), {}, brief ? 2 : 4);
   if (free && p) { small(`decided by ${p.name}`); if (was.who) small(`was ${was.who}`, blue, 2); }
   const share = ctx.share && ctx.share(n);
@@ -169,8 +172,8 @@ function words(n, ctx, { room, big = 15, side = 'middle', lead, verb, what, stat
   else { if (more) small(`${work},`, says); if (work) and(more || work, says, 'work', 'time'); else if ('work' in was) small(`was ${was.work}`, blue, 3); if (cost.price) and(cost.price, says, 'price', 'cost'); }
   if (!again && ctx.redo) for (const [t, o] of ctx.redo[n.id] || []) small(t, { icon: 'again', ...o }, 4);
   // on a phone a card says who goes on at the same time, and for whom it waits
-  if (ctx.wide && !again) for (const t of ctx.apart.slice().reverse()) if (t.id === n.id) small(t.fork ? `goes to ${span(t.nos)} at the same time` : `waits for ${span(t.nos)}`, { c: loud, w: 600 });
-  if (full || was.limits != null) small(ctx.known[n.id].limits, { icon: 'shield', c: 'var(--flow2)', ...(was.limits != null ? blue : {}) }, 5);
+  if (ctx.wide && !again) for (const t of ctx.apart.slice().reverse()) if (t.id === n.id) { const to = span(t.nos, Object.values(ctx.at)); small(t.fork ? `goes to ${to} at the same time` : `waits for ${to}`, { c: loud, w: 600 }); }
+  const { limits } = ctx.known[n.id], none = unbound(limits); if (full || was.limits != null) small(none || limits, { ...(none ? {} : { icon: 'shield' }), c: 'var(--flow2)', ...(was.limits != null ? blue : {}) }, 5);
   if (was.limits) small(`was “${was.limits}”`, blue, 3);
   if (risk.limits) small(risk.limits, { ...red, icon: 'shield', strike: true }, 4);
   // what it works with, as a quiet row of signs; a wide card has room for their names
@@ -311,7 +314,8 @@ function figure(n, who) {
 // A conductor stands at the head of its stage, larger than those it conducts and above its edge, with its words beside it
 const HEAD = { x: 54, y: 14, words: 52, up: 30 }; // where it stands, seen from the left end and the lower edge of the head; how far it reaches over the edge
 function head(n, ctx, { p, st, stand, tint }) {
-  const w = words(n, ctx, { room: 300, big: 16, side: 'start', lead: 1 }), [pw, ph, pd, s0] = reach(p, 1), s = s0 * 1.08, h = Math.max(ph * s + HEAD.y - HEAD.up, w.h + 26), wide = HEAD.x + HEAD.words + w.w + 16, top = HEAD.y - h, x1 = wide - HEAD.x, body = stand(p.kind, p.a, 0, 0, s);
+  // on a phone its words end where the cards below it end
+  const span = (ctx.span || {})[n.id], w = words(n, ctx, { room: span ? Math.min(300, span - HEAD.words - 4) : 300, big: 16, side: 'start', lead: 1 }), [pw, ph, pd, s0] = reach(p, 1), s = s0 * 1.08, h = Math.max(ph * s + HEAD.y - HEAD.up, w.h + 26), wide = HEAD.x + HEAD.words + w.w + 16, top = HEAD.y - h, x1 = wide - HEAD.x, body = stand(p.kind, p.a, 0, 0, s);
   return { cut: w.cut, l: HEAD.x, r: x1, t: -top, b: HEAD.y, head: { w: wide, h, x: HEAD.x, y: HEAD.y, up: Math.max(0, ph * s + HEAD.y - h) }, mid: [0, n1(-ph * s / 2)], hit: [[-HEAD.x, top, x1, HEAD.y], [-pw * s, -ph * s, pw * s, top]], centre: [0, 0], half: HEAD.x, piece: [-pw * s, -ph * s, pw * s, pd * s], text: [HEAD.words - 2, top + 8, x1, HEAD.y], card: null, st, tint,
     ports: [{ x: 0, y: -ph * s - 1, dx: 0, dy: -1, tuck: 4 }, { x: 60, y: top - 1, dx: 0, dy: -1, tuck: 4 }, { x: 120, y: top - 1, dx: 0, dy: -1, tuck: 4 }, { x: -HEAD.x, y: -24, dx: -1, dy: 0, tuck: 8 }, { x: x1, y: -24, dx: 1, dy: 0, tuck: 8, cost: 20 }],
     tile: () => '', draw: k => body(k) + w.draw(k, HEAD.words, HEAD.y - h + (h - w.h) / 2 + 1) };
@@ -321,4 +325,4 @@ const glow = (beat, shape) => `<g class="anim" opacity="0"><animate attributeNam
 const badge = (x, y, st, r = 11) => `<g transform="translate(${n1(x)},${n1(y)}) scale(${+(r / 11).toFixed(3)})"><circle r="11" fill="var(--${st === 'risk' ? 'lost' : st})" stroke="var(--card)" stroke-width="2"/><path d="${STATUS[st][1]}" fill="none" stroke="var(--card)" stroke-width="2.6" stroke-linecap="round"/></g>`;
 // opens the map inside
 const plus = (x, y) => `<g class="ff-plus" transform="translate(${n1(x)},${n1(y)})"><circle r="11" fill="var(--drill)" stroke="var(--card)" stroke-width="2"/>${glyph('search', .3, .3, 11.5, 'var(--card)', 2.6)}</g>`;
-module.exports = { FREE, SIGN, PILE, FEET, LIP, actor, being, reach, together, glow, figure, words, gear, token, takes, days, pause, ago, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS, MARKED, PEOPLE, checked, risky, often, span };
+module.exports = { FREE, SIGN, PILE, FEET, LIP, actor, being, reach, together, glow, figure, words, gear, token, takes, days, pause, ago, effort, price, emblem, face, crew, hue, slab, stage, bead, beadW, placeTag, placeOf, THINGS, plank, pill, pillW, glyph, hatch, badge, plus, show, pick, KIND, ENDNAME, REVIEW, STATUS, MARKED, PEOPLE, checked, risky, unbound, often, span };

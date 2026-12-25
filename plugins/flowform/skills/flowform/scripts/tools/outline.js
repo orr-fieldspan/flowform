@@ -5,7 +5,7 @@
 const { byId } = require('./parse.js');
 
 const U = 12, LANE = 120, TRACK = 36, up = v => Math.ceil(v / U - 1e-6) * U; // LANE: how far a side story stands to the right; TRACK: room for one more road beside the cards
-const CARD = 76, ROOM = [190, 240], SIDE = 84; // how far a card reaches to the left of the road, and how much room a sign and a card need at least to the right; half the room of an end beside its question
+const CARD = 76, ROOM = [190, 240], SIDE = 84, BESIDE = 64, AHEAD = 108; // how far a card reaches to the left of the road, and how much room a sign and a card need at least to the right; half the room of an end beside its question; what the work and the sign of a side story take of the room between two roads; how far to the right of the road a conductor stands
 
 // The order in which the story is told, as rows [{ id, lane, aside: [ids] }] from top to bottom, and the ways that go back up.
 // ids: everybody on the way, ways: [{ from, to, flow }]; first: where the main way begins; ends(id), sign(id): is it an end, is it a
@@ -60,9 +60,10 @@ const deep = list => Math.max(0, ...list.map(([a]) => list.filter(([p, q]) => p 
 // its drawing reaches, given what each view knows about everybody, { l, r, t, b, edge }, edge: how far up its wide part does; room(s, across):
 // how much of a road that runs down what stands on it needs, { h, first, last }, first: up to where the ways part, last: what stands
 // before the next step, across: how wide its words may be; plates: [{ id, on: [ids], head, top, bottom, over }], stages and opened maps,
-// the outer ones first, with the room they need above and below, and over: above the rim itself; head(wide) -> the size of whoever
-// conducts a stage
-function outline({ ids, ways, backs = [], versions = [], more = [], first, ends, card, aim, size, room, plates = [], edge = 20, width = 540 }) {
+// the outer ones first, with the room they need above and below, and over: above the rim itself; head(room) -> the size of whoever
+// conducts a stage, room: how far the stage goes on to the right of them, which is their span in what comes back; longer: [{ from, to, last, y }], roads that need more room than that, because a first try has shown that what
+// stands on them does not find its place, last: right before the next step
+function outline({ ids, ways, backs = [], versions = [], more = [], first, ends, card, aim, size, room, plates = [], edge = 20, width = 540, longer = [] }) {
   const { rows, up: rising } = telling(ids, ways, { first, ends, aim, backs, sign: id => !card(id) }); for (const id of more) rows.push({ id, lane: 0, aside: [], more: true });
   // further to the right there is no room for an end beside a question that has more to tell
   for (const r of rows.slice()) if (r.lane && r.aside.length && (backs.some(w => w.from === r.id) || ways.some(w => w.from === r.id && (rows.find(q => q.id === w.to) || r).lane < r.lane))) rows.splice(rows.indexOf(r) + 1, 0, ...r.aside.splice(0).map(id => ({ id, lane: r.lane + 1, aside: [] })));
@@ -88,30 +89,32 @@ function outline({ ids, ways, backs = [], versions = [], more = [], first, ends,
   const climb = v => tracks(v.back.filter(w => !low(w))), past = v => tracks(v.down.filter(v.round)), left = edge + most(climb), right = edge + most(past), step = [0];
   // a side story stands so far to the right that the words of a road beside it need not be broken
   const words = (v, q) => Math.max(0, ...v.down.filter(w => lane[w.from] === q - 1 && lane[w.to] === q - 1 && v.between(w, r => r.lane >= q)).map(w => w.word || 0));
-  for (let q = 1; q <= Math.max(...rows.map(r => r.lane)); q++) step[q] = step[q - 1] + Math.max(LANE, Math.min(LANE + 48, up(56 + most(v => words(v, q))))) + most(v => tracks(v.back.filter(w => low(w) === q)));
+  for (let q = 1; q <= Math.max(...rows.map(r => r.lane)); q++) step[q] = step[q - 1] + Math.max(LANE, Math.min(LANE + 48, up(BESIDE + most(v => words(v, q))))) + most(v => tracks(v.back.filter(w => low(w) === q)));
   const X = id => up(left + CARD) + step[lane[id] || 0], W = up(Math.max(width + most(climb) - climb(now) + most(past) - past(now), ...rows.map(r => X(r.id) + (r.aside.length ? 180 + SIDE : ROOM[+card(r.id)]) + right)));
   // An end beside a question stands below what the question tells, and below another end. The road to it leaves the one that goes on: later
   for (const r of rows) r.aside.forEach((e, k) => { later[e] = k > 0 || now.tells[r.id]; });
   const wides = views.map(v => byId(rows, r => ({ l: CARD, r: W - right - X(r.id), ...(r.aside.some(e => v.has(e) && !later[e]) ? { low: W - right - X(r.id) - SIDE } : {}), branch: v.ways.some(w => w.from === r.id && v.aside(w)), on: v.ways.filter(w => w.from === r.id && (v.down.includes(w) ? v.away(w) : v.up.has(w) && w.s && card(r.id))).map(w => w.key) })));
   const S = byId(rows.flatMap(r => [r.id, ...r.aside]).map(id => ({ id })), ({ id }) => (wides.some(w => w[id]) ? size(id, wides) : size(id)));
-  const across = v => (from, to) => (lane[to] === lane[from] && v.between({ from, to }, r => r.lane > lane[from]) ? step[lane[from] + 1] - step[lane[from]] - 56 : 0);
+  const across = v => (from, to) => (lane[to] === lane[from] && v.between({ from, to }, r => r.lane > lane[from]) ? step[lane[from] + 1] - step[lane[from]] - BESIDE : 0);
   // ---- how long the road is below each row ----
   const gap = rows.map(() => 60), least = (i, h) => { if (i >= 0 && i < gap.length) gap[i] = Math.max(gap[i], h); };
   for (const v of views) for (const w of v.down) if (!v.away(w)) {
     const a = row[w.from], b = row[w.to], { h, first: begin, last } = w.s ? room(w.s, across(v)(w.from, w.to)) : { h: 60, first: 0 }, turn = lane[w.from] === lane[w.to] ? 0 : lane[w.to] < lane[w.from] ? 40 : v.exit(w) === 'down' ? 84 : 0;
     if (lane[w.to] < lane[w.from] || b === a + 1) least(a, h + turn); else { least(a, begin); least(b - 1, lane[w.to] > lane[w.from] ? h + turn : last || 0); }
   }
+  const plus = []; for (const { from, to, last, y } of longer) { const [a, b] = [row[from], row[to]].sort((p, q) => p - q), i = !beside[to] && b > a && (last || lane[to] > lane[from]) ? b - 1 : a; plus[i] = Math.max(plus[i] || 0, y); }
+  plus.forEach((h, i) => { gap[i] += h; });
   // ---- from top to bottom ----
-  const P = byId(), lies = byId(); let end = 0, foot = 0, line = null; // end: where the last row ends on the road, foot: and what stands beside it
+  const P = byId(), lies = byId(), span = byId(); let end = 0, foot = 0, line = null; // end: where the last row ends on the road, foot: and what stands beside it
   rows.forEach((r, i) => {
-    const s = S[r.id], here = f => plates.filter(p => rows.indexOf(rows[f](q => p.on.includes(q.id))) === i).reverse(), opens = here('find').map(p => ({ ...p, size: p.head && p.head({ l: 60, r: W - right - X(r.id) - 108 }) })), top = p => p.top + (p.over || 0) + (p.size ? p.size.t + p.size.b + 24 : 0), side = r.aside.length && !later[r.aside[0]] ? S[r.aside[0]].t : 0, above = opens.reduce((v, p) => v + top(p), 0), fresh = r.more && !(rows[i - 1] || r).more;
+    const s = S[r.id], here = f => plates.filter(p => rows.indexOf(rows[f](q => p.on.includes(q.id))) === i).reverse(), opens = here('find').map(p => ({ ...p, size: p.head && p.head(span[p.id] = W - right - X(r.id) - AHEAD) })), top = p => p.top + (p.over || 0) + (p.size ? p.size.t + p.size.b + 24 : 0), side = r.aside.length && !later[r.aside[0]] ? S[r.aside[0]].t : 0, above = opens.reduce((v, p) => v + top(p), 0), fresh = r.more && !(rows[i - 1] || r).more;
     let y = up(Math.max(end + (i ? gap[i - 1] : 28) + above + Math.max(s.t, side), foot + 20 + above + Math.max(s.edge ?? s.t, side)) + (fresh ? 64 : 0)), rim = y - Math.max(s.t, side); if (fresh) line = y - s.t - 34;
     P[r.id] = [X(r.id), y]; end = y + s.b; r.aside.forEach((e, k) => { if (later[e]) y = up(y + (k ? S[r.aside[k - 1]].b + 30 : s.b + 14) + S[e].t); P[e] = [W - right - SIDE, y]; if (later[e]) end = y + 8; }); foot = r.aside.length ? y + S[r.aside.at(-1)].b : 0;
-    for (const p of opens) { rim -= top(p) - (p.over || 0); lies[p.id] = [rim]; if (p.size) { P[p.id] = [X(r.id) + 108, up(rim + p.size.t + 12)]; S[p.id] = p.size; } rim -= p.over || 0; }
+    for (const p of opens) { rim -= top(p) - (p.over || 0); lies[p.id] = [rim]; if (p.size) { P[p.id] = [X(r.id) + AHEAD, up(rim + p.size.t + 12)]; S[p.id] = p.size; } rim -= p.over || 0; }
     for (const p of here('findLast')) { end = Math.max(end, foot) + p.bottom; lies[p.id][1] = end; }
   });
   const keys = list => byId(list.map(w => ({ id: w.key })), () => true);
-  return { P, S, plates: lies, margin: left, edge, W, H: Math.max(end, foot) + 30, line, views: views.map((v, i) => ({
+  return { P, S, span, plates: lies, margin: left, edge, W, H: Math.max(end, foot) + 30, line, views: views.map((v, i) => ({
     wide: wides[i], inner: keys(v.back.filter(w => low(w) > 0)), around: keys(v.back.filter(w => !low(w))), across: across(v), round: (from, to) => v.round({ from, to }),
     ends: byId(v.ways.map(w => ({ id: w.key, w })), ({ w }) => (v.up.has(w) ? ['left', 'left'] : [v.exit(w), beside[w.to] ? 'left' : 'top'])),
     shut: v.down.filter(w => w.s && lane[w.to] < lane[w.from] && !v.away(w)).map(w => [w.key, X(w.to), P[w.from][1], X(w.from) - U, P[w.from][1] + S[w.from].b + room(w.s, 0).h]) })) };

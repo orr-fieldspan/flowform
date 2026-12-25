@@ -11,9 +11,10 @@ let M = null, past = [], future = [], lastKey = '', lastAt = 0;
 const now = () => S.pending || S.after, was = () => (S.pending ? S.after : S.before || S.start), safe = (f, or) => { try { return f(); } catch (e) { console.warn('flowform:', e.message); return or; } };
 const { load } = A;
 function model() {
-  const a = load(was()), b = load(now()), D = M && M.A === a.lv && M.B === b.lv ? M.D : N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '', gaps: '', kept: '', first: '', lost: '' }, seen = {}; let beats = null, ends = null; settle(b.lv.g);
-  M = { A: a.lv, B: b.lv, D, errors: { before: a.errors, after: b.errors }, seen, h: { A: safe(() => Story.headline(a.lv), none), B: none }, get beats() { return (beats ??= pair() ? safe(() => Story.change(D), []) : []); }, get ends() { return (ends ??= pair() ? safe(() => Story.outcomes(b.lv, a.lv), []) : []); } };
-  M.h.B = safe(() => Story.headline(b.lv, pair() ? a.lv : null), none);
+  const a = load(was()), b = load(now()), same = M && M.D.from === a.lv && M.B === b.lv, D = same ? M.D : N.compare(a.lv, b.lv), none = { now: '', about: '', gain: '', gaps: '', kept: '', first: '', lost: '' }, seen = {}; let beats = null, ends = null; settle(b.lv.g);
+  // of the version before, the way counts that goes like the usual one of now, so that the page compares like with like
+  M = { A: same ? M.A : { ...a.lv, R: Time.against(a.lv.R, b.lv.R) }, B: b.lv, D, errors: { before: a.errors, after: b.errors }, seen, h: { A: none, B: none }, get beats() { return (beats ??= pair() ? safe(() => Story.change(D), []) : []); }, get ends() { return (ends ??= pair() ? safe(() => Story.outcomes(b.lv, a.lv), []) : []); } };
+  M.h = { A: safe(() => Story.headline(M.A), none), B: safe(() => Story.headline(b.lv, pair() ? a.lv : null), none) };
 }
 // is there an earlier version worth showing? An empty map is no version.
 const pair = () => !!(M && M.A.g.nodes.length && M.B.g.nodes.length && (S.before || S.pending || M.D.changes.length));

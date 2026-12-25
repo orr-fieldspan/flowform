@@ -2,7 +2,7 @@
 // on it has it beside them, and when it goes on it has one more line. Where work waits the cards stand in a row before the step, and
 // in the end they lie on the pile of their outcome. As many of them take each way as its share says. All of it repeats after `loop`
 // seconds, so an SVG plays by itself, without a script.
-const { card, record, flat, PITCH } = require('./pieces.js'), { DATA, byId, linkKey } = require('./parse.js'), { WITHIN, QUIET, share } = require('./walk.js'), { finish } = require('./route.js'), { TURN, LIE } = require('./lines.js'), { n1 } = require('./solid.js');
+const { card, record, flat, PITCH } = require('./pieces.js'), { DATA, byId, linkKey } = require('./parse.js'), { WITHIN, QUIET, share } = require('./walk.js'), { each } = require('./path.js'), { finish } = require('./route.js'), { TURN, LIE } = require('./lines.js'), { n1 } = require('./solid.js');
 
 // minutes -> seconds on screen: a week takes longer than an hour, but not 168 times as long
 const WORK = m => (m ? .6 + .35 * Math.log(1 + m / 5) : .5), PATIENCE = m => 1.5 * m ** .42; // working on one; until somebody looks at a row again
@@ -30,7 +30,7 @@ const place = (way, v) => { let i = 1; while (i < way.length - 1 && way[i][0] < 
 // Returns { parcels, busy: { id: [[from, to]] }, land: { id: [when] }, loop }, or null when nothing can move.
 function play({ g, R, links, routes, art, k, words = [], fills, all, size = 1 }) {
   // the end of a map that is opened inside another one is no end here: the work goes on
-  const on = new Set(R.paths.flatMap(p => p.items.map(x => x.link && x.from))), by = byId(g.nodes, n => (n.kind === 'end' && on.has(n.id) ? { ...n, kind: 'trigger' } : n)), legs = {}; links.forEach((q, i) => { (legs[q.key] ??= []).push(i); });
+  const on = new Set(R.paths.flatMap(p => p.items.map(x => x.link && x.from))), by = byId(g.nodes, n => (n.kind === 'end' && on.has(n.id) ? { ...n, kind: 'trigger' } : n)), legs = {}; links.forEach((q, i) => { for (const key of q.s ? each(q.s).map(t => t.key) : [q.key]) (legs[key] ??= []).push(i); });
   const abs = (id, p) => [art[id].x + p[0] * (art[id].side || 1), art[id].y + p[1]], mid = id => abs(id, art[id].mid), desk = id => (art[id].desk ? abs(id, art[id].desk) : mid(id));
 
   // ---- the rows of a way as stretches of a journey: what the sender does, the wait, what the receiver does ----

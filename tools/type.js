@@ -21,8 +21,11 @@ const measure = (t, size, weight = 700) => { let s = 0; for (const c of String(t
 const width = (t, size, weight) => measure(spoken(t), size, weight);
 
 // Breaks at spaces, and inside a word only when the word alone is too wide. A number and the word that calls it a guess stay together.
-// `lines` caps the result and ends it with …
-function wrap(t, size, max, weight = 700, lines = 99) { const guess = estimate(), tied = '\u00a0' + guess.trim(); return broken(spoken(t).split(guess).join(tied), size, max, weight, lines).map(l => kept(l.split(tied).join(guess))); }
+// `lines` caps the result and ends it with … A dot between two facts is left out where the line ends between them.
+function wrap(t, size, max, weight = 700, lines = 99) {
+  const guess = estimate(), tied = '\u00a0' + guess.trim(), all = broken(spoken(t).split(guess).join(tied), size, max, weight, lines);
+  return all.map((l, i) => l.replace(i ? /^·( |$)/ : '', '').replace(i < all.length - 1 ? / ?·$/ : '', '')).filter(Boolean).map(l => kept(l.split(tied).join(guess)));
+}
 function broken(t, size, max, weight, lines) {
   const out = [], width = measure; let cur = '';
   const words = String(t ?? '').split(/[^\S\u00a0]+/).filter(Boolean).flatMap(w => {

@@ -358,7 +358,8 @@ function facts(g) {
   const by = byId(g.nodes), out = byId(), work = byId();
   // in a map inside another one, a program or a model can be named on a map around it: g.outer
   const far = (v, kinds) => (v && (g.outer || []).find(x => kinds.includes(x.kind) && (x.id === v || same(x.name) === same(v)))) || { name: v, a: {} };
-  const named = (v, kinds) => { if (!v) return undefined; const n = by[v] || g.nodes.find(x => kinds.includes(x.kind) && same(x.name) === same(v)); return n ? { id: n.id, name: n.name } : { name: far(v, kinds).name }; };
+  // only: nothing of another kind, for a tool called mail is not the start with the short name mail
+  const named = (v, kinds, only) => { if (!v) return undefined; const n = (!only || (by[v] && kinds.includes(by[v].kind)) ? by[v] : null) || g.nodes.find(x => kinds.includes(x.kind) && same(x.name) === same(v)); return n ? { id: n.id, name: n.name } : { name: far(v, kinds).name }; };
   for (const n of g.nodes) if (n.kind === 'step' && by[n.a.by]) (work[n.a.by] ??= []).push(n.id);
   const pick = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
   const own = n => { const r = AGENTS.includes(n.kind) ? named(n.a.runtime, ['system']) : undefined, up = r && r.id ? by[r.id].a : { ...far(r && n.a.runtime, ['system']).a, on: undefined }; return pick({ who: n.id, runtime: r, model: named(n.a.model ?? up.model, ['model']), on: n.a.on ?? up.on, as: n.a.as ?? up.as, limits: n.a.limits, drill: n.a.drill, cost: n.a.cost }); };
@@ -370,7 +371,7 @@ function facts(g) {
   for (const n of g.nodes) {
     const w = n.kind === 'step' ? by[n.a.by] : n, ai = w && AGENTS.includes(w.kind); if (!ai && n.kind !== 'step') continue;
     const word = ai && w.a.tools, said = !word ? undefined : /^(none|unknown)$/i.test(word.trim()) ? word.trim().toLowerCase() : 'listed', all = [], mine = n.kind === 'step' ? [n.id, ...(ai ? [w.id] : [])] : [n.id, ...(work[n.id] || [])];
-    if (said === 'listed') for (const t of items(word)) { const [, name, note] = t.match(/^(.*?)\s*(?:\(([^()]*)\))?$/), at = name && named(name, TOOL); all.push(pick({ name: at ? at.name : t, id: at && at.id, note: note || undefined })); }
+    if (said === 'listed') for (const t of items(word)) { const [, name, note] = t.match(/^(.*?)\s*(?:\(([^()]*)\))?$/), at = name && named(name, TOOL, true); all.push(pick({ name: at ? at.name : t, id: at && at.id, note: note || undefined })); }
     if (ai) for (const l of g.links) { if (!verb(l) || !mine.includes(l.from) || !TOOL.includes(by[l.to].kind)) continue; const t = all.find(x => x.id === l.to || same(x.name) === same(by[l.to].name)) || (all.push({ name: by[l.to].name }), all[all.length - 1]); t.id = l.to; t.how = [...new Set([...(t.how || []), verb(l)])]; }
     const way = points(n.a.how ?? (ai ? w.a.how : '')), links = [...new Set([...items(n.a.instructions), ...(ai ? items(w.a.instructions) : [])])].map(address);
     Object.assign(out[n.id], pick({ uses: said || all.length ? pick({ said, all }) : undefined, way: way.length ? way : undefined, links: links.length ? links : undefined }));

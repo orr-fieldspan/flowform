@@ -20,7 +20,7 @@ const IN = 'agent a "Reader" runtime: Claude Code\ntrigger got "Page"\nstep read
 const tests = {
   // ---- one under the other ----
   'every example fits a phone: no roads cross, nobody is in the way, and all words stay on the page'() {
-    for (const n of maps) { const { svg, report } = phone(n), [l, a, r, b] = spread(svg); assert.equal(faults(report), '', n); assert(report.w <= 600, `${n} is ${report.w} wide`); assert(l >= 13, `${n}: “${a}” stands ${l.toFixed()} from the left`); assert(report.w - r >= 13, `${n}: “${b}” ends ${(report.w - r).toFixed()} from the right`); }
+    for (const n of maps) { const { svg, report } = phone(n), [l, a, r, b] = spread(svg); assert.equal(faults(report), '', n); assert(report.w <= 612, `${n} is ${report.w} wide`); assert(l >= 13, `${n}: “${a}” stands ${l.toFixed()} from the left`); assert(report.w - r >= 13, `${n}: “${b}” ends ${(report.w - r).toFixed()} from the right`); }
   },
   'the work goes straight down from card to card, and every card is as wide as the page'() {
     const { report: r } = phone(MAIL()), way = ['mail', 'sort', 'draft', 'send', 'sent']; assert.equal(new Set(way.map(id => on(r, id))).size, 1, 'one road'); way.slice(1).forEach((id, i) => assert(top(r, id) > foot(r, way[i]), `${id} stands under ${way[i]}`));

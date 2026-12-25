@@ -6,7 +6,7 @@
 // login of somebody is used now.
 // An agent that only stands on the steps it does shows its changes there: another model, other limits, a new goal.
 // marks: which steps of the run are new or changed, for the time rows
-const { linkKey, byId, facts, shared } = require('./parse.js'), { pct } = require('./time.js'), { drawn } = require('./layout.js'), { KIND, REVIEW, PEOPLE, show, days, pause, effort: labour, often, pick, checked } = require('./nodes.js'), { list } = require('./words.js'), { manner } = require('./story.js');
+const { linkKey, byId, facts, shared } = require('./parse.js'), { pct } = require('./time.js'), { drawn } = require('./layout.js'), { KIND, REVIEW, PEOPLE, show, days, pause, effort: labour, often, pick, checked, unbound } = require('./nodes.js'), { list } = require('./words.js'), { manner } = require('./story.js');
 const HINTS = ['at', 'icon', 'tint', 'fg', 'image', 'initials', 'scale'], TAKEN = ['runtime', 'model', 'on', 'as', 'limits', 'drill']; // only looks; what a step takes from its agent, and an agent from what runs it
 const real = a => Object.fromEntries(Object.entries(a).filter(([k]) => !HINTS.includes(k)));
 const WORD = { ct: 'work', wait: 'waiting', p: 'share', rework: 'sent back', by: 'done by', on: 'runs in', role: 'note', holders: 'people', drill: 'map inside', as: 'login', api: 'API', mode: 'way of deciding', step: 'kind of step', status: 'ending', load: 'in use', orchestrator: 'conductor', via: 'goes through', mark: 'milestone', runtime: 'run by', goal: 'goal', instructions: 'instructions', how: 'way of working', tools: 'tools', times: 'times', parallel: 'at once', people: 'people together', batch: 'done together', max: 'most rounds' };
@@ -55,14 +55,14 @@ function diff(a, b) {
   const signed = g => new Set([...g.nodes.filter(n => checked(n) === 'human').map(n => n.id), ...g.links.filter(l => l.a.review === 'human').map(linkKey)]), before = signed(a), after = signed(b), only = (p, q) => [...p].filter(k => !q.has(k)).length, fewer = only(before, after) > only(after, before);
   // a person who does the step looks at the work anyway
   const hand = (n, map) => PEOPLE.includes((map[n.a.by] || n).kind), unsigned = (k, n) => fewer && before.has(k) && !after.has(k) && !(n && hand(n, bn));
-  const each = t => String(t || '').split(/\s*;\s*/).filter(Boolean), login = (n, f) => f[n.id].as && nm(f[n.id].as), risk = (k, r) => { const own = Object.entries(r).filter(([, v]) => v); if (own.length) S['r:' + k] = Object.fromEntries(own); };
+  const each = t => (unbound(t) ? [] : String(t || '').split(/\s*;\s*/).filter(Boolean)), login = (n, f) => f[n.id].as && nm(f[n.id].as), risk = (k, r) => { const own = Object.entries(r).filter(([, v]) => v); if (own.length) S['r:' + k] = Object.fromEntries(own); };
   for (const n of b.nodes) {
     U.nodes.push(n); const o = an[n.id], key = 'n:' + n.id;
     if (!o) { S[key] = 'added'; changes.push(['+', what(n), key]); const as = login(n, fb), who = n.a.by; risk(n.id, { as: !(who && an[who] && login(an[who], fa) === as) && as }); continue; }
     const x = real(o.a), y = real(n.a), told = [], short = [], old = {}, parts = [...(o.name !== n.name ? ['name'] : []), ...(o.kind !== n.kind ? ['kind'] : []), ...differ(x, y)];
     if (o.name !== n.name) { told.push(`was called "${o.name}"`); old.name = o.name; }
     if (o.kind !== n.kind) { told.push(`${KIND[o.kind]} → ${KIND[n.kind]}`); short.push(`was: ${KIND[o.kind]}`); }
-    for (const k of differ(x, y)) told.push(full(k, x[k], y[k]));
+    for (const k of differ(x, y)) if (say(k, x[k]) !== say(k, y[k])) told.push(full(k, x[k], y[k]));
     // a product that has no tile of its own is named together with the agents it serves
     const serves = !seen.has(n.id) && ['runtime', 'model'].map(k => [k, team[k].find(t => t.id === n.id)]).find(q => q[1]), who = serves ? serves[1].agents : [n.id], at = b.nodes.find(s => seen.has(s.id) && (who.includes(s.id) || who.includes(s.a.by)));
     if (told.length && serves) { const names = list(who.map(nm), 'and'); changes.push(['~', o.name === n.name ? `${n.name}, ${serves[0] === 'model' ? 'the model of' : 'which runs'} ${names}: ${told.join('; ')}` : `${names} now ${serves[0] === 'model' ? (who.length > 1 ? 'use' : 'uses') : who.length > 1 ? 'run on' : 'runs on'} ${n.name}, before that ${o.name}${told.length > 1 ? `; ${told.slice(1).join('; ')}` : ''}`, 'n:' + (at || n).id, key, parts]); }
@@ -73,10 +73,10 @@ function diff(a, b) {
     // a limit is gone when nothing new came in its place
     const less = keys.includes('limits') ? each(u.limits).filter(t => !each(v.limits).includes(t)) : [], loose = less.length && each(v.limits).every(t => each(u.limits).includes(t)), uses = login(n, fb);
     risk(n.id, { review: unsigned(n.id, n), limits: loose && less.join('; '), as: uses !== login(o, fa) && uses });
-    if (unsigned(n.id, n) || (hand(n, bn) && [u.review, v.review].every(r => !r || r === 'human'))) drop('review'); if (loose) drop('limits'); if (uses) drop('as');
+    if (unsigned(n.id, n) || (hand(n, bn) && [u.review, v.review].every(r => !r || r === 'human'))) drop('review'); if (loose || !(each(u.limits).length || v.limits)) drop('limits'); if (uses) drop('as');
     const has = k => keys.includes(k), was = (k, spot = k) => { if (has(k) && (v[k] || k === 'wait')) old[spot] = bare(u[k]); };
     if (has('by') && u.by) old.who = nm(u.by); if (WORK.some(has) && (u.ct || v.ct)) { old.work = v.ct ? effort(u, has) : labour({ ...u, ct: u.ct.replace(/\?\s*$/, '') }); old.raw = Object.fromEntries(WORK.map(k => [k, u[k]])); }
-    was('wait'); was('cost', 'price'); if (has('limits') && v.limits) old.limits = u.limits || '';
+    was('wait'); was('cost', 'price'); if (has('limits') && v.limits) old.limits = each(u.limits).length ? u.limits : '';
     const said = k => (WORK.includes(k) ? 'work' : { by: 'who', cost: 'price' }[k] || k) in old, how = ['tools', 'how', 'instructions'], rank = k => (LOUD.indexOf(k) + 1 || 99);
     for (const k of keys.filter(k => !said(k) && !how.includes(k)).concat(how.find(has) || []).sort((x, y) => rank(x) - rank(y))) short.push(...(how.includes(k) ? manner(u, v).map(lower) : [newly(k, u[k], v[k])]));
     if (!short.length && !Object.keys(old).length && !S['r:' + n.id]) continue;

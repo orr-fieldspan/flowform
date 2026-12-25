@@ -1,7 +1,7 @@
 // What an agent can ask of a map, as data: what it says, what is wrong with it, what changed. The page hands these out as
 // functions and as WebMCP tools, and the command line prints them with --json, so an agent meets the same words everywhere.
 // A version is { files: { name: text }, main }.
-const N = require('./nest.js'), T = require('./text.js'), { take } = require('./redraw.js'), Story = require('./story.js'), { check, mend, due } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), { using } = require('./words.js'), Read = require('./read.js'), Jobs = require('./jobs.js');
+const N = require('./nest.js'), T = require('./text.js'), { take } = require('./redraw.js'), Story = require('./story.js'), { check, mend, due } = require('./check.js'), { icons } = require('./flowform.js'), { team, shares } = require('./team.js'), { using } = require('./words.js'), Read = require('./read.js'), Jobs = require('./jobs.js'), { against } = require('./time.js');
 
 // Nobody writes on a map that was read, so the last few are kept: a page asks for the same two versions again and again.
 const kept = [];
@@ -86,7 +86,7 @@ function changes(before, after) {
     return { change: MARK[c.mark], what: c.of[0] === 'n' ? (at ? at.x.kind : 'node') : 'link', id: key, ...(c.of !== c.at && { shown_on: c.at.slice(2) }), text: c.text, ...(at && was && sides(own(was.x), own(at.x), c.keys)), ...(c.path.length && { inside: c.path }), ...(at && { [gone ? 'was_in' : 'file']: at.level.file, line: at.x.line }) };
   }).concat(around(A, B));
   const ends = Story.outcomes(B, A).map(({ id, name, status, before, after }) => ({ id, name, status, before, after }));
-  return { headline: [h.was && h.now && h.was !== h.now ? `${h.was} → ${h.now} per ${h.unit}` : h.now && `${h.now} per ${h.unit}`, h.first, h.first === h.kept ? h.gain : h.kept].filter(Boolean).join('. '), before: times(A), after: times(B), ...(ends.length && { where_100_end: ends }), risks: N.risks(D), changes: list };
+  return { headline: [h.was && h.now && h.was !== h.now ? `${h.was} → ${h.now} per ${h.unit}` : h.now && `${h.now} per ${h.unit}`, h.first, h.first === h.kept ? h.gain : h.kept].filter(Boolean).join('. '), before: times({ ...A, R: against(A.R, B.R) }), after: times(B), ...(ends.length && { where_100_end: ends }), risks: N.risks(D), changes: list };
 }
 
 // A new version from whole files, from edits that replace exact text, or from both. Files that are not named stay as they are.

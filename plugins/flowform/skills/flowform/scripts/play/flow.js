@@ -1,7 +1,7 @@
 // The first tab: how one piece of work gets from start to end. A line runs down the page through everybody who has it. On the line
 // stands what the work is by then, and the line is broken where the work only lies and waits.
 function createFlow(app) {
-  const { S, Story } = app, say = Story.time, el = $('#p-flow'), { ENDS } = app;
+  const { S, Story } = app, say = Story.time, el = $('#p-flow'), { ENDS } = app, { called } = FF('rows');
 
   // how long one run takes, in work and in waiting, on one scale for both versions
   function bar(R, name, max) {
@@ -22,13 +22,13 @@ function createFlow(app) {
     const M = app.M, two = app.pair(), [wa, , wb] = app.words(), lv = app.side(), R = lv.R, u = Story.unitOf(M.B.g), at = app.trip.way(lv), h = M.h.B, race = two && M.A.R.main.total && M.B.R.main.total;
     if (!lv.g.nodes.length) { el.innerHTML = `<h3>${tr`Nothing flows yet`}</h3><p class="muted">${tr`Say what starts the work, who does it and where it ends. The way of one piece of work then stands here, step by step.`}</p>`; return; }
     if (!at.items.length) { el.innerHTML = `<h3>${tr`Nothing flows yet`}</h3><p class="muted">${tr`Connect the steps, so the work can move from one to the next.`}</p>`; return; }
-    const max = Math.max(two ? M.A.R.main.total : 0, two ? M.B.R.main.total : R.main.total, 1), ways = R.paths, off = at !== R.main, name = w => w.end ? w.end.name : tr`Runs on without an end`, twice = new Set(ways.map(name)).size < ways.length;
+    const max = Math.max(two ? M.A.R.main.total : 0, two ? M.B.R.main.total : R.main.total, 1), ways = R.paths, off = at !== R.main, name = w => w.end ? w.end.name : tr`Runs on without an end`, names = called(R);
     // what the change is good for: work that no longer gets lost, and hours of people's work
     const gain = h.gain ? `<b>${tied(h.gain)}</b>${h.month ? `<span class="muted">${tr`${tied(tr`${h.month.before} → ${h.month.after}`)}, at ${count(h.month.n)} ${bdi(Story.many(u))} a month`}</span>` : ''}${h.odd ? `<span class="muted">${tr`${esc(wa)} has no time yet for ${esc(h.odd)}`}</span>` : ''}` : '', kept = h.kept ? `<b>${tied(h.kept)}</b>` : '';
     el.innerHTML = `${R.main.total || race ? `<div class="bars">${two ? bar(M.A.R, wa, max) : ''}${bar(two ? M.B.R : R, two ? wb : tr`One ${iso(u)}`, max)}</div><div class="keyline"><span><i></i>${tr`work`}</span><span><i class="w"></i>${tr`waiting`}</span></div>` : ''}${two && h.first ? `<p class="gain">${(h.first === h.kept ? kept + gain : gain + kept) || `<b>${tied(h.first)}</b>`}</p>` : ''}
       <div class="btns"><button type="button" class="btn main" data-do="follow">${icon('play')}<span>${tr`Follow one ${bdi(u)}`}</span></button>${race ? `<button type="button" class="btn" data-do="race">${tr`Race them`}</button>` : ''}</div>
       <h3>${off ? tr`When it ends with ${bdi(name(at))}` : tr`One ${bdi(u)}, step by step`}${two ? `<small>${esc(S.view === 'before' ? wa : wb)}</small>` : ''}</h3><ol class="rail">${app.trip.stops().map((s, i, l) => row({ ...s, last: i && l[i - 1].name }, i, u, Story.lacks(at, s))).join('')}</ol>
-      ${ways.length > 1 ? `<h3>${tr`${ways.length} ways it can go`}</h3><ul class="list outs">${ways.map((w, i) => `<li><button type="button" data-way="${i}"${w === at ? ' class="lit" aria-current="true"' : ''}><span class="dot" style="--c:${ENDS[w.end ? w.end.status : 'aside'] || ENDS.done}"></span><strong>${bdi(name(w))}${twice && w.branches.length ? ` <small>${bdi(w.branches.map(b => b.label).filter(Boolean).join(', '))}</small>` : ''}</strong><em>${Story.least(w)}</em><small>${w.share == null ? tr`nobody knows how often` : cap(Story.of(w.share, u))}</small></button></li>`).join('')}</ul>` : ''}
+      ${ways.length > 1 ? `<h3>${tr`${ways.length} ways it can go`}</h3><ul class="list outs">${ways.map((w, i) => `<li><button type="button" data-way="${i}"${w === at ? ' class="lit" aria-current="true"' : ''}><span class="dot" style="--c:${ENDS[w.end ? w.end.status : 'aside'] || ENDS.done}"></span><strong>${bdi(name(w))}${names.get(w).length ? ` <small>${bdi(names.get(w).join(', '))}</small>` : ''}</strong><em>${Story.least(w)}</em><small>${w.share == null ? tr`nobody knows how often` : cap(Story.of(w.share, u))}</small></button></li>`).join('')}</ul>` : ''}
       ${R.guessed ? `<p class="muted small">${tr`Numbers marked est. are guesses. Confirm them with the people who do the work.`}</p>` : ''}`;
     if (app.trip.on) now(app.trip.list[app.trip.i].id);
   }

@@ -2,7 +2,7 @@
 // the step stands on the road, and the words stand beside them. Under the words the card tells one by one what is used here and what
 // is sent back, each with a small picture of it. So the only lines between cards are those that the work itself takes.
 const { FREE, SIGN, PILE, FEET, LIP, being, reach, together, glow, words, slab, plank, bead, beadW, badge, placeTag, pick } = require('./nodes.js'), { AGENTS: AI, linkKey, byId } = require('./parse.js');
-const { dress, look, linkText, put, LINE } = require('./lines.js'), { finish } = require('./route.js'), { drawn } = require('./layout.js'), { pile, setsOff, FLAT } = require('./pieces.js'), { n1 } = require('./solid.js'), { glyph } = require('./icons.js');
+const { dress, look, linkText, put, LINE } = require('./lines.js'), { finish } = require('./route.js'), { drawn } = require('./layout.js'), { each } = require('./path.js'), { pile, setsOff, FLAT } = require('./pieces.js'), { n1 } = require('./solid.js'), { glyph } = require('./icons.js');
 
 const TOP = 64, SAY = 62, PAD = 16; // how far a card reaches above the middle of the figure's road, where its words begin, and the room at its right edge
 const SMALL = 46, COL = 116; // how high the small pictures are, and where the words beside them begin
@@ -12,7 +12,7 @@ const DOES = { reads: ['reads', 'read by'], writes: ['writes to', 'written by'],
 // is told on whose card, tells: { id: [{ l, key, o, back, by }] }. o: the one at the other end; by: that one does it
 function hosts(g, ctx) {
   const { way, at, by, heads } = ctx, all = drawn(g), here = new Set(all.map(n => n.id)), on = new Set([...way.segments, ...way.gone].flatMap(s => [s.from, s.to])), seat = id => on.has(id) || !!at[id] || ['step', ...FREE].includes(by[id].kind) || !!heads[id];
-  const mine = new Set([...[...way.segments, ...way.gone].flatMap(s => s.keys), ...way.told.map(linkKey), ...way.swapped]), links = g.links.filter(l => here.has(l.from) && here.has(l.to) && l.from !== l.to && !mine.has(linkKey(l))), alone = id => !links.some(l => l.from === id || l.to === id);
+  const mine = new Set([...[...way.roads, ...way.gone].flatMap(s => s.keys), ...way.told.map(linkKey), ...way.swapped]), links = g.links.filter(l => here.has(l.from) && here.has(l.to) && l.from !== l.to && !mine.has(linkKey(l))), alone = id => !links.some(l => l.from === id || l.to === id);
   const more = all.map(n => n.id).filter(id => !seat(id) && (alone(id) || links.some(l => l.from === id && !seat(l.to)))), tells = byId([...here].map(id => ({ id })), () => []), rank = q => (q.back ? 3 : { reads: 0, writes: 2 }[q.l.type] ?? 1);
   for (const l of links) { const does = seat(l.from) || more.includes(l.from), id = does ? l.from : l.to; tells[id].push({ l, key: linkKey(l), o: by[does ? l.to : l.from], back: l.type === 'rework', by: !does }); }
   for (const id in tells) tells[id].sort((a, b) => rank(a) - rank(b));
@@ -46,7 +46,7 @@ function panel(n, ctx) {
   // the words begin at the top of a card, or stand in its middle when they are few. Those of a question stand over the way out at its right
   const least = TOP + FEET + 14, ty = free ? (branch ? Math.min(-17 - w.h, (rise + low - w.h) / 2) : (rise + low - w.h) / 2) : w.h + 26 < least ? (least - w.h) / 2 - TOP : 13 - TOP;
   let y = Math.max(free ? (branch ? 18 : low + 2) : FEET + 8, ty + w.h + 12); // what leaves the card at its left does so on a line of the lattice, so that its road is straight
-  const goes = (ctx.wide[n.id].on || []).map(key => ctx.way.segments.find(s => s.key === key)).filter(Boolean).map(s => ({ l: n.kind === 'gate' && s.first ? s.first : s.l, key: s.key, o: ctx.by[s.to], on: true })), rows = [...ctx.tells[n.id], ...goes].map(q => { const t = telling(q, n, ctx, (branch && under < right ? under - 84 : right) - COL - PAD); t.y = q.back || q.on ? Math.ceil((y + t.mid) / 12) * 12 - t.mid : y; y = t.y + t.h + 12; return t; });
+  const goes = (ctx.wide[n.id].on || []).map(key => ctx.way.roads.find(s => s.key === key)).filter(Boolean).flatMap(each).map(s => ({ l: n.kind === 'gate' && s.first ? s.first : s.l, key: s.key, o: ctx.by[s.to], on: true })), rows = [...ctx.tells[n.id], ...goes].map(q => { const t = telling(q, n, ctx, (branch && under < right ? under - 84 : right) - COL - PAD); t.y = q.back || q.on ? Math.ceil((y + t.mid) / 12) * 12 - t.mid : y; y = t.y + t.h + 12; return t; });
   const b = rows.length ? y - (free ? 8 : 0) : free ? Math.max(low, ty + w.h) : Math.max(FEET + 14, ty + w.h + 13), base = free ? b : b + LIP + (drill ? 6 : 0), tall = free ? rise : Math.min(rise, -TOP), last = rows.at(-1);
   const backs = rows.filter(t => t.q.back || t.q.on), back = backs.length ? Math.floor((b - 6) / 12) * 12 : 0, sheets = n.kind === 'end' && ctx.sheets ? ctx.sheets(n) : 0, a = n.kind === 'trigger' ? { ...n.a, sign: setsOff(n) } : free ? { ...n.a, quiet: !!ctx.quiet && ctx.quiet(n.id) } : { ...p.a, copies };
   const ports = free ? [{ as: 'top', x: 0, y: rise - 1, dx: 0, dy: -1, deep: 1 - rise, ...(n.kind === 'gate' ? { short: 4 } : {}) }, { as: 'down', x: 0, y: low, dx: 0, dy: 1, tuck: 8, deep: low }, { as: 'right', x: wide - 1, y: 0, dx: 1, dy: 0, tuck: 14, deep: wide - 1, short: 6 }, { as: 'left', x: 1 - wide, y: 0, dx: -1, dy: 0, tuck: 14, deep: wide - 1, short: 6 }, ...backs.slice(1).map(t => ({ as: t.key, x: -13, y: Math.round(t.y + t.mid), dx: -1, dy: 0, deep: 13 }))]

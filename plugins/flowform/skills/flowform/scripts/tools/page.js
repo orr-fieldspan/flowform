@@ -1,8 +1,8 @@
 // What stands around the picture: the title with the numbers people ask for first, the legend, and the whole map in words for people
 // who hear it instead of seeing it. The time rows are in rows.js, the agents one by one in cast.js.
-const { linkKey, byId } = require('./parse.js'), { fmt, labour, money, pct, many, volume, people } = require('./time.js'), { n1 } = require('./solid.js');
+const { linkKey, byId } = require('./parse.js'), { each } = require('./path.js'), { fmt, labour, money, pct, many, volume, people } = require('./time.js'), { n1 } = require('./solid.js');
 const { piece, coin, cards } = require('./pieces.js'), { LINE, look, sample, crossing } = require('./lines.js'), { text, width, wrap, esc } = require('./type.js'), { spoken, kept, ended, listed, between } = require('./tongue.js');
-const { pill, pillW, badge, bead, beadW, plus, placeTag, placeOf, takes, pause, ago, show, pick, span, risky, gear, token, FREE, KIND, ENDNAME, STATUS, MARKED } = require('./nodes.js'), { beside, narrow, near, EDGE } = require('./rows.js'), { using } = require('./words.js');
+const { pill, pillW, badge, bead, beadW, plus, placeTag, placeOf, takes, pause, ago, show, pick, span, risky, unbound, gear, token, FREE, KIND, ENDNAME, STATUS, MARKED } = require('./nodes.js'), { beside, narrow, near, late, EDGE } = require('./rows.js'), { using } = require('./words.js');
 const mute = 'var(--mute)';
 const good = R => R.paths.filter(p => !p.end || p.end.status === 'done');
 
@@ -11,18 +11,19 @@ function numbers(g, R, was) {
   const m = R.main, one = many(g.unit || 'run'), v = volume(g.volume, g.unit), out = [], pair = (f, a = was, b = R) => (a ? (f(a) === f(b) ? f(b) : `${f(a)} → ${f(b)}`) : f(b)), time = f => { const all = [was, R].filter(Boolean).map(f); return x => near(f(x), all); };
   const span = good(R).map(p => p.total), lo = fmt(Math.min(...span)), hi = fmt(Math.max(...span)), open = span.length > 1 && m.share == null && lo !== hi;
   // while some steps have no time yet, what the others take is only the least that it can be
-  const least = (x, some = [x.main], ...also) => (some.some(p => ['untimed', ...also].some(k => p[k].length)) ? '+' : ''), late = (x, some) => least(x, some, 'unwaited'), gaps = m.untimed.length, holes = m.unwaited.length;
-  if (m.total || (was && was.main.total)) out.push([open && !was ? `${lo} to ${hi}${late(R)}` : pair(x => time(q => q.main.total)(x) + late(x)), (R.paths.length > 1 && m.share != null ? `for ${pct(m.share, R.digits)} of ${one}` : 'from start to finish') + (gaps ? `, ${gaps === 1 ? 'one step has' : `${gaps} steps have`} no time yet` : holes ? `, ${holes === 1 ? 'one wait is' : `${holes} waits are`} unknown` : R.guessed || (was && was.guessed) ? ', estimated' : '')]);
+  const least = ways => (ways.some(p => p.untimed.length) ? '+' : ''), gaps = m.untimed.length, holes = m.unwaited.length;
+  const p = was && was.main.share, other = p != null && m.share != null && Math.abs(p - m.share) > .095 ? `, was ${pct(p, was.digits)}` : ''; // how many went that way before the change
+  if (m.total || (was && was.main.total)) out.push([open && !was ? `${lo} to ${hi}${late([m])}` : pair(x => time(q => q.main.total)(x) + late([x.main])), (R.paths.length > 1 && m.share != null ? `for ${pct(m.share, R.digits)} of ${one}` : 'from start to finish') + other + (gaps ? `, ${gaps === 1 ? 'one step has' : `${gaps} steps have`} no time yet` : holes ? `, ${holes === 1 ? 'one wait is' : `${holes} waits are`} unknown` : R.guessed || (was && was.guessed) ? ', estimated' : '')]);
   // what the map marks as a milestone matters more than the end
   for (const q of m.marks.slice(0, 2)) { const old = was && was.main.marks.find(o => o.name === q.name); out.push([old && fmt(old.at) !== fmt(q.at) ? [old, q].map(o => near(o.at, [old.at, q.at])).join(' → ') : fmt(q.at), `until ${q.name}`]); }
-  const mean = x => (x && x.average ? time(q => (q.average ? q.average.total : 0))(x) : ''), usual = pair(time(x => x.main.total)); if (!open && mean(R) && (!was || mean(was)) && pair(mean) !== usual) out.push([pair(x => mean(x) + late(x, x.paths)), 'on average, waiting included']);
+  const mean = x => (x && x.average ? time(q => (q.average ? q.average.total : 0))(x) : ''), usual = pair(time(x => x.main.total)); if (!open && mean(R) && (!was || mean(was)) && pair(mean) !== usual) out[/→/.test(pair(mean)) && !/→/.test(usual) ? 'unshift' : 'push']([pair(x => mean(x) + late(x.paths)), 'on average, waiting included']); // the news comes first
   else if (!was && m.work && (m.wait || beside(m))) {
     // whose work it is, where agents or programs have a part in it that nobody gives a time for
     const by = byId(g.nodes), theirs = Math.abs(m.work - m.staff) < 1e-6 && m.items.some(x => by[x.doer] && !['person', 'role'].includes(by[x.doer].kind));
-    out.push([labour(m.work) + least(R), beside(m) ? 'of work in all, some of it side by side' : theirs ? "of that is people's work" : 'of that is work']);
+    out.push([labour(m.work) + least([m]), beside(m) ? 'of work in all, some of it side by side' : theirs ? "of that is people's work" : 'of that is work']);
   }
   const hours = x => { const t = people(x) * v.month / 60; return `${v.about ? '~' : ''}${t < 10 ? +t.toFixed(1) : Math.round(t)}h`; };
-  if (v && people(R) != null && (!was || people(was) != null) && (people(R) || (was && people(was)))) out.push([pair(x => hours(x) + (v.about ? '' : least(x, x.paths))), "of your people's work a month"]);
+  if (v && people(R) != null && (!was || people(was) != null) && (people(R) || (was && people(was)))) out.push([pair(x => hours(x) + (v.about ? '' : least(x.paths))), "of your people's work a month"]);
   // the ways can differ in what they cost and bring in, and then no single run has this sum
   const both = [was, R].filter(Boolean); for (const what of ['cost', 'income']) { const sum = x => (x.weighed ? money(x.expected[what]) : ''), mixed = both.some(x => new Set(x.paths.map(p => JSON.stringify(p[what]))).size > 1); if (R.weighed && (!was || was.weighed) && (sum(R) || (was && sum(was)))) out.push([pair(x => (sum(x) || '0') + (what === 'cost' && x.paths.some(p => p.unpriced.length) ? '+' : '')), `${mixed ? 'average ' : ''}${what} per ${g.unit || 'run'}`]); }
   // what gets lost is called by its name, as long as there is only one way to get lost. Where nobody knows how often some of it gets
@@ -97,7 +98,7 @@ function gist(g, nodes, ctx) {
   const facts = { risk: n => risky(S['r:' + n.id]), added: n => { const now = takes(n, ctx); return n.kind !== 'step' ? [] : [who(n) && `by ${who(n)}`, now.work, now.wait && pause(now.wait), now.price].filter(Boolean); }, removed: () => [],
     changed: n => {
       const was = S['o:' + n.id] || {}, now = takes(n, ctx), then = (k, t, what) => k in was && t && `${t}, ${ago(was[k], what)}`;
-      return [was.name && `was “${was.name}”`, was.who && who(n) && `now by ${who(n)}, was ${was.who}`, was.limits != null && `limits now “${n.a.limits || (by[n.a.by] && by[n.a.by].a.limits)}”${was.limits ? `, were “${was.limits}”` : ''}`, ...(S['d:' + n.id] || '').split('\n'), then('work', now.work, 'time') || (was.work && `was ${was.work}`), then('wait', now.wait && pause(now.wait), 'wait') || (was.wait && !now.wait && pause(was.wait, true)), then('price', now.price, 'cost')].filter(Boolean);
+      return [was.name && `was “${was.name}”`, was.who && who(n) && `now by ${who(n)}, was ${was.who}`, was.limits != null && (unbound(ctx.known[n.id].limits) || `limits now “${ctx.known[n.id].limits}”${was.limits ? `, were “${was.limits}”` : ''}`), ...(S['d:' + n.id] || '').split('\n'), then('work', now.work, 'time') || (was.work && `was ${was.work}`), then('wait', now.wait && pause(now.wait), 'wait') || (was.wait && !now.wait && pause(was.wait, true)), then('price', now.price, 'cost')].filter(Boolean);
     } };
   const path = l => (l.from === l.to ? `second round of ${brief(l.to)}` : `way ${l.type === 'rework' ? 'back ' : ''}from ${brief(l.from)} to ${brief(l.to)}`), ways = {
     risk: l => ({ name: `the ${path(l)}`, say: risky(S['r:' + linkKey(l)]).join(' · ') }),
@@ -110,7 +111,7 @@ function gist(g, nodes, ctx) {
     const here = (t, k) => (st === 'risk' ? !!S['r:' + k] : S[t + k] === st), says = new Map(nodes.filter(n => here('n:', n.id)).sort((a, b) => no(a).localeCompare(no(b), 'en', { numeric: true })).map(n => [n, facts[st](n)])), on = [...says.keys()].filter(n => st !== 'changed' || !S['r:' + n.id] || says.get(n).length), all = new Map(), names = new Map();
     for (const n of on) if (at[n.id] && st !== 'added') for (const t of says.get(n)) all.set(t, [...(all.get(t) || []), n]);
     const same = [...all].filter(([, l]) => l.length > 1).sort((a, b) => b[1].length - a[1].length).slice(0, 3), more = n => says.get(n).filter(t => !same.some(q => q[0] === t));
-    for (const [t, l] of same) { const name = cap(span(l.map(n => at[n.id]))); names.set(name, [...(names.get(name) || []), several(t)]); }
+    for (const [t, l] of same) { const name = cap(span(l.map(n => at[n.id]), Object.values(at))); names.set(name, [...(names.get(name) || []), several(t)]); }
     const alone = on.filter(n => more(n).length || !same.some(q => q[1].includes(n))).map(n => ({ no: at[n.id], name: n.name, kind: st === 'added' && n.kind !== 'step' ? { gate: 'a question', end: 'an end', trigger: 'a start' }[n.kind] || low(KIND[n.kind]) : '', say: more(n).join(' · ') }));
     const say = [...[...names].map(([name, l]) => ({ name, say: l.join(' · ') })), ...alone, ...[...g.links.filter(l => here('l:', linkKey(l)) && (st === 'risk' || (stays(l.from) && stays(l.to))) && !way.swapped.includes(linkKey(l)) && !way.moved[linkKey(l)]).map(l => ways[st](l)), ...(st === 'changed' ? g.links.filter(l => way.moved[linkKey(l)]).map(ways.moved) : [])].filter(Boolean).map(q => ({ ...q, name: cap(q.name) }))], most = 7;
     return say.length && [st, { risk: 'Risk', added: 'New', changed: 'Changed', removed: 'Gone' }[st], say.length > most ? [...say.slice(0, most - 1), { say: `and ${say.length - most + 1} more, marked on the map` }] : say];
@@ -126,14 +127,14 @@ function risks(g, nodes, S, name = id => byId(g.nodes)[id].name, say = t => t) {
 
 // ---- only what this map uses and does not already say in words ----
 function legend(g, nodes, links, ctx, W, k, { said = 0 } = {}) {
-  const { status: S, crew, known, way, by, R, rest, apart, place, opt } = ctx, items = [], roads = links.filter(q => q.road && !q.quiet);
+  const { status: S, crew, known, way, by, R, apart, place, opt } = ctx, items = [], roads = links.filter(q => q.road && !q.quiet);
   const news = ['added', 'changed'].filter(s => Object.values(S).includes(s)), some = n => cards(k, news.length ? [MARKED.same, MARKED[news[0]]] : ['#cc7a00', '#db3a8c'], 4, n, true, 10 + (n - 1) * 2, 10.5, .55);
   const mean = news.map(s => ({ added: 'green when it is new', changed: 'blue when it changed' }[s])).join(', '), whole = `the work: each step fills in a line${mean && `, ${mean}`}`, fits = 26 + width(whole, 12.2, 500) <= W - 2 * EDGE + 4;
   if (roads.some(q => by[q.from].kind !== 'gate')) items.push(...(fits ? [whole] : ['the work: each step fills in a line', mean]).map(t => [t, 26, some(1)]));
-  if (roads.some(q => rest(by[q.to]))) items.push(['work that waits: more cards, a longer wait', 36, some(3)]);
+  if (roads.some(q => q.row)) items.push(['work that waits: more cards, a longer wait', 36, some(3)]);
   if (apart.filter(t => t.fork).length && said < apart.length) items.push(['a split without a question: all at the same time', 44, crossing()]);
   if (roads.some(q => q.flow > .001 && q.flow < .9) && R.paths.every(p => p.share != null)) items.push([`the wider the road, the more ${many(g.unit || 'run')}`, 44, crossing(true)]);
-  if (roads.some(q => q.s && q.st !== 'removed' && by[q.from].kind === 'gate' && /^unknown$/i.test((q.s.first || q.s.l).a.p))) items.push(['a share that nobody knows yet', 27, text(1, 4.6, '?%', 13, { w: 700 })]);
+  if (roads.some(q => q.s && q.st !== 'removed' && by[q.from].kind === 'gate' && each(q.s).some(t => /^unknown$/i.test((t.first || t.l).a.p)))) items.push(['a share that nobody knows yet', 27, text(1, 4.6, '?%', 13, { w: 700 })]);
   for (const t of Object.keys(LINE)) if (links.some(q => !q.road && look(q.l.type) === t && q.st !== 'removed')) items.push([LINE[t].name, 51, sample(LINE[t])]);
   // one product can do several jobs, and one model can stand behind several agents: that is said here, because on the map each has a tile
   const here = nodes.filter(n => crew[n.id] && S['n:' + n.id] !== 'removed'), team = {};
@@ -170,7 +171,7 @@ function describe(g, nodes, ctx) {
   });
   const lead = way.stages.map(({ id, on: team }) => `${say(`${by[id].name} runs ${listed(team.map(nm))}`)}.`);
   const besides = g.links.filter(l => !mine.has(linkKey(l)) && !back.includes(l) && !way.told.includes(l)).map(l => `${mark('l:' + linkKey(l))}${by[l.from].name} ${say({ reads: 'reads', writes: 'writes to', rework: 'sends back to', checks: 'checks', money: 'pays', calls: 'uses', runs: 'runs', asks: 'asks', assigns: 'assigns', escalate: 'escalates to', event: 'starts' }[l.type] || 'hands to')} ${by[l.to].name}${also([l.label && `"${l.label}"`, l.a.p && show(l.a.p)])}.`);
-  const who = nodes.filter(n => !['trigger', 'gate', 'end', 'step'].includes(n.kind)).map(n => n.id), all = [...new Set([...nodes.filter(n => n.kind === 'step' && by[n.a.by]).map(n => n.a.by), ...who])].map(id => by[id]).map(n => `${mark('n:' + n.id)}${n.name} (${some([n.kind === 'external' && n.a.form === 'system' ? 'outside software' : KIND[n.kind].replace(/^AI|^[A-Z]/, c => (c === 'AI' ? c : c.toLowerCase())), known[n.id].runtime && `run by ${known[n.id].runtime.name}`, known[n.id].model && `model: ${known[n.id].model.name}`, +n.a.holders > 1 && `${n.a.holders} people`, zone[known[n.id].on], n.a.goal && `goal: ${n.a.goal}`, known[n.id].uses && `can use: ${kept(using(known[n.id].uses).map(say).join(', '))}`, known[n.id].way && `how: ${known[n.id].way.map(p => p.text).join(' ')}`, n.a.limits && `limits: ${n.a.limits}`, n.a.api === 'none' && 'by hand, no API'])})`);
+  const who = nodes.filter(n => !['trigger', 'gate', 'end', 'step'].includes(n.kind)).map(n => n.id), all = [...new Set([...nodes.filter(n => n.kind === 'step' && by[n.a.by]).map(n => n.a.by), ...who])].map(id => by[id]).map(n => `${mark('n:' + n.id)}${n.name} (${some([n.kind === 'external' && n.a.form === 'system' ? 'outside software' : KIND[n.kind].replace(/^AI|^[A-Z]/, c => (c === 'AI' ? c : c.toLowerCase())), known[n.id].runtime && `run by ${known[n.id].runtime.name}`, known[n.id].model && `model: ${known[n.id].model.name}`, +n.a.holders > 1 && `${n.a.holders} people`, zone[known[n.id].on], n.a.goal && `goal: ${n.a.goal}`, known[n.id].uses && `can use: ${kept(using(known[n.id].uses).map(say).join(', '))}`, known[n.id].way && `how: ${known[n.id].way.map(p => p.text).join(' ')}`, unbound(n.a.limits) || (n.a.limits && `limits: ${n.a.limits}`), n.a.api === 'none' && 'by hand, no API'])})`);
   const ways = R.paths.filter(p => p.end).map(p => `${p.end.name}${p.end.status === 'done' ? '' : ` (${say((pick(ENDNAME, p.end.status) || p.end.status || 'end').toLowerCase())})`}${also([p.share != null && pct(p.share, R.digits), p.total && `${fmt(p.total)}${p.wait ? ` of which ${fmt(p.wait)} is waiting` : ''}`])}`);
   const risk = risks(g, nodes, S, nm, say), part = (head, body) => (body ? `${say(head)}: ${body}` : '');
   return ended([`${say('Process map')}${say({ 'as-is': ', as it works today', proposed: ', proposed' }[g.state] || '')}.`, part('Risk', risk.length && risk.join('; ') + '.'), part('How the work goes', story.length && [...story, ...lead].join(' ')), part('How it ends', ways.length && ways.join('; ') + '.'), part('Besides that', besides.join(' ')), part('Who and what takes part', all.length && all.join('; ') + '.')].filter(Boolean).join(' '));

@@ -20,7 +20,7 @@ function sounds(g) {
 
 // ---- values: how the tools and the authors of maps write them, and how a language does ----
 const NUM = '\\d[\\d,]*(?:\\.\\d+)?', EST = '(?: est\\.)?', UNIT = { s: 's|secs?|seconds?', m: 'm|mins?|minutes?', h: 'h|hrs?|hours?', d: 'd|days?', w: 'w|wks?|weeks?', mo: 'mos?|months?', y: 'y|yrs?|years?' };
-const ANY = `(?:${Object.values(UNIT).join('|')})(?![a-z])`, SPAN = `${NUM} ?${ANY}(?: ${NUM} ?${ANY})*`, DAY = '(?:[Ss]un|[Mm]on|[Tt]ue|[Ww]ed|[Tt]hu|[Ff]ri|[Ss]at)[a-z]*', SIGN = '[$€£₪]', PRICE = `(?:${SIGN} ?${NUM}|${NUM} ?(?:${SIGN}|[A-Za-z]{3})(?![A-Za-z]))(?: ?/ ?h(?:ours?|r)?(?![a-z])| an hour)?`, NO = '\\d+(?:[a-z]\\d*)*', TO = '(?: ?\\.\\. ?|–)'; // a range as a map says it, and as the tools show it
+const ANY = `(?:${Object.values(UNIT).join('|')})(?![a-z])`, SPAN = `${NUM} ?${ANY}(?: ${NUM} ?${ANY})*`, DAY = '(?:[Ss]un|[Mm]on|[Tt]ue|[Ww]ed|[Tt]hu|[Ff]ri|[Ss]at)[a-z]*', SIGN = '[$€£₪]', PRICE = `(?:${SIGN} ?${NUM}|${NUM} ?(?:${SIGN}|[A-Za-z]{3})(?![A-Za-z]))(?: ?/ ?h(?:ours?|r)?(?![a-z])| an hour)?`, NO = '\\d+(?:[a-z]\\d*)*(?:\\.\\d+(?:[a-z]\\d*)*)*', TO = '(?: ?\\.\\. ?|–)'; // a range as a map says it, and as the tools show it
 const VALUE = {
   t: `[~+]?(?:${NUM}(?: ?${ANY})?(?: ${NUM} ?${ANY})*(?:${TO}| to ))?${SPAN}\\+?${EST}`, // 45m, ~3d, 10m..15m est., 5d to 2w+
   p: `(?:(?:under|over|up to|about) )?~?(?:${NUM}%?${TO})?(?:${NUM}%\\+?|\\d+/\\d+)${EST}`, m: `~?(?:${NUM}${TO})?${PRICE}(?: \\+ ${PRICE})*\\+?${EST}`, n: `~?(?:${NUM}${TO})?${NUM}${EST}`,
