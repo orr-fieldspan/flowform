@@ -1,0 +1,17 @@
+{
+  "title": "A call with a youth charity",
+  "lines": [
+    { "who": "Tunde, grants officer", "says": "It begins with me looking at the calendar and feeling slightly ill." },
+    { "who": "Tunde, grants officer", "says": "There's a family foundation where the chair reads it herself and she cannot bear the word \"stakeholder\".", "shows": "mind" },
+    { "who": "Tunde, grants officer", "says": "It's about twelve days before I've got everything.", "shows": "gather" },
+    { "who": "Tunde, grants officer", "says": "Messages, sticking my head round doors, leaving a note on Patryk's bike.", "shows": "chase" },
+    { "who": "Tunde, grants officer", "says": "Then I put it together and write it. That's a day and a half.", "shows": "write" },
+    { "who": "Tunde, grants officer", "says": "It's about four days it sits there.", "shows": "sign" },
+    { "who": "Bernadette, director", "says": "I have sixteen staff and a leaking roof. But all right.", "shows": "sign" },
+    { "who": "Tunde, grants officer", "says": "One in seven's late. I've got the list. I'm not proud of it.", "shows": "send" },
+    { "who": "Tunde, grants officer", "says": "But one in three comes back with questions.", "shows": "answer" }
+  ],
+  "found": "Twelve days of waiting for numbers, then four for a signature.",
+  "because": "One report in seven goes out late.",
+  "corner": "Invented example"
+}

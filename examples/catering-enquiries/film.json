@@ -1,0 +1,18 @@
+{
+  "title": "A call with a caterer",
+  "lines": [
+    { "who": "Nomvula, founder", "says": "I always assume if they wanted us they'd say." },
+    { "who": "Osian, events coordinator", "says": "Nine times out of ten there's something missing.", "shows": "ask" },
+    { "who": "Osian, events coordinator", "says": "Some answer in five minutes, some I think have emigrated.", "shows": "answer" },
+    { "who": "Osian, events coordinator", "says": "A good half of all the enquiries just go quiet. Not a no. Nothing.", "shows": "quiet1" },
+    { "who": "Nomvula, founder", "says": "It's an hour of work, but I only get to it at night, so call it four days.", "shows": "price" },
+    { "who": "Nomvula, founder", "says": "Asparagus in May is one thing, asparagus in November is a crime.", "shows": "costs" },
+    { "who": "Osian, events coordinator", "says": "I mean to. Nobody chases.", "shows": "quiet2" },
+    { "who": "Nomvula, founder", "says": "Too dear, or they've gone with a friend who \"does food\".", "shows": "no" },
+    { "who": "Nomvula, founder", "says": "I do the cooking, I want to see their faces.", "shows": "taste" },
+    { "who": "Osian, events coordinator", "says": "Once it's paid, the date's theirs.", "shows": "booked" }
+  ],
+  "found": "Half of the enquiries just go quiet.",
+  "because": "A price takes four days, and nobody chases.",
+  "corner": "Invented example"
+}

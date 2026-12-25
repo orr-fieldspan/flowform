@@ -176,6 +176,8 @@ agent   checker  "Quote checker"  runtime: claude_code  model: Gemini 3 Pro  goa
 
 `goal:` is what is true when the job is done, `limits:` what it never does alone. What runs it and which model it uses are facts about it: `runtime:`, `model:`. Leave them out while nobody has decided. Whoever makes something does not check it.
 
+**Is it one, or one that leads others?** Ask that whenever "Claude does it". A lead has steps of its own, for handing out the work and for putting the parts together, and it `runs` the steps of its helpers: `lead runs find`, the step and never the agent. Helpers do not see each other's results, so ask who notices when two parts do not fit. `node "$KIT" examples trip-plans` shows such a team, today and with a checker.
+
 **Then say how it does the job.** It is the first thing people ask in front of the picture: can it open a browser, what does it look at, where is that written?
 - `tools:` is everything it can open, with what it may do there in brackets. `none` is an answer too.
 - `how:` is what it goes through, in order: three to five points, most of them questions.

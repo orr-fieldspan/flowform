@@ -8,6 +8,7 @@
 // It only lists. What belongs on the map is for whoever writes it to say.
 // Numbers are read in digits in any language, and in words in English: "an hour and a half", "one in five", "sixteen hundred". What is
 // small talk it can only tell in English too, so of a call in another language nothing is left out.
+const fs = require('fs'), path = require('path');
 const { quotes } = require('./read.js'), { tool } = require('./where.js'), { ACTORS } = tool('parse.js'), { besides, bare } = tool('tongue.js');
 
 const SMALL = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
@@ -195,8 +196,10 @@ function missed(maps, text, others = []) {
     if (t && !new RegExp(`(?<![\\p{L}\\d])${name.replace(/[^\p{L}\d ]/gu, '.')}(?![\\p{L}\\d])`, 'iu').test(map)) programs.push({ line: t.no, name: t.text.match(re)[0] });
   }
   const said = flat([text, ...others].join('\n')), bags = [talk, ...others.map(t => turns(t).talk)].flat().map(t => new Set(words(t.text))), like = q => { const l = words(q); return bags.some(b => l.filter(w => b.has(w)).length >= .85 * l.length); };
-  const quoted = files.flatMap(m => m.text.split('\n').flatMap((line, i) => { const c = line.replace(/^(?:"[^"]*"|[^"#])*/, ''); return c.startsWith('#') ? quotes(c).filter(q => words(q).length > 2).map(q => ({ map: m.file, line: i + 1, text: q })) : []; }));
-  const strange = quoted.filter(q => !q.text.split(/\.\.\.|…/).every(p => said.includes(flat(p)) || like(p))), left = out.filter(x => x.kind === 'answer').length;
+  const quoted = files.flatMap(m => m.text.split('\n').flatMap((line, i) => { const c = line.replace(/^(?:"[^"]*"|[^"#])*/, ''); return c.startsWith('#') ? quotes(c).filter(q => words(q).length > 2).map(q => ({ map: m.file, line: i + 1, text: q, c })) : []; }));
+  // words out of a file of theirs, which the same comment names: # agents/fix-writer.md, "do not merge"
+  const written = q => (q.c.match(/[\w-][\w.-]*(?:\/[\w.-]+)*\.\w{1,6}(?![\w/])/g) || []).some(f => { const at = path.join(path.dirname(q.map), f); return fs.existsSync(at) && fs.statSync(at).isFile() && q.text.split(/\.\.\.|…/).every(p => flat(fs.readFileSync(at, 'utf8')).includes(flat(p))); });
+  const strange = quoted.filter(q => !q.text.split(/\.\.\.|…/).every(p => said.includes(flat(p)) || like(p)) && !written(q)).map(({ c, ...q }) => q), left = out.filter(x => x.kind === 'answer').length;
   // a word that was said in confidence and nowhere else, and that stands on the map
   const actors = files.flatMap(m => m.g.nodes.filter(n => ACTORS.includes(n.kind)).map(n => `${n.id} ${n.name}`)), free = new Set([...open, ...actors, 'owner boss manager office workshop staff team colleague customer client people'].flatMap(s => heavy(even(s)))), leaks = secrets.flatMap(x => [...new Set(words(even(rest(x.text) ?? x.text)).filter(w => w.length > 4))].flatMap(w => { const [s] = heavy(w); if (!s || free.has(s)) return []; const hit = files.flatMap(m => m.text.split('\n').map((l, i) => ({ map: m.file, line: i + 1, l }))).find(y => heavy(even(y.l)).includes(s)); return hit ? [{ word: w, said: x.line, map: hit.map, line: hit.line }] : []; }));
   // another call, or a map in another language: then every line would be on the list, and the list says nothing

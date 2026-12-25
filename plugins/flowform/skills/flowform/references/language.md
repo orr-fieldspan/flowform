@@ -26,7 +26,7 @@
 - `reads`, `writes` and `calls` go to the side: the step looks something up, saves it, or uses a tool and carries on. Always write the step first.
 - `back` goes from the step that finds the fault to the step that repairs it, with the share that is sent back: `check back price "too low" p: 25%`. Add `max: 1` when it happens once and never again.
 - `asks` means that somebody is asked and the work waits. A step done by an `external` usually says it better, because it shows what they do and how long it takes.
-- `runs` is for a conductor who starts a step and stays in charge; see `agents.md`. `escalates` leaves the normal way for somebody more senior.
+- `runs` is for a lead agent that starts a step and stays in charge: `lead runs draft`, the step and never the agent who does it. The picture puts the lead at the head of a stage with everybody it runs; see `agents.md`. `escalates` leaves the normal way for somebody more senior.
 
 ## How it ended
 

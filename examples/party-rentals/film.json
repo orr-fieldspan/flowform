@@ -1,0 +1,17 @@
+{
+  "title": "Una llamada con un alquiler de sillas",
+  "lines": [
+    { "who": "Marisol, dueña", "says": "Casi todos dicen que sí." },
+    { "who": "Lidia, oficina", "says": "Miro el teléfono a ratos, así que el mensaje espera, no sé, unas dos horas.", "shows": "llamar" },
+    { "who": "Lidia, oficina", "says": "Le llamo, y como está con el camión, me devuelve la llamada más tarde.", "shows": "mirar" },
+    { "who": "Marisol, dueña", "says": "La libreta es sagrada, nadie más la toca.", "shows": "libreta" },
+    { "who": "Lidia, oficina", "says": "Hago el presupuesto en Excel, un cuarto de hora, y se lo mando también por WhatsApp.", "shows": "precio" },
+    { "who": "Lidia, oficina", "says": "Veinticuatro no contestaron.", "shows": "silencio" },
+    { "who": "Marisol, dueña", "says": "¿Veinticuatro? Madre mía.", "shows": "silencio" },
+    { "who": "Lidia, oficina", "says": "Uno de cada seis no lo paga nunca.", "shows": "nopaga" },
+    { "who": "Lidia, oficina", "says": "Teo lo anota en la libreta y listo, está reservado.", "shows": "reserva" }
+  ],
+  "found": "«Casi todos dicen que sí.» Fueron 36 de 72.",
+  "because": "A los 24 que no contestan nadie les vuelve a escribir.",
+  "corner": "Ejemplo inventado"
+}

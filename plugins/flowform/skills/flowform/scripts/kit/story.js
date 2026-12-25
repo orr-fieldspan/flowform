@@ -86,7 +86,7 @@ function text(s) {
     if (x.joins) return `it goes on at ${at(x)}"${x.joins}".`; if (x.again) return ends(x) + '.';
     if (x.kind === 'end') return `${name(x.what)}${x.about ? `: ${x.about}` : ''}.${STOP[x.status] ? ` ${STOP[x.status]}.` : ''}`;
     if (x.kind === 'gate') return x.what;
-    const then = `${x.together ? ` From here it goes on in ${x.together.length} places at the same time: ${all(x.together)}.` : ''}`; if (x.kind === 'trigger') return `${name(x.what)}${x.about ? `: ${x.about}` : ''}.${then}`;
+    const then = `${x.together ? ` From here it goes on in ${x.together.length} places at the same time${new Set(x.together).size > 1 ? `: ${all(x.together)}` : `, in each of them as: ${x.together[0]}`}.` : ''}`; if (x.kind === 'trigger') return `${name(x.what)}${x.about ? `: ${x.about}` : ''}.${then}`;
     const facts = [x.work && `${spell(x.work)} of work${x.times ? `, ${x.times} times` : ''}`, x.outside && x.waits && `takes ${waits(x.waits)}`, x.channel && `by ${x.channel}`, x.signs && 'signs it off', x.about].filter(Boolean).join('; '), more = facts ? ` (${facts})` : '';
     if (x.conducts) return `${name(x.what)}${more} directs the next steps and gets every result back: ${all(x.conducts)}.`;
     return [

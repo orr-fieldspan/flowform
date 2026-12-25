@@ -1,0 +1,16 @@
+{
+  "title": "A call with a home care service",
+  "lines": [
+    { "who": "Winsome, care coordinator", "says": "What happens is my phone goes off at quarter to six and my husband says a word." },
+    { "who": "Winsome, care coordinator", "says": "I answer, I say oh no, you poor thing, what've you got.", "shows": "call" },
+    { "who": "Winsome, care coordinator", "says": "About nine before I've got it all filled.", "shows": "ring" },
+    { "who": "Winsome, care coordinator", "says": "Mr. Adeyemi won't open the door to a stranger. He just won't. He'll shout through the letterbox.", "shows": "memory" },
+    { "who": "Winsome, care coordinator", "says": "I ring the client, or the daughter or whoever, to say it's Bev this morning, not Joanne.", "shows": "swap" },
+    { "who": "Winsome, care coordinator", "says": "I put my coat on over my pyjama top and I drive.", "shows": "drive" },
+    { "who": "Winsome, care coordinator", "says": "It's missed, and I ring the family and grovel.", "shows": "family" },
+    { "who": "Harpreet, manager", "says": "The missed ones? At the weekly meeting.", "shows": "missed" }
+  ],
+  "found": "Nine calls before breakfast to cover one sick carer.",
+  "because": "Who can go where is in one person's head.",
+  "corner": "Invented example"
+}

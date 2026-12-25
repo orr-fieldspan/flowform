@@ -1,0 +1,16 @@
+{
+  "title": "A call with an office cleaning company",
+  "lines": [
+    { "who": "Malachy, owner", "says": "They always copy in the boss." },
+    { "who": "Yetunde, operations manager", "says": "The client doesn't say \"Marisol missed my bin\", they say \"your cleaner\".", "shows": "find" },
+    { "who": "Yetunde, operations manager", "says": "I like to see it with my own eyes before I say anything to anybody.", "shows": "visit" },
+    { "who": "Yetunde, operations manager", "says": "Often nothing. It's been used again.", "shows": "visit" },
+    { "who": "Yetunde, operations manager", "says": "It gets done again. Next evening. That's an hour of somebody's time.", "shows": "redo" },
+    { "who": "Malachy, owner", "says": "Somebody who's been there since the start and never moaned, I'll knock a bit off and not think twice.", "shows": "credit" },
+    { "who": "Yetunde, operations manager", "says": "Maybe twelve never hear from us again about it. I'm not proud of that.", "shows": "unsaid" },
+    { "who": "Malachy, owner", "says": "That's news to me.", "shows": "unsaid" }
+  ],
+  "found": "12 of 25 clients never hear that it was put right.",
+  "because": "The kitchen is clean, so in the office it is finished.",
+  "corner": "Invented example"
+}

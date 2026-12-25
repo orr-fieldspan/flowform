@@ -106,14 +106,32 @@ review -> merge      "change, remarks"
 ```
 **Sort first, cheaply.** One agent only sorts, on a small model. What it is unsure of goes to a person, and the way there is on the map with its share.
 
-**Someone conducts.** When one agent decides who works next, that is a job too: "Shift planner". Give it the step where it decides, and let the work move on from there:
+**One leads, others help.** "Claude plans the trip" can be one agent, or a lead that hands out the work and helpers that go off and look. Ask which. Leading is a job too, with steps of its own: where it hands out, and where it puts the parts together. The steps that it starts it `runs`:
 ```
-step  plan  "Pick the next bug"  by: planner
-plan -> find   "one bug"
-find -> fix    "cause"
-fix -> review  "change"
+agent lead    "Trip lead"     runtime: claude_code  tools: "its two helpers, web browser"
+agent routes  "Route finder"  runtime: claude_code  tools: "web browser"
+agent beds    "Bed finder"    runtime: claude_code  tools: "web browser"
+step  split   "Hand out the work"       by: lead
+step  fly     "Find the way there"      by: routes
+step  sleep   "Find the beds"           by: beds
+step  join    "Put the parts together"  by: lead
+
+lead runs fly
+lead runs sleep
+split -> fly     "brief"
+split -> sleep   "brief"
+fly -> join      "flights"
+sleep -> join    "beds"
 ```
-`planner runs find` says that the planner starts that step and stays in charge. The picture then puts the planner in the middle and the others around it, which shows who commands whom and not how a bug moves. Keep it for the rare map where that is the question.
+A lead runs steps, not agents: with `lead runs routes` the route finder would stand on the map twice. The picture puts the lead, in a captain's hat, at the head of a stage with everybody who works for it, and the work keeps its own road through them. An agent that only picks what comes next, such as the next bug, needs no `runs`. That is a step of its own, and the work moves on from there.
+
+It goes wrong between the lead and its helpers, so ask about that:
+- **What does each helper get, and what does it never see?** Helpers do not see each other's results. If the bed has to be where the train arrives, one of them goes first, or somebody reads the whole.
+- **What does the lead do with the parts?** Put them under each other, or look whether they fit? If it does not look, a person finds out.
+- **After a remark, who starts again?** All of them, so that what was right changes too, or only the one it concerns?
+- **What can each of them open?** A helper whose file has no `tools` line can open whatever the lead can.
+
+`node "$KIT" examples trip-plans` shows such a team from the call to the proposal, with its files and what changes in them.
 
 **Many at a time.** Five copies that each read one contract are one job: one agent, one step, with `times: 5  parallel: 5`.
 

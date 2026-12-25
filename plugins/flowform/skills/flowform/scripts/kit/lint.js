@@ -243,7 +243,9 @@ function lint(file) {
       for (const [what, re] of told_ ? [] : Object.entries(MEANS)) { const o = olds.find(t => re.test(t)), n = o && news.find(x => re.test(x.text)); if (n) { say('look', n.key, `today's map says what they have tried: "${o.length > 130 ? `${o.slice(0, o.lastIndexOf(' ', 130))} ...` : o}" And here comes ${an(what)} again. Say what is different this time in a # note: right below this line, or propose something else; it is the first thing they will ask`); break; } }
       // what the picture of the change marks as a risk: a sign-off or a limit that is gone, somebody else's login
       const d = diff(base.g, g), S = d.status, told = s => risks(d.union, d.union.nodes, s), words = t => t.slice(0, t.lastIndexOf(' ('));
-      for (const t of told(S)) { const key = Object.keys(S).find(k => k.startsWith('r:') && told({ [k]: S[k] }).some(x => words(x) === words(t))); say('look', key.slice(2), `this makes the work less safe than today, and the picture of the change says so: ${t}. Put it back, or say in a # note: why it is not needed any more`); }
+      // a note of the proposal that names the thing is the answer; one that today's map has too was written about something else
+      const noted = t => (t.slice(t.lastIndexOf(' (') + 2, -1).toLowerCase().match(/[\p{L}\d]{4,}/gu) || []).some(w => m.notes.some(n => n.text.toLowerCase().includes(w) && !base.notes.some(o => o.text === n.text)));
+      for (const t of told(S)) if (!noted(t)) { const key = Object.keys(S).find(k => k.startsWith('r:') && told({ [k]: S[k] }).some(x => words(x) === words(t))); say('look', key.slice(2), `this makes the work less safe than today, and the picture of the change says so: ${t}. Put it back, or name it in a # note: and say why this is all right`); }
       const lost = base.g.nodes.filter(n => n.kind === 'end' && n.a.status === 'dropped' && !byId[n.id]);
       if (lost.length && base.R.paths.length > R.paths.length) say('look', 'title:', `today some work ends at "${lost[0].name}". The proposal has no such way out and one way fewer; show where those cases go now`);
     }
