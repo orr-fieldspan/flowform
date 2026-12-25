@@ -84,6 +84,8 @@ Take the usual case and say how usual: `ct: ~40m  # "anything from 20 minutes to
 ## A time that holds for some of them
 The insurer pays after thirty days, private customers pay at the counter. One `wait: 30d` on "Pay the bill" is wrong for half of them. When the two ways already have an arrow or a step each, put the time there. If not, and the difference is big, it is a gate: "Insured?". And if nobody said how long the others take, theirs is a question, not the thirty days. If it is small, take the average and show the sum in the comment.
 
+Extra work that only some of them need, before they all go on the same way, is no gate either. The average goes on the step, and what goes wrong into its `role:`, or the picture hides what you found: `step check "Check the price"  by: estimator  ct: 9m  role: 6 in 20 are wrong, half an hour each  # 30m times 6/20`.
+
 Is it the very last thing on the map, and the call was not about getting paid? Then spare the gate: let the map end with the bill, write `role: firms pay after 30 days` on that end, and ask about the others.
 
 The same goes for a gate at the end of a try: "a yes comes within ten minutes, and after half an hour I give up". Write `wait: 10m` on the arrow of the yes and `wait: 30m` on the arrow of the no, not half an hour for both.

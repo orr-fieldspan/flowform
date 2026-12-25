@@ -91,7 +91,9 @@ function numbers(text) {
 }
 
 // How many in a day, a week, a month or a year: "nine or ten contracts a month" is { of: [9, 10, 9.5], per: 'month', words: 'nine or ten' }
-const rates = text => numbers(text).filter(n => n.kind === 'count').flatMap(n => { const m = text.slice(n.to).match(/^["'”’]?(?:\s+[\w'’-]+){0,3}?\s+(?:a|per|each|every|one)\s+(?:(?:normal|good|bad|busy|quiet|average|typical|whole)\s+)?(day|week|month|year)\b/i); return m ? [{ of: n.of, per: m[1].toLowerCase(), words: text.slice(n.from, n.to) }] : []; });
+// "14 of the twenty a week", "twenty a week, fourteen of them": twenty is how many there are, and not how many it was
+const whole = (text, n) => /\b(of|in)\s+((the|these|those|all|about|some|our)\s+)*$/i.test(text.slice(0, n.from)) || /^[^.!?]*\bof (them|those|these)\b/i.test(text.slice(n.to));
+const rates = text => numbers(text).filter(n => n.kind === 'count' && !whole(text, n)).flatMap(n => { const m = text.slice(n.to).match(/^["'”’]?(?:\s+[\w'’-]+){0,3}?\s+(?:a|per|each|every|one)\s+(?:(?:normal|good|bad|busy|quiet|average|typical|whole)\s+)?(day|week|month|year)\b/i); return m ? [{ of: n.of, per: m[1].toLowerCase(), words: text.slice(n.from, n.to) }] : []; });
 
 // Who said what, line by line: "**Marit (sales):** ...", "Marit: ...", "[00:12] Marit: ...", "<v Marit>...", or a name with a time on a line of its own.
 // Whoever asks most of the questions leads the call. What they say in a question is a fact only once somebody agrees.
