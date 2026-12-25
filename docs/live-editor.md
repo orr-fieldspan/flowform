@@ -53,14 +53,14 @@ It waits until the person keeps or discards the change, prints one line of JSON 
 | `read_brief({ who })` | What one agent has to know to do its job |
 | `read_language()` | The language, with an example |
 | `check_map({ files, edits, repair })` | Every mistake with its line. `repair: true` also returns the repaired text |
-| `list_changes()` | What differs between the two versions: in words, as keys with their value before and after, and with the file and line. `risks` says what makes the change less safe |
+| `list_changes()` | What the change brings in one line (`headline`), then what differs between the two versions: in words, as keys with their value before and after, and with the file and line. `risks` says what makes the change less safe |
 | `propose_change({ reason, edits })` | Shows your version to the person, who keeps or discards it. `read_map()` tells you which, and what they wrote to you about it |
 | `open_map({ files, before })` | Opens another map |
 | `show_on_map({ step, view })` | Points the person to a step |
 
 Wherever a function takes the text of a map, a Mermaid flowchart works too. `await flowform.help()` prints all of this with every parameter.
 
-**You only have text.** `node tools/cli.js diff before.flow after.flow --json` prints the changes as data, each with its keys before and after, its file and its line, together with the times of both versions and what the check found.
+**You only have text.** `node tools/cli.js diff before.flow after.flow --json` prints the changes as data, each with its keys before and after, its file and its line, together with what the check found and, for both versions, the times, the share of the work that gets lost (`dropped`) and the steps that have no time yet (`no_time_yet`).
 
 ## What it may touch
 The linked page is served to this computer only, under an address with a key that nobody can guess. It writes to the maps in the folder of the file you named and to nothing else. It also shows the skill files that a map names in `instructions:`, as plain text, if they lie in the same project. No other file can be opened. When a file and the page change at the same moment, both changes are kept where they are on different lines, and shown as a suggestion where they are not.

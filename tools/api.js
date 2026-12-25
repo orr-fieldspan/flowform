@@ -14,7 +14,7 @@ function load({ files, main }) {
 const round = n => Math.round(n * 10) / 10, time = w => ({ minutes: round(w.total), work: round(w.work), waiting: round(w.wait) });
 
 // how long one run takes, and the ways it can go
-const times = lv => ({ unit: lv.g.unit || 'run', one_run: { ...time(lv.R.main), estimated: !!lv.R.guessed }, ways: lv.R.paths.map(w => ({ ends: w.end ? w.end.name : null, share: w.share == null ? null : round(w.share * 100) / 100, minutes: round(w.total) })) });
+const times = lv => ({ unit: lv.g.unit || 'run', one_run: { ...time(lv.R.main), estimated: !!lv.R.guessed, ...(lv.R.main.untimed && lv.R.main.untimed.length && { no_time_yet: lv.R.main.untimed }) }, dropped: Story.dropped(lv).share == null ? null : round(Story.dropped(lv).share * 100) / 100, ways: lv.R.paths.map(w => ({ ends: w.end ? w.end.name : null, share: w.share == null ? null : round(w.share * 100) / 100, minutes: round(w.total) })) });
 
 // What is wrong with a version and what to look at: { level, file, line, text, fix }. A fix is an edit to the file as in check.js:
 // { line, old, new } replaces old by new in that line, { after: line, new } puts in a new line. mend(text, list) makes them.
@@ -85,7 +85,7 @@ function changes(before, after) {
     const gone = c.mark === '−', key = c.of.slice(2), at = N.find(gone ? A : B, key), was = c.keys.length ? N.find(A, key) : null;
     return { change: MARK[c.mark], what: c.of[0] === 'n' ? (at ? at.x.kind : 'node') : 'link', id: key, ...(c.of !== c.at && { shown_on: c.at.slice(2) }), text: c.text, ...(at && was && sides(own(was.x), own(at.x), c.keys)), ...(c.path.length && { inside: c.path }), ...(at && { [gone ? 'was_in' : 'file']: at.level.file, line: at.x.line }) };
   }).concat(around(A, B));
-  return { headline: [h.was && h.now && h.was !== h.now ? `${h.was} → ${h.now} per ${h.unit}` : h.now && `${h.now} per ${h.unit}`, h.gain].filter(Boolean).join('. '), before: times(A), after: times(B), risks: N.risks(D), changes: list };
+  return { headline: [h.was && h.now && h.was !== h.now ? `${h.was} → ${h.now} per ${h.unit}` : h.now && `${h.now} per ${h.unit}`, h.first, h.first === h.kept ? h.gain : h.kept].filter(Boolean).join('. '), before: times(A), after: times(B), risks: N.risks(D), changes: list };
 }
 
 // A new version from whole files, from edits that replace exact text, or from both. Files that are not named stay as they are.

@@ -63,7 +63,7 @@ small,.small{font-size:14px}
 .sum .big span{transition:color .3s}
 .sum .big .i{width:24px;height:24px;stroke-width:2.6}
 .sum .hot{color:var(--ink)}
-.sum .sub{font-size:14px;line-height:19px;min-height:19px;text-align:center;text-wrap:balance}
+.sum .sub{font-size:14px;line-height:19px;min-height:19px;text-align:center;text-wrap:balance}.sum .sub.news{color:var(--ink);font-weight:600}
 .sum .est{font-size:13px;font-weight:600;letter-spacing:0;align-self:flex-end;margin:0 0 3px -5px;line-height:19px}
 .left,.right{position:absolute;bottom:calc(var(--sh) + 12px);display:flex;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);transition:bottom .28s var(--ease)}
 .left{left:12px;align-items:center;max-width:calc(100% - var(--rw,230px) - 32px)}.right{right:12px}
@@ -124,6 +124,7 @@ small,.small{font-size:14px}
 .was{color:var(--mute);font-size:14px}
 .trip .took{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .trip .took li,.lies{display:inline-flex;align-items:center;gap:6px;margin:0;border-radius:10px;padding:4px 10px;font-size:14px;line-height:20px;font-weight:650;background:var(--soft);transition:background .25s,color .25s}
+.trip .took .none{color:var(--mute);background:none;box-shadow:inset 0 0 0 1px var(--line)}
 .trip .took .i,.lies .i{width:16px;height:16px}
 .trip[data-on=wait] .lies{background:var(--warnbg);color:var(--warn)}
 .trip[data-on=work] .does{background:var(--tint);color:var(--accent)}
@@ -131,7 +132,7 @@ small,.small{font-size:14px}
 .trip .into span{color:var(--mute)}.trip .into b{font-weight:700}.trip .into .i{width:18px;height:18px;color:var(--mute)}
 .trip .more{margin:0 0 6px;font-size:14px;line-height:20px;color:var(--mute)}
 .trip .said .more li+li{margin-top:2px}
-.trip .huge+.muted{margin:0 0 6px}
+.trip .huge+.muted,.trip .huge+.fx{margin:0 0 6px}
 .fork{display:grid;gap:6px;margin:0 0 4px!important}
 .fork li{margin:0!important}
 .fork button,.forks button{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:5px 12px;border-radius:12px;border:1.5px solid var(--line);text-align:left;line-height:1.25}
@@ -247,7 +248,7 @@ h3{font-size:16px;font-weight:750;margin:22px 0 8px;letter-spacing:-.005em}h3:fi
 .rail>li.aside,.rail>li.deep{padding-left:84px}.rail>li.aside>button,.rail>li.deep>button{width:calc(100% + 62px)}
 .rail>li.aside>button::before,.rail>li.deep>button::before{content:"";position:absolute;left:-14px;top:50%;width:18px;height:4px;margin-top:-2px;background:var(--g)}
 .forks{display:grid;gap:6px;margin:4px 0 8px}
-.gain{margin:12px 0 0}.gain b{font-weight:750}.gain span{display:block;font-size:14px}
+.gain{margin:12px 0 0}.gain b{display:block;font-weight:750}.gain b:not(:first-child){margin-top:8px}.gain span{display:block;font-size:14px}
 .outs li>button{grid-template-columns:11px 1fr auto;align-items:baseline}.outs .dot{width:11px;height:11px;border-radius:50%;background:var(--c)}.outs strong small{display:inline;font-weight:500}
 h3 small{font-weight:600;color:var(--mute);margin-left:8px}
 

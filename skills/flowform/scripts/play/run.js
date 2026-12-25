@@ -11,7 +11,7 @@ function createRun(app) {
     // whoever leaves a step with an open map leaves from the last place in it
     const from = (id, i) => { let k = i - 1; while (k >= 0 && all[k].id !== id) k--; if (k >= 0 && all[k].opens) while (k + 1 < i && all[k + 1].id.startsWith(id + '/')) k++; return Math.max(k, 0); };
     all.forEach((s, i) => { if (!i) return; if (!s.meets.length) return moves.push({ key: null, a: i - 1, b: i, at: s.arrive }); for (const m of s.meets) { const a = from(m.from, i); moves.push({ key: to[m.key] || m.key, a, b: i, at: s.meets.length > 1 ? Math.min(all[a].leave, s.arrive) : s.arrive }); } });
-    return { name, c, ink, all, moves, total: lv.R.main.total, end: all[all.length - 1] };
+    return { name, c, ink, all, moves, total: lv.R.main.total, gaps: (lv.R.main.untimed || []).join(), end: all[all.length - 1] };
   }
   async function start() {
     stop(); const M = app.M; if (!app.pair() || !M.A.R.main.total || !M.B.R.main.total) return; const [wa, , wb] = app.words();
@@ -35,7 +35,7 @@ function createRun(app) {
       // on its way, or there already and waiting for the others
       for (const m of r.moves) { const on = m.f >= 0 && (m.f < 1 || r.all[m.b].in < r.all[m.b].need), p = on ? (m.f < 1 ? along(m, r, ease(m.f)) : home(r.all[m.b])) : null; put(m.el, i, p, on && m.f >= 1 ? 'waits for the rest' : '', on && m.f >= 1); if (p && m.f < 1) r.at = p; }
     });
-    const show = () => runs.forEach((r, i) => { const v = Math.min(r.total, clock), t = say(v >= 5 || v === r.total ? v : Math.floor(v)); if (dial[i][0].textContent !== t) dial[i][0].textContent = t; dial[i][1].style.transform = `scaleX(${v / longest})`; });
+    const show = () => runs.forEach((r, i) => { const v = Math.min(r.total, clock), t = say(v >= 5 || v === r.total ? v : Math.floor(v)) + (r.gaps && v === r.total ? '+' : ''); if (dial[i][0].textContent !== t) dial[i][0].textContent = t; dial[i][1].style.transform = `scaleX(${v / longest})`; });
     // moves take no time of the process, so all that are due go together; otherwise the clock runs to the next thing that happens
     const next = () => {
       const due = runs.flatMap(r => r.moves.filter(m => m.f < 0 && m.at <= clock + EPS && r.all[m.a].in >= r.all[m.a].need && r.all[m.a].leave <= Math.max(clock, m.at) + EPS).map(m => [r, m])); if (due.length) { for (const [r, m] of due) { m.f = 0; r.all[m.a].gone = true; } return { dur: 520, due, dt: 0 }; }
@@ -50,7 +50,7 @@ function createRun(app) {
     };
     const finish = () => {
       cancelAnimationFrame(raf); live = false; done = true; clock = longest; for (const r of runs) { r.moves.forEach(m => { m.f = 1; }); r.all.forEach(s => { s.gone = s !== r.all[r.all.length - 1]; s.in = s.need; }); } show(); place();
-      const d = runs[0].total - runs[1].total, gain = M.h.B.gain; box.insertAdjacentHTML('beforeend', `<p class="won" role="status">${Math.abs(d) < .5 ? 'Both take the same time' : `${esc(runs[1].name)} is ${say(Math.abs(d))} ${d > 0 ? 'faster' : 'slower'}`}${gain ? `<span>${esc(gain)}</span>` : ''}</p>`);
+      const d = runs[0].total - runs[1].total, gain = M.h.B.first; box.insertAdjacentHTML('beforeend', `<p class="won" role="status">${Math.abs(d) < .5 ? 'Both take the same time' : `${esc(runs[1].name)} is ${say(Math.abs(d))} ${d > 0 ? 'faster' : 'slower'}`}${runs[0].gaps === runs[1].gaps ? '' : ', as far as the map has the times'}${gain ? `<span dir="auto">${tied(gain)}</span>` : ''}</p>`);
       const p = $('[data-p=pause]', box); p.innerHTML = icon('play'); p.setAttribute('aria-label', 'Play again'); p.title = 'Play again'; app.inset(); stage.reveal([...new Set(runs.map(r => r.end.id))]);
     };
     const still = stage.still; now = { place, stop() { live = false; cancelAnimationFrame(raf); over.innerHTML = ''; box.hidden = true; $('#app').classList.remove('busy'); now = null; stage.quiet(false); app.inset(); if (still) stage.fit(500, true); } };
