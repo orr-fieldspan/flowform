@@ -388,5 +388,7 @@ module.exports = {
     'The map inside is missing: {}': 'Falta el mapa de dentro: {}', '“{}” needs its plural behind it, as in “{}”': 'Falta el plural detrás de “{}”, por ejemplo así: “{}”',
     'Every arrow out of “{}” has a share, but nobody chooses there. Put a decision behind it': 'Cada camino que sale de “{}” tiene su parte, pero ahí nadie decide. Ponga una decisión detrás',
     '“{}” is an end, but work goes on after it': '“{}” es un final, pero el trabajo sigue después', 'Nothing leads to “{}”, so it never happens': 'Nada lleva a “{}”, así que nunca ocurre',
+    'Nobody knows how long the work waits before {}': 'Nadie sabe cuánto espera el trabajo antes de {}', 'at least {} of waiting': 'al menos {} de espera', '{} of {}': '{} {2:of}', 'by {}': 'por {}',
+    'none': '0 %', '{} go back to {}': '{} vuelven a {}',
   },
 };

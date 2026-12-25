@@ -405,5 +405,7 @@ module.exports = {
     'The map inside is missing: {}': 'La carte intérieure manque : {}', '“{}” needs its plural behind it, as in “{}”': 'Il manque le pluriel après « {} », par exemple ainsi : « {} »',
     'Every arrow out of “{}” has a share, but nobody chooses there. Put a decision behind it': 'Chaque chemin après « {} » a sa part, mais rien ne s’y décide. Placez une décision derrière',
     '“{}” is an end, but work goes on after it': '« {} » est une fin, mais le travail continue après', 'Nothing leads to “{}”, so it never happens': 'Rien ne mène à « {} », donc cela n’arrive jamais',
+    'Nobody knows how long the work waits before {}': 'Personne ne sait combien de temps le travail attend avant {}', 'at least {} of waiting': 'au moins {} d’attente', '{} of {}': '{} {2:of}',
+    'by {}': 'par {}', 'none': '0 %', '{} go back to {}': '{} reviennent à {}',
   },
 };

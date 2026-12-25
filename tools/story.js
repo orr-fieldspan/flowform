@@ -200,10 +200,11 @@ function minutes(level) {
 }
 
 // The message on top: how long one run takes, for how many of them, and what that makes in a month.
-// While a step has no time yet, a sum is the least that it can be, and says so: "3 h 49 min+"
+// While a step has no time yet, or nobody knows how long a wait is, a sum is the least that it can be, and says so: "3 h 49 min+"
 const quoted = names => list(names.map(n => tr`“${iso(n)}”`)); // names of the map in a sentence
-const least = way => (way.total ? time(way.total) + (way.untimed && way.untimed.length ? '+' : '') : ''), gaps = way => (way.untimed && way.untimed.length ? tr`Plus the time for ${quoted(way.untimed)}, which is not on the map yet` : '');
-const lacks = (way, s) => !s.ct && !s.ctText && s.kind === 'step' && !!way.untimed && way.untimed.includes(s.name);
+const lies = way => (way.unwaited || []).length > 0, slack = way => (way.untimed || []).length > 0, least = way => (way.total ? time(way.total) + (slack(way) || lies(way) ? '+' : '') : '');
+const gaps = way => [slack(way) && tr`Plus the time for ${quoted(way.untimed)}, which is not on the map yet`, lies(way) && tr`Nobody knows how long the work waits before ${quoted(way.unwaited)}`].filter(Boolean).join('. ');
+const lacks = (way, s) => !s.ct && !s.ctText && s.kind === 'step' && slack(way) && way.untimed.includes(s.name);
 // The people's steps without a time on any way, { id: name }. A step that lacks it in both versions counts for nothing between them; one that lacks
 // it in only one of them makes that sum too small, so what is won or lost is "at least" or "up to", and with both kinds nobody can say.
 function open(level) {
@@ -249,7 +250,7 @@ function headline(level, before) {
   const unit = unitOf(level.g), R = level.R, m = R.main, was = before && before.R.main, busy = m.total - m.wait, out = { unit, now: least(m), was: was ? least(was) : '', gaps: gaps(m), better: was ? was.total - m.total : 0, guessed: R.guessed || !!(before && before.R.guessed), about: '', gain: '', kept: '', first: '', short: '', lost: lost(level, unit) };
   const done = R.paths.filter(p => !p.end || p.end.status === 'done'), rest = done.filter(p => p !== m && p.share), others = rest.reduce((s, p) => s + p.share, 0), mean = others ? rest.reduce((s, p) => s + p.total * p.share, 0) / others : 0;
   if (R.weighed === false) out.about = tr`for one of ${R.paths.length} ways; nobody knows how often each is taken`;
-  else if (R.paths.length > 1 && m.share != null) out.about = tr`for ${of(m.share, unit)}` + (mean > m.total * 1.5 && others > .02 ? `, ${tr`the others take about ${time(mean)}`}` : ''); else out.about = busy > .001 && m.wait ? tr`per ${iso(unit)}, ${time(busy)} of it work` : m.total ? (m.wait ? tr`per ${iso(unit)}, all of it waiting` : tr`per ${iso(unit)}, no waiting`) : '';
+  else if (R.paths.length > 1 && m.share != null) out.about = tr`for ${of(m.share, unit)}` + (mean > m.total * 1.5 && others > .02 ? `, ${tr`the others take about ${time(mean)}`}` : ''); else out.about = busy > .001 && (m.wait || lies(m)) ? tr`per ${iso(unit)}, ${time(busy)} of it work` : m.total ? (m.wait ? tr`per ${iso(unit)}, all of it waiting` : tr`per ${iso(unit)}, no waiting`) : '';
   let hours = ''; if (before && (m.work || was.work)) {
     const a = people(before), b = people(level), v = [R, before.R].every(r => r.weighed !== false) && volume(level.g.volume || before.g.volume, unit), d = a - b, on = v ? d * v.month : d;
     const x = open(before), y = open(level), only = (p, q) => Object.keys(p).filter(i => !Object.hasOwn(q, i)), low = only(x, y).length > 0, high = only(y, x).length > 0, bound = t => (low !== high ? (low === (d > 0) ? tr`at least ${t}` : tr`up to ${t}`) : circa(v, t));
@@ -285,7 +286,8 @@ function chapters(beats) {
 // ---- a line of the map, said by the one whose story it is ----
 const VERB = { ...SENDS, hand: x => tr`hands work to ${x}`, assigns: x => tr`gives work to ${x}`, runs: x => tr`runs ${x}` };
 const plain = v => String(v).replace(/\s*\?\s*$/, ''), spell = v => circa(rough(v), /^\s*~?\s*[\d.]+\s*[dhmsw]/i.test(v) && !/\.\./.test(v) ? time(mins(v)) : until(plain(v).replace(/^\s*~\s*/, '')));
-const cost = l => [l.a.ct && spell(l.a.ct), l.a.wait && (l.a.ct ? tr`then waits ${spell(l.a.wait)}` : tr`waits ${spell(l.a.wait)}`)].filter(Boolean).join(', ');
+const blank = v => !!v && !!readTime(v).unknown; // the map says that nobody knows
+const cost = l => [l.a.ct && (blank(l.a.ct) ? works(l.a.ct) : spell(l.a.ct)), l.a.wait && (blank(l.a.wait) ? waits(l.a.wait) : l.a.ct ? tr`then waits ${spell(l.a.wait)}` : tr`waits ${spell(l.a.wait)}`)].filter(Boolean).join(', ');
 function act(l, by) {
   const to = iso(by[l.to].name); if (!l.label) return ['gate', 'end'].includes(by[l.to].kind) && l.type === 'hand' ? tr`passes it on` : VERB[l.type] ? VERB[l.type](to) : `${l.type} ${to}`;
   return DATA.includes(l.type) || ['calls', 'asks', 'assigns', 'escalate'].includes(l.type) ? `${iso(l.label)} (${to})` : iso(l.label);
@@ -358,7 +360,7 @@ function news(o, n, by, intro = () => []) {
     const [r, s, m, t] = ['runtime', 'model'].flatMap(k => [name(o.f[k]), name(n.f[k])]);
     if (r !== s) out.push(!s ? tr`No longer runs on ${r}` : r ? tr`Runs on ${s}, not ${r}` : tr`Runs on ${s}`); if (m !== t) out.push(!t ? tr`No longer thinks with ${m}` : m ? tr`Thinks with ${t}, not ${m}` : tr`Thinks with ${t}`);
   }
-  for (const [k, w] of NUM) if (a[k] !== b[k]) out.push(`${spoken(w)}: ${tr`${a[k] ? spell(a[k]) : tr`none`} → ${b[k] ? spell(b[k]) : tr`none`}`}`);
+  for (const [k, w] of NUM) if (a[k] !== b[k]) out.push(`${spoken(w)}: ${tr`${a[k] ? spell(a[k]) : spoken('none')} → ${b[k] ? spell(b[k]) : spoken('none')}`}`);
   if (a.on !== b.on) out.push(b.on ? tr`Runs in ${iso((n.zones.find(z => z.id === b.on) || { name: b.on }).name)}` : tr`Where it runs is not said any more`);
   if (a.holders !== b.holders) out.push(tr`People: ${tr`${a.holders || 1} → ${b.holders || 1}`}`);
   if (a.as !== b.as) out.push(b.as ? tr`Logs in as ${who(b.as)}` : tr`Logs in as itself`);
@@ -434,7 +436,7 @@ function change(D, pre = '', inside = []) {
     const t = beats[id], n = by[id];
     if (t) {
       const { now, gone, got: more1, lost, more, own, odds } = t, who = n.kind === 'step' && by[n.a.by]; for (const k of ['now', 'gone', 'got', 'lost', 'more', 'own', 'odds']) delete t[k]; t.nodes = [...new Set(t.nodes)];
-      if (t.mark === 'added') t.lines.push([who ? tr`Done by ${iso(who.name)}` : spoken(KIND[n.kind]), n.a.role && iso(n.a.role)].filter(Boolean).join(': '), ...(who ? intro(who.id) : []), ...line(x => tr`Gets: ${x}`, more1), ...(answers(id) || line(n.kind === 'gate' ? x => tr`Answers: ${x}` : x => tr`Does: ${x}`, now)), ...line(x => tr`Takes: ${x}`, [n.a.ct && tr`${spell(n.a.ct)} of work`, n.a.wait && tr`after waiting ${spell(n.a.wait)}`]), ...(n.a.limits ? [tr`Limits: ${iso(n.a.limits)}`] : []));
+      if (t.mark === 'added') t.lines.push([who ? tr`Done by ${iso(who.name)}` : spoken(KIND[n.kind]), n.a.role && iso(n.a.role)].filter(Boolean).join(': '), ...(who ? intro(who.id) : []), ...line(x => tr`Gets: ${x}`, more1), ...(answers(id) || line(n.kind === 'gate' ? x => tr`Answers: ${x}` : x => tr`Does: ${x}`, now)), ...line(x => tr`Takes: ${x}`, [n.a.ct && (blank(n.a.ct) ? works(n.a.ct) : tr`${spell(n.a.ct)} of work`), n.a.wait && (blank(n.a.wait) ? waits(n.a.wait) : tr`after waiting ${spell(n.a.wait)}`)]), ...(n.a.limits ? [tr`Limits: ${iso(n.a.limits)}`] : []));
       else if (t.mark === 'removed') { const left = n.kind === 'end' && A.R.paths.filter(p => p.end && p.end.id === id && p.share).reduce((s, p) => s + p.share, 0); if (left) t.lines.push(cap(tr`${of(left, unit)} ended here`)); else if (n.kind === 'end') t.lines.push(...(A.R.paths.some(p => p.end && p.end.id === id && p.share == null) ? [tr`Nobody knows how many ended here`] : [])); else t.lines.push(...(who ? [tr`Was done by ${iso(who.name)}`] : []), ...line(x => tr`Did: ${x}`, gone)); }
       else {
         t.lines.push(...(hidden.has(id) ? [] : fresh(id, intro)), ...own, ...line(x => tr`Now: ${x}`, now), ...line(x => tr`No longer: ${x}`, gone), ...line(x => tr`Now gets: ${x}`, more1), ...line(x => tr`No longer gets: ${x}`, lost), ...more);
@@ -451,4 +453,4 @@ function change(D, pre = '', inside = []) {
   }
   return out;
 }
-module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works, least, gaps, lacks, dropped, outcomes, chapters, even };
+module.exports = { iso, circa, unitOf, until, time, labour, effort, often, of, many, people, minutes, headline, change, does, about, used, journey, journeys, turn, tell, itinerary, manner, beside, toolNote, inOne, waits, works, least, gaps, slack, lies, lacks, dropped, outcomes, chapters, even };

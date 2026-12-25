@@ -11,7 +11,7 @@ function createRun(app) {
     // whoever leaves a step with an open map leaves from the last place in it
     const from = (id, i) => { let k = i - 1; while (k >= 0 && all[k].id !== id) k--; if (k >= 0 && all[k].opens) while (k + 1 < i && all[k + 1].id.startsWith(id + '/')) k++; return Math.max(k, 0); };
     all.forEach((s, i) => { if (!i) return; if (!s.meets.length) return moves.push({ key: null, a: i - 1, b: i, at: s.arrive }); for (const m of s.meets) { const a = from(m.from, i); moves.push({ key: to[m.key] || m.key, a, b: i, at: s.meets.length > 1 ? Math.min(all[a].leave, s.arrive) : s.arrive }); } });
-    return { name, c, ink, all, moves, total: lv.R.main.total, gaps: (lv.R.main.untimed || []).join(), end: all[all.length - 1] };
+    return { name, c, ink, all, moves, total: lv.R.main.total, gaps: Story.gaps(lv.R.main), end: all[all.length - 1] };
   }
   async function start() {
     stop(); const M = app.M; if (!app.pair() || !M.A.R.main.total || !M.B.R.main.total) return; const [wa, , wb] = app.words();

@@ -1,6 +1,6 @@
 // Working on .flow text itself, for editors and chats: colour it, suggest what comes next, change one value and leave the
 // rest of the line alone, say in plain words why a line cannot be read, and find the maps in a pasted chat answer.
-const { parse, facts, fits, KINDS, VERBS, HEADERS, KEYS, VALUES, AGENTS } = require('./parse.js'), { duration, portion } = require('./words.js'), { isFlowchart, versions } = require('./mermaid.js'), { tr } = require('./tongue.js');
+const { parse, facts, fits, KINDS, VERBS, HEADERS, KEYS, VALUES, AGENTS } = require('./parse.js'), { duration, portion, gershayim } = require('./words.js'), { isFlowchart, versions } = require('./mermaid.js'), { tr } = require('./tongue.js');
 
 // a few words each, short enough for a button on a phone; the full meaning stands in language.js and parse.js
 const WHAT = {
@@ -69,8 +69,6 @@ function scan(raw) {
 }
 
 // ---- change one thing on a line ----
-// a double quote between two Hebrew letters is part of the word; the language gets the letter that Hebrew has for it
-const gershayim = s => s.replace(/([\u05d0-\u05ea])"(?=[\u05d0-\u05ea])/g, '$1\u05f4');
 const tidy = v => gershayim(String(v)).replace(/\s*\n\s*/g, ' ').replace(/"/g, "'").trim();
 // words in quotes where the tools would read them wrongly without, and where people read them better with
 const TEXT = ['how', 'tools', 'goal', 'limits', 'role'], quote = (v, key) => (/(^|\s)[\w-]+:(\s|$)|\s#(\s|$)/.test(v) || (TEXT.includes(key) && /\s/.test(v)) ? `"${v}"` : v);

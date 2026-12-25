@@ -176,11 +176,13 @@ function wording(en, L) {
   const all = sentences(L); if (all.has(en)) return all.get(en); const o = all.get(flip(en)); if (!o || !/^\p{L}/u.test(en)) return null;
   const small = en[0] === en[0].toLowerCase(), noun = L.nouns && !L.small.split(' ').includes(o.to.split(/[ ,:]/)[0]); return { ...o, to: small && noun ? o.to : o.to.replace(/^\p{L}/u, c => (small ? c.toLowerCase() : c.toUpperCase())) };
 }
+// a form is made of the name alone; the marks around a name on a page stay around it
+const formed = (v, form, L) => { const [, a, t, z] = v.match(/^((?:<[^>]*>|[\u2066-\u2069])*)([\s\S]*?)((?:<[^>]*>|[\u2066-\u2069])*)$/), out = form === 'of' ? ofThe(t, L) : L[form](t); return a[0] !== '<' ? (form === 'of' ? ofThe(v, L) : L[form](v)) : out.endsWith(t) ? out.slice(0, out.length - t.length) + v : a + out + z; };
 function tr(en, ...values) {
   const parts = typeof en === 'string' ? [en] : en; if (!now) return parts.reduce((s, p, i) => s + values[i - 1] + p); const { L } = now, key = parts.join('{}'), said = v => (typeof v === 'number' ? number(v, L) : String(v ?? ''));
   const o = /\p{L}/u.test(key.replace(/\{\}/g, '')) ? wording(key, L) : { to: arrow(parts.reduce((s, p, i) => `${s}{${i}}${p}`), L), names: values.map((_, i) => String(i + 1)) }; if (!o) { lost(key); return kept(parts.reduce((s, p, i) => s + said(values[i - 1]) + p)); }
   const val = Object.fromEntries(o.names.map((k, i) => [k, said(values[i])])); if ('units' in val) val.of = ofThe(val.units, L);
-  const out = o.to.replace(HOLE, (m, k, form, at) => behind(o.to, at, !form ? val[k] ?? m : form === 'of' ? ofThe(val[k], L) : L[form](val[k]), L)).replace(STOPS, '.'); return kept(L.quotes[0] === '“' ? out : out.replace(/“([^“”]*)”/g, (m, w) => quoted(w, L)));
+  const out = o.to.replace(HOLE, (m, k, form, at) => behind(o.to, at, form ? formed(val[k], form, L) : val[k] ?? m, L)).replace(STOPS, '.'); return kept(L.quotes[0] === '“' ? out : out.replace(/“([^“”]*)”/g, (m, w) => quoted(w, L)));
 }
 const foreign = () => !!now, leftward = () => !!(now && now.L.rtl), runs = () => (now ? now.L.run : ['run', 'runs']); // whether a map in another language speaks, and in one that is read from right to left; one and several of what goes through it when it does not say what
 // several names in one line: "a, b and c"

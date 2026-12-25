@@ -7,7 +7,7 @@ function createFlow(app) {
   function bar(R, name, max) {
     const m = R.main; if (!m.total) return `<div class="barrow"><span>${esc(name)}</span><small>${tr`no times yet`}</small></div>`;
     const part = m.items.filter(x => !x.meanwhile).map(x => (x.wait ? `<i class="w" style="flex:${x.wait}"></i>` : '') + (x.ct ? `<i style="flex:${x.ct};--c:${tone(x.kind)}"></i>` : '')).join('');
-    return `<div class="barrow"><span>${esc(name)}</span><b>${Story.least(m)}${R.guessed ? ` <small>${tr`est.`}</small>` : ''}</b><div class="stack" aria-hidden="true"><div style="width:${Math.max(3, m.total / max * 100)}%">${part}</div></div><small>${[m.total - m.wait > .001 && (Story.gaps(m) ? tr`at least ${say(m.total - m.wait)} of work` : tr`${say(m.total - m.wait)} of work`), m.wait && tr`${say(m.wait)} of waiting`].filter(Boolean).join(', ')}</small></div>`;
+    return `<div class="barrow"><span>${esc(name)}</span><b>${Story.least(m)}${R.guessed ? ` <small>${tr`est.`}</small>` : ''}</b><div class="stack" aria-hidden="true"><div style="width:${Math.max(3, m.total / max * 100)}%">${part}</div></div><small>${[m.total - m.wait > .001 && (Story.slack(m) ? tr`at least ${say(m.total - m.wait)} of work` : tr`${say(m.total - m.wait)} of work`), m.wait && (Story.lies(m) ? tr`at least ${say(m.wait)} of waiting` : tr`${say(m.wait)} of waiting`)].filter(Boolean).join(', ')}</small></div>`;
   }
   // one stop: what brought the work, who has it, how long, and what else happens there
   function row(s, i, u, lacks) {

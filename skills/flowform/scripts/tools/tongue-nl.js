@@ -328,7 +328,7 @@ module.exports = {
     'Only for some: {}': 'Alleen in sommige gevallen: {}', 'then back to {}': 'dan terug naar {}', 'Some {} go back to {}': 'Sommige {} gaan terug naar {}', '{} goes back to {}': '{} gaat terug naar {}',
     '{} more each time': '{} meer per keer', 'Goes on in {} places at the same time': 'Gaat op {} plekken tegelijk verder',
     'Plus the time for {}, which is not on the map yet': 'Plus de tijd voor {}, die nog niet op de kaart staat', '{} or {}': '{} of {}',
-    'Nobody knows how many end as {}': 'Niemand weet hoeveel {} eindigen als {}', '{} of {} end as {}': '{1} {2:of} eindigt als {3}', 'Never finished': 'Nooit afgerond', '{} lost': '{} gaan verloren',
+    'Nobody knows how many end as {}': 'Niemand weet hoeveel {} eindigen als {}', '{} of {} end as {}': '{1} {2:of} eindigt als {3}', 'Never finished': 'Nooit afgerond', '{} lost': '{} gaat verloren',
     'none lost': 'niets gaat verloren', 'for one of {} ways; nobody knows how often each is taken': 'voor een van {} wegen; niemand weet hoe vaak elke wordt genomen', 'for {}': 'voor {}',
     'the others take about {}': 'de andere duren ongeveer {}', 'per {}, {} of it work': 'per {}, waarvan {} werk', 'per {}, all of it waiting': 'per {}, allemaal wachttijd',
     'per {}, no waiting': 'per {}, zonder wachttijd', 'at least {}': 'minstens {}', 'Frees {} a month': 'Bespaart {} per maand', 'Frees {}': 'Bespaart {}',
@@ -385,5 +385,7 @@ module.exports = {
     'The map inside is missing: {}': 'De kaart hierbinnen ontbreekt: {}', '“{}” needs its plural behind it, as in “{}”': 'Achter “{}” ontbreekt het meervoud, bijvoorbeeld zo: “{}”',
     'Every arrow out of “{}” has a share, but nobody chooses there. Put a decision behind it': 'Elke weg uit “{}” heeft een deel, maar daar wordt niets beslist. Zet er een beslissing achter',
     '“{}” is an end, but work goes on after it': '“{}” is een einde, maar daarna gaat het werk verder', 'Nothing leads to “{}”, so it never happens': 'Niets leidt naar “{}”, dus het gebeurt nooit',
+    'Nobody knows how long the work waits before {}': 'Niemand weet hoe lang het werk vóór {} wacht', 'at least {} of waiting': 'minstens {} wachttijd', '{} of {}': '{} {2:of}', 'by {}': 'door {}',
+    'none': 'geen', '{} go back to {}': '{} gaan terug naar {}',
   },
 };

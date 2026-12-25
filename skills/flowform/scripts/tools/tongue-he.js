@@ -293,8 +293,8 @@ module.exports = {
     'from start to end, {} of it work': 'מההתחלה ועד הסוף, מתוכם {} עבודה', 'from start to end': 'מההתחלה ועד הסוף', 'Follow it through the {} steps inside': 'מעקב אחרי {} השלבים שבפנים',
     'Follow it inside': 'מעקב בפנים', 'What changed': 'מה השתנה', 'Follow it': 'מעקב', 'half': 'מחצית', 'all': '100%', '{} in {}': '{} מתוך {}', 'half the {}': 'מחצית {:of}', 'all {}': '100% {:of}',
     '{} in {} {}': '{} מתוך {} {}', 'nobody knows how long it waits': 'לא ידוע כמה זמן זה מחכה', 'nobody knows how long the work takes': 'לא ידוע כמה זמן העבודה לוקחת', 'hands it to {}': 'מעביר אל {}',
-    'starts {}': 'מתחיל את {}', 'uses {}': 'מפעיל את {}', 'gives it to {}': 'נותן אל {}', 'asks {}': 'שואל את {}', 'escalates to {}': 'מעלה את הטיפול אל {}', 'reads {}': 'קורא את {}',
-    'writes to {}': 'רושם אל {}', 'sends back to {}': 'מחזיר אל {}', 'pays {}': 'משלם אל {}', 'checks {}': 'בודק את {}', 'Starts when everything is in: {}': 'מתחיל כשהכול הגיע: {}',
+    'starts {}': 'מתחיל את {}', 'uses {}': 'מפעיל את {}', 'gives it to {}': 'נותן אל {}', 'asks {}': 'שואל את {}', 'escalates to {}': 'מעלה את הטיפול אל {}', 'reads {}': 'קורא מתוך {}',
+    'writes to {}': 'רושם ב{}', 'sends back to {}': 'מחזיר אל {}', 'pays {}': 'משלם אל {}', 'checks {}': 'בודק את {}', 'Starts when everything is in: {}': 'מתחיל כשהכול הגיע: {}',
     'Directs {}': 'מנהל את {}', '{} needs {} before that': 'לפני כן {}: {}', 'Waits {}: {} on average': 'המתנה {}: {} בממוצע', 'Nobody knows how long it waits': 'לא ידוע כמה זמן זה מחכה',
     'Nobody knows how long the work takes': 'לא ידוע כמה זמן העבודה לוקחת', 'ends with {}': 'מסתיים ב{}', 'mostly ends with {}': 'מסתיים לרוב ב{}', 'Only for {}: {}': 'רק {}: {}',
     'Only for some: {}': 'רק חלק מהמקרים: {}', 'then back to {}': 'ואז חזרה אל {}', 'Some {} go back to {}': 'חלק {:of} חוזר אל {}', '{} goes back to {}': '{} חוזר אל {}',
@@ -350,5 +350,7 @@ module.exports = {
     'The map inside is missing: {}': 'המפה שבפנים חסרה: {}', '“{}” needs its plural behind it, as in “{}”': 'אחרי ״{}״ חסרה צורת הרבים, למשל כך: ״{}״',
     'Every arrow out of “{}” has a share, but nobody chooses there. Put a decision behind it': 'לכל דרך שיוצאת מ״{}״ יש חלק, אבל אף אחד לא מחליט שם. כדאי להוסיף אחריו החלטה',
     '“{}” is an end, but work goes on after it': '״{}״ הוא סיום, אבל העבודה ממשיכה אחריו', 'Nothing leads to “{}”, so it never happens': 'שום דבר לא מוביל אל ״{}״, ולכן זה לא קורה אף פעם',
+    'Nobody knows how long the work waits before {}': 'לא ידוע כמה זמן העבודה מחכה לפני {}', 'at least {} of waiting': 'לפחות {} המתנה', '{} of {}': '{} {2:of}', 'by {}': 'על ידי {}', 'none': '0%',
+    '{} go back to {}': '{} חוזרים אל {}',
   },
 };

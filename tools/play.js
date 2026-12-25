@@ -1,10 +1,10 @@
 // The live page for a map on disk. write() makes one file of it. serve() shows it on this computer only and links it to the files:
 // an agent or an editor changes a file and the map on the page follows; a person changes the map and the file follows.
 const fs = require('fs'), path = require('path'), http = require('http'), { randomBytes } = require('crypto'), { spawnSync } = require('child_process');
-const N = require('./nest.js'), A = require('./api.js'), { parse, items, address } = require('./parse.js'), { page } = require('./bundle.js'), small = require('./link.js');
+const N = require('./nest.js'), A = require('./api.js'), { parse, items, address } = require('./parse.js'), { gershayim } = require('./words.js'), { page } = require('./bundle.js'), small = require('./link.js');
 
 // ---- the texts of a folder, by name: as the files are now, or as git has them ----
-const plain = t => t.replace(/^\ufeff/, '').replace(/\r\n/g, '\n');
+const plain = t => gershayim(t.replace(/^\ufeff/, '').replace(/\r\n/g, '\n'));
 const onDisk = dir => f => { try { return plain(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return null; } };
 const inGit = (dir, ref) => {
   const git = (...a) => spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }), known = !ref.startsWith('-') && !git('rev-parse', '--verify', '--quiet', `${ref}^{commit}`).status;

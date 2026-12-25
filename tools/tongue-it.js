@@ -332,7 +332,7 @@ module.exports = {
     'then back to {}': 'poi torna a {}', 'Some {} go back to {}': 'Una parte {:of} torna a {}', '{} goes back to {}': '{} torna a {}', '{} more each time': '{} in più ogni volta',
     'Goes on in {} places at the same time': 'Continua in {} posti allo stesso tempo', 'Plus the time for {}, which is not on the map yet': 'Più il tempo di {}, che non è ancora sulla mappa',
     '{} or {}': '{} o {}', 'Nobody knows how many end as {}': 'Nessuno sa quanti {} finiscono con {}', '{} of {} end as {}': '{1} {2:of} finiscono con {3}', 'Never finished': 'Mai finito',
-    '{} lost': '{} si perdono', 'none lost': 'niente va perso', 'for one of {} ways; nobody knows how often each is taken': 'per una di {} strade; nessuno sa con quale frequenza si prende ognuna',
+    '{} lost': '{} persi', 'none lost': 'niente va perso', 'for one of {} ways; nobody knows how often each is taken': 'per una di {} strade; nessuno sa con quale frequenza si prende ognuna',
     'for {}': 'per {}', 'the others take about {}': 'gli altri richiedono circa {}', 'per {}, {} of it work': 'per {}, di cui {} di lavoro', 'per {}, all of it waiting': 'per {}, tutta attesa',
     'per {}, no waiting': 'per {}, senza attesa', 'at least {}': 'almeno {}', 'Frees {} a month': 'Libera {} al mese', 'Frees {}': 'Libera {}',
     "Frees {} of people's work a month": 'Libera {} di lavoro umano al mese', "Frees {} of people's work per {}": 'Libera {} di lavoro umano per {}',
@@ -389,5 +389,7 @@ module.exports = {
     'The map inside is missing: {}': 'Manca la mappa interna: {}', '“{}” needs its plural behind it, as in “{}”': 'Dopo “{}” manca il plurale, per esempio così: “{}”',
     'Every arrow out of “{}” has a share, but nobody chooses there. Put a decision behind it': 'Ogni via che parte da “{}” ha la sua parte, ma lì nessuno decide. Mettete dopo una decisione',
     '“{}” is an end, but work goes on after it': '“{}” è una fine, ma il lavoro continua dopo', 'Nothing leads to “{}”, so it never happens': 'Niente porta a “{}”, quindi non succede mai',
+    'Nobody knows how long the work waits before {}': 'Nessuno sa quanto il lavoro attende prima di {}', 'at least {} of waiting': 'almeno {} di attesa', '{} of {}': '{} {2:of}', 'by {}': 'da {}',
+    'none': '0%', '{} go back to {}': '{} tornano a {}',
   },
 };
