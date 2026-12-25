@@ -21,7 +21,7 @@ const VERB = {
 // keys that people write where this language has an arrow; `from` is one that comes from there
 const POINTS = { '->': 'next then to goes_to leads_to on_done onward', from: 'after from depends_on depends previous prev follows needs requires', reads: 'reads read input inputs', writes: 'writes write saves output outputs', calls: 'uses calls use call', asks: 'asks ask' };
 const pointer = k => Object.keys(POINTS).find(v => POINTS[v].split(' ').includes(String(k).toLowerCase()));
-const HEAD = { title: 'name process workflow flow map', state: 'status phase', volume: 'frequency', unit: 'item case per', baseline: 'before base', source: 'author from' };
+const HEAD = { title: 'name process workflow flow map', state: 'status phase', volume: 'frequency', unit: 'item case per', language: 'lang locale', baseline: 'before base', source: 'author from' };
 
 // does this word say what something is: step, or another word for it?
 const isKind = w => { const v = String(w).toLowerCase(); return Object.hasOwn(KIND, v) || ['pool', 'resource'].includes(v) || Object.values(KIND).some(l => l.split(' ').includes(v)); };
@@ -164,7 +164,7 @@ function repair(line, { kinds, verbs, keys, reads, find = () => null, kind: is =
   // "sam hands the form to lee"
   if ((m = s.match(new RegExp(`^("[^"]+"|[\\w-]+)\\s+([\\w-]+)\\s+(?:the\\s+|a\\s+)?([^":]+?)\\s+(?:on\\s+)?to\\s+("[^"]+"|[\\w-]+)((?:\\s+${KV}.*)?)$`))) && near(m[2], verbs, VERB) === '->') tries.push(`${who(m[1])} -> ${who(m[4])} ${quoted(m[3])}${m[5]}`);
   // ---- the lines on top ----
-  if ((m = s.match(/^(title|state|unit|volume|source|baseline)\s+([^:=\s].*)$/i)) && !isVerb(m[2].split(/\s/)[0]) && !new RegExp(`^${ARROW}`).test(m[2])) tries.unshift(`${m[1].toLowerCase()}: ${bare(m[2])}`);
+  if ((m = s.match(/^(title|state|unit|volume|language|source|baseline)\s+([^:=\s].*)$/i)) && !isVerb(m[2].split(/\s/)[0]) && !new RegExp(`^${ARROW}`).test(m[2])) tries.unshift(`${m[1].toLowerCase()}: ${bare(m[2])}`);
   if (untitled && (m = s.match(/^(?:process|workflow|flow|map|name|diagram)\s+(?:\w+\s+)?"([^"]+)"\s*\{?$/i))) tries.unshift(`title: ${m[1]}`);
   // ---- things ----
   // words that are a fact of their own: "dana" by: dana, "5 min" ct: 5m, "wait 2 hours" wait: 2h, "Claude Code" runtime: "Claude Code"

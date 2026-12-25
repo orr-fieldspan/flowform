@@ -2,7 +2,7 @@
 // instructions are blue and data is brown. Every other difference is one of shape, so that it survives a grey printer and eyes that
 // see no colour.
 const { share } = require('./time.js'), { n1, mix } = require('./solid.js'), { trail } = require('./route.js');
-const { text, width, wrap } = require('./type.js'), { pill, pillW, show, effort, price, hatch, badge, risky, REVIEW } = require('./nodes.js');
+const { text, width, measure, wrap } = require('./type.js'), { spoken, rtl, back } = require('./tongue.js'), { pill, pillW, show, effort, price, hatch, badge, risky, REVIEW } = require('./nodes.js');
 
 const LINE = {
   way: { name: 'the way of the work', col: 'flow', w: 3.4, head: 1, flow: 1 },
@@ -29,7 +29,7 @@ const deg = (x, y) => n1(Math.atan2(y, x) * 180 / Math.PI);
 const tipSize = v => 6.4 + v.w * 1.75;
 function head(v, x, y, turn) {
   const z = tipSize(v), h = z * .52, c = `var(--${v.col})`, one = dx => `<path d="M${n1(dx - z)},${n1(-h)}L${n1(dx)},0L${n1(dx - z)},${n1(h)}Z" fill="${c}" stroke="${c}" stroke-width="1.4" stroke-linejoin="round"/>`;
-  if (v.tick) return `<g transform="translate(${n1(x)},${n1(y)})"><circle r="7.6" fill="var(--card)" stroke="${c}" stroke-width="1.6"/><path d="${v.tick}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  if (v.tick) return `<g transform="translate(${n1(x)},${n1(y)})"><circle r="7.6" fill="var(--card)" stroke="${c}" stroke-width="1.6"/><path d="${v.tick}"${rtl() ? ` transform="${back().trim()}"` : ''} fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>`;
   return `<g transform="translate(${n1(x)},${n1(y)}) rotate(${turn})">` + (v.head ? one(0) + (v.head > 1 ? one(-z * .74) : '') : `<path d="M${n1(-z * .82)},${n1(-h)}L0,0L${n1(-z * .82)},${n1(h)}" fill="none" stroke="${c}" stroke-width="${n1(Math.max(1.9, v.w))}" stroke-linecap="round" stroke-linejoin="round"/>`) + '</g>';
 }
 // a line on the floor: soft shadow, stroke, tip. gaps: where it passes under another line, as [segment, from, to]
@@ -144,14 +144,14 @@ function redone(l) {
 function linkText(l, z = 1, { st, what, risk, way, said = {}, calm, led, was, room, low } = {}) {
   const big = 12.4, small = 11.8, look_ = LINE[look(l.type)].col, ink = calm && !what && !risk ? 'var(--mute)' : 'var(--ink)', name = ink !== 'var(--ink)' ? ink : st === 'removed' ? 'var(--removed)' : st === 'added' ? 'var(--added)' : !way && ['ask', 'data'].includes(look_) ? `var(--${look_})` : 'var(--ink)';
   // rather a little too wide than a word in two pieces; what is new has a sign in front, which needs room as well
-  const fresh = st === 'added' && !low, sign = fresh && room ? 17 : 0, fold = (t, size, w) => { const least = (room || (z > 1 ? 88 : 108)) - (w === 700 && size === big ? sign : 0), most = room ? least + 14 : z > 1 ? 126 : 108; return wrap(t, size * z, Math.max(least, ...String(t).split(' ').map(q => Math.min(most, width(q, size * z, w) + 1))), w); };
+  const fresh = st === 'added' && !low, sign = fresh && room ? 17 : 0, fold = (t, size, w) => { const least = (room || (z > 1 ? 88 : 108)) - (w === 700 && size === big ? sign : 0), most = room ? least + 14 : z > 1 ? 126 : 108; return wrap(t, size * z, Math.max(least, ...String(spoken(t)).split(' ').map(q => Math.min(most, measure(q, size * z, w) + 1))), w); };
   const line = (t, size, w, c, strike) => (t ? fold(t, size, w).map(s => ({ t: s, size: size * z, w, c, strike, h: 14.6 * z, width: width(s, size * z, w) })) : []), tag = (t, icon, more) => (t ? [{ pill: t, icon, more, h: 22 * z, width: pillW(t, z, icon) }] : []);
   const block = t => ({ t, w: Math.max(0, ...t.map(q => q.width + (q.mark ? 17 : 0))), h: t.reduce((s, q) => s + q.h, 0) });
   const answer = way && !way.card, { p, again, work, cost, wait } = facts(l, answer), rv = Object.hasOwn(REVIEW, l.a.review || '') && REVIEW[l.a.review], gone = st === 'removed', dim = gone ? 'var(--removed)' : 'var(--mute)', by = l.a.channel && `by ${l.a.channel}`, label = way && way.card ? way.name : l.label;
   // behind a gate the answer and how often it is given belong together; ?% is a share that nobody knows yet
   const odds = p === 'share unknown' && way ? '?%' : p, said_ = [label, by].filter(Boolean).join(', '), both = `${said_} · ${odds}`, one = answer && odds && said_ && fold(both, big, 700).length === 1, verb = low ? line(said_, small, 500, gone ? dim : 'var(--mute)', gone) : line(one ? both : said_, big, 700, name, gone); if (answer && odds && !one) verb.push(...line(odds, big, 700, ink));
   if (verb.length && fresh) verb[0].mark = st;
-  const word = sign + Math.max(0, ...[...said_.split(' '), answer ? odds : ''].map(q => width(q, big * z, 700)));
+  const word = sign + Math.max(0, ...[...spoken(said_).split(' '), answer ? spoken(odds) : ''].map(q => measure(q, big * z, 700)));
   return { word, head: block(verb), meta: block([...(answer ? [] : line(odds, big, 700, gone ? dim : ink, gone)), ...line(again, small, 700, dim, gone), ...line(led ? `led to ${led}` : was && `led to ${was} before`, small, 500, dim), ...(said.work ? [] : [...line(work, small, 500, dim), ...line(cost, small, 500, dim)]), ...(said.wait ? [] : gone ? line(wait, small, 500, dim) : tag(wait, 'clock', calm || st || what ? {} : STRONG)), ...tag(rv && !gone && rv[0], rv && rv[1], l.a.review === 'human' ? STRONG : {}), ...risky(risk).flatMap(t => line(t, small, 700, 'var(--lost)')), ...line(what, small, 700, `var(--${st || 'changed'})`)]) };
 }
 // draws a block of such words; at: [x, y of its top, anchor]

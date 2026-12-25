@@ -16,6 +16,7 @@ const SAYS = { hand: 'hands to', event: 'starts', wait: 'waits before', escalate
 function diff(a, b) {
   // changes: [mark, words, the part of the picture that shows it, what the words are about when that is somebody else, the keys that differ]
   const S = {}, changes = [], U = { ...b, title: b.title || a.title, zones: [...b.zones], nodes: [], links: [] }, index = l => Object.fromEntries(l);
+  Object.defineProperty(U, 'before', { value: a }); // whose words can stand on the picture too, see tongue.js
   const an = byId(a.nodes), bn = byId(b.nodes), nm = id => (bn[id] || an[id] || { name: id }).name, place = id => (U.zones.find(z => z.id === id) || { name: id }).name;
   for (const z of a.zones) if (!U.zones.some(x => x.id === z.id)) U.zones.push(z);
   const say = (k, v) => (v == null ? 'none' : ['by', 'via', 'as', 'runtime', 'model'].includes(k) ? (v === 'nobody' ? v : nm(v)) : k === 'on' ? place(v) : ['how', 'role', 'goal', 'limits', 'tools', 'instructions'].includes(k) ? v : show(v)); // a question is no guess
@@ -87,7 +88,7 @@ function diff(a, b) {
     if (!o) { S[key] = 'added'; changes.push(['+', tell(l) + (l.label ? `, "${l.label}"` : ''), key]); continue; }
     risk(k, { review: unsigned(k) });
     const keys = differ(o.a, l.a), named = (o.label || '') !== (l.label || ''); if (!keys.length && !named) continue;
-    S[key] = 'changed'; S['w:' + k] = [...keys.filter(q => q !== 'review' || !S['r:' + k]).map(q => brief(q, o.a[q], l.a[q])), ...(named && o.label ? [`was "${o.label}"`] : [])].slice(0, 2).join(', ');
+    S[key] = 'changed'; S['w:' + k] = [...new Set([...keys.filter(q => q !== 'review' || !S['r:' + k]).map(q => brief(q, o.a[q], l.a[q])), ...(named && o.label ? [`was "${o.label}"`] : [])])].slice(0, 2).join(', ');
     changes.push(['~', `${tell(l)}: ${[...(named ? [`"${o.label || 'no words'}" → "${l.label || 'no words'}"`] : []), ...keys.map(q => full(q, o.a[q], l.a[q]))].join('; ')}`, key, key, [...(named ? ['label'] : []), ...keys]]);
   }
   for (const l of a.links) if (!bl[linkKey(l)]) { U.links.push(l); S['l:' + linkKey(l)] = 'removed'; risk(linkKey(l), { review: unsigned(linkKey(l)) }); changes.push(['−', tell(l) + (l.label ? `, "${l.label}"` : ''), 'l:' + linkKey(l)]); }

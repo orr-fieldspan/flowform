@@ -18,7 +18,8 @@ const VERB = {
 };
 const EDGE = { hand: 'handoff', event: 'trigger', rework: 'rework' }; // what the YAML model calls it, where that differs
 const HEADERS = {
-  title: 'the name of the process', state: '`as-is` or `proposed`', unit: 'what one run handles, such as bill', volume: 'how many there are, such as 400 bills a month',
+  title: 'the name of the process', state: '`as-is` or `proposed`', unit: 'what one run handles, such as bill. In a language other than English with its plural: Rechnung / Rechnungen', volume: 'how many there are, such as 400 bills a month',
+  language: 'the language that the names are in, such as es or German, so that what a tool adds to them is in it too. English when nothing is said',
   source: 'where the numbers come from', baseline: 'the map this one is compared with, such as ./today.flow',
 };
 const VALUES = {

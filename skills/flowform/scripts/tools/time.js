@@ -3,7 +3,7 @@
 // - A `back` line starts again at the step it leads to, with the same odds. With 30% sent back that is 0.3 + 0.09 + ... = 0.43
 //   more rounds, and everything done since that step is done again.
 // - The time on top is the time to the first finished end in the file, the way most runs get there.
-const { linkKey, guess, readTime, endsAs, byId } = require('./parse.js');
+const { linkKey, guess, readTime, endsAs, byId, plural } = require('./parse.js'), { RATES } = require('./tongue.js');
 const { walk, starts, since, performer, timed, isFlow, isData, share, sum, WITHIN, QUIET } = require('./walk.js');
 
 const mins = t => readTime(t).v || 0;
@@ -25,16 +25,23 @@ const pct = (p, digits = 0) => { const v = p * 100; return v > 0 && v < .05 ? 'u
 const money = cost => Object.entries(cost || {}).map(([k, v]) => `${v.toLocaleString('en-US', { minimumFractionDigits: v % 1 && v < 100 ? 2 : 0, maximumFractionDigits: v < 100 ? 2 : 0 })} ${k}`).join(' + ');
 // what a day, a week or a month adds up to, in words
 const sums = t => [t.staff && `${labour(t.staff)} of people's work`, money(t.cost) && `${money(t.cost)} of costs`, money(t.income) && `${money(t.income)} of income`].filter(Boolean);
-const many = u => (/[^aeiou]y$/i.test(u) ? u.slice(0, -1) + 'ies' : /(s|x|z|ch|sh)$/i.test(u) ? u + 'es' : u + 's');
+const many = u => plural(u) || (/[^aeiou]y$/i.test(u) ? u.slice(0, -1) + 'ies' : /(s|x|z|ch|sh)$/i.test(u) ? u + 'es' : u + 's');
 // ("2 crews. ~40 new requests a month", "request") -> { n: 40, per: 'month', month: 40, about: true }; null unless the words say
 // how many of the unit come in a time, because "180 clients at $20 a month" is no such number
 const PER = { day: 21, week: 52 / 12, month: 1, quarter: 1 / 3, year: 1 / 12 }, EVERY = { daily: 'day', weekly: 'week', monthly: 'month', quarterly: 'quarter', yearly: 'year', annually: 'year' };
 function volume(text, unit) {
   if (!unit) return null;
   const safe = s => s.replace(/[^\w\s]/g, '\\$&'), num = '(~|about |around |roughly |some )?(\\d[\\d,]*(?:\\.\\d+)?)(k)?(?:\\s*(?:-|–|to|\\.\\.)\\s*(\\d[\\d,]*))?\\s+(?:(?!per\\b)[\\w\'-]+\\s+){0,2}?';
-  const m = String(text || '').match(new RegExp(`${num}(?:${safe(many(unit))}|${safe(unit)})\\s*(?:(?:a|an|per|each|every|/)\\s*(?:working\\s+)?(day|week|month|quarter|year)|(daily|weekly|monthly|quarterly|yearly|annually))\\b`, 'i')); if (!m) return null;
-  const val = x => +x.replace(/,/g, ''), n = m[4] ? (val(m[2]) + val(m[4])) / 2 : val(m[2]) * (m[3] ? 1000 : 1), per = EVERY[(m[6] || '').toLowerCase()] || m[5].toLowerCase();
+  const m = String(text || '').match(new RegExp(`${num}(?:${safe(many(unit))}|${safe(unit)})\\s*(?:(?:a|an|per|each|every|/)\\s*(?:working\\s+)?(day|week|month|quarter|year)|(daily|weekly|monthly|quarterly|yearly|annually))\\b`, 'i')); if (!m) return RATES.reduce((v, r) => v || rate(String(text || ''), [many(unit), unit].map(s => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|'), r), null);
+  const val = x => +x.replace(/^\d{1,3}(\.\d{3})+$/, t => t.replace(/\./g, '')).replace(/,/g, ''), n = m[4] ? (val(m[2]) + val(m[4])) / 2 : val(m[2]) * (m[3] ? 1000 : 1), per = EVERY[(m[6] || '').toLowerCase()] || m[5].toLowerCase();
   return { n, per, month: n * PER[per], about: !!m[1] || !!m[4] };
+}
+// the same in another language, "unas 1.200 solicitudes al mes"
+function rate(text, units, { about, group, point, to, ...words }) {
+  const mark = group === ',' ? ',' : '[. \\u00a0\\u202f]', num = `\\d{1,3}(?:${mark}\\d{3})+(?!\\d)|\\d+(?:[${point}]\\d+)?`, all = Object.keys(PER);
+  const m = text.match(new RegExp(`(?<![\\p{L}\\d])(~\\s?|(?:${about})\\s?)?(${num})(?:\\s?(?:-|–|\\.\\.|${to})\\s?(${num}))?\\s+(?:[\\p{L}'’-]+\\s+){0,2}?(?:${units})(?:\\s+[\\p{L}'’-]+){0,2}?[\\s,]*(?:${all.map(k => `(${words[k]})`).join('|')})(?![\\p{L}\\d])`, 'iu')); if (!m) return null;
+  const val = x => +(new RegExp(`${mark}\\d{3}(?!\\d)`).test(x) ? x.replace(new RegExp(mark, 'g'), '') : x.replace(point, '.')), n = m[3] ? (val(m[2]) + val(m[3])) / 2 : val(m[2]), per = all.find((k, i) => m[4 + i]);
+  return { n, per, month: n * PER[per], about: !!m[1] || !!m[3] };
 }
 // minutes of work that your own people do for one run, on average over every way it can end; null when a share is unknown
 const people = R => (R.paths.length && R.paths.every(p => p.share != null) ? R.expected.staff : null);

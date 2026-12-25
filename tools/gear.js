@@ -1,6 +1,6 @@
 // What an agent works with, as small signs. A tool that is a product, or that stands on the map, has a mark of its own. Every other
 // one is known by a word in its name.
-const brands = require('./brands.js');
+const brands = require('./brands.js'), { cue } = require('./tongue.js');
 // [icon, the words that call for it], the first that fits
 const SIGNS = [
   ['search', 'search|look ?up'], ['browser', 'browser|web|internet|web ?sites?|web ?pages?|online'], ['mail', 'e-?mails?|mail|inbox|mailbox|outlook'],
@@ -12,5 +12,5 @@ const SIGNS = [
 // what stands on the map and has a name that says nothing
 const KINDS = { store: 'table', knowledge: 'book', system: 'browser', external: 'building' };
 // { icon } or the mark of a product, { d, c, id }; kind: what it is on the map
-function signOf(name, kind) { const b = brands.find(name); if (b) return { d: b.d, c: b.c, id: b.id }; const r = SIGNS.find(([, w]) => w.test(name)); return { icon: r ? r[0] : KINDS[kind] || 'tool' }; }
+function signOf(name, kind) { const b = brands.find(name); if (b) return { d: b.d, c: b.c, id: b.id }; const own = cue('tools', name), r = !own && SIGNS.find(([, w]) => w.test(name)); return { icon: own || (r ? r[0] : KINDS[kind] || 'tool') }; }
 module.exports = { signOf };

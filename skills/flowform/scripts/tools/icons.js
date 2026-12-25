@@ -1,4 +1,5 @@
 // Small line icons on a 16 x 16 grid, for things that have no mark of their own.
+const { rtl, back } = require('./tongue.js');
 const IC = {
   spark: 'M8 1.5V14.5M1.5 8H14.5M3.4 3.4L12.6 12.6M12.6 3.4L3.4 12.6',
   star4: 'M8 1C8.6 5.4 10.6 7.4 15 8C10.6 8.6 8.6 10.6 8 15C7.4 10.6 5.4 8.6 1 8C5.4 7.4 7.4 5.4 8 1Z',
@@ -49,5 +50,5 @@ const IC = {
 const SOLID = { star4: 1, bolt: 1 }; // drawn as a filled shape
 const n1 = v => +v.toFixed(1);
 // one icon with its middle at (x, y), s wide
-const glyph = (icon, x, y, s, c, w = 1.9) => `<path d="${IC[icon]}" transform="translate(${n1(x - s / 2)},${n1(y - s / 2)}) scale(${+(s / 16).toFixed(3)})" fill="${SOLID[icon] ? c : 'none'}" stroke="${c}" stroke-width="${icon === 'dots4' ? 2 * w : w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const glyph = (icon, x, y, s, c, w = 1.9) => `<path d="${IC[icon]}" transform="translate(${n1(rtl() ? x + s / 2 : x - s / 2)},${n1(y - s / 2)})${back()} scale(${+(s / 16).toFixed(3)})" fill="${SOLID[icon] ? c : 'none'}" stroke="${c}" stroke-width="${icon === 'dots4' ? 2 * w : w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 module.exports = { IC, SOLID, glyph };

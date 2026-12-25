@@ -65,7 +65,7 @@ const MARK = { '+': 'added', '−': 'removed', '~': 'changed' };
 // the values of some keys in both versions; null where a version does not say it
 const sides = (o, n, keys) => { const side = x => Object.fromEntries(keys.map(k => [k, x[k] ?? null])); return { from: side(o), to: side(n) }; }, own = x => ({ ...x.a, name: x.name, kind: x.kind, label: x.label }), unlike = (x, y, keys) => keys.filter(k => (x[k] || '') !== (y[k] || ''));
 // what the lines at the top of a map and its zones say; the picture of a change leaves these out, whoever reads the data should not miss them
-const TOP = ['title', 'state', 'unit', 'volume', 'source'];
+const TOP = ['title', 'state', 'unit', 'units', 'volume', 'language', 'source'];
 function around(A, B, path = []) {
   const out = [], where = l => ({ ...(path.length && { inside: path }), file: l.file }), keys = unlike(A.g, B.g, TOP), quote = v => (v ? `"${v}"` : 'none');
   if (keys.length) out.push({ change: 'changed', what: 'map', text: keys.map(k => `${k} ${quote(A.g[k])} → ${quote(B.g[k])}`).join('; '), ...sides(A.g, B.g, keys), ...where(B) });

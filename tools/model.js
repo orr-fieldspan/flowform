@@ -20,7 +20,7 @@ function model(g, id = slug(g.title)) {
   const of = f => g.nodes.filter(f), map = byId, name = id.replace(/[^A-Za-z0-9_-]/g, '_').replace(/^(?=[^A-Za-z_])/, '_');
   const steps = of(n => ['step', 'gate', 'end'].includes(n.kind)).map(n => ({ id: n.id, type: { step: 'do' }[n.kind] || n.kind, ...(n.kind === 'gate' ? { kind: 'decision' } : {}), title: n.name, ...said(n.a), ...(n.kind === 'end' ? { status: n.a.status || 'done' } : {}) }));
   return pick({
-    flowform: '0.0.2', id, title: g.title || undefined, ...pick(Object.fromEntries(['state', 'unit', 'volume', 'source', 'baseline'].map(k => [k, g[k] || undefined]))),
+    flowform: '0.0.2', id, title: g.title || undefined, ...pick(Object.fromEntries(['state', 'unit', 'units', 'volume', 'language', 'source', 'baseline'].map(k => [k, g[k] || undefined]))),
     zones: map(g.zones, z => pick({ name: z.name, kind: z.kind, region: z.region, source: z.source })),
     participants: map(of(n => ACTORS.includes(n.kind)), n => ({ kind: n.kind, name: n.name, ...said(n.a) })),
     triggers: map(of(n => n.kind === 'trigger'), n => ({ kind: 'event', name: n.name, ...said(n.a) })),
